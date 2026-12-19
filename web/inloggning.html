@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Logga in · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/inloggning/inloggning.css" />
+  </head>
+  <body class="inloggning-sida">
+    <main class="inloggningskort">
+      <header class="inloggning-topp">
+        <p class="inloggning-loga">ting</p>
+        <h1>Logga in eller skapa konto</h1>
+        <p class="inloggning-under">Ett europeiskt kontor. Där man samlas och avgör saker.</p>
+      </header>
+
+      <form id="inloggningsform" class="inloggningsform" autocomplete="on" novalidate>
+        <label for="epost">Din e-post</label>
+        <input id="epost" name="epost" type="email" autocomplete="username" placeholder="namn@exempel.se" required autofocus />
+
+        <button id="lankKnapp" type="button" class="knapp inloggningsknapp">
+          <span aria-hidden="true">✉</span> Mejla mig en inloggningslänk
+        </button>
+        <p class="lank-forklaring">
+          Inget lösenord behövs. Vi skickar ett mejl med en länk till adressen ovan.
+          Klicka på länken så är du inne, och den här enheten kommer ihåg dig.
+        </p>
+
+        <p id="inloggningsfel" class="inloggningsfel" role="alert" hidden></p>
+
+        <p class="eller"><span>eller logga in med lösenord</span></p>
+
+        <label for="losenord">Lösenord</label>
+        <input id="losenord" name="losenord" type="password" autocomplete="current-password" />
+        <button id="inloggningsknapp" type="submit" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
+      </form>
+
+      <section id="lankSkickad" class="lank-skickad" aria-live="polite" hidden>
+        <p class="lank-ikon" aria-hidden="true">✉</p>
+        <h2>Kolla din e-post</h2>
+        <p>Vi har skickat en inloggningslänk till</p>
+        <p id="lankAdress" class="lank-adress"></p>
+        <ol>
+          <li>Öppna mejlet från ting (titta i skräpposten om det dröjer).</li>
+          <li>Klicka på länken i mejlet, på den här enheten.</li>
+          <li>Klart. Du är inne och enheten kommer ihåg dig.</li>
+        </ol>
+        <p class="lank-not">Länken gäller i 15 minuter och fungerar en gång.</p>
+        <p id="lankExtra" class="lank-extra" hidden></p>
+        <div class="lank-val">
+          <button id="lankIgen" type="button" class="lank-knapp">Skicka en ny länk</button>
+          <button id="lankByt" type="button" class="lank-knapp">Använd en annan adress</button>
+        </div>
+      </section>
+
+      <p id="demokonton" class="demokonton" hidden></p>
+    </main>
+
+    <script type="module" src="/inloggning/app.js"></script>
+  </body>
+</html>

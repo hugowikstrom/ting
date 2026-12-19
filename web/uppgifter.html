@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Uppgifter · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/uppgifter/uppgifter.css" />
+    <link rel="stylesheet" href="/kontor/personvaljare.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/ai.css" />
+  </head>
+  <body class="kontor-app uppgifter-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+      <span class="sidtitel">Uppgifter</span>
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="uppgifter-ram">
+      <aside class="uppgifter-nav" aria-label="Uppgiftsvyer">
+        <button type="button" class="nav-val aktiv" data-vy="idag">I dag</button>
+        <button type="button" class="nav-val" data-vy="kommande">Kommande</button>
+        <button type="button" class="nav-val" data-vy="alla">Alla</button>
+
+        <div class="nav-sektion">
+          <span>Listor</span>
+          <button id="ny-lista" type="button" class="nav-plus" aria-label="Ny lista">+</button>
+        </div>
+        <div id="listor" class="listor"></div>
+        <button id="visa-arkiverade" type="button" class="nav-lank" hidden>Visa arkiverade listor</button>
+      </aside>
+
+      <section class="uppgifter-huvud" aria-label="Uppgifter">
+        <div class="uppgift-topp">
+          <h1 id="vy-titel">I dag</h1>
+          <span id="uppgift-antal" class="uppgift-antal"></span>
+        </div>
+
+        <div class="uppgift-verktyg">
+          <input
+            id="uppgift-sok"
+            type="search"
+            placeholder="Sök uppgifter"
+            aria-label="Sök uppgifter"
+            autocomplete="off"
+          />
+          <select id="uppgift-sortering" aria-label="Sortering">
+            <option value="manuell">Egen ordning</option>
+            <option value="datum">Förfallodatum</option>
+            <option value="prioritet">Prioritet</option>
+          </select>
+          <button id="valjflera-knapp" type="button" class="knapp-liten" aria-pressed="false">Välj flera</button>
+        </div>
+
+        <div id="bulk" class="bulk" hidden>
+          <span id="bulk-antal"></span>
+          <button id="bulk-klara" type="button" class="knapp-liten">Markera som klara</button>
+          <button id="bulk-rensa" type="button" class="knapp-liten">Avbryt</button>
+        </div>
+
+        <form id="snabbtillagg" class="snabbtillagg">
+          <input
+            id="ny-uppgift"
+            type="text"
+            maxlength="300"
+            placeholder="Lägg till en uppgift, t.ex. imorgon eller på fredag"
+            title="Skriv t.ex. &quot;imorgon&quot;, &quot;om 3 dagar&quot; eller &quot;på fredag&quot; för att sätta förfallodatum"
+            aria-label="Ny uppgift"
+            autocomplete="off"
+          />
+          <button type="submit" class="knapp-liten">Lägg till</button>
+        </form>
+
+        <div id="uppgiftslista" class="uppgiftslista"></div>
+      </section>
+
+      <aside id="detalj" class="uppgift-detalj" aria-label="Uppgiftsdetaljer" aria-live="polite">
+        <div id="detalj-tom" class="tillstand tillstand-tomt">
+          <p class="tillstand-rubrik">Välj en uppgift</p>
+          <p class="tillstand-text">Klicka på en uppgift för att redigera den.</p>
+        </div>
+
+        <div id="detalj-innehall" hidden>
+          <button id="detalj-stang" class="detalj-stang" type="button" aria-label="Stäng detaljpanelen">×</button>
+          <label class="detalj-falt">
+            <span>Titel</span>
+            <input id="uppgift-titel" type="text" maxlength="300" autocomplete="off" />
+          </label>
+          <label class="detalj-falt">
+            <span>Anteckning</span>
+            <textarea id="uppgift-anteckning" rows="4" maxlength="5000"></textarea>
+          </label>
+          <div class="detalj-rad">
+            <label class="detalj-falt">
+              <span>Förfaller</span>
+              <input id="uppgift-forfaller" type="date" />
+            </label>
+            <label class="detalj-falt">
+              <span>Påminn mig</span>
+              <select id="uppgift-paminnelse">
+                <option value="">Ingen påminnelse</option>
+                <option value="0">Samma dag</option>
+                <option value="1">1 dag innan</option>
+                <option value="2">2 dagar innan</option>
+                <option value="3">3 dagar innan</option>
+                <option value="7">1 vecka innan</option>
+              </select>
+            </label>
+            <label class="detalj-falt">
+              <span>Prioritet</span>
+              <select id="uppgift-prioritet">
+                <option value="lag">Låg</option>
+                <option value="normal">Normal</option>
+                <option value="hog">Hög</option>
+              </select>
+            </label>
+          </div>
+          <label class="detalj-falt">
+            <span>Upprepning</span>
+            <select id="uppgift-upprepning">
+              <option value="">Ingen</option>
+              <option value="dag">Varje dag</option>
+              <option value="vecka">Varje vecka</option>
+              <option value="manad">Varje månad</option>
+              <option value="ar">Varje år</option>
+            </select>
+          </label>
+          <p id="uppgift-upprepning-info" class="upprepning-info" hidden>
+            När uppgiften bockas av skapas automatiskt en ny med nästa förfallodatum.
+          </p>
+          <div class="detalj-falt">
+            <span>Ansvarig</span>
+            <div id="uppgift-ansvarig"></div>
+          </div>
+          <label class="detalj-falt">
+            <span>Lista</span>
+            <select id="uppgift-lista"></select>
+          </label>
+          <div class="detalj-falt">
+            <span>Delmoment</span>
+            <div id="delmoment-lista" class="delmoment-lista"></div>
+            <form id="delmoment-form" class="delmoment-form">
+              <input
+                id="delmoment-nytt"
+                type="text"
+                maxlength="200"
+                placeholder="Lägg till ett delmoment"
+                aria-label="Nytt delmoment"
+                autocomplete="off"
+              />
+              <button type="submit" class="knapp-liten">Lägg till</button>
+            </form>
+          </div>
+          <p id="uppgift-meta" class="uppgift-meta"></p>
+          <button id="uppgift-ta-bort" type="button" class="knapp-liten knapp-fara">Ta bort uppgiften</button>
+        </div>
+      </aside>
+    </main>
+
+    <div id="besked" class="besked" hidden></div>
+
+    <script type="module" src="/uppgifter/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

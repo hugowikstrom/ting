@@ -1,0 +1,78 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  normaliseraFilnamn,
+  bestamMime,
+  visasInline,
+  giltigtUuid,
+} from '../../server/drive.mjs'
+
+const ROT = fileURLToPath(new URL('../..', import.meta.url))
+
+test('filnamn normaliseras till NFC och utan kontrolltecken', () => {
+  assert.equal(normaliseraFilnamn('  Rapport.docx  '), 'Rapport.docx')
+  assert.equal(normaliseraFilnamn('a\u0000b\u0001c\u202Ed.txt'), 'abcd.txt')
+  assert.equal(normaliseraFilnamn(''), 'Namnlös')
+  assert.equal(normaliseraFilnamn('.'), 'Namnlös')
+  assert.equal(normaliseraFilnamn('..'), 'Namnlös')
+  assert.equal(normaliseraFilnamn(null), 'Namnlös')
+})
+
+test('filnamn kapas till 200 tecken utan att klippa ett tecken mitt itu', () => {
+  const namn = normaliseraFilnamn('😀'.repeat(300))
+  assert.equal([...namn].length, 200)
+})
+
+test('UUID-kontrollen är strikt', () => {
+  assert.equal(giltigtUuid('68053c5d-109d-4737-865c-73ffe9b2c39b'), true)
+  assert.equal(giltigtUuid('../etc/passwd'), false)
+  assert.equal(giltigtUuid('68053c5d-109d-4737-865c-73ffe9b2c39'), false)
+  assert.equal(giltigtUuid(null), false)
+})
+
+test('magiska bytes avgör typen, inte filnamnet', () => {
+  assert.equal(bestamMime(Buffer.from('%PDF-1.7\n')).mime, 'application/pdf')
+  assert.equal(bestamMime(Buffer.from('GIF89a....')).mime, 'image/gif')
+  assert.equal(bestamMime(Buffer.from('<svg xmlns="x"><script/></svg>')).mime, 'image/svg+xml')
+  assert.equal(bestamMime(Buffer.from('<?xml version="1.0"?><svg></svg>')).mime, 'image/svg+xml')
+  assert.equal(bestamMime(Buffer.from('Hej på dig')).mime, 'text/plain; charset=utf-8')
+  assert.equal(bestamMime(Buffer.from([0x00, 0x01, 0x02])).mime, 'application/octet-stream')
+  assert.equal(
+    bestamMime(Buffer.from('<html><script>alert(1)</script></html>')).mime,
+    'text/plain; charset=utf-8',
+  )
+})
+
+test('PNG och JPEG känns igen på sina signaturer', () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
+  assert.equal(bestamMime(png).mime, 'image/png')
+  assert.equal(bestamMime(Buffer.from([0xff, 0xd8, 0xff, 0xe0])).mime, 'image/jpeg')
+  assert.equal(
+    bestamMime(Buffer.from('RIFF\0\0\0\0WEBPVP8 ')).mime,
+    'image/webp',
+  )
+})
+
+test('OOXML känns igen utan att arkivet packas upp', async () => {
+  const docx = await readFile(join(ROT, 'tests/fixtures/docx/enkel.docx'))
+  const pptx = await readFile(join(ROT, 'tests/fixtures/pptx/text.pptx'))
+  const xlsx = await readFile(join(ROT, 'tests/fixtures/xlsx/grund.xlsx'))
+  assert.equal(bestamMime(docx).filtyp, 'docx')
+  assert.equal(bestamMime(pptx).filtyp, 'pptx')
+  assert.equal(bestamMime(xlsx).filtyp, 'xlsx')
+})
+
+test('endast säkra typer visas inline', () => {
+  assert.equal(visasInline('application/pdf'), true)
+  assert.equal(visasInline('image/png'), true)
+  assert.equal(visasInline('text/plain; charset=utf-8'), true)
+  assert.equal(visasInline('image/svg+xml'), false)
+  assert.equal(visasInline('application/zip'), false)
+  assert.equal(
+    visasInline('application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    false,
+  )
+})

@@ -1,0 +1,1289 @@
+import '../film.js'
+import { initieraAI } from '../kontor/ai.js'
+import { skapaModell } from './modell.js'
+import { skapaRutnat } from './rutnat.js'
+import { skapaInteraktion } from './interaktion.js'
+import { kopplaVerktyg } from './verktygsrad.js'
+import { formateraVarde } from './motor/formatering.js'
+import { initieraKommentarer } from '../kontor/kommentarer.js'
+import { bekräfta, fråga } from '../kontor/bekraftelse.js'
+import { tolkaReferens } from './motor/referens.js'
+
+const rutnatRot = document.querySelector('#rutnat')
+const formelradEl = document.querySelector('.formelrad')
+const startvy = document.querySelector('#startvy')
+const arklista = document.querySelector('#arklista')
+const titelFalt = document.querySelector('#titel')
+const sparatFalt = document.querySelector('#sparat')
+const urvalsstatus = document.querySelector('#urvalsstatus')
+const varningsstatus = document.querySelector('#varningsstatus')
+const flikar = document.querySelector('#flikar')
+const namnruta = document.querySelector('#namnruta')
+const formelfalt = document.querySelector('#formelfalt')
+const filvaljare = document.querySelector('#filvaljare')
+const konflikt = document.querySelector('#konflikt')
+const konfliktText = document.querySelector('#konflikt-text')
+const arkVisare = document.querySelector('#ark-visare')
+const KLIENT = globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+
+const sokdialog = document.querySelector('#sokdialog')
+const soktext = document.querySelector('#soktext')
+const ersatttext = document.querySelector('#ersatttext')
+const sokIFormler = document.querySelector('#sok-i-formler')
+const diagramdialog = document.querySelector('#diagramdialog')
+const diagramtyp = document.querySelector('#diagramtyp')
+const diagramtitel = document.querySelector('#diagramtitel')
+const villkordialog = document.querySelector('#villkordialog')
+const villkortyp = document.querySelector('#villkortyp')
+const villkorvarde = document.querySelector('#villkorvarde')
+const villkorvarde2 = document.querySelector('#villkorvarde2')
+const villkorbakgrund = document.querySelector('#villkorbakgrund')
+const villkorfarg = document.querySelector('#villkorfarg')
+const filterdialog = document.querySelector('#filterdialog')
+const filterlista = document.querySelector('#filterlista')
+const valideringdialog = document.querySelector('#valideringdialog')
+const valideringvarden = document.querySelector('#valideringvarden')
+const namndialog = document.querySelector('#namndialog')
+const namnnamn = document.querySelector('#namnnamn')
+const namnomrade = document.querySelector('#namnomrade')
+const klistraspecialdialog = document.querySelector('#klistraspecialdialog')
+
+let sokPosition = null
+let internUrklipp = null
+
+let modell = null
+let rutnat = null
+let interaktion = null
+let verktyg = null
+let bok = null
+let sparTimer = null
+let sparaKo = Promise.resolve()
+let harKonflikt = false
+let ospard = false
+let kommentarer = null
+let es = null
+let tystOmladdningTimer = null
+
+kommentarer = initieraKommentarer({
+  hämta: () => modell?.data.kommentarer ?? [],
+  läggTill: (text) => {
+    if (!modell) return
+    const u = modell.urval()
+    const omrade = `${kolTillText(u.omrade.start.kol)}${u.omrade.start.rad}:` +
+      `${kolTillText(u.omrade.slut.kol)}${u.omrade.slut.rad}`
+    if (modell.läggTillKommentar(text, { blad: modell.data.aktivaBlad, omrade })) {
+      schemalaggSparning()
+    }
+  },
+  lös: (id, lost) => {
+    modell?.sättKommentarLöst(id, lost)
+    schemalaggSparning()
+  },
+  taBort: (id) => {
+    modell?.taBortKommentar(id)
+    schemalaggSparning()
+  },
+})
+
+async function api(stig, valjanden = {}) {
+  const svar = await fetch(stig, valjanden)
+  if (svar.status === 204) return { svar, data: null }
+  let data = null
+  try {
+    data = await svar.json()
+  } catch {
+    data = null
+  }
+  return { svar, data }
+}
+
+function nummerformat(varde) {
+  return new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 10 }).format(varde)
+}
+
+function klockslag(iso) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso))
+}
+
+function visaBesked(text) {
+  interaktion?.besked(text)
+}
+
+// --- Startvyn -------------------------------------------------------
+
+async function visaStart() {
+  startvy.hidden = false
+  rutnatRot.hidden = true
+  titelFalt.value = ''
+  const { svar, data } = await api('/api/ark')
+  if (!svar.ok) {
+    arklista.replaceChildren(Object.assign(document.createElement('p'), {
+      className: 'tom-lista',
+      textContent: 'Kunde inte läsa listan.',
+    }))
+    return
+  }
+  ritaArklista(data.ark)
+}
+
+function ritaArklista(ark) {
+  arklista.replaceChildren()
+  if (!ark.length) {
+    const tom = document.createElement('p')
+    tom.className = 'tom-lista'
+    tom.textContent = 'Inga kalkylark än.'
+    arklista.append(tom)
+    return
+  }
+
+  for (const ettArk of ark) {
+    const rad = document.createElement('div')
+    rad.className = 'arkrad'
+
+    const namn = document.createElement('button')
+    namn.type = 'button'
+    namn.className = 'arkrad-namn'
+    namn.textContent = ettArk.titel || 'Namnlös'
+    namn.addEventListener('click', () => {
+      window.location.href = `/ark?id=${encodeURIComponent(ettArk.id)}`
+    })
+
+    const tid = document.createElement('span')
+    tid.className = 'arkrad-tid'
+    tid.textContent = klockslag(ettArk.andrad)
+
+    const bort = document.createElement('button')
+    bort.type = 'button'
+    bort.className = 'arkrad-bort'
+    bort.textContent = 'Ta bort'
+    bort.addEventListener('click', async () => {
+      const ok = await bekräfta({ titel: 'Ta bort kalkylark', text: `Ta bort "${ettArk.titel || 'Namnlös'}"?` })
+      if (!ok) return
+      await api(`/api/ark/${ettArk.id}`, { method: 'DELETE' })
+      visaStart()
+    })
+
+    rad.append(namn, tid, bort)
+    arklista.append(rad)
+  }
+}
+
+// --- Kalkylarket ----------------------------------------------------
+
+function uppdateraStatus() {
+  if (!modell) return
+  const u = modell.urval()
+  const ettBlad = modell.aktuelltBlad()
+
+  let summa = 0
+  let antal = 0
+  for (let rad = u.omrade.start.rad; rad <= u.omrade.slut.rad; rad += 1) {
+    for (let kol = u.omrade.start.kol; kol <= u.omrade.slut.kol; kol += 1) {
+      const cell = ettBlad.celler[`${kolTillText(kol)}${rad}`]
+      if (typeof cell?.v === 'number') {
+        summa += cell.v
+        antal += 1
+      }
+    }
+  }
+
+  if (antal > 0) {
+    urvalsstatus.textContent =
+      `Summa: ${nummerformat(summa)} · Medel: ${nummerformat(summa / antal)} · Antal: ${antal}`
+  } else if (u.enskild) {
+    urvalsstatus.textContent = ''
+  } else {
+    const rader = u.omrade.slut.rad - u.omrade.start.rad + 1
+    const kolumner = u.omrade.slut.kol - u.omrade.start.kol + 1
+    urvalsstatus.textContent = `${rader} × ${kolumner}`
+  }
+
+  const senaste = modell.senasteFel()
+  const varningar = []
+  if (senaste.cirklar.length) {
+    varningar.push(`Cirkulär referens (${senaste.cirklar.length} celler)`)
+  }
+  if (senaste.okandaFunktioner.length) {
+    varningar.push(`Okänd funktion: ${senaste.okandaFunktioner.join(', ')}`)
+  }
+  varningsstatus.textContent = varningar.join(' · ')
+}
+
+function kolTillText(kol) {
+  let text = ''
+  let kvar = kol
+  while (kvar > 0) {
+    const rest = (kvar - 1) % 26
+    text = String.fromCharCode(65 + rest) + text
+    kvar = Math.floor((kvar - 1) / 26)
+  }
+  return text
+}
+
+function ritaFlikar() {
+  flikar.replaceChildren()
+  if (!modell) return
+  for (const ettBlad of modell.data.blad) {
+    const flik = document.createElement('button')
+    flik.type = 'button'
+    flik.className = 'flik'
+    flik.setAttribute('role', 'tab')
+    flik.setAttribute('aria-selected', String(ettBlad.namn === modell.data.aktivaBlad))
+    if (ettBlad.namn === modell.data.aktivaBlad) flik.classList.add('aktiv')
+    flik.textContent = ettBlad.namn
+    if (ettBlad.skyddat) {
+      const lås = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      lås.setAttribute('class', 'ikon flik-las')
+      lås.setAttribute('width', '12')
+      lås.setAttribute('height', '12')
+      lås.setAttribute('aria-hidden', 'true')
+      lås.innerHTML = '<use href="/kontor/ikoner.svg#las"/>'
+      flik.prepend(lås)
+    }
+    flik.title = ettBlad.skyddat
+      ? 'Bladet är skyddat mot redigering. Dubbelklicka för att byta namn.'
+      : 'Dubbelklicka för att byta namn'
+    flik.addEventListener('click', () => {
+      if (ettBlad.namn === modell.data.aktivaBlad) return
+      modell.bytBlad(ettBlad.namn)
+      rutnat.ritaOm()
+      interaktion.efterUrval({ scroll: false })
+    })
+    flik.addEventListener('dblclick', () => bytNamnPåBlad(ettBlad.namn))
+    flikar.append(flik)
+  }
+
+  const ny = document.createElement('button')
+  ny.type = 'button'
+  ny.className = 'flik flik-nytt'
+  ny.textContent = '+'
+  ny.title = 'Nytt blad'
+  ny.addEventListener('click', () => skapaBlad())
+  flikar.append(ny)
+
+  uppdateraSkyddKnapp()
+}
+
+function uppdateraSkyddKnapp() {
+  const knapp = document.querySelector('#skydda-blad')
+  if (!knapp || !modell) return
+  const skyddat = Boolean(modell.aktuelltBlad()?.skyddat)
+  knapp.textContent = skyddat ? 'Ta bort skydd för bladet' : 'Skydda bladet…'
+}
+
+function skapaBlad() {
+  if (modell.data.blad.length >= 500) {
+    visaBesked('Ett kalkylark kan ha högst 500 blad.')
+    return
+  }
+  modell.nyttBlad('Blad')
+  rutnat.ritaOm()
+  ritaFlikar()
+  interaktion.efterUrval({ scroll: false })
+}
+
+function bytNamnPåBlad(gammalt) {
+  const nytt = prompt('Bladets namn:', gammalt)
+  if (nytt === null) return
+  if (nytt.trim().length > 31) {
+    visaBesked('Ett bladnamn får vara högst 31 tecken, som i Excel.')
+    return
+  }
+  if (!modell.dopOmBlad(gammalt, nytt.trim())) {
+    visaBesked('Namnet används redan eller är tomt.')
+    return
+  }
+  ritaFlikar()
+}
+
+function schemalaggSparning() {
+  if (harKonflikt) return
+  clearTimeout(sparTimer)
+  ospard = true
+  sparatFalt.textContent = 'Sparar…'
+  sparatFalt.classList.remove('fel')
+  sparTimer = setTimeout(() => spara(), 700)
+}
+
+window.addEventListener('pagehide', () => {
+  if (ospard) spara()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && ospard) spara()
+})
+window.addEventListener('online', () => {
+  if (ospard || sparatFalt.classList.contains('fel')) spara()
+})
+
+function spara() {
+  if (!modell || harKonflikt) return sparaKo
+  clearTimeout(sparTimer)
+  const data = modell.tillJson()
+  data.titel = titelFalt.value.trim()
+  data.version = bok.version
+
+  sparaKo = sparaKo.then(async () => {
+    try {
+      const { svar, data: ny } = await api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+
+      if (svar.status === 409) {
+        harKonflikt = true
+        konflikt.hidden = false
+        konfliktText.textContent =
+          'Kalkylarket har ändrats i en annan flik. Ladda om för att fortsätta därifrån.'
+        sparatFalt.textContent = 'Konflikt'
+        sparatFalt.classList.add('fel')
+        return
+      }
+
+      if (!svar.ok) throw new Error(ny?.fel ?? `Fel ${svar.status}`)
+
+      bok.version = ny.version
+      bok.andrad = ny.andrad
+      ospard = false
+      sparatFalt.textContent = `Sparat ${klockslag(ny.andrad)}`
+      sparatFalt.classList.remove('fel')
+    } catch (fel) {
+      sparatFalt.textContent = `Kunde inte spara: ${fel.message}`
+      sparatFalt.classList.add('fel')
+    }
+  })
+  return sparaKo
+}
+
+function ritaVisare(lista) {
+  if (!arkVisare) return
+  arkVisare.replaceChildren()
+  for (const post of lista) {
+    if (post.klientId === KLIENT) continue
+    const avatar = document.createElement('span')
+    avatar.className = 'visare-avatar'
+    avatar.style.setProperty('--visare-farg', post.farg || '#1a73e8')
+    avatar.textContent = post.initialer || '?'
+    avatar.title = post.namn || 'Någon annan'
+    arkVisare.append(avatar)
+  }
+}
+
+function schemaläggTystOmladdning() {
+  clearTimeout(tystOmladdningTimer)
+  tystOmladdningTimer = setTimeout(() => {
+    if (ospard || harKonflikt) return
+    window.location.reload()
+  }, 1200)
+}
+
+function öppnaStröm() {
+  if (!bok) return
+  es?.close()
+  es = new EventSource(`/api/ark/${bok.id}/strom?klient=${KLIENT}`)
+  es.addEventListener('valkommen', (händelse) => {
+    const data = JSON.parse(händelse.data)
+    ritaVisare(data.visare ?? [])
+  })
+  es.addEventListener('visare', (händelse) => {
+    const data = JSON.parse(händelse.data)
+    ritaVisare(data.visare ?? [])
+  })
+  es.addEventListener('sparat', (händelse) => {
+    const data = JSON.parse(händelse.data)
+    if (!bok || data.version <= bok.version) return
+    if (ospard) {
+      if (!harKonflikt && bok && data.version !== bok.version) {
+        harKonflikt = true
+        konflikt.hidden = false
+        konfliktText.textContent =
+          `Kalkylarket har ändrats av ${data.ändratAv ?? 'någon annan'} i en annan flik. ` +
+          'Ladda om för att fortsätta därifrån.'
+        sparatFalt.textContent = 'Konflikt'
+        sparatFalt.classList.add('fel')
+      }
+      return
+    }
+    schemaläggTystOmladdning()
+  })
+}
+
+async function skapaTomt() {
+  const { svar, data } = await api('/api/ark', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ titel: '' }),
+  })
+  if (!svar.ok) {
+    visaBesked('Kunde inte skapa kalkylarket.')
+    return
+  }
+  window.location.href = `/ark?id=${encodeURIComponent(data.id)}`
+}
+
+async function importera(fil) {
+  if (!fil) return
+  sparatFalt.textContent = 'Importerar…'
+  const namn = fil.name.replace(/\.xlsx$/i, '')
+  const svar = await fetch(
+    `/api/ark/import?namn=${encodeURIComponent(namn)}`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      body: await fil.arrayBuffer(),
+    },
+  )
+  const data = await svar.json().catch(() => null)
+  if (!svar.ok) {
+    sparatFalt.textContent = '–'
+    visaBesked(data?.fel ?? 'Kunde inte importera filen.')
+    return
+  }
+  window.location.href = `/ark?id=${encodeURIComponent(data.id)}`
+}
+
+async function taBortKalkylark() {
+  const ok = await bekräfta({
+    titel: 'Ta bort kalkylark',
+    text: `Ta bort "${titelFalt.value || 'Namnlös'}"? Det går inte att ångra.`,
+  })
+  if (!ok) return
+  await sparaKo
+  await api(`/api/ark/${bok.id}`, { method: 'DELETE' })
+  window.location.href = '/ark'
+}
+
+function efterArkkommando({ scroll = false } = {}) {
+  rutnat.ritaOm()
+  interaktion.efterUrval({ scroll })
+  ritaFlikar()
+}
+
+function markering() {
+  return modell.urval().omrade
+}
+
+function skrivUtKalkyl() {
+  const ettBlad = modell?.aktuelltBlad()
+  if (!ettBlad) return
+  let minRad, maxRad, minKol, maxKol
+  if (ettBlad.utskriftsomrade) {
+    ;({ start: { rad: minRad, kol: minKol }, slut: { rad: maxRad, kol: maxKol } } = ettBlad.utskriftsomrade)
+  } else {
+    const punkter = Object.keys(ettBlad.celler)
+      .map((ref) => tolkaReferens(ref))
+      .filter(Boolean)
+    if (!punkter.length) {
+      visaBesked('Kalkylarket är tomt.')
+      return
+    }
+    minRad = Math.min(...punkter.map((p) => p.rad))
+    maxRad = Math.min(Math.max(...punkter.map((p) => p.rad)), minRad + 499)
+    minKol = Math.min(...punkter.map((p) => p.kol))
+    maxKol = Math.min(Math.max(...punkter.map((p) => p.kol)), minKol + 49)
+  }
+
+  const box = document.createElement('div')
+  box.id = 'utskrift'
+  const rubrik = document.createElement('h1')
+  rubrik.textContent = ettBlad.namn
+  const tabell = document.createElement('table')
+  tabell.className = 'utskrift-tabell'
+
+  for (let rad = minRad; rad <= maxRad; rad += 1) {
+    const tr = document.createElement('tr')
+    for (let kol = minKol; kol <= maxKol; kol += 1) {
+      const td = document.createElement('td')
+      const cell = modell.hamtaCell({ blad: ettBlad.namn, rad, kol })
+      const stil = cell?.stil ? modell.data.format[cell.stil] ?? {} : {}
+      td.textContent = formateraVarde(cell?.v ?? null, stil.nummerformat, {
+        datum1904: modell.data.datum1904,
+      })
+      if (stil.fet) td.style.fontWeight = '700'
+      if (stil.kursiv) td.style.fontStyle = 'italic'
+      if (stil.genomstruken) td.style.textDecoration = 'line-through'
+      else if (stil.understruken) td.style.textDecoration = 'underline'
+      if (stil.justering) td.style.textAlign = { vanster: 'left', center: 'center', hoger: 'right' }[stil.justering]
+      if (stil.bakgrund) td.style.background = stil.bakgrund
+      if (stil.farg) td.style.color = stil.farg
+      if (stil.storlek) td.style.fontSize = `${stil.storlek}pt`
+      tr.append(td)
+    }
+    tabell.append(tr)
+  }
+
+  box.append(rubrik, tabell)
+  document.querySelector('#utskrift')?.remove()
+  document.body.append(box)
+  document.body.classList.add('utskrift-aktiv')
+  const rensa = () => {
+    box.remove()
+    document.body.classList.remove('utskrift-aktiv')
+  }
+  window.addEventListener('afterprint', rensa, { once: true })
+  window.print()
+  setTimeout(rensa, 2000)
+}
+
+function visaCell(ref) {
+  const cell = modell.hamtaCell(ref)
+  const stil = cell?.stil ? modell.data.format[cell.stil] : null
+  return formateraVarde(cell?.v ?? null, stil?.nummerformat, {
+    datum1904: modell.data.datum1904,
+  })
+}
+
+// Vid "Sök i formler" jämförs formel-strängen för formelceller; övriga
+// celler söks som vanligt mot det visade värdet.
+function sokbarText(ref) {
+  if (sokIFormler?.checked) {
+    const cell = modell.hamtaCell(ref)
+    if (cell?.f) return cell.f
+  }
+  return visaCell(ref)
+}
+
+function sorteradeCeller() {
+  const ettBlad = modell.aktuelltBlad()
+  return Object.keys(ettBlad.celler)
+    .map((ref) => {
+      const traff = /^([A-Z]{1,3})([0-9]+)$/.exec(ref)
+      if (!traff) return null
+      let kol = 0
+      for (const tecken of traff[1]) kol = kol * 26 + (tecken.charCodeAt(0) - 64)
+      return { ref, rad: Number(traff[2]), kol }
+    })
+    .filter(Boolean)
+    .sort((a, b) => (a.rad - b.rad) || (a.kol - b.kol))
+}
+
+function hittaNasta() {
+  const vad = soktext.value
+  if (!vad) return false
+  const celler = sorteradeCeller()
+  if (!celler.length) return false
+
+  let start = 0
+  if (sokPosition) {
+    start = celler.findIndex(
+      (c) => c.rad === sokPosition.rad && c.kol === sokPosition.kol,
+    ) + 1
+    if (start <= 0) start = 0
+  }
+
+  const ned = vad.toLocaleLowerCase('sv')
+  for (let i = 0; i < celler.length; i += 1) {
+    const post = celler[(start + i) % celler.length]
+    const ref = { blad: modell.data.aktivaBlad, rad: post.rad, kol: post.kol }
+    if (sokbarText(ref).toLocaleLowerCase('sv').includes(ned)) {
+      sokPosition = { rad: post.rad, kol: post.kol }
+      modell.angeUrval(ref)
+      interaktion.efterUrval()
+      return true
+    }
+  }
+  return false
+}
+
+function ersattEtt() {
+  const vad = soktext.value
+  if (!vad) return false
+  const u = modell.urval()
+  const cell = modell.hamtaCell(u.aktiv)
+  if (!cell || cell.f) return hittaNasta()
+  const text = visaCell(u.aktiv)
+  if (!text.toLocaleLowerCase('sv').includes(vad.toLocaleLowerCase('sv'))) {
+    return hittaNasta()
+  }
+  const monster = new RegExp(vad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  modell.skriv(u.aktiv, text.replace(monster, ersatttext.value), {
+    typ: typeof cell.v === 'string' ? 'text' : 'auto',
+  })
+  interaktion.efterUrval()
+  return true
+}
+
+function ersattAlla() {
+  const vad = soktext.value
+  if (!vad) return 0
+  const monster = new RegExp(vad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  let antal = 0
+  const ettBlad = modell.aktuelltBlad()
+
+  modell.transaktion(() => {
+    for (const [ref, cell] of Object.entries(ettBlad.celler)) {
+      if (cell.f) continue
+      const stil = cell.stil ? modell.data.format[cell.stil] : null
+      const text = formateraVarde(cell.v ?? null, stil?.nummerformat, {
+        datum1904: modell.data.datum1904,
+      })
+      if (!text.toLocaleLowerCase('sv').includes(vad.toLocaleLowerCase('sv'))) continue
+      const punkt = { blad: ettBlad.namn, ref }
+      modell.skriv(punkt, text.replace(monster, ersatttext.value), {
+        typ: typeof cell.v === 'string' ? 'text' : 'auto',
+      })
+      antal += 1
+    }
+  })
+  interaktion.efterUrval()
+  return antal
+}
+
+function tolkaVillkorsvarde(text) {
+  const rent = String(text).trim()
+  if (rent !== '' && /^-?[0-9]+([.,][0-9]+)?$/.test(rent)) {
+    return Number(rent.replace(',', '.'))
+  }
+  return rent
+}
+
+function öppnaAutofilter() {
+  const ettBlad = modell.data.blad.find((b) => b.namn === modell.data.aktivaBlad)
+  if (!ettBlad) return
+  const kol = modell.urval().aktiv.kol
+  const dolda = new Set(ettBlad.autofilter?.[kol] ?? [])
+  const radErFörVärde = new Map()
+  for (let rad = 1; rad <= Math.min(ettBlad.rader, 2000); rad += 1) {
+    const cell = ettBlad.celler[`${kolTillText(kol)}${rad}`]
+    if (!cell || cell.v === null || cell.v === undefined || cell.v === '') continue
+    const text = String(formateraVarde(cell.v, cell.stil ? modell.data.format[cell.stil]?.nummerformat : undefined, {
+      datum1904: modell.data.datum1904,
+    }) ?? '')
+    if (!radErFörVärde.has(text)) radErFörVärde.set(text, [])
+    radErFörVärde.get(text).push(rad)
+  }
+  filterlista.replaceChildren()
+  filterlista.dataset.kol = String(kol)
+  for (const [text, rader] of radErFörVärde) {
+    const label = document.createElement('label')
+    const checkbox = document.createElement('input')
+    checkbox.type = 'checkbox'
+    checkbox.dataset.rader = rader.join(',')
+    checkbox.checked = !dolda.has(rader[0])
+    label.append(checkbox, document.createTextNode(text))
+    filterlista.append(label)
+  }
+  if (!radErFörVärde.size) {
+    filterlista.append(Object.assign(document.createElement('p'), { textContent: 'Inga värden att filtrera på.' }))
+  }
+  filterdialog.showModal()
+}
+
+function kopplaDialoger() {
+  document.querySelector('#sok-nasta').addEventListener('click', () => {
+    if (!hittaNasta()) visaBesked('Inga fler träffar.')
+  })
+  document.querySelector('#ersatt-ett').addEventListener('click', () => {
+    if (!ersattEtt()) visaBesked('Inga fler träffar.')
+  })
+  document.querySelector('#ersatt-alla').addEventListener('click', () => {
+    const antal = ersattAlla()
+    visaBesked(antal ? `${antal} celler ersattes.` : 'Inga träffar.')
+  })
+
+  document.querySelector('#diagram-skapa').addEventListener('click', () => {
+    const u = modell.urval()
+    if (u.omrade.start.rad === u.omrade.slut.rad && u.omrade.start.kol === u.omrade.slut.kol) {
+      visaBesked('Markera ett område med etiketter och värden först.')
+      return
+    }
+    modell.laggTillDiagram({
+      typ: diagramtyp.value,
+      titel: diagramtitel.value.trim(),
+    })
+    diagramdialog.close()
+    rutnat.rita()
+  })
+
+  function uppdateraVillkorfält() {
+    const typ = villkortyp.value
+    const ärFärgskala = typ === 'fargskala'
+    const behöverInteVärde = ärFärgskala || typ === 'tom' || typ === 'inteTom'
+    document.querySelector('#villkorvarde-rad').hidden = behöverInteVärde
+    document.querySelector('#villkorvarde2-rad').hidden = ärFärgskala || typ !== 'mellan'
+    document.querySelector('#villkorbakgrund-etikett').firstChild.textContent =
+      ärFärgskala ? 'Lägsta färg' : 'Bakgrund'
+    document.querySelector('#villkorfarg-etikett').firstChild.textContent =
+      ärFärgskala ? 'Högsta färg' : 'Textfärg'
+  }
+  villkortyp.addEventListener('change', uppdateraVillkorfält)
+  uppdateraVillkorfält()
+
+  document.querySelector('#villkor-oppna').addEventListener('click', () => {
+    const typ = villkortyp.value
+    if (typ === 'fargskala') {
+      modell.sattVillkor({ typ, fargMin: villkorbakgrund.value, fargMax: villkorfarg.value })
+    } else {
+      modell.sattVillkor({
+        typ,
+        varde: tolkaVillkorsvarde(villkorvarde.value),
+        varde2: tolkaVillkorsvarde(villkorvarde2.value),
+        bakgrund: villkorbakgrund.value,
+        farg: villkorfarg.value,
+      })
+    }
+    villkordialog.close()
+    rutnat.rita()
+  })
+  document.querySelector('#villkor-ta-bort').addEventListener('click', () => {
+    modell.taBortVillkor()
+    villkordialog.close()
+    rutnat.rita()
+  })
+
+  document.querySelector('#filter-alla').addEventListener('click', () => {
+    for (const cb of filterlista.querySelectorAll('input[type="checkbox"]')) cb.checked = true
+  })
+  document.querySelector('#filter-inga').addEventListener('click', () => {
+    for (const cb of filterlista.querySelectorAll('input[type="checkbox"]')) cb.checked = false
+  })
+  document.querySelector('#filter-anvand').addEventListener('click', () => {
+    const kol = Number(filterlista.dataset.kol)
+    const dolda = []
+    for (const cb of filterlista.querySelectorAll('input[type="checkbox"]')) {
+      if (!cb.checked) dolda.push(...cb.dataset.rader.split(',').map(Number))
+    }
+    modell.sattAutofilter(kol, dolda)
+    filterdialog.close()
+    efterArkkommando()
+  })
+
+  document.querySelector('#validering-anvand').addEventListener('click', () => {
+    const varden = valideringvarden.value
+      .split(/[\n,]/)
+      .map((v) => v.trim())
+      .filter(Boolean)
+    if (!varden.length) {
+      visaBesked('Ange minst ett värde.')
+      return
+    }
+    modell.sattValidering(varden)
+    valideringdialog.close()
+    rutnat.rita()
+  })
+  document.querySelector('#validering-ta-bort').addEventListener('click', () => {
+    modell.sattValidering([])
+    valideringdialog.close()
+    rutnat.rita()
+  })
+
+  document.querySelector('#namn-spara').addEventListener('click', () => {
+    const namn = namnnamn.value.trim()
+    const delar = namnomrade.value.trim().toUpperCase().split(':')
+    if (!namn || !delar[0] || delar.length > 2) {
+      visaBesked('Ange ett namn och ett område, till exempel A1:B10.')
+      return
+    }
+    const start = delar[0]
+    const slut = delar[1] ?? delar[0]
+    if (!modell.namnge(namn, start, slut)) {
+      visaBesked('Namnet är ogiltigt eller upptaget.')
+      return
+    }
+    namndialog.close()
+    visaBesked(`Området heter nu ${namn}.`)
+  })
+
+  document.querySelector('#klistraspecial-ok').addEventListener('click', () => {
+    klistraspecialdialog.close()
+    if (!internUrklipp) {
+      visaBesked('Kopiera celler med Kopiera-kommandot först.')
+      return
+    }
+    const typ = klistraspecialdialog.querySelector('input[name="klistratyp"]:checked')?.value ?? 'varden'
+    modell.klistraOmradeData(modell.urval().aktiv, internUrklipp, typ)
+    interaktion.efterUrval()
+  })
+}
+
+function kopplaModell() {
+  modell.paAndring((handelse) => {
+    if (handelse === 'andring') {
+      rutnat.sättOmMått()
+      rutnat.rita()
+      verktyg.uppdatera()
+      uppdateraStatus()
+      schemalaggSparning()
+    } else if (handelse === 'blad') {
+      rutnat.ritaOm()
+      ritaFlikar()
+      interaktion.efterUrval({ scroll: false })
+      uppdateraStatus()
+      schemalaggSparning()
+    } else {
+      rutnat.rita()
+      verktyg.uppdatera()
+      uppdateraStatus()
+    }
+  })
+}
+
+async function startaKalkylark(id) {
+  const { svar, data } = await api(`/api/ark/${encodeURIComponent(id)}`)
+  if (!svar.ok || !data) {
+    visaStart()
+    visaBesked('Kalkylarket finns inte.')
+    return
+  }
+
+  bok = data
+  const svensktLage = localStorage.getItem('ting-sprak') === 'sv'
+  modell = skapaModell(data, { sprak: svensktLage ? 'sv' : 'en' })
+  const svenskKnapp = document.querySelector('#svenskt-lage')
+  if (svenskKnapp) {
+    svenskKnapp.textContent = `Svenskt formelläge: ${svensktLage ? 'på' : 'av'}`
+  }
+  startvy.hidden = true
+  rutnatRot.hidden = false
+  titelFalt.value = data.titel ?? ''
+
+  rutnat = skapaRutnat(rutnatRot, { modell })
+  interaktion = skapaInteraktion({
+    rot: rutnatRot,
+    rutnat,
+    modell,
+    formelfalt,
+    namnruta,
+    paStatus: uppdateraStatus,
+    visaBesked,
+  })
+
+  verktyg = kopplaVerktyg({
+    modell,
+    interaktion,
+    efterAndring: () => {
+      rutnat.rita()
+      interaktion.efterUrval()
+    },
+    kommandon: {
+      'nytt-ark': skapaTomt,
+      oppna: () => {
+        window.location.href = '/ark'
+      },
+      importera: () => filvaljare.click(),
+      'ladda-ner': async () => {
+        if (harKonflikt) {
+          visaBesked('Lös konflikten innan du laddar ner kalkylarket.')
+          return
+        }
+        await spara()
+        if (harKonflikt) {
+          visaBesked('Lös konflikten innan du laddar ner kalkylarket.')
+          return
+        }
+        window.location.href = `/api/ark/${bok.id}/xlsx`
+      },
+      'skriv-ut': () => skrivUtKalkyl(),
+      'infoga-rad-over': () => {
+        modell.infogaRader(markering().start.rad, 1)
+        efterArkkommando()
+      },
+      'infoga-rad-under': () => {
+        modell.infogaRader(markering().slut.rad + 1, 1)
+        efterArkkommando()
+      },
+      'infoga-kolumn-fore': () => {
+        modell.infogaKolumner(markering().start.kol, 1)
+        efterArkkommando()
+      },
+      'infoga-kolumn-efter': () => {
+        modell.infogaKolumner(markering().slut.kol + 1, 1)
+        efterArkkommando()
+      },
+      'ta-bort-rader': () => {
+        modell.taBortRader()
+        efterArkkommando()
+      },
+      radhojd: () => {
+        const o = markering()
+        const blad = modell.aktuelltBlad()
+        const nuvarande = blad.radhojder?.[String(o.start.rad)] ?? 24
+        const svar = prompt('Radhöjd i pixlar:', String(nuvarande))
+        if (svar === null) return
+        const hojd = Number(String(svar).replace(',', '.'))
+        if (!Number.isFinite(hojd) || hojd < 1 || hojd > 400) {
+          visaBesked('Radhöjden måste vara mellan 1 och 400 pixlar.')
+          return
+        }
+        for (let rad = o.start.rad; rad <= o.slut.rad; rad += 1) {
+          modell.sattRadHojd(rad, hojd)
+        }
+        efterArkkommando()
+      },
+      'ta-bort-kolumner': () => {
+        modell.taBortKolumner()
+        efterArkkommando()
+      },
+      sammanfoga: async () => {
+        const o = markering()
+        let forlorarData = false
+        for (let rad = o.start.rad; rad <= o.slut.rad && !forlorarData; rad += 1) {
+          for (let kol = o.start.kol; kol <= o.slut.kol; kol += 1) {
+            if (rad === o.start.rad && kol === o.start.kol) continue
+            const cell = modell.hamtaCell({ blad: modell.data.aktivaBlad, rad, kol })
+            if (cell && (cell.v !== undefined || cell.f)) {
+              forlorarData = true
+              break
+            }
+          }
+        }
+        if (forlorarData) {
+          const ok = await bekräfta({
+            titel: 'Sammanfoga celler',
+            text: 'Sammanfogningen behåller bara innehållet i den övre vänstra cellen. Fortsätt?',
+          })
+          if (!ok) return
+        }
+        if (modell.sammanfoga(o.start, o.slut)) efterArkkommando()
+      },
+      'dela-upp': () => {
+        if (modell.delaUpp(modell.urval().aktiv)) efterArkkommando()
+      },
+      'frys-vid': () => {
+        const a = modell.urval().aktiv
+        modell.sattFrys(a.rad - 1, a.kol - 1)
+        efterArkkommando()
+      },
+      'frys-rader': () => {
+        const a = modell.urval().aktiv
+        const fruset = modell.aktuelltBlad().fruset ?? { rader: 0, kolumner: 0 }
+        modell.sattFrys(a.rad - 1, fruset.kolumner)
+        efterArkkommando()
+      },
+      'frys-kolumner': () => {
+        const a = modell.urval().aktiv
+        const fruset = modell.aktuelltBlad().fruset ?? { rader: 0, kolumner: 0 }
+        modell.sattFrys(fruset.rader, a.kol - 1)
+        efterArkkommando()
+      },
+      'ta-bort-frys': () => {
+        modell.sattFrys(0, 0)
+        efterArkkommando()
+      },
+      'sortera-stigande': () => {
+        try {
+          modell.sortera({ stigande: true })
+          efterArkkommando()
+        } catch (fel) {
+          visaBesked(fel.message)
+        }
+      },
+      'sortera-fallande': () => {
+        try {
+          modell.sortera({ stigande: false })
+          efterArkkommando()
+        } catch (fel) {
+          visaBesked(fel.message)
+        }
+      },
+      sok: () => {
+        sokdialog.showModal()
+        soktext.focus()
+        soktext.select()
+      },
+      diagram: () => {
+        diagramtitel.value = ''
+        diagramdialog.showModal()
+        diagramtitel.focus()
+      },
+      villkor: () => {
+        villkordialog.showModal()
+        villkorvarde.focus()
+      },
+      'dolj-rader': () => {
+        modell.doljRader()
+        efterArkkommando()
+      },
+      'visa-alla-rader': () => {
+        modell.visaAllaRader()
+        efterArkkommando()
+      },
+      'dolj-kolumner': () => {
+        modell.doljKolumner()
+        efterArkkommando()
+      },
+      'visa-alla-kolumner': () => {
+        modell.visaAllaKolumner()
+        efterArkkommando()
+      },
+      autofilter: () => öppnaAutofilter(),
+      'rensa-filter': () => {
+        modell.taBortAutofilter()
+        efterArkkommando()
+      },
+      datavalidering: () => {
+        const u = modell.urval()
+        const cell = modell.hamtaCell?.(u.aktiv) ?? null
+        valideringvarden.value = (cell?.validering?.varden ?? []).join('\n')
+        valideringdialog.showModal()
+        valideringvarden.focus()
+      },
+      namnge: () => {
+        const o = markering()
+        namnnamn.value = ''
+        namnomrade.value = `${kolTillText(o.start.kol)}${o.start.rad}` +
+          (o.start.rad === o.slut.rad && o.start.kol === o.slut.kol
+            ? ''
+            : `:${kolTillText(o.slut.kol)}${o.slut.rad}`)
+        namndialog.showModal()
+        namnnamn.focus()
+      },
+      'rensa-fyllning': () => {
+        modell.sattStil(modell.urval().aktiv, { bakgrund: null }, { omrade: true })
+        interaktion.efterUrval()
+      },
+      kopiera: () => {
+        interaktion.fokusera()
+        document.execCommand('copy')
+        const o = modell.urval().omrade
+        internUrklipp = modell.kopieraOmradeData(o.start, o.slut)
+      },
+      'klipp-ut': () => {
+        interaktion.fokusera()
+        document.execCommand('cut')
+        const o = modell.urval().omrade
+        internUrklipp = modell.kopieraOmradeData(o.start, o.slut)
+      },
+      'klistra-in': () => {
+        interaktion.fokusera()
+        if (!document.execCommand('paste')) {
+          visaBesked('Använd Ctrl+V för att klistra in.')
+        }
+      },
+      'klistra-in-special': () => {
+        klistraspecialdialog.showModal()
+      },
+      'ta-bort-innehall': () => {
+        const u = modell.urval()
+        modell.taBortOmrade(u.aktiv, u.fokus)
+        interaktion.efterUrval()
+      },
+      'markera-utskriftsomrade': () => {
+        modell.sattUtskriftsomrade(markering())
+        visaBesked('Utskriftsområdet är satt till markeringen.')
+      },
+      'rensa-utskriftsomrade': () => {
+        modell.sattUtskriftsomrade(null)
+        visaBesked('Utskriftsområdet är återställt till hela arket.')
+      },
+      cellkommentar: async () => {
+        const u = modell.urval()
+        const ref = `${kolTillText(u.aktiv.kol)}${u.aktiv.rad}`
+        const cell = modell.hamtaCell?.(u.aktiv) ?? null
+        const text = await fråga({
+          titel: `Kommentar för ${ref}`,
+          etikett: 'Kommentar',
+          standardvärde: cell?.kommentar?.text ?? '',
+          bekräftaText: 'Spara',
+        })
+        if (text === null) return
+        modell.sattCellkommentar(text)
+        efterArkkommando()
+      },
+      'skydda-blad': () => {
+        const blad = modell.aktuelltBlad()
+        const nu = !blad?.skyddat
+        modell.sattSkydd(nu)
+        ritaFlikar()
+        visaBesked(nu ? 'Bladet är skyddat mot redigering.' : 'Skyddet är borttaget.')
+      },
+      'visa-rutnat': () => {
+        rutnatRot.classList.toggle('dolj-rutnat')
+      },
+      'visa-formelrad': () => {
+        if (formelradEl) formelradEl.hidden = !formelradEl.hidden
+      },
+      helskarm: () => {
+        if (document.fullscreenElement) document.exitFullscreen()
+        else document.documentElement.requestFullscreen()
+      },
+      'ta-bort-ark': taBortKalkylark,
+      'nytt-blad': () => skapaBlad(),
+      'svenskt-lage': () => {
+        const nytt = modell.sprak() === 'sv' ? 'en' : 'sv'
+        modell.sattSprak(nytt)
+        localStorage.setItem('ting-sprak', nytt)
+        document.querySelector('#svenskt-lage').textContent =
+          `Svenskt formelläge: ${nytt === 'sv' ? 'på' : 'av'}`
+        visaBesked(
+          nytt === 'sv'
+            ? 'Svenskt formelläge: ; mellan argument och , som decimal.'
+            : 'Engelskt formelläge: , mellan argument och . som decimal.',
+        )
+      },
+      'byt-namn-blad': () => bytNamnPåBlad(modell.data.aktivaBlad),
+      'ta-bort-blad': async () => {
+        const ok = await bekräfta({
+          titel: 'Ta bort blad',
+          text: `Ta bort bladet "${modell.data.aktivaBlad}"?`,
+        })
+        if (!ok) return
+        if (!modell.taBortBlad(modell.data.aktivaBlad)) {
+          visaBesked('Det sista bladet går inte att ta bort.')
+          return
+        }
+        rutnat.ritaOm()
+        ritaFlikar()
+        interaktion.efterUrval({ scroll: false })
+      },
+    },
+  })
+
+  kopplaModell()
+  kopplaDialoger()
+  ritaFlikar()
+  uppdateraStatus()
+  fyllPanel()
+  kommentarer?.rita()
+  verktyg.uppdatera()
+  interaktion.efterUrval({ scroll: false })
+  interaktion.fokusera()
+  sparatFalt.textContent = data.andrad
+    ? `Sparat ${klockslag(data.andrad)}`
+    : '–'
+  öppnaStröm()
+}
+
+// Startvyn har ingen modell än, så menyvalen kopplas direkt.
+document.addEventListener('click', (handelse) => {
+  if (modell) return
+  const knapp = handelse.target.closest('[data-kommando]')
+  if (!knapp) return
+  const kommando = knapp.dataset.kommando
+  if (kommando === 'nytt-ark') skapaTomt()
+  else if (kommando === 'importera') filvaljare.click()
+  else if (kommando === 'oppna') window.location.href = '/ark'
+  else visaBesked('Skapa eller öppna ett kalkylark först.')
+})
+
+const arkzoom = document.querySelector('#arkzoom')
+const arkpanel = document.querySelector('#arkpanel')
+const panelKnapp = document.querySelector('#panel-knapp')
+const panelStang = document.querySelector('#panel-stang')
+const namnlista = document.querySelector('#namnlista')
+const villkorlista = document.querySelector('#villkorlista')
+
+function väljOmråde(bladNamn, omrade) {
+  if (!modell) return
+  const [start, slut] = String(omrade).split(':')
+  if (bladNamn && bladNamn !== modell.data.aktivaBlad && modell.blad(bladNamn)) {
+    modell.bytBlad(bladNamn)
+    rutnat.ritaOm()
+    ritaFlikar()
+  }
+  modell.angeUrval(start, slut ?? start)
+  interaktion.efterUrval({ scroll: true })
+}
+
+function fyllPanel() {
+  if (!modell) return
+  namnlista.replaceChildren()
+  const namngivna = modell.data.namngivna ?? {}
+  if (!Object.keys(namngivna).length) {
+    namnlista.append(Object.assign(document.createElement('p'), {
+      className: 'tom-lista',
+      textContent: 'Inga namngivna områden.',
+    }))
+  }
+  for (const [namn, varde] of Object.entries(namngivna)) {
+    const knapp = document.createElement('button')
+    knapp.type = 'button'
+    knapp.textContent = namn
+    knapp.title = varde
+    knapp.addEventListener('click', () => {
+      const traff = /^'?(.+?)'?!(.+)$/.exec(String(varde))
+      if (traff) väljOmråde(traff[1], traff[2].replace(/\$/g, ''))
+    })
+    namnlista.append(knapp)
+  }
+
+  villkorlista.replaceChildren()
+  const villkor = modell.aktuelltBlad()?.villkor ?? []
+  if (!villkor.length) {
+    villkorlista.append(Object.assign(document.createElement('p'), {
+      className: 'tom-lista',
+      textContent: 'Inga villkor.',
+    }))
+  }
+  for (const regel of villkor) {
+    const knapp = document.createElement('button')
+    knapp.type = 'button'
+    knapp.textContent = `${regel.omrade} · ${regel.typ}`
+    knapp.addEventListener('click', () => väljOmråde(null, regel.omrade))
+    villkorlista.append(knapp)
+  }
+}
+
+panelKnapp?.addEventListener('click', () => {
+  arkpanel.hidden = !arkpanel.hidden
+  if (!arkpanel.hidden) fyllPanel()
+})
+panelStang?.addEventListener('click', () => {
+  arkpanel.hidden = true
+})
+arkzoom?.addEventListener('change', () => {
+  rutnatRot.style.zoom = String(Number(arkzoom.value) / 100 || 1)
+})
+
+titelFalt.addEventListener('input', () => {
+  if (!modell) return
+  modell.data.titel = titelFalt.value
+  schemalaggSparning()
+})
+
+document.addEventListener('keydown', (handelse) => {
+  if ((handelse.ctrlKey || handelse.metaKey) && handelse.key.toLowerCase() === 's') {
+    handelse.preventDefault()
+    spara()
+  }
+  if (
+    modell &&
+    (handelse.ctrlKey || handelse.metaKey) &&
+    (handelse.key.toLowerCase() === 'f' || handelse.key.toLowerCase() === 'h')
+  ) {
+    handelse.preventDefault()
+    if (sokdialog.open) {
+      soktext.focus()
+      soktext.select()
+    } else {
+      sokdialog.showModal()
+    }
+    soktext.focus()
+    soktext.select()
+  }
+})
+
+document.querySelector('#ladda-om').addEventListener('click', () => {
+  window.location.reload()
+})
+
+filvaljare.addEventListener('change', async () => {
+  const fil = filvaljare.files?.[0]
+  filvaljare.value = ''
+  if (fil) await importera(fil)
+})
+
+async function start() {
+  const id = new URLSearchParams(window.location.search).get('id')
+  if (id) await startaKalkylark(id)
+  else await visaStart()
+}
+
+start().catch((fel) => {
+  console.error(fel)
+  document.body.append(
+    Object.assign(document.createElement('div'), {
+      className: 'besked',
+      textContent: `Kunde inte starta ting: ${fel.message}`,
+    }),
+  )
+})
+
+initieraAI({ app: 'ark' })

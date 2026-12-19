@@ -1,0 +1,721 @@
+/* Drive: katalog, brödsmulor, förhandsvisning och papperskorg. */
+
+.drive-app .sokfalt {
+  flex: 1;
+  max-width: 24rem;
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 999px;
+  background: var(--papper);
+  color: var(--bleck);
+}
+
+.drive-app .sokfalt:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.drive-app .sparat {
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+.knapp-liten {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 6px;
+  background: var(--ark);
+  color: var(--bleck);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.knapp-liten:hover {
+  border-color: var(--accent);
+}
+
+.knapp-liten.farlig {
+  color: var(--fel);
+  border-color: color-mix(in srgb, var(--fel) 40%, var(--linje-stark));
+}
+
+.drive-ram {
+  position: relative;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.drive-huvud {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.75rem 1.25rem 1.5rem;
+  overflow: auto;
+}
+
+.drive-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.75rem 0.6rem;
+  border-right: 1px solid var(--linje);
+  background: var(--ark);
+  overflow-y: auto;
+}
+
+.ny-knapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: flex-start;
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 1.1rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 999px;
+  background: var(--ark);
+  color: var(--bleck);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(60 64 67 / 0.18);
+}
+
+.ny-knapp span {
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.ny-knapp:hover {
+  background: var(--accent-mjuk);
+}
+
+.nav-val {
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bleck);
+  cursor: pointer;
+}
+
+.nav-val:hover {
+  background: var(--accent-mjuk);
+}
+
+.nav-val.aktiv {
+  background: var(--accent-mjuk);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.brot {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-wrap: wrap;
+  min-height: 1.8rem;
+  font-size: 0.9rem;
+  color: var(--damp);
+}
+
+.brot-knapp {
+  font: inherit;
+  padding: 0.15rem 0.35rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--bleck);
+  cursor: pointer;
+}
+
+.brot-knapp:hover {
+  background: var(--accent-mjuk);
+}
+
+.brot-skilj {
+  color: var(--damp);
+}
+
+.brot-nu {
+  padding: 0.15rem 0.35rem;
+  color: var(--damp);
+}
+
+.drive-verktyg {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0 0.75rem;
+  border-bottom: 1px solid var(--linje);
+}
+
+.lage {
+  font-family: var(--tecken);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.lagring {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--damp);
+  font-size: 0.78rem;
+}
+
+.lagring-matare {
+  width: 8rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--accent-mjuk);
+  overflow: hidden;
+}
+
+.lagring-fyll {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.bulk {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 1.25rem;
+  background: var(--accent-mjuk);
+  border-bottom: 1px solid var(--linje);
+  font-size: 0.85rem;
+}
+
+.objekt-val {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 0.25rem 0 0.5rem;
+  accent-color: var(--accent);
+}
+
+.objekt.vald {
+  background: var(--accent-mjuk);
+}
+
+.katalog {
+  margin-top: 0.75rem;
+}
+
+.katalog.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.objekt {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  border-left: 4px solid var(--objekt-farg, transparent);
+}
+
+.katalog.lista .objekt:hover {
+  background: var(--accent-mjuk);
+}
+
+.objekt:focus-visible {
+  outline: 2px solid var(--g-primary, #1a73e8);
+  outline-offset: -2px;
+}
+
+.farg-lista {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.farg-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--linje, #dadce0);
+  cursor: pointer;
+}
+
+.farg-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--g-primary, #1a73e8);
+  outline-offset: 2px;
+}
+
+.objekt-oppna {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.objekt-ikon {
+  width: 2rem;
+  text-align: center;
+  font-size: 1.35rem;
+  flex: none;
+}
+
+.objekt-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.objekt-namn {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objekt-meta {
+  color: var(--damp);
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objekt-stjarna {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-text-muted, var(--damp, #9aa0a6));
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.objekt-stjarna.aktiv {
+  color: #f29900;
+}
+
+.lagring-detalj {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+}
+
+.radmeny {
+  position: relative;
+  flex: none;
+}
+
+.radmeny summary {
+  list-style: none;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  color: var(--damp);
+  cursor: pointer;
+}
+
+.radmeny summary::-webkit-details-marker {
+  display: none;
+}
+
+.radmeny summary:hover,
+.radmeny[open] summary {
+  background: var(--ark);
+  color: var(--bleck);
+}
+
+.radmeny-lista {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  right: 0;
+  z-index: 40;
+  min-width: 12rem;
+  display: grid;
+  padding: 0.3rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 8px;
+  background: var(--ark);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+
+.radmeny-lista button {
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--bleck);
+  text-align: left;
+  cursor: pointer;
+}
+
+.radmeny-lista button:hover {
+  background: var(--accent-mjuk);
+}
+
+/* Rutnät */
+
+.katalog.rutnat {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.rutnat .objekt {
+  position: relative;
+  align-items: stretch;
+  border: 1px solid var(--linje);
+  background: var(--ark);
+  min-height: 8.5rem;
+}
+
+.rutnat .objekt:hover {
+  border-color: var(--linje-stark);
+}
+
+.rutnat .objekt-oppna {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  padding: 0.9rem;
+  height: 100%;
+}
+
+.rutnat .objekt-ikon {
+  width: auto;
+  font-size: 2rem;
+}
+
+.rutnat .objekt-namn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rutnat .objekt-meta {
+  white-space: normal;
+}
+
+.rutnat .radmeny {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+}
+
+/* Släppzon */
+
+.slappzon {
+  position: fixed;
+  inset: 4.5rem 1rem 1rem;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent-mjuk) 85%, transparent);
+  color: var(--accent);
+  font-family: var(--tecken);
+  font-size: 1.3rem;
+  pointer-events: none;
+}
+
+.slappzon[hidden] {
+  display: none;
+}
+
+.tom-lista {
+  margin: 0.75rem 0;
+  color: var(--damp);
+}
+
+/* Papperskorg */
+
+.papperskorg-dialog {
+  min-width: min(38rem, 92vw);
+}
+
+.papperskorg-lista {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.papperskorg-rad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.25rem;
+  border-bottom: 1px solid var(--linje);
+}
+
+.papperskorg-info {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.papperskorg-namn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.papperskorg-meta {
+  color: var(--damp);
+  font-size: 0.78rem;
+}
+
+.papperskorg-knappar {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+}
+
+/* Förhandsvisning */
+
+.forhandsvisning {
+  width: min(60rem, 94vw);
+  max-width: 94vw;
+  max-height: 88vh;
+  padding: 0;
+}
+
+.forhandsvisning[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.forhands-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--linje);
+}
+
+.forhands-topp h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-stang {
+  border: 0;
+  background: transparent;
+  color: var(--damp);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.forhands-innehall {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--papper);
+}
+
+.forhands-bild {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+.forhands-pdf {
+  width: 100%;
+  height: 60vh;
+  border: 1px solid var(--linje);
+  background: var(--ark);
+}
+
+.forhands-video {
+  max-width: 100%;
+  max-height: 60vh;
+}
+
+.forhands-ljud {
+  width: 100%;
+}
+
+.forhands-text {
+  width: 100%;
+  max-height: 60vh;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--bleck);
+}
+
+.forhands-meddelande {
+  margin: 0;
+  color: var(--damp);
+  text-align: center;
+}
+
+.forhandsvisning .dialog-knappar {
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--linje);
+}
+
+@media (max-width: 760px) {
+  .drive-app .sokfalt {
+    max-width: 10rem;
+  }
+
+  .lagring-text {
+    display: none;
+  }
+
+  .papperskorg-rad {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .papperskorg-knappar {
+    width: 100%;
+  }
+}
+
+/* Dela ------------------------------------------------------------- */
+
+#deladialog {
+  width: min(420px, 90vw);
+}
+
+#dela-namn {
+  font-weight: 400;
+  color: var(--damp);
+}
+
+.dela-sektion {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--linje);
+}
+
+.dela-sektion:last-of-type {
+  border-bottom: 0;
+}
+
+.dela-sektion h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--damp);
+}
+
+.kryssrad {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.dela-lank-rad,
+.dela-bjud-rad {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.dela-lank-rad select,
+.dela-bjud-rad select {
+  flex: none;
+}
+
+#dela-lank-falt {
+  flex: 1 1 auto;
+  min-width: 8rem;
+  border: 1px solid var(--linje);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  background: var(--bakgrund);
+  color: var(--damp);
+  font-size: 0.85rem;
+}
+
+#dela-epost {
+  flex: 1 1 auto;
+  min-width: 8rem;
+  border: 1px solid var(--linje);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+}
+
+.dela-demo-notis {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  background: var(--g-surface-2, #f1f3f4);
+  color: var(--damp);
+  font-size: 0.78rem;
+}
+
+.dela-inbjudna-lista {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.dela-inbjudna-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.dela-inbjudna-lista .dela-aterkalla {
+  border: 0;
+  background: transparent;
+  color: var(--g-error, #d93025);
+  cursor: pointer;
+  font-size: 0.8rem;
+}

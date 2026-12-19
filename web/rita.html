@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Rita · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#9334e6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/presentation/presentation.css" />
+    <link rel="stylesheet" href="/rita/rita.css" />
+      <link rel="stylesheet" href="/kontor/ai.css" />
+      <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/kontor/kommentarer.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+  </head>
+  <body class="kontor-app rita-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+
+      <nav class="menyrad" aria-label="Menyer">
+        <details class="meny">
+          <summary>Arkiv</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="ny">Ny ritning</button>
+            <button type="button" data-kommando="ladda-ner">Ladda ner PNG</button>
+            <button type="button" data-kommando="ta-bort">Ta bort ritningen</button>
+            <button type="button" data-kommando="stang">Till skrivbordet</button>
+          </div>
+        </details>
+        <details class="meny">
+          <summary>Infoga</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="text">Textruta</button>
+            <button type="button" data-kommando="rektangel">Rektangel</button>
+            <button type="button" data-kommando="rundad">Rundad rektangel</button>
+            <button type="button" data-kommando="ellips">Ellips</button>
+            <button type="button" data-kommando="linje">Linje</button>
+            <button type="button" data-kommando="pil">Pil</button>
+            <button type="button" data-kommando="triangel">Triangel</button>
+            <button type="button" data-kommando="stjarna">Stjärna</button>
+            <button type="button" data-kommando="bild">Bild från Drive…</button>
+          </div>
+        </details>
+        <details class="meny">
+          <summary>Format</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="fet">Fet</button>
+            <button type="button" data-kommando="kursiv">Kursiv</button>
+            <button type="button" data-kommando="understruken">Understruken</button>
+            <button type="button" data-kommando="genomstruken">Genomstruken</button>
+            <button type="button" data-kommando="gruppera">Gruppera</button>
+            <button type="button" data-kommando="avgruppera">Avgruppera</button>
+          </div>
+        </details>
+        <details class="meny">
+          <summary>Sida</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="ny-bild">Ny sida</button>
+            <button type="button" data-kommando="duplicera-bild">Duplicera sida</button>
+            <button type="button" data-kommando="ta-bort-bild">Ta bort sida</button>
+          </div>
+        </details>
+        <details class="meny">
+          <summary>Visa</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="helskarm">Helskärm</button>
+            <button type="button" data-kommando="sorterare">Sidsorterare</button>
+          </div>
+        </details>
+      </nav>
+
+      <input
+        id="titel"
+        class="titel-falt"
+        type="text"
+        placeholder="Namnlös"
+        aria-label="Ritningens titel"
+        maxlength="200"
+        autocomplete="off"
+        spellcheck="false"
+        hidden
+      />
+      <span id="sparat" class="sparat">–</span>
+      <div id="pres-visare" class="dok-visare" aria-label="Andra som har ritningen öppen" hidden></div>
+      <div id="ting-skal"></div>
+    </header>
+
+    <div id="verktygsrad" class="verktygsrad" role="toolbar" aria-label="Rita" hidden>
+      <div class="verktygsgrupp">
+        <button type="button" data-kommando="angra" title="Ångra (Ctrl+Z)" aria-label="Ångra"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#angra"/></svg></button>
+        <button type="button" data-kommando="gor-om" title="Gör om (Ctrl+Y)" aria-label="Gör om"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#gorom"/></svg></button>
+      </div>
+
+      <div class="verktygsgrupp">
+        <button type="button" data-textformat="fet" data-kommando="fet" title="Fet (Ctrl+B)" aria-label="Fet" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#fet"/></svg></button>
+        <button type="button" data-textformat="kursiv" data-kommando="kursiv" title="Kursiv (Ctrl+I)" aria-label="Kursiv" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#kursiv"/></svg></button>
+        <button type="button" data-textformat="understruken" data-kommando="understruken" title="Understruken (Ctrl+U)" aria-label="Understruken" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#understruken"/></svg></button>
+        <select id="slide-teckensnitt" aria-label="Teckensnitt">
+          <option value="">Teckensnitt</option>
+          <option value="Liberation Serif">Liberation Serif</option>
+          <option value="Liberation Sans">Liberation Sans</option>
+          <option value="Arial">Arial</option>
+          <option value="Georgia">Georgia</option>
+        </select>
+        <select id="slide-storlek" aria-label="Teckenstorlek">
+          <option value="">Storlek</option>
+          <option value="10">10</option>
+          <option value="12">12</option>
+          <option value="14">14</option>
+          <option value="18">18</option>
+          <option value="24">24</option>
+          <option value="32">32</option>
+          <option value="40">40</option>
+        </select>
+        <input id="slide-textfarg" type="color" value="#202124" aria-label="Textfärg" title="Textfärg" />
+      </div>
+
+      <div class="verktygsgrupp">
+        <label class="falt-liten" title="Formfyllning">
+          Fyllning
+          <input id="formfyllning" type="color" value="#e8f0fe" aria-label="Formfyllning" />
+        </label>
+        <label class="falt-liten" title="Linjefärg">
+          Linje
+          <input id="linjefarg" type="color" value="#1a73e8" aria-label="Linjefärg" />
+        </label>
+        <label class="falt-liten" title="Linjetjocklek">
+          Tjocklek
+          <input id="linjebredd" type="number" min="0" max="40" step="1" value="2" aria-label="Linjetjocklek" />
+        </label>
+        <select id="linjestil" class="talformat" aria-label="Linjestil" title="Linjestil">
+          <option value="heldragen">Heldragen</option>
+          <option value="streckad">Streckad</option>
+          <option value="punktad">Punktad</option>
+        </select>
+        <button id="skugga-knapp" type="button" class="verktyg" title="Skugga" aria-label="Skugga" aria-pressed="false">Skugga</button>
+      </div>
+
+      <div class="verktygsgrupp">
+        <button type="button" data-kommando="ny-bild" title="Ny sida" aria-label="Ny sida">Ny sida</button>
+        <button type="button" data-kommando="duplicera-bild" title="Duplicera sidan" aria-label="Duplicera">Duplicera</button>
+        <button type="button" data-kommando="ta-bort-bild" title="Ta bort sidan" aria-label="Ta bort">Ta bort</button>
+      </div>
+
+      <div class="verktygsgrupp">
+        <button type="button" data-kommando="text" title="Textruta" aria-label="Textruta"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#text-ruta"/></svg></button>
+        <button type="button" data-kommando="rektangel" title="Rektangel" aria-label="Rektangel"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#rektangel"/></svg></button>
+        <button type="button" data-kommando="rundad" title="Rundad rektangel" aria-label="Rundad rektangel"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#rundad-rektangel"/></svg></button>
+        <button type="button" data-kommando="ellips" title="Ellips" aria-label="Ellips"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#ellips"/></svg></button>
+        <button type="button" data-kommando="linje" title="Linje" aria-label="Linje"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#linje"/></svg></button>
+        <button type="button" data-kommando="pil" title="Pil" aria-label="Pil"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#pil"/></svg></button>
+        <button type="button" data-kommando="triangel" title="Triangel" aria-label="Triangel"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#triangel"/></svg></button>
+        <button type="button" data-kommando="stjarna" title="Stjärna" aria-label="Stjärna"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#stjarna"/></svg></button>
+        <button type="button" id="penna-knapp" title="Frihandspenna" aria-label="Frihandspenna" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#penna"/></svg></button>
+        <button type="button" data-kommando="bild" title="Bild…" aria-label="Bild"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#bild"/></svg></button>
+      </div>
+
+      <div class="verktygsgrupp">
+        <button type="button" data-kommando="fram">Längst fram</button>
+        <button type="button" data-kommando="bak">Längst bak</button>
+        <button type="button" data-kommando="element-upp">Upp</button>
+        <button type="button" data-kommando="element-ner">Ner</button>
+        <button type="button" data-kommando="duplicera-element" title="Kopiera" aria-label="Kopiera"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#kopiera"/></svg></button>
+        <button type="button" data-kommando="ta-bort-element">Ta bort</button>
+        <button type="button" data-kommando="gruppera" title="Gruppera markerade objekt" aria-label="Gruppera"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#gruppera"/></svg></button>
+        <button type="button" data-kommando="avgruppera" title="Avgruppera" aria-label="Avgruppera"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#avgruppera"/></svg></button>
+      </div>
+
+      <label class="bakgrund-falt">
+        Bakgrund
+        <input id="bakgrund" type="color" value="#ffffff" aria-label="Bakgrundsfärg" />
+      </label>
+
+      <select id="justera" class="talformat" aria-label="Justera mot sidan">
+        <option value="">Justera…</option>
+        <option value="vanster">Vänster</option>
+        <option value="mitten">Mitten</option>
+        <option value="hoger">Höger</option>
+        <option value="topp">Topp</option>
+        <option value="lodratt">Mitten vertikalt</option>
+        <option value="botten">Botten</option>
+        <option value="distribuera-h">Fördela jämnt vågrätt</option>
+        <option value="distribuera-v">Fördela jämnt lodrätt</option>
+      </select>
+
+      <button id="slidpanel-knapp" type="button" class="verktyg" aria-label="Visa eller dölj sidlistan">Sidor</button>
+      <button id="sorterare-knapp" type="button" class="verktyg" title="Sidsorterare" aria-label="Sidsorterare"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#tabell"/></svg> Sorterare</button>
+    </div>
+
+    <main class="presentation-ram">
+      <section id="startvy" class="startvy">
+        <h1>Ritningar</h1>
+        <p>Rita former, pilar och frihandslinjer över flera sidor — som LibreOffice Draw.</p>
+        <button id="ny-presentation" class="knapp" type="button">Ny ritning</button>
+        <div id="presentationslista" class="presentationslista" aria-label="Ritningar"></div>
+      </section>
+
+      <section id="redigerare" class="presentation-redigerare" hidden>
+        <div id="konflikt" class="konflikt" hidden>
+          <span id="konflikt-text">Ritningen har ändrats i en annan flik.</span>
+          <button id="ladda-om" class="knapp-liten" type="button">Ladda om</button>
+        </div>
+
+        <aside class="slidpanel" aria-label="Sidor">
+          <div id="slidlista" class="slidlista"></div>
+        </aside>
+
+        <div class="duk-kolumn">
+          <div class="duk-linjal" aria-hidden="true"></div>
+          <div id="dukram" class="dukram">
+            <div id="duk" class="presentation-stage" tabindex="0" aria-label="Ritytan"></div>
+          </div>
+        </div>
+
+        <div id="sorterare" class="sorterare" hidden aria-label="Sidsorterare"></div>
+
+        <footer class="pres-status">
+          <span id="bildstatus"></span>
+          <span class="status-hoger">
+            <label class="zoom-falt">Zoom
+              <select id="slidezoom" aria-label="Zoom">
+                <option value="1" selected>Anpassa</option>
+                <option value="0.75">75 %</option>
+                <option value="1.25">125 %</option>
+                <option value="1.5">150 %</option>
+              </select>
+            </label>
+          </span>
+        </footer>
+      </section>
+    </main>
+
+    <dialog id="bilddialog" class="dialog bilddialog">
+      <div class="dialog-innehall">
+        <h2>Bild från Drive</h2>
+        <input id="bildsok" type="search" placeholder="Sök bild…" aria-label="Sök bild" />
+        <div id="bildlista" class="bildlista"></div>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="storleksdialog" class="dialog">
+      <form id="storlek-form" method="dialog" class="dialog-innehall">
+        <h2>Ny ritning</h2>
+        <div class="dialog-rad">
+          <label class="dialog-falt"><span>Format</span>
+            <select id="storlek-format">
+              <option value="960x540">Liggande 16:9 (960×540)</option>
+              <option value="960x720">Liggande 4:3 (960×720)</option>
+              <option value="540x960">Stående (540×960)</option>
+              <option value="anpassad">Anpassad</option>
+            </select>
+          </label>
+        </div>
+        <div id="storlek-anpassad-rad" class="dialog-rad" hidden>
+          <label class="dialog-falt"><span>Bredd (px)</span><input id="storlek-bredd" type="number" min="100" max="5000" value="960" /></label>
+          <label class="dialog-falt"><span>Höjd (px)</span><input id="storlek-hojd" type="number" min="100" max="5000" value="540" /></label>
+        </div>
+        <div class="dialog-knappar">
+          <button value="avbryt" type="submit">Avbryt</button>
+          <button value="ok" type="submit">Skapa</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="besked" class="besked" hidden></div>
+    <script type="module" src="/rita/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

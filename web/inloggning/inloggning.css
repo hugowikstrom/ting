@@ -1,0 +1,237 @@
+.inloggning-sida {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 15% 10%, rgb(26 115 232 / 0.10), transparent 35%),
+    radial-gradient(circle at 85% 90%, rgb(24 128 56 / 0.10), transparent 35%),
+    var(--papper, #f8f9fa);
+}
+
+.inloggningskort {
+  width: min(420px, 100%);
+  padding: 36px 32px 30px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 18px;
+  background: var(--g-surface, var(--ark, #fff));
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.12);
+}
+
+.inloggning-topp {
+  text-align: center;
+  margin-bottom: 26px;
+}
+
+.inloggning-loga {
+  margin: 0 0 8px;
+  color: var(--g-primary, var(--accent, #1a73e8));
+  font-family: var(--tecken, Georgia, serif);
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+
+.inloggning-topp h1 {
+  margin: 0 0 8px;
+  font-family: var(--g-font-ui, system-ui, sans-serif);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--g-text, var(--bleck, #202124));
+}
+
+.inloggning-under {
+  margin: 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.inloggningsform {
+  display: grid;
+  gap: 8px;
+}
+
+.inloggningsform label {
+  margin-top: 8px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.inloggningsform input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 8px;
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+}
+
+.inloggningsform input:focus {
+  outline: none;
+  border-color: var(--g-primary, var(--accent, #1a73e8));
+  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.18);
+}
+
+.inloggningsknapp {
+  margin-top: 16px;
+  height: 42px;
+  border-radius: 8px;
+  background: var(--g-primary, var(--accent, #1a73e8));
+  color: #fff;
+  font-weight: 500;
+}
+
+.inloggningsknapp:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.inloggningsfel {
+  margin: 4px 0 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgb(217 48 37 / 0.10);
+  color: var(--fel, #d93025);
+  font-size: 13px;
+}
+
+.demokonton {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--g-border, var(--linje, #dadce0));
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.verifiera-vaxla {
+  margin: 16px 0 0;
+  text-align: center;
+}
+
+.lank-knapp {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--g-primary, #1a73e8);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.verifiera-form {
+  margin-top: 16px;
+}
+
+.verifiera-info {
+  margin: 0 0 12px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Inloggningslänk via e-post */
+.lank-forklaring {
+  margin: 2px 0 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.eller {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 2px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.eller::before,
+.eller::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--g-border, var(--linje, #dadce0));
+}
+
+.inloggningsknapp-sekundar {
+  margin-top: 10px;
+  background: transparent;
+  color: var(--g-primary, var(--accent, #1a73e8));
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+}
+
+.lank-skickad {
+  text-align: center;
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lank-skickad p {
+  margin: 0;
+}
+
+.lank-ikon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 10px !important;
+  border-radius: 50%;
+  background: var(--g-primary-soft, var(--accent-mjuk, #e8f0fe));
+  color: var(--g-primary, var(--accent, #1a73e8));
+  font-size: 32px;
+  line-height: 64px;
+}
+
+.lank-skickad h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.lank-adress {
+  margin: 2px 0 14px !important;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lank-skickad ol {
+  margin: 0 0 12px;
+  padding: 12px 14px 12px 34px;
+  border-radius: 10px;
+  background: var(--g-surface-2, var(--papper, #f8f9fa));
+  text-align: left;
+  font-size: 13px;
+}
+
+.lank-skickad li + li {
+  margin-top: 4px;
+}
+
+.lank-not {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.lank-extra {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px !important;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(251 188 4 / 0.16);
+  font-size: 13px;
+  text-align: left;
+}
+
+.lank-val {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 16px;
+}

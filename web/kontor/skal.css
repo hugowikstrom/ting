@@ -1,0 +1,181 @@
+.skal {
+  position: relative;
+}
+
+#ting-skal {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  align-self: center;
+}
+
+.skal-höger {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.skal-knapp {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  cursor: pointer;
+}
+
+.skal-knapp:hover,
+.skal-knapp:focus-visible {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+}
+
+.skal-rutnät {
+  display: grid;
+  grid-template-columns: repeat(3, 4px);
+  grid-template-rows: repeat(3, 4px);
+  gap: 3px;
+}
+
+.skal-rutnät span {
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.skal-avatar {
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--skal-farg, #1a73e8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.skal-avatar:hover,
+.skal-avatar:focus-visible {
+  background: var(--skal-farg, #1a73e8);
+  filter: brightness(0.94);
+}
+
+.skal-panel,
+.skal-konto {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 12px;
+  background: var(--g-surface, var(--ark, #fff));
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.2);
+}
+
+.skal-panel {
+  display: grid;
+  grid-template-columns: repeat(3, 96px);
+  gap: 4px;
+  padding: 10px;
+}
+
+.skal-panel[hidden],
+.skal-konto[hidden] {
+  display: none;
+}
+
+.skal-app {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 9px 6px;
+  border-radius: 9px;
+  color: var(--g-text, var(--bleck, #202124));
+  text-decoration: none;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.skal-app:hover,
+.skal-app:focus-visible {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+}
+
+.skal-app-ikon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--app-farg, #5f6368);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.skal-mail { --app-farg: #d93025; }
+.skal-kalender { --app-farg: #174ea6; }
+.skal-meet { --app-farg: #007b83; }
+.skal-uppgifter { --app-farg: #b06000; }
+.skal-kontakter { --app-farg: #5f6368; }
+.skal-drive { --app-farg: #1a73e8; }
+.skal-dokument { --app-farg: #1967d2; }
+.skal-ark { --app-farg: #188038; }
+.skal-presentation { --app-farg: #f29900; }
+.skal-rita { --app-farg: #9334e6; }
+
+.skal-app-namn {
+  color: var(--app-farg, var(--g-text, var(--bleck, #202124)));
+  text-align: center;
+}
+
+.skal-konto {
+  width: 240px;
+  padding: 16px;
+  text-align: center;
+}
+
+.skal-namn {
+  margin: 0 0 2px;
+  color: var(--g-text, var(--bleck, #202124));
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.skal-epost {
+  margin: 0 0 12px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.skal-kontolänk,
+.skal-ut {
+  display: inline-block;
+  margin: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 16px;
+  background: transparent;
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.skal-kontolänk:hover,
+.skal-ut:hover {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+}
+
+@media (max-width: 640px) {
+  .skal-panel {
+    grid-template-columns: repeat(3, 80px);
+  }
+}

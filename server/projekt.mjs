@@ -1,0 +1,287 @@
+// Projekt: enkel projektplanering med gnattschema. Varje projekt äger en
+// lista uppgifter (med start/slut/framsteg/beroenden/tilldelade personer) så
+// att gnattvyn kan rendera alla rader utan att fråga flera filer. Samma
+// lagrings- och versionsmönster som rita.mjs/presentation.mjs.
+
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import {
+  giltigtId,
+  nuIso,
+  saneraEnkelText,
+  saneraEnum,
+  saneraFarg,
+  saneraText,
+  arDatum,
+} from './lagring.mjs'
+import { lasPerson } from './personer.mjs'
+import {
+  saneraKommentarer,
+  anslutDokumentStrom,
+  kopplaBortDokumentStrom,
+  aviseraDokumentSparat,
+  skrivDokumentHeartbeat,
+} from './dokument.mjs'
+
+// Strömfunktionerna är generiska (nyckel = valfritt id) — se kommentaren i
+// presentation.mjs/rita.mjs där samma återanvändning görs.
+export const anslutProjektStrom = anslutDokumentStrom
+export const kopplaBortProjektStrom = kopplaBortDokumentStrom
+export const aviseraProjektSparat = aviseraDokumentSparat
+export const skrivProjektHeartbeat = skrivDokumentHeartbeat
+
+const MAX_UPPGIFTER = 500
+const MAX_FASER = 50
+const STATUSAR = ['ej-paborjad', 'pagar', 'klar']
+const TYPER = ['uppgift', 'milstolpe']
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function fel(status, meddelande) {
+  return Object.assign(new Error(meddelande), { status })
+}
+
+const köer = new Map()
+
+function serialisera(id, fn) {
+  const föregående = köer.get(id) ?? Promise.resolve()
+  const resultat = föregående.then(fn, fn)
+  const säkrad = resultat.catch(() => {})
+  köer.set(id, säkrad)
+  säkrad.finally(() => {
+    if (köer.get(id) === säkrad) köer.delete(id)
+  })
+  return resultat
+}
+
+function idEllerNy(varde) {
+  return typeof varde === 'string' && UUID.test(varde) ? varde : randomUUID()
+}
+
+function heltal(varde, min, max, standard) {
+  const n = Math.round(Number(varde))
+  if (!Number.isFinite(n)) return standard
+  return Math.min(max, Math.max(min, n))
+}
+
+// Samma mönster som kalenderns lösDeltagare: en id-eller-objekt-lista löses
+// mot den gemensamma personkatalogen (interna ting-användare + externa
+// kontakter) och sparas som en läsbar ögonblicksbild.
+export async function lösTilldelade(dataDir, lista) {
+  if (!Array.isArray(lista)) return []
+  const ut = []
+  const sedda = new Set()
+  for (const post of lista.slice(0, 50)) {
+    const id = typeof post === 'string' ? post : post?.id
+    if (id != null) {
+      if (!giltigtId(id) || sedda.has(id)) continue
+      const person = await lasPerson(dataDir, id)
+      if (!person) continue
+      sedda.add(id)
+      ut.push({ id: person.id, typ: person.typ, namn: person.namn, epost: person.epost })
+      continue
+    }
+    // Inte i katalogen ännu — inbjuden via e-post (personvaljarens
+    // tillåtEpost-läge). Samma princip som personvaljare.js förväntar sig.
+    const epost = typeof post?.epost === 'string' ? post.epost.trim().toLowerCase() : ''
+    if (!epost || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost) || sedda.has(epost)) continue
+    sedda.add(epost)
+    ut.push({ id: null, typ: 'epost', namn: saneraEnkelText(post?.namn, 120) || epost, epost })
+  }
+  return ut
+}
+
+function saneraFas(fas) {
+  if (!fas || typeof fas !== 'object') return null
+  const namn = saneraEnkelText(fas.namn, 120)
+  if (!namn) return null
+  return {
+    id: idEllerNy(fas.id),
+    namn,
+    farg: saneraFarg(fas.farg, '#1a73e8'),
+  }
+}
+
+function saneraBeroenden(beroenden, giltigaId) {
+  if (!Array.isArray(beroenden)) return []
+  const ut = []
+  for (const id of beroenden) {
+    if (typeof id === 'string' && giltigaId.has(id) && !ut.includes(id)) ut.push(id)
+  }
+  return ut.slice(0, 20)
+}
+
+async function saneraUppgift(dataDir, uppgift, giltigaId) {
+  const titel = saneraEnkelText(uppgift?.titel, 200)
+  if (!titel) return null
+  const typ = saneraEnum(uppgift?.typ, TYPER, 'uppgift')
+  const start = arDatum(uppgift?.start) ? uppgift.start : nuIso().slice(0, 10)
+  // En milstolpe har per definition ingen varaktighet — slut låses till
+  // start oavsett vad klienten skickar, så den aldrig kan rita en stapel.
+  const slut = typ === 'milstolpe'
+    ? start
+    : arDatum(uppgift?.slut) && uppgift.slut >= start ? uppgift.slut : start
+  return {
+    id: idEllerNy(uppgift?.id),
+    titel,
+    typ,
+    beskrivning: saneraText(uppgift?.beskrivning, 5000).trim(),
+    start,
+    slut,
+    framsteg: heltal(uppgift?.framsteg, 0, 100, 0),
+    fas: giltigtId(uppgift?.fas) ? uppgift.fas : null,
+    tilldelad: await lösTilldelade(dataDir, uppgift?.tilldelad),
+    beroenden: saneraBeroenden(uppgift?.beroenden, giltigaId),
+    status: saneraEnum(uppgift?.status, STATUSAR, uppgift?.framsteg >= 100 ? 'klar' : 'ej-paborjad'),
+    farg: uppgift?.farg ? saneraFarg(uppgift.farg, null) : null,
+  }
+}
+
+export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = {}) {
+  const källa = indata && typeof indata === 'object' ? indata : {}
+  const faserKälla = Array.isArray(källa.faser) ? källa.faser : []
+  if (faserKälla.length > MAX_FASER) throw fel(413, `Projektet har för många faser (högst ${MAX_FASER})`)
+  const faser = faserKälla.map(saneraFas).filter(Boolean)
+
+  const uppgifterKälla = Array.isArray(källa.uppgifter) ? källa.uppgifter : []
+  if (uppgifterKälla.length > MAX_UPPGIFTER) {
+    throw fel(413, `Projektet har för många uppgifter (högst ${MAX_UPPGIFTER})`)
+  }
+  // Id:n löses en gång här (inte två) så att samma uppgift får samma id i
+  // giltigaId-mängden som i den sanerade posten.
+  const medId = uppgifterKälla.map((u) => ({ ...u, id: idEllerNy(u?.id) }))
+  const giltigaId = new Set(medId.map((u) => u.id))
+  const uppgifter = []
+  for (const u of medId) {
+    const ren = await saneraUppgift(dataDir, u, giltigaId)
+    if (ren) uppgifter.push(ren)
+  }
+
+  return {
+    titel: saneraEnkelText(källa.titel, 300) || 'Namnlöst projekt',
+    beskrivning: saneraText(källa.beskrivning, 5000).trim(),
+    faser,
+    uppgifter,
+    kommentarer: saneraKommentarer(källa.kommentarer, kommentarAlternativ),
+  }
+}
+
+function mapp(dataDir) {
+  return join(dataDir, 'projekt')
+}
+
+function vag(dataDir, id) {
+  return join(mapp(dataDir), `${id}.json`)
+}
+
+async function skriv(dataDir, projekt) {
+  await mkdir(mapp(dataDir), { recursive: true })
+  const fil = vag(dataDir, projekt.id)
+  const tmp = `${fil}.${randomUUID()}.tmp`
+  await writeFile(tmp, `${JSON.stringify(projekt, null, 2)}\n`, 'utf8')
+  await rename(tmp, fil)
+}
+
+export async function lasProjekt(dataDir, id) {
+  try {
+    const data = JSON.parse(await readFile(vag(dataDir, id), 'utf8'))
+    return {
+      ...data,
+      typ: 'projekt',
+      version: Number.isInteger(data.version) ? data.version : 1,
+    }
+  } catch (felLäs) {
+    if (felLäs.code === 'ENOENT') return null
+    throw felLäs
+  }
+}
+
+export async function listaProjekt(dataDir) {
+  let filer = []
+  try {
+    filer = await readdir(mapp(dataDir))
+  } catch (felLäs) {
+    if (felLäs.code !== 'ENOENT') throw felLäs
+  }
+
+  const ut = []
+  for (const fil of filer) {
+    if (!fil.endsWith('.json')) continue
+    try {
+      const projekt = await lasProjekt(dataDir, fil.slice(0, -5))
+      if (!projekt) continue
+      ut.push({
+        id: projekt.id,
+        titel: projekt.titel,
+        version: projekt.version,
+        skapad: projekt.skapad,
+        andrad: projekt.andrad,
+        antalUppgifter: projekt.uppgifter.length,
+      })
+    } catch {
+      // En trasig fil stoppar inte listan.
+    }
+  }
+  return ut.sort((a, b) => String(b.andrad).localeCompare(String(a.andrad)))
+}
+
+export async function skapaProjekt(dataDir, indata = {}, { författare = null } = {}) {
+  const nu = nuIso()
+  const ren = await saneraProjekt(dataDir, {
+    titel: indata.titel,
+    beskrivning: indata.beskrivning,
+    faser: indata.faser,
+    uppgifter: indata.uppgifter,
+    kommentarer: indata.kommentarer,
+  }, { författare })
+  const projekt = {
+    id: randomUUID(),
+    typ: 'projekt',
+    ...ren,
+    version: 1,
+    skapad: nu,
+    andrad: nu,
+  }
+  await skriv(dataDir, projekt)
+  return projekt
+}
+
+export function sparaProjekt(dataDir, id, indata = {}, { författare = null } = {}) {
+  return serialisera(id, async () => {
+    const befintlig = await lasProjekt(dataDir, id)
+    if (!befintlig) return { saknas: true }
+
+    if (!Number.isInteger(indata.version)) {
+      throw fel(400, 'Fältet version krävs')
+    }
+    if (indata.version !== befintlig.version) {
+      return { konflikt: true, aktuell: befintlig }
+    }
+
+    const ren = await saneraProjekt(
+      dataDir,
+      { ...befintlig, ...indata },
+      { författare, befintliga: befintlig.kommentarer },
+    )
+    const projekt = {
+      ...befintlig,
+      ...ren,
+      version: befintlig.version + 1,
+      andrad: nuIso(),
+    }
+    await skriv(dataDir, projekt)
+    return { projekt }
+  })
+}
+
+export function taBortProjekt(dataDir, id) {
+  return serialisera(id, async () => {
+    try {
+      await rm(vag(dataDir, id))
+      return true
+    } catch (felBort) {
+      if (felBort.code === 'ENOENT') return false
+      throw felBort
+    }
+  })
+}

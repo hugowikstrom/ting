@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Delad fil · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/dela/dela.css" />
+  </head>
+  <body class="kontor-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till ting">ting</a>
+      <span class="sidtitel">Delad fil</span>
+    </header>
+
+    <main class="dela-ram">
+      <div id="laddar" class="dela-status">Laddar…</div>
+
+      <section id="innehall" class="dela-kort" hidden>
+        <h1 id="titel"></h1>
+        <p id="meta" class="dela-meta"></p>
+
+        <div id="forhandsvisning" class="dela-forhandsvisning" hidden></div>
+
+        <p id="begransning" class="dela-begransning" hidden></p>
+
+        <div class="dela-knappar">
+          <a id="ladda-ner" class="knapp" hidden>Ladda ner</a>
+          <a id="logga-in-lank" class="knapp knapp-liten" href="/inloggning">Logga in på ting</a>
+        </div>
+      </section>
+
+      <section id="fel" class="dela-kort" hidden>
+        <h1>Länken fungerar inte</h1>
+        <p id="fel-text" class="dela-meta">Länken är ogiltig, har återkallats, eller har gått ut.</p>
+      </section>
+    </main>
+
+    <script type="module" src="/dela/app.js"></script>
+  </body>
+</html>

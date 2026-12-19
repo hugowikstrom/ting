@@ -1,0 +1,1064 @@
+// Drive: mappar, binärfiler och länkar till ting-apparnas egna dokument.
+//
+// Varje objekt är en JSON-fil i data/drive/objekt/. Binärfiler har sina bytes
+// i data/drive/innehall/<blob>; användarens filnamn är bara metadata och
+// används aldrig som sökväg. Indexet byggs vid start och hålls i minnet.
+//
+// Läs- och skrivmönstret är medvetet enkelt: ingen databas, inga beroenden.
+
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
+import { skrivZip } from './ooxml/zip-skriv.mjs'
+import { lasDokument, listaDokument, skapaDokument } from './dokument.mjs'
+import { importeraArk, lasArk, listaArk, skapaArk } from './ark.mjs'
+import { lasPresentation, skapaPresentation } from './presentation.mjs'
+import { lasDocx } from './docx/las.mjs'
+import { lasPptx } from './pptx/las.mjs'
+import { normaliseraEpost } from './lagring.mjs'
+
+export const STANDARD_FILTAK = 64 * 1024 * 1024
+export const STANDARD_TAK = 10 * 1024 * 1024 * 1024
+export const MAX_NAMN = 200
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const SLAG = new Set(['mapp', 'binar', 'dokument', 'ark', 'presentation'])
+
+const SLAG_MIME = {
+  dokument: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ark: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  presentation: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+}
+
+const MIME = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+  text: 'text/plain; charset=utf-8',
+  zip: 'application/zip',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  bin: 'application/octet-stream',
+}
+
+function fel(status, meddelande) {
+  return Object.assign(new Error(meddelande), { status })
+}
+
+export function giltigtUuid(id) {
+  return typeof id === 'string' && UUID.test(id)
+}
+
+export function normaliseraFilnamn(namn) {
+  let text = String(namn ?? '')
+    .normalize('NFC')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, '')
+    .trim()
+
+  const tecken = [...text]
+  if (tecken.length > MAX_NAMN) text = tecken.slice(0, MAX_NAMN).join('').trim()
+  if (text === '' || text === '.' || text === '..') text = 'Namnlös'
+  return text
+}
+
+function börjarMed(buffer, text) {
+  const bytes = Buffer.from(text, 'latin1')
+  return buffer.length >= bytes.length && buffer.subarray(0, bytes.length).equals(bytes)
+}
+
+function serUtSomSvg(buffer) {
+  const bit = buffer.subarray(0, 8192)
+  if (bit.includes(0)) return false
+  const text = bit.toString('utf8').replace(/^﻿/, '').trimStart()
+  return /^(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!doctype[^>]*>\s*)?<svg[\s>]/i.test(text)
+}
+
+function serUtSomText(buffer) {
+  const bit = buffer.subarray(0, 8192)
+  if (bit.includes(0)) return false
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bit)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Typen avgörs alltid av innehållet, aldrig av filnamnet. Filnamnet är bara
+// metadata; en HTML-fil som döpts till .png blir text, inte en bild.
+export function bestamMime(buffer) {
+  const data = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer)
+
+  if (börjarMed(data, '%PDF-')) return { mime: MIME.pdf, filtyp: 'pdf' }
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { mime: MIME.png, filtyp: 'png' }
+  }
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return { mime: MIME.jpeg, filtyp: 'jpeg' }
+  }
+  if (börjarMed(data, 'GIF87a') || börjarMed(data, 'GIF89a')) {
+    return { mime: MIME.gif, filtyp: 'gif' }
+  }
+  if (data.length >= 12 && börjarMed(data, 'RIFF') && data.subarray(8, 12).toString('latin1') === 'WEBP') {
+    return { mime: MIME.webp, filtyp: 'webp' }
+  }
+  if (data.length >= 12 && börjarMed(data, 'RIFF') && data.subarray(8, 12).toString('latin1') === 'WAVE') {
+    return { mime: MIME.wav, filtyp: 'wav' }
+  }
+  if (data.length >= 8 && data.subarray(4, 8).toString('latin1') === 'ftyp') {
+    return { mime: MIME.mp4, filtyp: 'mp4' }
+  }
+  if (data.length >= 4 && data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) {
+    return { mime: MIME.webm, filtyp: 'webm' }
+  }
+  if (börjarMed(data, 'OggS')) {
+    return { mime: MIME.ogg, filtyp: 'ogg' }
+  }
+  if (börjarMed(data, 'ID3')) {
+    return { mime: MIME.mp3, filtyp: 'mp3' }
+  }
+
+  if (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && (data[2] === 0x03 || data[2] === 0x05)) {
+    let namn = []
+    try {
+      namn = listaZipNamn(data, ZIP_GRANSER_KONTOR)
+    } catch {
+      return { mime: MIME.zip, filtyp: 'zip' }
+    }
+    const har = new Set(namn)
+    if (har.has('[Content_Types].xml')) {
+      if (har.has('word/document.xml')) return { mime: MIME.docx, filtyp: 'docx' }
+      if (har.has('ppt/presentation.xml')) return { mime: MIME.pptx, filtyp: 'pptx' }
+      if (har.has('xl/workbook.xml')) return { mime: MIME.xlsx, filtyp: 'xlsx' }
+    }
+    return { mime: MIME.zip, filtyp: 'zip' }
+  }
+
+  if (serUtSomSvg(data)) return { mime: MIME.svg, filtyp: 'svg' }
+  if (serUtSomText(data)) return { mime: MIME.text, filtyp: 'text' }
+  return { mime: MIME.bin, filtyp: 'bin' }
+}
+
+// Endast dessa typer visas i förhandsvisningen. SVG visas bara via <img>
+// (som aldrig kör inbäddad script), aldrig via iframe/object. OOXML laddas
+// alltid ner, aldrig in i sidan.
+export function visasInline(mime) {
+  return (
+    mime === MIME.pdf ||
+    mime === MIME.png ||
+    mime === MIME.jpeg ||
+    mime === MIME.gif ||
+    mime === MIME.webp ||
+    mime === MIME.svg ||
+    mime === MIME.mp4 ||
+    mime === MIME.webm ||
+    mime === MIME.mp3 ||
+    mime === MIME.ogg ||
+    mime === MIME.wav ||
+    mime === MIME.text
+  )
+}
+
+function utanÄndelse(namn) {
+  const punkt = namn.lastIndexOf('.')
+  return punkt > 0 ? namn.slice(0, punkt) : namn
+}
+
+function standardNamn(typ) {
+  if (typ === 'ark') return 'Namnlöst kalkylark'
+  if (typ === 'presentation') return 'Namnlös presentation'
+  return 'Namnlöst dokument'
+}
+
+export function skapaDrive({
+  dataDir,
+  filTak = STANDARD_FILTAK,
+  tak = STANDARD_TAK,
+} = {}) {
+  if (!dataDir) throw new Error('Drive kräver en datakatalog')
+
+  const objektMapp = join(dataDir, 'drive', 'objekt')
+  const innehallMapp = join(dataDir, 'drive', 'innehall')
+  const objekt = new Map()
+  const nativeNycklar = new Map()
+  let använt = 0
+  let init = null
+
+  function objektVag(id) {
+    return join(objektMapp, `${id}.json`)
+  }
+
+  function blobVag(blob) {
+    return join(innehallMapp, blob)
+  }
+
+  function hämta(id) {
+    if (!giltigtUuid(id)) return null
+    return objekt.get(id) ?? null
+  }
+
+  function giltigtObjekt(data) {
+    return (
+      data &&
+      typeof data === 'object' &&
+      giltigtUuid(data.id) &&
+      SLAG.has(data.slag) &&
+      typeof data.namn === 'string' &&
+      (data.foralder === null || data.foralder === undefined || giltigtUuid(data.foralder)) &&
+      Number.isInteger(data.version)
+    )
+  }
+
+  function registrera(data) {
+    objekt.set(data.id, data)
+    if (data.mal?.typ && data.mal?.id) {
+      nativeNycklar.set(`${data.mal.typ}:${data.mal.id}`, data.id)
+    }
+  }
+
+  async function skrivObjekt(data) {
+    const fil = objektVag(data.id)
+    const tmp = `${fil}.${randomUUID()}.tmp`
+    await writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
+    await rename(tmp, fil)
+  }
+
+  async function skrivBlob(blob, data) {
+    const fil = blobVag(blob)
+    const tmp = `${fil}.${randomUUID()}.tmp`
+    await writeFile(tmp, data)
+    await rename(tmp, fil)
+  }
+
+  function jämförNamn(a, b) {
+    return a.localeCompare(b, 'sv', { sensitivity: 'base' })
+  }
+
+  function namnUpptaget(namn, foralder, utomId = null) {
+    for (const annat of objekt.values()) {
+      if (annat.kastad || annat.id === utomId || annat.foralder !== foralder) continue
+      if (jämförNamn(annat.namn, namn) === 0) return true
+    }
+    return false
+  }
+
+  function uniktNamn(namn, foralder, utomId = null) {
+    if (!namnUpptaget(namn, foralder, utomId)) return namn
+    const punkt = namn.lastIndexOf('.')
+    const bas = punkt > 0 ? namn.slice(0, punkt) : namn
+    const ändelse = punkt > 0 ? namn.slice(punkt) : ''
+    for (let n = 2; n < 10_000; n += 1) {
+      const kandidat = `${bas} (${n})${ändelse}`
+      if (!namnUpptaget(kandidat, foralder, utomId)) return kandidat
+    }
+    return `${bas} (${randomUUID().slice(0, 8)})${ändelse}`
+  }
+
+  function valideraFörälder(foralder, utomId = null) {
+    if (foralder === null || foralder === undefined) return null
+    if (!giltigtUuid(foralder)) throw fel(400, 'Ogiltig mapp')
+    const mapp = objekt.get(foralder)
+    if (!mapp || mapp.kastad || mapp.slag !== 'mapp') throw fel(400, 'Mappen finns inte')
+
+    if (utomId) {
+      let kvar = foralder
+      const sedda = new Set()
+      while (kvar) {
+        if (kvar === utomId) throw fel(400, 'En mapp kan inte flyttas in i sig själv')
+        if (sedda.has(kvar)) throw fel(400, 'Mappstrukturen är trasig')
+        sedda.add(kvar)
+        kvar = objekt.get(kvar)?.foralder ?? null
+      }
+    }
+    return foralder
+  }
+
+  function vagen(foralder) {
+    const ut = []
+    let kvar = foralder
+    const sedda = new Set()
+    while (kvar) {
+      if (sedda.has(kvar)) break
+      sedda.add(kvar)
+      const mapp = objekt.get(kvar)
+      if (!mapp) break
+      ut.unshift({ id: mapp.id, namn: mapp.namn })
+      kvar = mapp.foralder
+    }
+    return ut
+  }
+
+  async function skapaPost(slag, namn, foralder, extra = {}) {
+    const nu = new Date().toISOString()
+    const id = randomUUID()
+    const data = {
+      id,
+      slag,
+      namn: uniktNamn(normaliseraFilnamn(namn), foralder ?? null),
+      foralder: foralder ?? null,
+      storlek: 0,
+      mime: SLAG_MIME[slag] ?? null,
+      blob: null,
+      mal: null,
+      version: 1,
+      skapad: nu,
+      andrad: nu,
+      kastad: null,
+      stjarna: false,
+      farg: null,
+      oppnadSenast: null,
+      delning: null,
+      ...extra,
+    }
+    // Länken minns vilket namn som kom från ting-dokumentet. Om användaren
+    // byter namn i Drive nollställs det, så titeln inte skriver över valet.
+    if (data.mal?.typ && data.mal?.id) data.synkadTitel = data.namn
+    await skrivObjekt(data)
+    registrera(data)
+    return data
+  }
+
+  async function skapaLänk(typ, malId, foralder, namn) {
+    const nyckel = `${typ}:${malId}`
+    const befintligId = nativeNycklar.get(nyckel)
+    if (befintligId) {
+      const länk = objekt.get(befintligId)
+      if (länk) {
+        if (länk.kastad) {
+          länk.kastad = null
+          länk.version += 1
+          länk.andrad = new Date().toISOString()
+          await skrivObjekt(länk)
+        }
+        return länk
+      }
+      nativeNycklar.delete(nyckel)
+    }
+
+    return skapaPost(typ, namn || standardNamn(typ), foralder, {
+      mal: { typ, id: malId },
+      mime: SLAG_MIME[typ] ?? null,
+    })
+  }
+
+  async function listaPresentationer() {
+    let filer = []
+    try {
+      filer = await readdir(join(dataDir, 'presentationer'))
+    } catch (felLäs) {
+      if (felLäs.code !== 'ENOENT') throw felLäs
+    }
+    const ut = []
+    for (const fil of filer) {
+      if (!fil.endsWith('.json')) continue
+      try {
+        const data = JSON.parse(await readFile(join(dataDir, 'presentationer', fil), 'utf8'))
+        if (giltigtUuid(data.id)) ut.push({ typ: 'presentation', id: data.id, titel: data.titel })
+      } catch {
+        // En trasig presentationsfil ska inte stoppa Drive.
+      }
+    }
+    return ut
+  }
+
+  async function nativeKällor() {
+    const ut = []
+    try {
+      for (const dok of await listaDokument(dataDir)) {
+        ut.push({ typ: 'dokument', id: dok.id, titel: dok.titel })
+      }
+    } catch (felLäs) {
+      console.error('drive: kunde inte läsa dokumentlistan:', felLäs.message)
+    }
+    try {
+      for (const ark of await listaArk(dataDir)) {
+        ut.push({ typ: 'ark', id: ark.id, titel: ark.titel })
+      }
+    } catch (felLäs) {
+      console.error('drive: kunde inte läsa kalkylarkslistan:', felLäs.message)
+    }
+    ut.push(...(await listaPresentationer()))
+    return ut
+  }
+
+  // Idempotent: skapar en rotlänk för varje inbyggt dokument som saknar en,
+  // och tar bort länkar vars mål inte längre finns. Körs vid start.
+  async function synkaNative() {
+    const källor = await nativeKällor()
+    const sedda = new Set()
+    let skapade = 0
+    let borttagna = 0
+
+    for (const källa of källor) {
+      const nyckel = `${källa.typ}:${källa.id}`
+      sedda.add(nyckel)
+
+      const befintligId = nativeNycklar.get(nyckel)
+      if (befintligId) {
+        const länk = objekt.get(befintligId)
+        if (länk) {
+          const önskat = normaliseraFilnamn(källa.titel || standardNamn(källa.typ))
+          if (länk.synkadTitel !== undefined && länk.namn === länk.synkadTitel && önskat !== länk.namn) {
+            länk.namn = uniktNamn(önskat, länk.foralder, länk.id)
+            länk.synkadTitel = länk.namn
+            länk.version += 1
+            länk.andrad = new Date().toISOString()
+            await skrivObjekt(länk)
+          }
+        }
+        continue
+      }
+
+      await skapaLänk(källa.typ, källa.id, null, källa.titel || standardNamn(källa.typ))
+      skapade += 1
+    }
+
+    for (const [nyckel, länkId] of [...nativeNycklar]) {
+      if (sedda.has(nyckel)) continue
+      const länk = objekt.get(länkId)
+      if (!länk) {
+        nativeNycklar.delete(nyckel)
+        continue
+      }
+      await rm(objektVag(länk.id), { force: true })
+      objekt.delete(länk.id)
+      nativeNycklar.delete(nyckel)
+      borttagna += 1
+    }
+
+    return { skapade, borttagna }
+  }
+
+  async function initiera() {
+    await mkdir(objektMapp, { recursive: true })
+    await mkdir(innehallMapp, { recursive: true })
+
+    let filer = []
+    try {
+      filer = await readdir(objektMapp)
+    } catch (felLäs) {
+      if (felLäs.code !== 'ENOENT') throw felLäs
+    }
+
+    for (const fil of filer) {
+      if (!fil.endsWith('.json')) continue
+      try {
+        const data = JSON.parse(await readFile(join(objektMapp, fil), 'utf8'))
+        if (!giltigtObjekt(data)) continue
+        registrera(data)
+        if (data.blob) använt += Number(data.storlek) || 0
+      } catch {
+        // Trasiga objektfilerna hoppas över; de får inte stoppa starten.
+      }
+    }
+
+    await synkaNative()
+  }
+
+  function säkerställ() {
+    init ??= initiera()
+    return init
+  }
+
+  async function lista(foralder = null) {
+    await säkerställ()
+    let mapp = null
+    if (foralder) {
+      if (!giltigtUuid(foralder)) throw fel(404, 'Mappen finns inte')
+      mapp = objekt.get(foralder)
+      if (!mapp || mapp.kastad || mapp.slag !== 'mapp') throw fel(404, 'Mappen finns inte')
+    }
+
+    const poster = [...objekt.values()]
+      .filter((post) => !post.kastad && post.foralder === (mapp?.id ?? null))
+      .sort((a, b) => {
+        const aMapp = a.slag === 'mapp'
+        const bMapp = b.slag === 'mapp'
+        if (aMapp !== bMapp) return aMapp ? -1 : 1
+        return jämförNamn(a.namn, b.namn)
+      })
+
+    return { objekt: poster, mapp, vagen: vagen(mapp?.id ?? null), kvot: kvot() }
+  }
+
+  function kategoriFörMime(mime) {
+    if (!mime) return 'ovrigt'
+    if (mime.startsWith('image/')) return 'bilder'
+    if (mime.startsWith('video/') || mime.startsWith('audio/')) return 'media'
+    if (/wordprocessingml|spreadsheetml|presentationml|pdf|^text\//.test(mime)) return 'dokument'
+    return 'ovrigt'
+  }
+
+  function kvot() {
+    const perTyp = {
+      dokument: { antal: 0, storlek: 0 },
+      bilder: { antal: 0, storlek: 0 },
+      media: { antal: 0, storlek: 0 },
+      ovrigt: { antal: 0, storlek: 0 },
+    }
+    let antalBinar = 0
+    for (const post of objekt.values()) {
+      if (post.kastad || post.slag === 'mapp') continue
+      if (post.slag === 'binar') antalBinar += 1
+      const kategori = kategoriFörMime(post.mime)
+      perTyp[kategori].antal += 1
+      perTyp[kategori].storlek += post.storlek || 0
+    }
+    return { använt, tak, filtak: filTak, antal: antalBinar, perTyp }
+  }
+
+  async function skapaMapp({ namn, foralder = null } = {}) {
+    await säkerställ()
+    const parent = valideraFörälder(foralder)
+    return skapaPost('mapp', namn, parent)
+  }
+
+  async function mappar() {
+    await säkerställ()
+    return [...objekt.values()]
+      .filter((post) => !post.kastad && post.slag === 'mapp')
+      .map((post) => ({ id: post.id, namn: post.namn, vagen: vagen(post.id) }))
+      .sort((a, b) => jämförNamn(a.namn, b.namn))
+  }
+
+  async function laddaUpp({ namn, foralder = null, data } = {}) {
+    await säkerställ()
+    const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data ?? [])
+    if (bytes.length > filTak) {
+      throw fel(413, `Filen är för stor (${bytes.length} byte, högst ${filTak} tillåtna)`)
+    }
+    const parent = valideraFörälder(foralder)
+    if (använt + bytes.length > tak) {
+      throw fel(507, 'Driven har inte plats för fler filer')
+    }
+
+    const typ = bestamMime(bytes)
+    const blob = randomUUID()
+    await skrivBlob(blob, bytes)
+    try {
+      const post = await skapaPost('binar', namn, parent, {
+        storlek: bytes.length,
+        mime: typ.mime,
+        blob,
+      })
+      använt += bytes.length
+      return post
+    } catch (felSkriv) {
+      await rm(blobVag(blob), { force: true })
+      throw felSkriv
+    }
+  }
+
+  async function kopieraObjekt(id) {
+    await säkerställ()
+    const original = hämtaObjekt(id)
+    if (original.slag !== 'binar' || !original.blob) {
+      throw fel(409, 'Bara uppladdade filer kan kopieras')
+    }
+    const bytes = await readFile(blobVag(original.blob))
+    if (använt + bytes.length > tak) {
+      throw fel(507, 'Driven har inte plats för en kopia')
+    }
+    const blob = randomUUID()
+    await skrivBlob(blob, bytes)
+    try {
+      const punkt = original.namn.lastIndexOf('.')
+      const bas = punkt > 0 ? original.namn.slice(0, punkt) : original.namn
+      const ändelse = punkt > 0 ? original.namn.slice(punkt) : ''
+      const post = await skapaPost('binar', `${bas} (kopia)${ändelse}`, original.foralder, {
+        storlek: bytes.length,
+        mime: original.mime,
+        blob,
+      })
+      använt += bytes.length
+      return post
+    } catch (felSkriv) {
+      await rm(blobVag(blob), { force: true })
+      throw felSkriv
+    }
+  }
+
+  async function batchZip(idLista) {
+    await säkerställ()
+    const poster = []
+    const namnSedda = new Set()
+    for (const id of idLista ?? []) {
+      const post = hämtaObjekt(id)
+      if (post.slag !== 'binar' || !post.blob) continue
+      let namn = post.namn
+      let n = 2
+      while (namnSedda.has(namn)) {
+        const punkt = post.namn.lastIndexOf('.')
+        const bas = punkt > 0 ? post.namn.slice(0, punkt) : post.namn
+        const ändelse = punkt > 0 ? post.namn.slice(punkt) : ''
+        namn = `${bas} (${n})${ändelse}`
+        n += 1
+      }
+      namnSedda.add(namn)
+      const data = await readFile(blobVag(post.blob))
+      poster.push({ namn, data })
+    }
+    if (!poster.length) throw fel(400, 'Inga filer att paketera')
+    return skrivZip(poster)
+  }
+
+  function hämtaObjekt(id) {
+    const post = hämta(id)
+    if (!post || post.kastad) throw fel(404, 'Objektet finns inte')
+    return post
+  }
+
+  function innehall(id) {
+    const post = hämtaObjekt(id)
+    if (post.slag !== 'binar' || !post.blob || !giltigtUuid(post.blob)) {
+      throw fel(409, 'Objektet har inget binärt innehåll')
+    }
+    return { post, fil: blobVag(post.blob) }
+  }
+
+  async function läsInnehåll(id) {
+    const { post, fil } = innehall(id)
+    try {
+      return { post, data: await readFile(fil) }
+    } catch (felLäs) {
+      if (felLäs.code === 'ENOENT') throw fel(404, 'Filen finns inte längre')
+      throw felLäs
+    }
+  }
+
+  async function laddaUppBilder(bilder) {
+    const karta = new Map()
+    for (const bild of bilder ?? []) {
+      try {
+        const post = await laddaUpp({
+          namn: bild.namn,
+          foralder: null,
+          data: bild.data,
+        })
+        karta.set(bild.id, post.id)
+      } catch (felBild) {
+        console.error('drive: kunde inte spara importbilden:', felBild.message)
+      }
+    }
+    return karta
+  }
+
+  function bytBildReferenser(block, karta) {
+    if (!block || typeof block !== 'object') return
+    if (block.typ === 'bild' && karta.has(block.fil)) block.fil = karta.get(block.fil)
+    if (block.typ === 'tabell') {
+      for (const rad of block.rader ?? []) {
+        for (const cell of rad) {
+          for (const del of cell.block ?? []) bytBildReferenser(del, karta)
+        }
+      }
+    }
+  }
+
+  async function oppna(id) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    if (post.slag !== 'binar') throw fel(409, 'Objektet är redan ett ting-dokument')
+    if (!post.blob) throw fel(409, 'Objektet har inget innehåll')
+
+    // En fil som redan öppnats en gång öppnas igen mot samma ting-dokument i
+    // stället för att importeras på nytt.
+    if (post.oppnad?.länk) {
+      const befintlig = objekt.get(post.oppnad.länk)
+      let innehallDok = null
+      if (post.oppnad.typ === 'ark') innehallDok = await lasArk(dataDir, post.oppnad.id)
+      else if (post.oppnad.typ === 'dokument') innehallDok = await lasDokument(dataDir, post.oppnad.id)
+      else if (post.oppnad.typ === 'presentation') innehallDok = await lasPresentation(dataDir, post.oppnad.id)
+      if (befintlig && innehallDok) {
+        if (befintlig.kastad) {
+          befintlig.kastad = null
+          befintlig.version += 1
+          befintlig.andrad = new Date().toISOString()
+          await skrivObjekt(befintlig)
+        }
+        return { objekt: befintlig, innehall: innehallDok }
+      }
+      post.oppnad = null
+    }
+
+    let data
+    try {
+      data = await readFile(blobVag(post.blob))
+    } catch (felLäs) {
+      if (felLäs.code === 'ENOENT') throw fel(404, 'Filen finns inte längre')
+      throw felLäs
+    }
+    const typ = bestamMime(data)
+    const titel = utanÄndelse(post.namn) || standardNamn('dokument')
+
+    if (typ.filtyp === 'docx') {
+      const importerad = lasDocx(data, { titel })
+      const karta = await laddaUppBilder(importerad.bilder)
+      for (const block of importerad.block ?? []) bytBildReferenser(block, karta)
+      for (const block of importerad.sidhuvud ?? []) bytBildReferenser(block, karta)
+      for (const block of importerad.sidfot ?? []) bytBildReferenser(block, karta)
+      const innehallDok = await skapaDokument(dataDir, {
+        titel: importerad.titel,
+        sida: importerad.sida,
+        stilar: importerad.stilar,
+        block: importerad.block,
+        sidhuvud: importerad.sidhuvud,
+        sidfot: importerad.sidfot,
+      })
+      const länk = await skapaLänk('dokument', innehallDok.id, post.foralder, innehallDok.titel || titel)
+      post.oppnad = { typ: 'dokument', id: innehallDok.id, länk: länk.id }
+      post.version += 1
+      post.andrad = new Date().toISOString()
+      await skrivObjekt(post)
+      return { objekt: länk, innehall: innehallDok }
+    }
+
+    if (typ.filtyp === 'pptx') {
+      const importerad = lasPptx(data, { titel })
+      const karta = await laddaUppBilder(importerad.bilder)
+      for (const slide of importerad.slides ?? []) {
+        for (const element of slide.element ?? []) {
+          if (element.typ === 'bild' && karta.has(element.fil)) element.fil = karta.get(element.fil)
+        }
+      }
+      const innehallDok = await skapaPresentation(dataDir, {
+        titel: importerad.titel,
+        storlek: importerad.storlek,
+        tema: importerad.tema,
+        slides: importerad.slides,
+      })
+      const länk = await skapaLänk('presentation', innehallDok.id, post.foralder, innehallDok.titel || titel)
+      post.oppnad = { typ: 'presentation', id: innehallDok.id, länk: länk.id }
+      post.version += 1
+      post.andrad = new Date().toISOString()
+      await skrivObjekt(post)
+      return { objekt: länk, innehall: innehallDok }
+    }
+
+    if (typ.filtyp !== 'xlsx') {
+      throw fel(415, 'Filen går inte att öppna som ett ting-dokument')
+    }
+
+    const innehallDok = await importeraArk(dataDir, data, { titel })
+    const länk = await skapaLänk('ark', innehallDok.id, post.foralder, innehallDok.titel || titel)
+    post.oppnad = { typ: 'ark', id: innehallDok.id, länk: länk.id }
+    post.version += 1
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return { objekt: länk, innehall: innehallDok }
+  }
+
+  async function skapaNative({ typ, titel = '', foralder = null } = {}) {
+    await säkerställ()
+    const parent = valideraFörälder(foralder)
+    let innehallDok
+    if (typ === 'dokument') {
+      innehallDok = await skapaDokument(dataDir, { titel })
+    } else if (typ === 'ark') {
+      innehallDok = await skapaArk(dataDir, { titel })
+    } else if (typ === 'presentation') {
+      innehallDok = await skapaPresentation(dataDir, { titel })
+    } else {
+      throw fel(400, 'Okänd dokumenttyp')
+    }
+
+    const länk = await skapaLänk(typ, innehallDok.id, parent, innehallDok.titel || titel)
+    return { objekt: länk, innehall: innehallDok }
+  }
+
+  async function ändra(id, ändringar = {}) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+
+    if (!Number.isInteger(ändringar.version)) throw fel(400, 'version krävs')
+    if (ändringar.version !== post.version) {
+      return { konflikt: true, aktuell: post }
+    }
+
+    let foralder = post.foralder
+    if ('foralder' in ändringar) {
+      const ny = ändringar.foralder ?? null
+      valideraFörälder(ny, post.id)
+      foralder = ny
+    }
+
+    let namn = post.namn
+    if (typeof ändringar.namn === 'string') {
+      namn = normaliseraFilnamn(ändringar.namn)
+    }
+    if (namn !== post.namn || foralder !== post.foralder) {
+      namn = uniktNamn(namn, foralder, post.id)
+    }
+    // Ett namnbyte i Drive är ett medvetet val; då slutar titeln i ting styra.
+    if (namn !== post.namn) post.synkadTitel = null
+
+    if ('farg' in ändringar) {
+      const ny = ändringar.farg
+      if (ny === null || ny === '') {
+        post.farg = null
+      } else if (typeof ny === 'string' && /^#[0-9a-f]{6}$/i.test(ny)) {
+        post.farg = ny.toLowerCase()
+      } else {
+        throw fel(400, 'Ogiltig färg')
+      }
+    }
+
+    post.namn = namn
+    post.foralder = foralder
+    post.version += 1
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return { objekt: post }
+  }
+
+  // Delning: en valfri länk (vem som helst med token) och/eller namngivna
+  // externa inbjudningar (en token per e-postadress). Tokens är slumpade
+  // UUID:er (122 bitar) — oguessbara, och varje token pekar bara på det EGNA
+  // objektet den skapades för. Ingen riktig e-post skickas (simulerat/demo-
+  // läge) — anroparen får tillbaka en länk att dela manuellt.
+  function saneraRättighet(r) {
+    return r === 'redigera' ? 'redigera' : 'visa'
+  }
+
+  async function skapaDelningslänk(id, { rattighet } = {}) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    post.delning ??= { lank: null, inbjudna: [] }
+    post.delning.lank = {
+      token: randomUUID(),
+      rattighet: saneraRättighet(rattighet),
+      skapad: new Date().toISOString(),
+    }
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return { objekt: post }
+  }
+
+  async function inaktiveraDelningslänk(id) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    if (post.delning) post.delning.lank = null
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return { objekt: post }
+  }
+
+  async function bjudInExtern(id, { epost, rattighet } = {}) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    const ren = normaliseraEpost(epost)
+    if (!ren) throw fel(400, 'Ogiltig e-postadress')
+    post.delning ??= { lank: null, inbjudna: [] }
+    post.delning.inbjudna = post.delning.inbjudna.filter((i) => i.epost !== ren)
+    post.delning.inbjudna.push({
+      token: randomUUID(),
+      epost: ren,
+      rattighet: saneraRättighet(rattighet),
+      skapad: new Date().toISOString(),
+    })
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return { objekt: post }
+  }
+
+  async function återkallaInbjudan(id, token) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    if (post.delning) {
+      post.delning.inbjudna = post.delning.inbjudna.filter((i) => i.token !== token)
+    }
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return { objekt: post }
+  }
+
+  // Slår upp en delningstoken (länk ELLER inbjudan) mot alla icke-kastade
+  // objekt. Linjär sökning är gott nog för arbetsytans storlek (samma
+  // avvägning som sok()); tokens är inte avsedda att slås upp ofta.
+  function lösDelningstoken(token) {
+    if (typeof token !== 'string' || !token) return null
+    for (const post of objekt.values()) {
+      if (post.kastad || !post.delning) continue
+      if (post.delning.lank?.token === token) {
+        return { post, rattighet: post.delning.lank.rattighet, extern: null }
+      }
+      const inbjudan = post.delning.inbjudna?.find((i) => i.token === token)
+      if (inbjudan) return { post, rattighet: inbjudan.rattighet, extern: inbjudan.epost }
+    }
+    return null
+  }
+
+  async function markeraOppnad(id) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    post.oppnadSenast = new Date().toISOString()
+    await skrivObjekt(post)
+    return post
+  }
+
+  async function senastOppnade(antal = 100) {
+    await säkerställ()
+    return {
+      objekt: [...objekt.values()]
+        .filter((post) => !post.kastad && post.slag !== 'mapp' && post.oppnadSenast)
+        .sort((a, b) => String(b.oppnadSenast ?? '').localeCompare(String(a.oppnadSenast ?? '')))
+        .slice(0, Math.max(1, Math.min(500, antal))),
+    }
+  }
+
+  async function växlaStjärna(id) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    post.stjarna = !post.stjarna
+    post.version += 1
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return post
+  }
+
+  async function stjärnmärkta() {
+    await säkerställ()
+    return {
+      objekt: [...objekt.values()]
+        .filter((post) => !post.kastad && post.stjarna)
+        .sort((a, b) => jämförNamn(a.namn, b.namn)),
+    }
+  }
+
+  async function tillPapperskorg(id) {
+    await säkerställ()
+    const post = hämtaObjekt(id)
+    post.kastad = new Date().toISOString()
+    post.version += 1
+    post.andrad = post.kastad
+    await skrivObjekt(post)
+    return post
+  }
+
+  async function papperskorg() {
+    await säkerställ()
+    const poster = [...objekt.values()]
+      .filter((post) => post.kastad)
+      .sort((a, b) => String(b.kastad).localeCompare(String(a.kastad)))
+    return { objekt: poster, kvot: kvot() }
+  }
+
+  async function återställ(id) {
+    await säkerställ()
+    const post = hämta(id)
+    if (!post || !post.kastad) throw fel(409, 'Objektet ligger inte i papperskorgen')
+
+    let foralder = post.foralder
+    const mapp = foralder ? objekt.get(foralder) : null
+    if (!mapp || mapp.kastad || mapp.slag !== 'mapp') foralder = null
+
+    post.kastad = null
+    post.foralder = foralder
+    post.namn = uniktNamn(post.namn, foralder, post.id)
+    post.version += 1
+    post.andrad = new Date().toISOString()
+    await skrivObjekt(post)
+    return post
+  }
+
+  function samlaTräd(id, sedda = new Set()) {
+    if (sedda.has(id)) return []
+    sedda.add(id)
+    const ut = [id]
+    for (const post of objekt.values()) {
+      if (post.foralder === id) ut.push(...samlaTräd(post.id, sedda))
+    }
+    return ut
+  }
+
+  async function raderaPermanent(id) {
+    await säkerställ()
+    const post = hämta(id)
+    if (!post) throw fel(404, 'Objektet finns inte')
+    if (!post.kastad) throw fel(409, 'Flytta objektet till papperskorgen först')
+
+    const idn = samlaTräd(id)
+    let borttagna = 0
+    for (const objektId of idn) {
+      const aktuell = objekt.get(objektId)
+      if (!aktuell) continue
+      if (aktuell.blob && giltigtUuid(aktuell.blob)) {
+        await rm(blobVag(aktuell.blob), { force: true })
+        if (aktuell.slag === 'binar') använt = Math.max(0, använt - (Number(aktuell.storlek) || 0))
+      }
+      await rm(objektVag(objektId), { force: true })
+      objekt.delete(objektId)
+      if (aktuell.mal?.typ && aktuell.mal?.id) {
+        nativeNycklar.delete(`${aktuell.mal.typ}:${aktuell.mal.id}`)
+      }
+      borttagna += 1
+    }
+    return { borttagna }
+  }
+
+  function sok(q) {
+    const text = String(q ?? '').normalize('NFC').trim().toLocaleLowerCase('sv')
+    if (!text) return { objekt: [] }
+    const poster = [...objekt.values()]
+      .filter((post) => !post.kastad && post.namn.toLocaleLowerCase('sv').includes(text))
+      .sort((a, b) => jämförNamn(a.namn, b.namn))
+      .slice(0, 200)
+    return { objekt: poster }
+  }
+
+  async function senaste(antal = 100) {
+    await säkerställ()
+    return {
+      objekt: [...objekt.values()]
+        .filter((post) => !post.kastad)
+        .sort((a, b) => String(b.andrad ?? '').localeCompare(String(a.andrad ?? '')))
+        .slice(0, Math.max(1, Math.min(500, antal))),
+    }
+  }
+
+  return {
+    init: säkerställ,
+    synkaNative,
+    lista,
+    senaste,
+    senastOppnade,
+    markeraOppnad,
+    kvot,
+    skapaMapp,
+    mappar,
+    laddaUpp,
+    kopieraObjekt,
+    batchZip,
+    hämta: hämtaObjekt,
+    innehall,
+    läsInnehåll,
+    oppna,
+    skapaNative,
+    ändra,
+    skapaDelningslänk,
+    inaktiveraDelningslänk,
+    bjudInExtern,
+    återkallaInbjudan,
+    lösDelningstoken,
+    växlaStjärna,
+    stjärnmärkta,
+    tillPapperskorg,
+    papperskorg,
+    återställ,
+    raderaPermanent,
+    sok,
+    filTak,
+    tak,
+  }
+}

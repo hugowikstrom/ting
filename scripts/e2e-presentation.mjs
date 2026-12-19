@@ -1,0 +1,302 @@
+// E2E för presentationernas kärna: bilder, text, former, bild från Drive,
+// flytt, storlek, rotation, z-ordning, talaranteckningar, presentationsläge,
+// omladdning och versionskonflikt.
+//
+//   npm run e2e:presentation
+
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  ROT,
+  skapaE2E,
+  skapaDataKatalog,
+  skapaWebbläsare,
+  startaServer,
+} from './e2e/hjalp.mjs'
+
+const e2e = skapaE2E()
+
+async function markeraText(page) {
+  await page.evaluate(() => {
+    const el = document.querySelector('#duk .p-text')
+    const intervall = document.createRange()
+    intervall.selectNodeContents(el)
+    const urval = window.getSelection()
+    urval.removeAllRanges()
+    urval.addRange(intervall)
+  })
+}
+
+async function dra(page, locator, dx, dy) {
+  const box = await locator.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(100)
+}
+
+async function hämta(page, bas, id) {
+  return (await fetch(`${bas}/api/presentationer/${id}`)).json()
+}
+
+async function main() {
+  const dataDir = await skapaDataKatalog('ting-e2e-presentation-')
+  const browser = await skapaWebbläsare()
+  const server = await startaServer(dataDir)
+  const { page } = await e2e.nySida(browser)
+
+  try {
+    const bild = await readFile(join(ROT, 'tests/fixtures/bild.png'))
+    const bildupp = await fetch(`${server.bas}/api/drive/filer?namn=bild.png`, {
+      method: 'POST',
+      body: bild,
+    })
+    e2e.kolla('testbilden laddas upp', bildupp.status === 201)
+
+    await page.goto(`${server.bas}/presentation`)
+    await page.waitForSelector('#ny-presentation')
+    e2e.kolla('startvyn visas', (await page.textContent('#startvy h1')).trim() === 'Presentationer')
+
+    await page.click('#ny-presentation')
+    await page.waitForSelector('#storleksdialog[open]')
+    await page.click('#storlek-form button[value="ok"]')
+    await page.waitForURL(/\/presentation\?id=/)
+    await page.waitForSelector('#duk')
+    const id = new URL(page.url()).searchParams.get('id')
+    e2e.kolla('ny presentation öppnas', Boolean(id))
+    await page.fill('#titel', 'Lägesbild Q4')
+
+    await page.click('#verktygsrad [data-kommando="text"]')
+    await page.waitForSelector('#duk .p-text')
+    await page.locator('#duk .p-text').dblclick()
+    await markeraText(page)
+    await page.keyboard.type('Rubrik')
+    await page.waitForTimeout(120)
+    e2e.kolla('textrutan kan redigeras', (await page.textContent('#duk .p-text')) === 'Rubrik')
+
+    await page.click('#verktygsrad [data-kommando="rektangel"]')
+    await page.waitForSelector('#duk .p-el-form')
+    const rektangel = page.locator('#duk .p-element.vald')
+    const före = await rektangel.evaluate((el) => ({ left: el.style.left, top: el.style.top }))
+    await dra(page, rektangel, 70, 45)
+    const efter = await rektangel.evaluate((el) => ({ left: el.style.left, top: el.style.top }))
+    e2e.kolla('formen flyttas', före.left !== efter.left && före.top !== efter.top)
+
+    const handtag = page.locator('#duk .p-handtag-se')
+    const storlekFöre = await rektangel.evaluate((el) => ({ w: el.style.width, h: el.style.height }))
+    await dra(page, handtag, 45, 35)
+    const storlekEfter = await rektangel.evaluate((el) => ({ w: el.style.width, h: el.style.height }))
+    e2e.kolla('formen ändrar storlek', storlekFöre.w !== storlekEfter.w)
+
+    const rotera = page.locator('#duk .p-rotera')
+    await dra(page, rotera, 60, 40)
+    const rotation = await rektangel.evaluate((el) => el.style.transform)
+    e2e.kolla('formen kan roteras', !/rotate\(0deg\)/.test(rotation), rotation)
+
+    const rektangelId = await rektangel.getAttribute('data-id')
+    await page.click('#verktygsrad [data-kommando="ellips"]')
+    await page.waitForSelector('#duk .p-form-ellips')
+    await dra(page, page.locator('#duk .p-element.vald'), 320, 220)
+    await page.locator(`#duk .p-element[data-id="${rektangelId}"] .p-form`).click()
+    await page.click('#verktygsrad [data-kommando="fram"]')
+    await page.waitForTimeout(100)
+    const sistaId = await page.locator('#duk .p-element').last().getAttribute('data-id')
+    e2e.kolla('z-ordningen kan ändras', sistaId === rektangelId)
+
+    const antalFöre = await page.locator('#duk .p-element').count()
+    await page.click('#verktygsrad [data-kommando="duplicera-element"]')
+    await page.waitForTimeout(100)
+    e2e.kolla('element kan kopieras', (await page.locator('#duk .p-element').count()) === antalFöre + 1)
+    await page.click('#verktygsrad [data-kommando="ta-bort-element"]')
+    await page.waitForTimeout(100)
+    e2e.kolla('element kan tas bort', (await page.locator('#duk .p-element').count()) === antalFöre)
+
+    await page.click('#verktygsrad [data-kommando="bild"]')
+    await page.waitForSelector('#bildlista button')
+    await page.click('#bildlista button')
+    await page.waitForSelector('#duk .p-bild')
+    e2e.kolla('bild från Drive infogas', true)
+
+    await page.click('#verktygsrad [data-kommando="tabell"]')
+    await page.waitForSelector('#tabelldialog[open]')
+    await page.fill('#tabell-rader', '2')
+    await page.fill('#tabell-kolumner', '2')
+    await page.click('#tabell-form button[value="ok"]')
+    await page.waitForSelector('#duk .p-tabell td')
+    await page.locator('#duk .p-tabell td').first().dblclick()
+    await page.waitForTimeout(100)
+    await page.keyboard.type('Cell A')
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.waitForTimeout(150)
+    e2e.kolla(
+      'tabellceller kan redigeras',
+      (await page.locator('#duk .p-tabell td').first().innerText()) === 'Cell A',
+    )
+
+    await page.evaluate(() => {
+      const fält = document.querySelector('#bakgrund')
+      fält.value = '#fff2cc'
+      fält.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await page.waitForTimeout(100)
+    e2e.kolla(
+      'bakgrunden ändras',
+      (await page.locator('#duk').evaluate((el) => el.style.background)).includes('255, 242, 204'),
+    )
+
+    await page.fill('#anteckningar', 'Första bildens anteckning')
+    await page.click('#verktygsrad [data-kommando="ny-bild"]')
+    await page.waitForTimeout(150)
+    e2e.kolla('ny bild läggs till', (await page.locator('.slid').count()) === 2)
+    await page.fill('#anteckningar', 'Andra bildens anteckning')
+    await page.click('#verktygsrad [data-kommando="duplicera-bild"]')
+    await page.waitForTimeout(100)
+    e2e.kolla('bild kan dupliceras', (await page.locator('.slid').count()) === 3)
+    await page.click('#verktygsrad [data-kommando="ta-bort-bild"]')
+    await page.waitForTimeout(100)
+    e2e.kolla('bild kan tas bort', (await page.locator('.slid').count()) === 2)
+
+    await page.locator('.slid').first().click()
+    await page.waitForTimeout(100)
+    await page.click('#verktygsrad [data-kommando="flytta-ner"]')
+    await page.waitForTimeout(150)
+    e2e.kolla(
+      'bilder kan flyttas',
+      (await page.locator('.slid.aktiv').getAttribute('data-index')) === '1',
+    )
+    await page.click('#verktygsrad [data-kommando="flytta-upp"]')
+    await page.waitForTimeout(150)
+
+    await e2e.taSkarmbild(page, 'e2e-presentation')
+
+    await page.click('#verktygsrad [data-kommando="presentera"]')
+    await page.waitForSelector('.presentation-visning')
+    e2e.kolla('presentationsläget startar', (await page.textContent('.visning-raknare')) === '1 / 2')
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(100)
+    e2e.kolla('piltangenten byter bild', (await page.textContent('.visning-raknare')) === '2 / 2')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(100)
+    e2e.kolla('Escape lämnar presentationsläget', (await page.locator('.presentation-visning').count()) === 0)
+
+    await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent), null, {
+      timeout: 5000,
+    })
+    await page.reload()
+    await page.waitForSelector('#duk .p-element')
+    e2e.kolla('titeln finns kvar', (await page.inputValue('#titel')) === 'Lägesbild Q4')
+    e2e.kolla('bilderna finns kvar', (await page.locator('.slid').count()) === 2)
+    e2e.kolla('texten finns kvar', (await page.textContent('#duk .p-text')) === 'Rubrik')
+    e2e.kolla('bilden finns kvar', (await page.locator('#duk .p-bild').count()) === 1)
+    e2e.kolla(
+      'tabellen finns kvar',
+      (await page.locator('#duk .p-tabell td').first().innerText()) === 'Cell A',
+    )
+    e2e.kolla(
+      'anteckningen finns kvar',
+      (await page.inputValue('#anteckningar')) === 'Första bildens anteckning',
+    )
+
+    const [nedladdning] = await Promise.all([
+      page.waitForEvent('download'),
+      (async () => {
+        await page.click('.meny summary:has-text("Arkiv")')
+        await page.click('[data-kommando="ladda-ner"]')
+      })(),
+    ])
+    const pptx = await readFile(await nedladdning.path())
+    e2e.kolla('pptx-exporten är ett zip-paket', pptx.subarray(0, 2).toString() === 'PK' && pptx.length > 2000)
+
+    const påDisk = JSON.parse(
+      await readFile(join(dataDir, 'presentationer', `${id}.json`), 'utf8'),
+    )
+    e2e.kolla('disken har två bilder', påDisk.slides.length === 2)
+    e2e.kolla(
+      'disken har text, form och bild',
+      påDisk.slides[0].element.some((el) => el.typ === 'text') &&
+        påDisk.slides[0].element.some((el) => el.typ === 'form') &&
+        påDisk.slides[0].element.some((el) => el.typ === 'bild'),
+    )
+
+    // Konflikt: den flik som öppnades först men sparar sist får 409.
+    const { page: page2 } = await e2e.nySida(browser)
+    await page2.goto(`${server.bas}/presentation?id=${id}`)
+    await page2.waitForSelector('#duk .p-text')
+
+    // Båda flikarna skriver med osparade ändringar samtidigt (realistiskt
+    // samtidig-redigeringsscenario) — fliken som sparar sist ska få
+    // konflikten direkt via sin egen SSE-ström istället för att behöva vänta
+    // på ett eget misslyckat sparningsförsök. Skriver man istället EFTER att
+    // den andra fliken redan hunnit spara (inga osparade ändringar än) laddar
+    // den tysta auto-uppdateringen om sidan istället för att visa konflikt —
+    // se "andra fliken uppdateras automatiskt" längre ner.
+    await page.locator('#duk .p-text').dblclick()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' A')
+
+    await page2.locator('#duk .p-text').dblclick()
+    await page2.keyboard.press('End')
+    await page2.keyboard.type(' B')
+
+    await page.waitForTimeout(1600)
+
+    e2e.kolla('den andra fliken får konflikt', await page2.locator('#konflikt').isVisible())
+    const efterKonflikt = await hämta(page, server.bas, id)
+    e2e.kolla(
+      'konflikten skrev inte över disken',
+      (efterKonflikt.slides[0].element.find((el) => el.typ === 'text')?.runs ?? [])
+        .some((run) => run.text.includes(' A')) &&
+        !(efterKonflikt.slides[0].element.find((el) => el.typ === 'text')?.runs ?? [])
+          .some((run) => run.text.includes(' B')),
+    )
+
+    // Två fräscha flikar på samma presentation: visarindikatorn ska visa den
+    // andra personen, och en flik utan osparade ändringar ska tyst ladda om
+    // sig själv när den andra sparar — utan att man klickar något.
+    const { page: live1 } = await e2e.nySida(browser)
+    await live1.goto(`${server.bas}/presentation?id=${id}`)
+    await live1.waitForSelector('#duk .p-text')
+    const { page: live2 } = await e2e.nySida(browser)
+    await live2.goto(`${server.bas}/presentation?id=${id}`)
+    await live2.waitForSelector('#duk .p-text')
+    await live1.waitForSelector('#pres-visare .dok-visare-person', { timeout: 5000 })
+    e2e.kolla('visarindikatorn ser den andra fliken', true)
+
+    await live1.locator('#duk .p-text').dblclick()
+    await live1.keyboard.press('End')
+    await live1.keyboard.type(' C')
+    await live1.waitForTimeout(900)
+    await live2.waitForFunction(
+      () => document.querySelector('#duk .p-text')?.textContent?.includes(' C'),
+      { timeout: 5000 },
+    )
+    e2e.kolla('andra fliken uppdateras automatiskt', true)
+    e2e.kolla(
+      'andra fliken fick ingen konflikt av auto-uppdateringen',
+      !(await live2.locator('#konflikt').isVisible()),
+    )
+
+    const { page: page4 } = await e2e.nySida(browser)
+    await page4.goto(`${server.bas}/presentation`)
+    await page4.waitForSelector('#ny-presentation')
+    await page4.click('.meny summary:has-text("Arkiv")')
+    await page4.click('[data-kommando="importera"]')
+    await page4.setInputFiles('#filvaljare', join(ROT, 'tests/fixtures/pptx/former.pptx'))
+    await page4.waitForURL(/\/presentation\?id=/)
+    await page4.waitForSelector('#duk .p-el-form')
+    e2e.kolla('pptx-import öppnar presentationen', (await page4.locator('#duk .p-element').count()) === 4)
+
+    const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
+    e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
+  } finally {
+    await e2e.stäng(browser, server, dataDir)
+  }
+
+  e2e.sammanfatta()
+}
+
+main().catch((fel) => {
+  console.error(fel)
+  process.exitCode = 1
+})

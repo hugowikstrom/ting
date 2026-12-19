@@ -1,0 +1,631 @@
+.uppgifter-app {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.uppgifter-ram {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 340px;
+}
+
+.uppgifter-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--g-border, var(--linje, #dadce0));
+  overflow-y: auto;
+}
+
+.nav-val {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--g-text, var(--bleck, #202124));
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nav-val:hover {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+}
+
+.nav-val.aktiv {
+  background: var(--g-primary-soft, #e8f0fe);
+  color: var(--g-primary, var(--accent, #1a73e8));
+  font-weight: 600;
+}
+
+.nav-sektion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 8px 4px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nav-plus {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nav-plus:hover {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.08));
+}
+
+.listprick {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.listnamn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uppgifter-huvud {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px;
+}
+
+.uppgift-topp {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.uppgift-topp h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--g-text, var(--bleck, #202124));
+}
+
+.uppgift-antal {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+}
+
+.uppgift-verktyg {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.uppgift-verktyg input[type="search"] {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 8px;
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+.uppgift-verktyg select {
+  padding: 6px 8px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 8px;
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+#valjflera-knapp[aria-pressed="true"] {
+  background: var(--g-primary-container, var(--accent-mjuk, #e8f0fe));
+  border-color: var(--g-primary, var(--accent, #1a73e8));
+  color: var(--g-primary, var(--accent, #1a73e8));
+}
+
+.bulk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  background: var(--g-primary-container, var(--accent-mjuk, #e8f0fe));
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.uppgift-val {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  accent-color: var(--g-primary, var(--accent, #1a73e8));
+}
+
+.uppgift-rad.dragging {
+  opacity: 0.4;
+}
+
+.uppgift-rad.drag-over {
+  box-shadow: inset 0 2px 0 var(--g-primary, #1a73e8);
+}
+
+.uppgift-rad[draggable="true"] .uppgift-kropp {
+  cursor: grab;
+}
+
+.snabbtillagg {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 10px;
+  background: var(--g-surface, var(--ark, #fff));
+}
+
+.snabbtillagg input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 14px;
+}
+
+.uppgiftslista {
+  display: grid;
+  gap: 2px;
+}
+
+.uppgift-rad {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.uppgift-rad:hover {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.04));
+}
+
+.uppgift-rad.vald {
+  background: var(--g-primary-soft, #e8f0fe);
+}
+
+.uppgift-kryss {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--g-primary, #1a73e8);
+  cursor: pointer;
+}
+
+.uppgift-kropp {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.uppgift-titel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.uppgift-rad.klar .uppgift-titel {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  text-decoration: line-through;
+}
+
+.uppgift-radmeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.uppgift-datum {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+}
+
+.forfaller-sen {
+  color: var(--fel, #d93025);
+}
+
+.forfaller-idag {
+  color: var(--g-primary, #1a73e8);
+  font-weight: 600;
+}
+
+.uppgift-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--avatar-farg, #1a73e8);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.uppgift-prioritet {
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgb(217 48 37 / 0.10);
+  color: var(--fel, #d93025);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.slutforda {
+  margin-top: 18px;
+  border-top: 1px solid var(--g-border, var(--linje, #dadce0));
+  padding-top: 8px;
+}
+
+.slutforda summary {
+  padding: 6px 10px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.uppgift-klart {
+  margin: 18px 10px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+}
+
+.uppgift-detalj {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 22px;
+  border-left: 1px solid var(--g-border, var(--linje, #dadce0));
+}
+
+#detalj-innehall {
+  display: grid;
+  gap: 14px;
+  position: relative;
+}
+
+.detalj-stang {
+  display: none;
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.detalj-falt {
+  display: grid;
+  gap: 4px;
+}
+
+.upprepning-info {
+  margin: -4px 0 10px;
+  font-size: 12px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+}
+
+.detalj-falt > span {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.detalj-falt input,
+.detalj-falt textarea,
+.detalj-falt select {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 7px;
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+.detalj-falt input:focus,
+.detalj-falt textarea:focus,
+.detalj-falt select:focus {
+  outline: none;
+  border-color: var(--g-primary, var(--accent, #1a73e8));
+  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.16);
+}
+
+.detalj-rad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.uppgift-meta {
+  margin: 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.knapp-fara {
+  justify-self: start;
+  color: var(--fel, #d93025);
+}
+
+.tillstand {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  text-align: center;
+  font-size: 13px;
+}
+
+.tillstand-rubrik {
+  margin: 0;
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.tillstand-text {
+  margin: 0;
+}
+
+.tillstand-snurra {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--g-border, #dadce0);
+  border-top-color: var(--g-primary, #1a73e8);
+  border-radius: 50%;
+  animation: tillstand-snurr 0.8s linear infinite;
+}
+
+@keyframes tillstand-snurr {
+  to { transform: rotate(360deg); }
+}
+
+.listnamn {
+  flex: 1;
+}
+
+.lista-arkiv {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nav-val:hover .lista-arkiv,
+.nav-val:focus-within .lista-arkiv {
+  opacity: 1;
+}
+
+.lista-arkiv:hover {
+  background: var(--g-surface-3, rgb(0 0 0 / 0.1));
+}
+
+.nav-val.arkiverad {
+  opacity: 0.6;
+}
+
+.nav-val.drop-malt {
+  background: var(--g-primary-soft, #e8f0fe);
+  outline: 2px dashed var(--g-primary, #1a73e8);
+  outline-offset: -2px;
+}
+
+.nav-lank {
+  margin: 10px 8px 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--g-primary, var(--accent, #1a73e8));
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.nav-lank:hover {
+  text-decoration: underline;
+}
+
+.uppgift-delmoment-badge {
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.uppgift-delmoment-badge-klar {
+  background: color-mix(in srgb, var(--g-success, #188038) 16%, transparent);
+  color: var(--g-success, #188038);
+}
+
+.delmoment-lista {
+  display: grid;
+  gap: 4px;
+}
+
+.delmoment-rad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.delmoment-rad input[type="checkbox"] {
+  flex: 0 0 auto !important;
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.delmoment-text {
+  flex: 1;
+  font-size: 13px;
+}
+
+.delmoment-text.klar {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  text-decoration: line-through;
+}
+
+.delmoment-ta-bort {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.delmoment-ta-bort:hover {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.08));
+}
+
+.delmoment-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.delmoment-form input {
+  flex: 1;
+  padding: 6px 9px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 7px;
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+@media (max-width: 980px) {
+  .uppgifter-ram {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .uppgift-detalj {
+    position: fixed;
+    top: 48px;
+    right: 0;
+    bottom: 0;
+    width: min(360px, 92vw);
+    z-index: 40;
+    background: var(--g-surface, var(--ark, #fff));
+    box-shadow: -10px 0 30px rgb(0 0 0 / 0.16);
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+  }
+
+  .uppgift-detalj.öppen {
+    transform: translateX(0);
+  }
+
+  /* Detaljpanelen och AI-orben delar hörn på smala skärmar — orben skulle
+     annars täcka knappar längst ner i panelen. */
+  body:has(.uppgift-detalj.öppen) .ai-orb {
+    display: none;
+  }
+
+  .detalj-stang {
+    display: block;
+  }
+}
+
+@media (max-width: 700px) {
+  .uppgifter-ram {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .uppgifter-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
+  }
+
+  .nav-sektion {
+    width: 100%;
+    margin: 8px 8px 2px;
+  }
+
+  #listor {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    width: 100%;
+  }
+
+  .uppgifter-huvud {
+    padding: 16px;
+  }
+}

@@ -1,0 +1,704 @@
+// Dokument: blockbaserad ordbehandling. En fil per dokument, versionerade
+// sparningar och en server som äger saneringen.
+//
+// Modellen är avsiktligt läsbar JSON på disk. Gamla dokument med ett enda
+// textfält läses som stycken (en rad = ett stycke) och skrivs i nya formen
+// första gången de sparas.
+
+import { readFile, writeFile, readdir, mkdir, rm, rename } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+
+const MAX_TITEL = 200
+const MAX_BLOCK = 100_000
+const MAX_RUNS = 10_000
+const MAX_TEXT = 10_000_000
+const MAX_CELLER = 10_000
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const STANDARD_SIDA = Object.freeze({
+  bredd: 595,
+  hojd: 842,
+  marginal: { topp: 72, botten: 72, vanster: 72, hoger: 72 },
+  visaSidnummer: false,
+  vattenstampel: '',
+})
+
+const RUBRIKER = {
+  Rubrik1: { teckensnitt: 'Liberation Serif', storlek: 20, fet: true },
+  Rubrik2: { teckensnitt: 'Liberation Serif', storlek: 18, fet: true },
+  Rubrik3: { teckensnitt: 'Liberation Serif', storlek: 16, fet: true },
+  Rubrik4: { teckensnitt: 'Liberation Serif', storlek: 14, fet: true },
+  Rubrik5: { teckensnitt: 'Liberation Serif', storlek: 13, fet: true },
+  Rubrik6: { teckensnitt: 'Liberation Serif', storlek: 12, fet: true },
+}
+
+export const STANDARD_STILAR = Object.freeze({
+  Normal: { teckensnitt: 'Liberation Serif', storlek: 12 },
+  ...RUBRIKER,
+})
+
+function fel(status, meddelande) {
+  return Object.assign(new Error(meddelande), { status })
+}
+
+// Spara och radera samma dokument serialiseras per id. Utan kön kan två
+// samtidiga PUT läsa samma version och båda svara 200, vilket tyst skriver
+// över den andra flikens arbete.
+const köer = new Map()
+
+function serialisera(id, fn) {
+  const föregående = köer.get(id) ?? Promise.resolve()
+  const resultat = föregående.then(fn, fn)
+  const säkrad = resultat.catch(() => {})
+  köer.set(id, säkrad)
+  säkrad.finally(() => {
+    if (köer.get(id) === säkrad) köer.delete(id)
+  })
+  return resultat
+}
+
+function dokMapp(dataDir) {
+  return join(dataDir, 'dokument')
+}
+
+function dokVag(dataDir, id) {
+  return join(dokMapp(dataDir), `${id}.json`)
+}
+
+function kopia(varde) {
+  return structuredClone(varde)
+}
+
+function tal(varde, min, max, standard) {
+  const n = Number(varde)
+  if (!Number.isFinite(n)) return standard
+  return Math.min(max, Math.max(min, n))
+}
+
+function heltal(varde, min, max, standard) {
+  return Math.round(tal(varde, min, max, standard))
+}
+
+function normaliseraTitel(varde) {
+  return typeof varde === 'string' ? varde.trim().slice(0, MAX_TITEL) : ''
+}
+
+function saneraText(varde, max = 100_000) {
+  const text = (typeof varde === 'string' ? varde : String(varde ?? ''))
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+  const tecken = [...text]
+  return tecken.length > max ? tecken.slice(0, max).join('') : text
+}
+
+// Accepterar antingen vanlig hex (#rrggbb) eller rgba(r, g, b, a) — det
+// senare skrivs av PPTX-importen när en OOXML-färg har en <a:alpha>,
+// t.ex. en avsiktligt osynlig ram (alpha 0) som annars skulle målas upp
+// som en solid, för tjock kant.
+function saneraFärg(varde) {
+  if (typeof varde !== 'string') return null
+  if (/^#[0-9a-f]{6}$/i.test(varde)) return varde.toLowerCase()
+  const rgba = /^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (0|1|0?\.\d{1,3})\)$/.exec(varde)
+  if (rgba && [1, 2, 3].every((i) => Number(rgba[i]) <= 255)) return varde
+  return null
+}
+
+function saneraTeckensnitt(varde) {
+  if (typeof varde !== 'string') return null
+  const text = varde.trim().slice(0, 80)
+  return /^[A-Za-zÅÄÖåäö0-9 ,._-]{1,80}$/.test(text) ? text : null
+}
+
+function saneraLänk(varde) {
+  const href = typeof varde === 'string' ? varde : varde?.href
+  if (typeof href !== 'string') return null
+  const text = href.trim().slice(0, 2048)
+  try {
+    const url = new URL(text)
+    if (url.protocol === 'http:' || url.protocol === 'https:' || url.protocol === 'mailto:') {
+      return { href: text }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+function saneraJustering(varde) {
+  return ['vanster', 'center', 'hoger', 'justera'].includes(varde) ? varde : 'vanster'
+}
+
+function saneraStilnamn(varde, standard = 'Normal') {
+  return typeof varde === 'string' && /^[A-Za-zÅÄÖåäö0-9 _-]{1,40}$/.test(varde)
+    ? varde
+    : standard
+}
+
+export function saneraKommentarer(lista, {
+  författare = null,
+  befintliga = null,
+} = {}) {
+  if (!Array.isArray(lista)) return []
+  const gamla = new Map(
+    (Array.isArray(befintliga) ? befintliga : [])
+      .filter((post) => post && typeof post.id === 'string')
+      .map((post) => [post.id, post.forfattare]),
+  )
+  const ut = []
+  for (const post of lista.slice(0, 200)) {
+    if (!post || typeof post !== 'object') continue
+    const text = saneraText(post.text, 2000).trim()
+    if (!text) continue
+    const id = typeof post.id === 'string' && UUID.test(post.id) ? post.id : randomUUID()
+    const mal = post.mal && typeof post.mal === 'object' && !Array.isArray(post.mal)
+      ? Object.fromEntries(
+        Object.entries(post.mal)
+          .filter(([nyckel, varde]) =>
+            /^[A-Za-z]{1,20}$/.test(nyckel) &&
+            (typeof varde === 'string' || typeof varde === 'number' || typeof varde === 'boolean') &&
+            String(varde).length <= 500)
+          .slice(0, 20),
+      )
+      : null
+    // Sparade kommentarer behåller sin författare. Nya kommentarer stämplas
+    // med sessionens användare; utan session (t.ex. direkta API-test) bevaras
+    // klientens författare.
+    const namn = (
+      gamla.get(id) ??
+      författare ??
+      saneraText(post.forfattare, 80).trim()
+    ) || 'ting'
+    ut.push({
+      id,
+      text,
+      skapad: typeof post.skapad === 'string' && !Number.isNaN(Date.parse(post.skapad))
+        ? new Date(post.skapad).toISOString()
+        : new Date().toISOString(),
+      forfattare: saneraText(namn, 80).trim() || 'ting',
+      lost: post.lost === true,
+      ...(mal && Object.keys(mal).length ? { mal } : {}),
+    })
+  }
+  return ut
+}
+
+function saneraRun(run) {
+  if (!run || typeof run !== 'object') return null
+  const text = saneraText(run.text)
+  if (text === '') return null
+
+  const ut = { text }
+  for (const flagga of ['fet', 'kursiv', 'understruken', 'genomstruken', 'upphöjd', 'nedsänkt']) {
+    if (run[flagga] === true) ut[flagga] = true
+  }
+  const färg = saneraFärg(run.farg)
+  if (färg) ut.farg = färg
+  const markering = saneraFärg(run.markering)
+  if (markering) ut.markering = markering
+  if (run.storlek !== undefined) {
+    const storlek = Number(run.storlek)
+    if (Number.isFinite(storlek)) ut.storlek = Math.round(tal(storlek, 6, 200, 12) * 10) / 10
+  }
+  const teckensnitt = saneraTeckensnitt(run.teckensnitt)
+  if (teckensnitt) ut.teckensnitt = teckensnitt
+  const länk = saneraLänk(run.lank)
+  if (länk) ut.lank = länk
+  return ut
+}
+
+function runNyckel(run) {
+  return JSON.stringify([
+    run.fet === true,
+    run.kursiv === true,
+    run.understruken === true,
+    run.genomstruken === true,
+    run.upphöjd === true,
+    run.nedsänkt === true,
+    run.farg ?? '',
+    run.markering ?? '',
+    run.storlek ?? '',
+    run.teckensnitt ?? '',
+    run.lank?.href ?? '',
+  ])
+}
+
+function saneraRuns(lista) {
+  if (!Array.isArray(lista)) return []
+  if (lista.length > MAX_RUNS) {
+    throw fel(413, `För många textstycken i ett block (högst ${MAX_RUNS})`)
+  }
+
+  const ut = []
+  for (const del of lista) {
+    const run = saneraRun(del)
+    if (!run) continue
+    const förra = ut[ut.length - 1]
+    if (förra && runNyckel(förra) === runNyckel(run)) {
+      förra.text += run.text
+    } else {
+      ut.push(run)
+    }
+  }
+  return ut
+}
+
+function saneraBlock(block, djup = 0) {
+  if (!block || typeof block !== 'object') return null
+
+  const indrag = Math.round(Number(block.indrag))
+  const indragEgenskap = Number.isFinite(indrag) && indrag > 0 && indrag <= 500
+    ? { indrag }
+    : {}
+  const radavstand = Number(block.radavstand)
+  const rad = Number.isFinite(radavstand) && radavstand >= 1 && radavstand <= 3
+    ? { radavstand: Math.round(radavstand * 100) / 100 }
+    : {}
+
+  if (block.typ === 'stycke') {
+    return {
+      typ: 'stycke',
+      stil: saneraStilnamn(block.stil),
+      justering: saneraJustering(block.justering),
+      ...indragEgenskap,
+      ...rad,
+      runs: saneraRuns(block.runs),
+    }
+  }
+
+  if (block.typ === 'rubrik') {
+    const nummer = typeof block.nummer === 'string' ? block.nummer.trim().slice(0, 20) : ''
+    return {
+      typ: 'rubrik',
+      niva: heltal(block.niva, 1, 6, 1),
+      justering: saneraJustering(block.justering),
+      ...(nummer ? { nummer } : {}),
+      ...indragEgenskap,
+      ...rad,
+      runs: saneraRuns(block.runs),
+    }
+  }
+
+  if (block.typ === 'lista') {
+    const punkter = Array.isArray(block.punkter) ? block.punkter : []
+    if (punkter.length > MAX_RUNS) throw fel(413, 'Listan har för många punkter')
+    return {
+      typ: 'lista',
+      ordnad: block.ordnad === true,
+      ...(block.checklista === true ? { checklista: true } : {}),
+      ...indragEgenskap,
+      ...rad,
+      punkter: punkter.map((punkt) => ({
+        niva: heltal(punkt?.niva, 0, 8, 0),
+        ...(punkt?.bockad === true ? { bockad: true } : {}),
+        runs: saneraRuns(punkt?.runs),
+      })),
+    }
+  }
+
+  if (block.typ === 'tabell' && djup < 2) {
+    const rader = Array.isArray(block.rader) ? block.rader : []
+    let celler = 0
+    const renaRader = []
+    for (const rad of rader.slice(0, 500)) {
+      if (!Array.isArray(rad)) continue
+      const renaCeller = []
+      for (const cell of rad.slice(0, 100)) {
+        celler += 1
+        if (celler > MAX_CELLER) throw fel(413, `Tabellen har för många celler (högst ${MAX_CELLER})`)
+        const innehåll = Array.isArray(cell?.block) ? cell.block : []
+        const rensadCell = {
+          block: innehåll
+            .slice(0, 50)
+            .map((del) => saneraBlock(del, djup + 1))
+            .filter(Boolean),
+        }
+        const spridning = Math.round(Number(cell?.spridning))
+        if (Number.isInteger(spridning) && spridning > 1) {
+          rensadCell.spridning = Math.min(100, spridning)
+        }
+        if (cell?.vmerge === 'restart' || cell?.vmerge === 'continue') {
+          rensadCell.vmerge = cell.vmerge
+        }
+        const bakgrund = saneraFärg(cell?.bakgrund)
+        if (bakgrund) rensadCell.bakgrund = bakgrund
+        if (cell?.ram && typeof cell.ram === 'object' && !Array.isArray(cell.ram)) {
+          const sidor = {}
+          for (const sida of ['topp', 'hoger', 'botten', 'vanster']) {
+            if (cell.ram[sida] === true) sidor[sida] = true
+          }
+          if (Object.keys(sidor).length) rensadCell.ram = sidor
+        }
+        const ramfarg = saneraFärg(cell?.ramfarg)
+        if (ramfarg) rensadCell.ramfarg = ramfarg
+        renaCeller.push(rensadCell)
+      }
+      renaRader.push(renaCeller)
+    }
+    const tabell = { typ: 'tabell', rader: renaRader }
+    if (block.zebra === true) tabell.zebra = true
+    if (block.rubrikrad === true) tabell.rubrikrad = true
+    if (Array.isArray(block.kolumnbredder)) {
+      const bredder = block.kolumnbredder
+        .slice(0, 100)
+        .map((varde) => Math.round(Number(varde)))
+        .filter((varde) => Number.isInteger(varde) && varde >= 20 && varde <= 2000)
+      if (bredder.length) tabell.kolumnbredder = bredder
+    }
+    return tabell
+  }
+
+  if (block.typ === 'bild') {
+    if (typeof block.fil !== 'string' || !UUID.test(block.fil)) return null
+    return {
+      typ: 'bild',
+      fil: block.fil,
+      bredd: heltal(block.bredd, 1, 2000, 320),
+      hojd: heltal(block.hojd, 1, 2000, 180),
+      text: saneraText(block.text, 500),
+    }
+  }
+
+  if (block.typ === 'sidbrytning') return { typ: 'sidbrytning' }
+
+  if (block.typ === 'innehallsforteckning') return { typ: 'innehallsforteckning' }
+
+  return null
+}
+
+function saneraSida(varde) {
+  const sida = varde && typeof varde === 'object' ? varde : {}
+  const marginal = sida.marginal && typeof sida.marginal === 'object' ? sida.marginal : {}
+  return {
+    bredd: Math.round(tal(sida.bredd, 100, 3000, STANDARD_SIDA.bredd) * 10) / 10,
+    hojd: Math.round(tal(sida.hojd, 100, 5000, STANDARD_SIDA.hojd) * 10) / 10,
+    marginal: {
+      topp: Math.round(tal(marginal.topp, 0, 500, 72) * 10) / 10,
+      botten: Math.round(tal(marginal.botten, 0, 500, 72) * 10) / 10,
+      vanster: Math.round(tal(marginal.vanster, 0, 500, 72) * 10) / 10,
+      hoger: Math.round(tal(marginal.hoger, 0, 500, 72) * 10) / 10,
+    },
+    visaSidnummer: Boolean(sida.visaSidnummer),
+    vattenstampel: saneraText(sida.vattenstampel, 80).trim(),
+  }
+}
+
+function saneraStilar(varde) {
+  const ut = kopia(STANDARD_STILAR)
+  if (!varde || typeof varde !== 'object') return ut
+
+  let antal = 0
+  for (const [namn, stil] of Object.entries(varde)) {
+    if (antal >= 50) break
+    antal += 1
+    if (!/^[A-Za-zÅÄÖåäö0-9 _-]{1,40}$/.test(namn)) continue
+    if (!stil || typeof stil !== 'object') continue
+
+    const ren = {}
+    const teckensnitt = saneraTeckensnitt(stil.teckensnitt)
+    if (teckensnitt) ren.teckensnitt = teckensnitt
+    if (stil.storlek !== undefined) {
+      const storlek = Number(stil.storlek)
+      if (Number.isFinite(storlek)) ren.storlek = Math.round(tal(storlek, 6, 200, 12) * 10) / 10
+    }
+    for (const flagga of ['fet', 'kursiv', 'understruken']) {
+      if (stil[flagga] === true) ren[flagga] = true
+    }
+    const färg = saneraFärg(stil.farg)
+    if (färg) ren.farg = färg
+    ut[namn] = { ...(ut[namn] ?? {}), ...ren }
+  }
+  return ut
+}
+
+function saneraHuvud(lista) {
+  if (!Array.isArray(lista)) return []
+  return lista
+    .slice(0, 20)
+    .map((block) => saneraBlock(block))
+    .filter((block) => block && (block.typ === 'stycke' || block.typ === 'rubrik'))
+}
+
+function textTillBlock(text) {
+  return String(text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((rad) => ({
+      typ: 'stycke',
+      stil: 'Normal',
+      justering: 'vanster',
+      runs: rad ? [{ text: rad }] : [],
+    }))
+}
+
+function runsText(runs) {
+  return (runs ?? []).map((run) => run.text).join('')
+}
+
+function blockText(block) {
+  if (!block) return ''
+  if (block.typ === 'stycke' || block.typ === 'rubrik') return runsText(block.runs)
+  if (block.typ === 'lista') return block.punkter.map((punkt) => runsText(punkt.runs)).join('\n')
+  if (block.typ === 'tabell') {
+    return block.rader
+      .map((rad) => rad.map((cell) => cell.block.map(blockText).join('\n')).join('\t'))
+      .join('\n')
+  }
+  if (block.typ === 'bild') return block.text ?? ''
+  return ''
+}
+
+function textLängd(block) {
+  return block.reduce((summa, del) => summa + blockText(del).length, 0)
+}
+
+export function saneraDokument(indata = {}, kommentarAlternativ = {}) {
+  const källa = indata && typeof indata === 'object' ? indata : {}
+  let block = källa.block
+  if (!Array.isArray(block)) {
+    block = typeof källa.text === 'string' ? textTillBlock(källa.text) : []
+  }
+  if (block.length > MAX_BLOCK) {
+    throw fel(413, `Dokumentet har för många block (högst ${MAX_BLOCK})`)
+  }
+
+  const rena = block.map((del) => saneraBlock(del)).filter(Boolean)
+  if (textLängd(rena) > MAX_TEXT) {
+    throw fel(413, 'Dokumentet är för stort')
+  }
+
+  return {
+    titel: normaliseraTitel(källa.titel),
+    sida: saneraSida(källa.sida),
+    stilar: saneraStilar(källa.stilar),
+    block: rena,
+    sidhuvud: saneraHuvud(källa.sidhuvud),
+    sidfot: saneraHuvud(källa.sidfot),
+    kommentarer: saneraKommentarer(källa.kommentarer, kommentarAlternativ),
+  }
+}
+
+// Läser ett dokument i den nya formen. Legacy-dokument med `text` migreras i
+// minnet; disken skrivs först vid nästa sparning.
+function migrera(dok) {
+  const ut = { ...dok }
+  ut.typ = 'dokument'
+  ut.version = Number.isInteger(dok.version) ? dok.version : 1
+
+  const ren = saneraDokument(dok)
+  ut.titel = ren.titel
+  ut.sida = ren.sida
+  ut.stilar = ren.stilar
+  ut.block = ren.block
+  ut.sidhuvud = ren.sidhuvud
+  ut.sidfot = ren.sidfot
+  ut.kommentarer = ren.kommentarer
+  delete ut.text
+  return ut
+}
+
+async function skrivDokument(dataDir, dok) {
+  await mkdir(dokMapp(dataDir), { recursive: true })
+  const fil = dokVag(dataDir, dok.id)
+  const tmp = `${fil}.${randomUUID()}.tmp`
+  await writeFile(tmp, `${JSON.stringify(dok, null, 2)}\n`, 'utf8')
+  await rename(tmp, fil)
+}
+
+export async function lasDokument(dataDir, id) {
+  try {
+    const data = JSON.parse(await readFile(dokVag(dataDir, id), 'utf8'))
+    return migrera(data)
+  } catch (felLäs) {
+    if (felLäs.code === 'ENOENT') return null
+    throw felLäs
+  }
+}
+
+export async function listaDokument(dataDir) {
+  let filer = []
+  try {
+    filer = await readdir(dokMapp(dataDir))
+  } catch (felLäs) {
+    if (felLäs.code !== 'ENOENT') throw felLäs
+  }
+
+  const dokument = []
+  for (const fil of filer) {
+    if (!fil.endsWith('.json')) continue
+    try {
+      const dok = await lasDokument(dataDir, fil.slice(0, -5))
+      if (!dok) continue
+      dokument.push({
+        id: dok.id,
+        titel: dok.titel,
+        version: dok.version,
+        skapad: dok.skapad,
+        andrad: dok.andrad,
+        antalBlock: dok.block.length,
+      })
+    } catch {
+      // En trasig fil ska inte stoppa listan.
+    }
+  }
+  return dokument.sort((a, b) => String(b.andrad).localeCompare(String(a.andrad)))
+}
+
+export async function skapaDokument(dataDir, indata = {}, { författare = null } = {}) {
+  const ren = saneraDokument(indata, { författare })
+  const nu = new Date().toISOString()
+  const dok = {
+    id: randomUUID(),
+    typ: 'dokument',
+    titel: ren.titel,
+    version: 1,
+    skapad: nu,
+    andrad: nu,
+    sida: ren.sida,
+    stilar: ren.stilar,
+    block: ren.block.length
+      ? ren.block
+      : [{ typ: 'stycke', stil: 'Normal', justering: 'vanster', runs: [] }],
+    sidhuvud: ren.sidhuvud,
+    sidfot: ren.sidfot,
+  }
+  await skrivDokument(dataDir, dok)
+  return dok
+}
+
+// Sparar en ny version. Klientens version måste matcha den på disk; annars
+// returneras { konflikt: true, aktuell } så anroparen kan svara 409.
+export function sparaDokument(dataDir, id, indata = {}, { författare = null } = {}) {
+  return serialisera(id, async () => {
+    const befintlig = await lasDokument(dataDir, id)
+    if (!befintlig) return { saknas: true }
+
+    if (!Number.isInteger(indata.version)) {
+      throw fel(400, 'Fältet version krävs')
+    }
+    if (indata.version !== befintlig.version) {
+      return { konflikt: true, aktuell: befintlig }
+    }
+
+    const ren = saneraDokument(
+      { ...befintlig, ...indata },
+      { författare, befintliga: befintlig.kommentarer },
+    )
+    const dok = {
+      ...befintlig,
+      ...ren,
+      version: befintlig.version + 1,
+      andrad: new Date().toISOString(),
+    }
+    await skrivDokument(dataDir, dok)
+    return { dokument: dok }
+  })
+}
+
+export function taBortDokument(dataDir, id) {
+  return serialisera(id, async () => {
+    try {
+      await rm(dokVag(dataDir, id))
+      return true
+    } catch (felBort) {
+      if (felBort.code === 'ENOENT') return false
+      throw felBort
+    }
+  })
+}
+
+// Live-närvaro och sparnings-aviseringar via SSE. Håller bara reda på vilka
+// flikar som har ett dokument öppet just nu — ingen data sparas här, det är
+// redan versionsfältet i sparaDokument() som äger konflikthanteringen.
+const strömmar = new Map()
+
+function sseSkriv(res, händelse, data) {
+  try {
+    res.write(`event: ${händelse}\ndata: ${JSON.stringify(data)}\n\n`)
+  } catch {
+    // Städas via close-händelsen.
+  }
+}
+
+function visarLista(dok) {
+  return [...dok.values()].map((post) => ({
+    klientId: post.klientId,
+    namn: post.namn,
+    initialer: post.initialer,
+    farg: post.farg,
+  }))
+}
+
+function dokumentRuntime(id) {
+  let dok = strömmar.get(id)
+  if (!dok) {
+    dok = new Map()
+    strömmar.set(id, dok)
+  }
+  return dok
+}
+
+function broadcastaDokument(id, händelse, data, { utom = null } = {}) {
+  const dok = strömmar.get(id)
+  if (!dok) return
+  for (const post of dok.values()) {
+    if (post.klientId === utom) continue
+    sseSkriv(post.svar, händelse, data)
+  }
+}
+
+export function anslutDokumentStrom(id, { klientId, anvandare, svar }) {
+  const dok = dokumentRuntime(id)
+  const befintlig = dok.get(klientId)
+  if (befintlig) {
+    try {
+      befintlig.svar.end()
+    } catch {
+      // Redan stängd.
+    }
+  }
+  const post = {
+    klientId,
+    namn: anvandare?.namn ?? 'Gäst',
+    initialer: anvandare?.initialer ?? '?',
+    farg: anvandare?.farg ?? '#1a73e8',
+    svar,
+  }
+  dok.set(klientId, post)
+  sseSkriv(svar, 'valkommen', { klientId, visare: visarLista(dok) })
+  broadcastaDokument(id, 'visare', { visare: visarLista(dok) }, { utom: klientId })
+  return post
+}
+
+export function kopplaBortDokumentStrom(id, klientId) {
+  const dok = strömmar.get(id)
+  if (!dok) return
+  dok.delete(klientId)
+  broadcastaDokument(id, 'visare', { visare: visarLista(dok) })
+  if (!dok.size) strömmar.delete(id)
+}
+
+export function aviseraDokumentSparat(id, { version, ändratAv, klientId = null }) {
+  // Den sparande fliken känner redan sin egen nya version via PUT-svaret —
+  // uteslut den ur broadcasten så den inte laddar om sig själv.
+  broadcastaDokument(id, 'sparat', { version, ändratAv }, { utom: klientId })
+}
+
+export function skrivDokumentHeartbeat(res) {
+  try {
+    res.write(': ping\n\n')
+  } catch {
+    // Stängs av close-hanteraren.
+  }
+}
+
+// Delas med presentationerna.
+export {
+  saneraRuns,
+  saneraText,
+  saneraFärg,
+  saneraTeckensnitt,
+  saneraJustering,
+  normaliseraTitel,
+}

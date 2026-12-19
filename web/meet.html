@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Meet · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/meet/meet.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/ai.css" />
+  </head>
+  <body class="kontor-app meet-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+      <span class="sidtitel">Meet</span>
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="meet-ram">
+      <section id="lobby" class="lobby">
+        <div class="lobby-kort">
+          <h1>Möten i ting</h1>
+          <p class="lobby-under">
+            Kamera, mikrofon, skärmdelning, chatt och oskarp bakgrund. Rummet
+            använder STUN; TURN krävs för symmetriska NAT:ar över internet.
+          </p>
+
+          <div id="lobby-forhandsgranskning" class="lobby-forhandsgranskning" hidden>
+            <video id="lobby-video" autoplay muted playsinline></video>
+            <div class="lobby-ljudniva"><div id="lobby-ljudniva-fyll" class="lobby-ljudniva-fyll"></div></div>
+          </div>
+
+          <div id="lobby-rum" class="lobby-rum" hidden>
+            <p class="lobby-etikett">Du är inbjuden till</p>
+            <h2 id="lobby-rum-namn"></h2>
+            <button id="lobby-ga-med" class="knapp" type="button">Gå med</button>
+          </div>
+
+          <div id="lobby-ny" class="lobby-ny">
+            <label class="lobby-falt">
+              <span>Mötesrum eller länk</span>
+              <input id="rum-kod" type="text" placeholder="Klistra in en länk eller ett rum-id" autocomplete="off" />
+            </label>
+            <button id="lobby-ga-med-kod" class="knapp-liten" type="button">Gå med</button>
+
+            <div class="lobby-eller"><span>eller</span></div>
+
+            <label class="lobby-falt">
+              <span>Nytt möte</span>
+              <input id="rum-namn" type="text" maxlength="160" placeholder="Mötets namn" autocomplete="off" />
+            </label>
+            <button id="lobby-skapa" class="knapp" type="button">Skapa möte</button>
+          </div>
+
+          <div id="lobby-senaste" class="lobby-senaste"></div>
+          <p id="lobby-fel" class="dialog-fel" role="alert" hidden></p>
+        </div>
+      </section>
+
+      <section id="rum" class="rum" hidden>
+        <div class="rum-topp">
+          <div>
+            <h1 id="rum-titel">Möte</h1>
+            <p id="rum-status" class="rum-status" data-dynamisk>Ansluter…</p>
+            <span id="rum-tid" class="rum-tid" data-dynamisk hidden></span>
+          </div>
+          <div class="rum-topp-knappar">
+            <button id="kopiera-lank" class="knapp-liten" type="button">Kopiera länk</button>
+            <button id="visa-chatt" class="knapp-liten" type="button" aria-pressed="false">Chatt</button>
+            <button id="visa-deltagare" class="knapp-liten" type="button">Deltagare</button>
+          </div>
+        </div>
+
+        <div id="medie-varning" class="medie-varning" hidden>
+          <div>
+            <strong>Kameran och mikrofonen är inte tillgängliga.</strong>
+            <span>Kontrollera att webbläsaren får använda kamera och mikrofon för den här adressen och försök igen.</span>
+          </div>
+          <button id="medie-forsok" class="knapp-liten" type="button">Försök igen</button>
+        </div>
+
+        <div class="rum-innehall">
+          <div id="videorutnat" class="videorutnat"></div>
+
+          <div id="vantrum-overlay" class="vantrum-overlay" hidden>
+            <p>Väntar på att mötesvärden släpper in dig…</p>
+          </div>
+
+          <aside id="rum-panel" class="rum-panel">
+            <section id="vantandesektion" class="panel-sektion" hidden>
+              <h2>Väntar <span id="vantandeantal" class="panel-antal">0</span></h2>
+              <div id="vantandelista" class="deltagarlista"></div>
+            </section>
+
+            <section class="panel-sektion">
+              <h2>Deltagare <span id="deltagarantal" class="panel-antal">0</span></h2>
+              <div id="deltagarlista" class="deltagarlista"></div>
+            </section>
+
+            <section id="chattsektion" class="panel-sektion chattsektion" hidden>
+              <h2>Chatt</h2>
+              <div id="chattlista" class="chattlista" aria-live="polite"></div>
+              <form id="chattform" class="chattform">
+                <input id="chattfalt" type="text" maxlength="2000" placeholder="Skriv ett meddelande" autocomplete="off" />
+                <button id="chatt-bifoga" class="knapp-liten" type="button" title="Bifoga fil från Drive">📎</button>
+                <button class="knapp-liten" type="submit">Skicka</button>
+              </form>
+            </section>
+          </aside>
+        </div>
+
+        <dialog id="chattbilagadialog" class="dialog">
+          <div class="dialog-innehall">
+            <h2>Bifoga fil från Drive</h2>
+            <input id="chattbilagasok" type="search" placeholder="Sök i Drive" autocomplete="off" />
+            <div id="chattbilagalista" class="bilaga-lista"></div>
+            <div class="dialog-knappar">
+              <button id="chattbilaga-stang" type="button">Stäng</button>
+            </div>
+          </div>
+        </dialog>
+
+        <footer class="rum-kontroller">
+          <button id="kontroll-mikrofon" class="kontroll aktiv" type="button" aria-pressed="true">Mikrofon</button>
+          <button id="kontroll-kamera" class="kontroll aktiv" type="button" aria-pressed="true">Kamera</button>
+          <div class="kontroll-popover-grupp">
+            <button id="kontroll-bakgrund" class="kontroll" type="button" aria-expanded="false">Bakgrund</button>
+            <div id="bakgrundval" class="kontroll-popover" hidden role="menu">
+              <button type="button" data-bakgrund="av">Ingen</button>
+              <button type="button" data-bakgrund="oskarp">Oskarp</button>
+              <button type="button" data-bakgrund="kontor">Kontor</button>
+              <button type="button" data-bakgrund="himmel">Himmel</button>
+              <button type="button" data-bakgrund="skog">Skog</button>
+            </div>
+          </div>
+          <button id="kontroll-skarm" class="kontroll" type="button" aria-pressed="false">Dela skärm</button>
+          <button id="kontroll-hand" class="kontroll" type="button" aria-pressed="false">Räck upp handen</button>
+          <div class="kontroll-popover-grupp">
+            <button id="kontroll-reaktion" class="kontroll" type="button" aria-expanded="false">Reagera</button>
+            <div id="reaktionval" class="kontroll-popover" hidden role="menu">
+              <button type="button" data-emoji="👍">👍</button>
+              <button type="button" data-emoji="❤️">❤️</button>
+              <button type="button" data-emoji="😂">😂</button>
+              <button type="button" data-emoji="👏">👏</button>
+              <button type="button" data-emoji="🎉">🎉</button>
+            </div>
+          </div>
+          <button id="kontroll-tysta-alla" class="kontroll" type="button" hidden>Tysta alla</button>
+          <button id="kontroll-lamna" class="kontroll kontroll-fara" type="button">Lämna</button>
+        </footer>
+
+        <p id="rum-fel" class="dialog-fel rum-fel" role="alert" hidden></p>
+      </section>
+    </main>
+
+    <div id="besked" class="besked" hidden></div>
+
+    <script type="module" src="/meet/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Mail · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/mail/mail.css" />
+    <link rel="stylesheet" href="/kontor/personvaljare.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/ai.css" />
+  </head>
+  <body class="kontor-app mail-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+      <span class="sidtitel">Mail</span>
+      <input
+        id="mail-sok"
+        class="mail-sok"
+        type="search"
+        placeholder="Sök i mail"
+        aria-label="Sök i mail"
+        autocomplete="off"
+      />
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="mail-ram">
+      <aside class="mail-nav" aria-label="Mappar">
+        <button id="skriv-knapp" class="skriv-knapp" type="button">Skriv</button>
+        <nav id="mappar" class="mappar" aria-label="Postlådor"></nav>
+        <div id="kanaler" class="etiketter" aria-label="Kanaler"></div>
+        <div id="etiketter" class="etiketter" aria-label="Etiketter"></div>
+        <button id="inkorg-knapp" type="button" class="knapp-liten mail-filterregler-knapp">Kanaler och AI…</button>
+        <button id="filterregler-knapp" type="button" class="knapp-liten mail-filterregler-knapp">Filterregler…</button>
+      </aside>
+
+      <section id="mail-lista" class="mail-lista" aria-label="Trådar">
+        <div id="mail-bulk" class="mail-bulk" hidden>
+          <span id="mail-bulk-antal"></span>
+          <button id="mail-bulk-las" type="button" class="knapp-liten">Markera läst</button>
+          <button id="mail-bulk-olast" type="button" class="knapp-liten">Markera oläst</button>
+          <button id="mail-bulk-arkivera" type="button" class="knapp-liten">Arkivera</button>
+          <button id="mail-bulk-ta-bort" type="button" class="knapp-liten">Ta bort</button>
+          <button id="mail-bulk-rensa" type="button" class="knapp-liten">Avmarkera</button>
+        </div>
+        <div id="mail-lista-rader" class="mail-lista-rader"></div>
+      </section>
+      <section id="mail-lasare" class="mail-lasare" aria-label="Läsare" aria-live="polite">
+        <div class="tillstand tillstand-tomt">
+          <p class="tillstand-rubrik">Välj ett mail</p>
+          <p class="tillstand-text">Välj en tråd i listan för att läsa den.</p>
+        </div>
+      </section>
+    </main>
+
+    <section id="skriv-panel" class="skriv-panel" hidden aria-label="Skriv mail">
+      <header class="skriv-topp">
+        <h2 id="skriv-rubrik">Nytt mail</h2>
+        <button id="skriv-signatur" class="knapp-liten skriv-signatur" type="button">Signatur…</button>
+        <button id="skriv-stang" class="skriv-stang" type="button" aria-label="Stäng">×</button>
+      </header>
+
+      <div class="skriv-falt" id="skriv-till"></div>
+      <div class="skriv-falt" id="skriv-kopia"></div>
+
+      <label class="skriv-amne">
+        <span class="skriv-etikett">Ämne</span>
+        <input id="skriv-amne" type="text" maxlength="300" autocomplete="off" />
+      </label>
+
+      <div class="skriv-formatrad" role="toolbar" aria-label="Formatering">
+        <button type="button" data-format="bold" title="Fet (Ctrl+B)" aria-label="Fet"><b>F</b></button>
+        <button type="button" data-format="italic" title="Kursiv (Ctrl+I)" aria-label="Kursiv"><i>K</i></button>
+        <button type="button" data-format="underline" title="Understruken (Ctrl+U)" aria-label="Understruken"><u>U</u></button>
+        <button type="button" data-format="insertUnorderedList" title="Punktlista" aria-label="Punktlista">•</button>
+        <button id="skriv-lank" type="button" title="Länk" aria-label="Infoga länk">Länk</button>
+      </div>
+      <div
+        id="skriv-text"
+        class="skriv-text"
+        contenteditable="true"
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Meddelandetext"
+        data-placeholder="Skriv meddelandet…"
+      ></div>
+
+      <label class="skriv-amne">
+        <span class="skriv-etikett">Etiketter</span>
+        <input id="skriv-etiketter" type="text" placeholder="Jobb, Privat" autocomplete="off" />
+      </label>
+
+      <div id="skriv-bilagor" class="skriv-bilagor"></div>
+
+      <p id="skriv-fel" class="dialog-fel" role="alert" hidden></p>
+
+      <footer class="skriv-knappar">
+        <button id="skriv-bifoga" class="knapp-liten" type="button">Bifoga…</button>
+        <span id="skriv-status" class="skriv-status"></span>
+        <button id="skriv-släng" class="knapp-liten knapp-fara" type="button">Släng</button>
+        <button id="skriv-utkast" class="knapp-liten" type="button">Spara utkast</button>
+        <button id="skriv-skicka" class="knapp" type="button">Skicka</button>
+      </footer>
+    </section>
+
+    <dialog id="bilagadialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2>Bifoga från Drive</h2>
+        <input id="bilagasok" type="search" placeholder="Sök i Drive" aria-label="Sök i Drive" autocomplete="off" />
+        <div id="bilagalista" class="bilagalista" aria-label="Filer i Drive"></div>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="etikettfargdialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2 id="etikettfarg-rubrik">Etikettfärg</h2>
+        <div id="etikettfarg-val" class="handelse-farger" role="group" aria-label="Färg"></div>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="filterreglerdialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2>Filterregler</h2>
+        <p class="dialog-underrubrik">Nya mail som matchar en regel märks automatiskt med etiketten.</p>
+        <div class="filterregel-rad">
+          <input id="filterregel-villkor" type="text" placeholder="Om avsändaren innehåller…" aria-label="Avsändarvillkor" autocomplete="off" />
+          <input id="filterregel-etikett" type="text" placeholder="Lägg till etikett…" aria-label="Etikett" autocomplete="off" />
+          <button id="filterregel-lagg-till" type="button" class="knapp-liten">Lägg till</button>
+        </div>
+        <ul id="filterregel-lista" class="filterregel-lista"></ul>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="inkorgdialog" class="dialog inkorgdialog">
+      <div class="dialog-innehall">
+        <h2>Kanaler och AI</h2>
+        <p class="dialog-underrubrik">Allt som kommer in — e-post, chatt och sociala medier — hamnar i samma inkorg. Välj per kanal vem som svarar.</p>
+        <div id="inkorg-kanaler" class="inkorg-kanaler"></div>
+
+        <h3>Så här vill jag låta, och det här får AI veta</h3>
+        <textarea id="inkorg-stil" rows="3" maxlength="2000" placeholder="T.ex. Skriv kort och vänligt. Säg alltid du. Avsluta med /Hugo. Vi har öppet vardagar 9–17 och lördagar 10–14." aria-label="Egna regler för svar"></textarea>
+        <div class="dialog-knappar inkorg-spara-rad">
+          <button id="inkorg-spara" type="button" class="knapp">Spara</button>
+        </div>
+
+        <h3 id="inkorg-larande-rubrik">Inget inlärt än</h3>
+        <p class="dialog-underrubrik">Varje svar du skickar blir en förebild för nästa förslag. Du ser allt som är inlärt här och kan glömma det.</p>
+        <ul id="inkorg-larande" class="filterregel-lista inkorg-larande"></ul>
+        <button id="inkorg-glom" type="button" class="knapp-liten knapp-fara" hidden>Glöm allt</button>
+
+        <h3>Prova en kanal</h3>
+        <div class="filterregel-rad inkorg-prova">
+          <select id="inkorg-prova-kanal" aria-label="Kanal"></select>
+          <input id="inkorg-prova-namn" type="text" placeholder="Från (namn)" aria-label="Avsändarens namn" autocomplete="off" />
+          <input id="inkorg-prova-text" type="text" placeholder="Meddelande…" aria-label="Meddelande" autocomplete="off" />
+          <button id="inkorg-prova-knapp" type="button" class="knapp-liten">Skicka in</button>
+        </div>
+
+        <div id="inkorg-webhook" class="inkorg-webhook" hidden>
+          <h3>Koppla in ett flöde</h3>
+          <p class="dialog-underrubrik">En brygga skickar <code>POST</code> med JSON <code>{"kanal","fran":{"namn","handtag"},"text","externTrad","externId"}</code> och nyckeln som <code>Authorization: Bearer</code>.</p>
+          <p><span class="inkorg-webhook-etikett">Adress</span> <code id="inkorg-webhook-adress"></code></p>
+          <p><span class="inkorg-webhook-etikett">Nyckel</span> <code id="inkorg-webhook-nyckel"></code></p>
+        </div>
+
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="besked" class="besked" hidden></div>
+
+    <script type="module" src="/mail/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

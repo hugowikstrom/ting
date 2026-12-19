@@ -1,0 +1,304 @@
+// Ritningar: en vektorbaserad ritapp (som LibreOffice Draw) med flera sidor,
+// former, frihandspenna, text och bilder. Samma lagrings- och
+// sanering/versionsmönster som presentationerna — se presentation.mjs,
+// som den här filen är en direkt systerfil till.
+
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import {
+  normaliseraTitel,
+  saneraFärg,
+  saneraJustering,
+  saneraKommentarer,
+  saneraRuns,
+  saneraTeckensnitt,
+  saneraText,
+  anslutDokumentStrom,
+  kopplaBortDokumentStrom,
+  aviseraDokumentSparat,
+  skrivDokumentHeartbeat,
+} from './dokument.mjs'
+
+// Strömfunktionerna är generiska (nyckel = valfritt id) — se kommentaren i
+// presentation.mjs där samma återanvändning görs.
+export const anslutRitningStrom = anslutDokumentStrom
+export const kopplaBortRitningStrom = kopplaBortDokumentStrom
+export const aviseraRitningSparat = aviseraDokumentSparat
+export const skrivRitningHeartbeat = skrivDokumentHeartbeat
+
+const MAX_SIDOR = 200
+const MAX_ELEMENT = 1000
+const MAX_PUNKTER = 2000
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const STANDARD_STORLEK = Object.freeze({ bredd: 960, hojd: 540 })
+
+const FORMER = new Set(['rektangel', 'rundad-rektangel', 'ellips', 'linje', 'pil', 'triangel', 'stjärna'])
+const LINJESTILAR = new Set(['streckad', 'punktad'])
+
+function fel(status, meddelande) {
+  return Object.assign(new Error(meddelande), { status })
+}
+
+const köer = new Map()
+
+function serialisera(id, fn) {
+  const föregående = köer.get(id) ?? Promise.resolve()
+  const resultat = föregående.then(fn, fn)
+  const säkrad = resultat.catch(() => {})
+  köer.set(id, säkrad)
+  säkrad.finally(() => {
+    if (köer.get(id) === säkrad) köer.delete(id)
+  })
+  return resultat
+}
+
+function tal(varde, min, max, standard) {
+  const n = Number(varde)
+  if (!Number.isFinite(n)) return standard
+  return Math.round(Math.min(max, Math.max(min, n)) * 10) / 10
+}
+
+function idEllerNy(varde) {
+  return typeof varde === 'string' && UUID.test(varde) ? varde : randomUUID()
+}
+
+function saneraLodratt(varde) {
+  return ['topp', 'mitten', 'botten'].includes(varde) ? varde : 'topp'
+}
+
+function saneraFyllning(varde) {
+  if (varde === 'transparent') return 'transparent'
+  if (varde && typeof varde === 'object' && varde.typ === 'gradient') {
+    return {
+      typ: 'gradient',
+      from: saneraFärg(varde.from) ?? '#e8f0fe',
+      to: saneraFärg(varde.to) ?? '#1a73e8',
+      vinkel: tal(varde.vinkel, 0, 360, 90),
+    }
+  }
+  return saneraFärg(varde) ?? '#e8f0fe'
+}
+
+function saneraLinje(linje) {
+  return {
+    farg: saneraFärg(linje?.farg) ?? '#1a73e8',
+    bredd: tal(linje?.bredd, 0, 40, 2),
+    stil: LINJESTILAR.has(linje?.stil) ? linje.stil : 'heldragen',
+    ...(linje?.pilStart ? { pilStart: true } : {}),
+    ...(linje?.pilSlut ? { pilSlut: true } : {}),
+  }
+}
+
+function saneraPunkter(punkter) {
+  if (!Array.isArray(punkter)) return []
+  return punkter.slice(0, MAX_PUNKTER).map((p) => ({
+    x: tal(p?.x, -0.5, 1.5, 0),
+    y: tal(p?.y, -0.5, 1.5, 0),
+  }))
+}
+
+function saneraElement(element) {
+  if (!element || typeof element !== 'object') return null
+  if (!['text', 'form', 'bild', 'frihand'].includes(element.typ)) return null
+
+  const grund = {
+    id: idEllerNy(element.id),
+    typ: element.typ,
+    x: tal(element.x, -10000, 10000, 0),
+    y: tal(element.y, -10000, 10000, 0),
+    bredd: tal(element.bredd, 1, 20000, 320),
+    hojd: tal(element.hojd, 1, 20000, 180),
+    rotation: tal(element.rotation, -360, 360, 0),
+  }
+
+  if (element.typ === 'text') {
+    return {
+      ...grund,
+      justering: saneraJustering(element.justering),
+      lodratt: saneraLodratt(element.lodratt),
+      runs: saneraRuns(element.runs),
+    }
+  }
+
+  if (element.typ === 'form') {
+    return {
+      ...grund,
+      form: FORMER.has(element.form) ? element.form : 'rektangel',
+      fyllning: saneraFyllning(element.fyllning),
+      linje: saneraLinje(element.linje),
+      skugga: Boolean(element.skugga),
+      justering: saneraJustering(element.justering),
+      lodratt: saneraLodratt(element.lodratt),
+      runs: saneraRuns(element.runs),
+    }
+  }
+
+  if (element.typ === 'frihand') {
+    return {
+      ...grund,
+      linje: saneraLinje(element.linje),
+      punkter: saneraPunkter(element.punkter),
+    }
+  }
+
+  if (typeof element.fil !== 'string' || !UUID.test(element.fil)) return null
+  return { ...grund, fil: element.fil, text: saneraText(element.text, 500) }
+}
+
+export function saneraSida(sida) {
+  const källa = sida && typeof sida === 'object' ? sida : {}
+  const element = Array.isArray(källa.element) ? källa.element : []
+  if (element.length > MAX_ELEMENT) {
+    throw fel(413, `Sidan har för många element (högst ${MAX_ELEMENT})`)
+  }
+  return {
+    id: idEllerNy(källa.id),
+    bakgrund: saneraFärg(källa.bakgrund) ?? '#ffffff',
+    element: element.map(saneraElement).filter(Boolean),
+  }
+}
+
+export function saneraRitning(indata = {}, kommentarAlternativ = {}) {
+  const källa = indata && typeof indata === 'object' ? indata : {}
+  const storlek = källa.storlek && typeof källa.storlek === 'object' ? källa.storlek : {}
+  const sidor = Array.isArray(källa.sidor) ? källa.sidor : []
+
+  if (sidor.length > MAX_SIDOR) {
+    throw fel(413, `Ritningen har för många sidor (högst ${MAX_SIDOR})`)
+  }
+
+  const renaSidor = sidor.map(saneraSida)
+  if (!renaSidor.length) renaSidor.push(saneraSida({}))
+
+  return {
+    titel: normaliseraTitel(källa.titel),
+    storlek: {
+      bredd: tal(storlek.bredd, 100, 5000, STANDARD_STORLEK.bredd),
+      hojd: tal(storlek.hojd, 100, 5000, STANDARD_STORLEK.hojd),
+    },
+    sidor: renaSidor,
+    kommentarer: saneraKommentarer(källa.kommentarer, kommentarAlternativ),
+  }
+}
+
+function mapp(dataDir) {
+  return join(dataDir, 'ritningar')
+}
+
+function vag(dataDir, id) {
+  return join(mapp(dataDir), `${id}.json`)
+}
+
+async function skriv(dataDir, ritning) {
+  await mkdir(mapp(dataDir), { recursive: true })
+  const fil = vag(dataDir, ritning.id)
+  const tmp = `${fil}.${randomUUID()}.tmp`
+  await writeFile(tmp, `${JSON.stringify(ritning, null, 2)}\n`, 'utf8')
+  await rename(tmp, fil)
+}
+
+export async function lasRitning(dataDir, id) {
+  try {
+    const data = JSON.parse(await readFile(vag(dataDir, id), 'utf8'))
+    const ren = saneraRitning(data)
+    return {
+      ...data,
+      ...ren,
+      typ: 'ritning',
+      version: Number.isInteger(data.version) ? data.version : 1,
+    }
+  } catch (felLäs) {
+    if (felLäs.code === 'ENOENT') return null
+    throw felLäs
+  }
+}
+
+export async function listaRitningar(dataDir) {
+  let filer = []
+  try {
+    filer = await readdir(mapp(dataDir))
+  } catch (felLäs) {
+    if (felLäs.code !== 'ENOENT') throw felLäs
+  }
+
+  const ut = []
+  for (const fil of filer) {
+    if (!fil.endsWith('.json')) continue
+    try {
+      const ritning = await lasRitning(dataDir, fil.slice(0, -5))
+      if (!ritning) continue
+      ut.push({
+        id: ritning.id,
+        titel: ritning.titel,
+        version: ritning.version,
+        skapad: ritning.skapad,
+        andrad: ritning.andrad,
+        antalSidor: ritning.sidor.length,
+      })
+    } catch {
+      // En trasig fil stoppar inte listan.
+    }
+  }
+  return ut.sort((a, b) => String(b.andrad).localeCompare(String(a.andrad)))
+}
+
+export async function skapaRitning(dataDir, indata = {}, { författare = null } = {}) {
+  const nu = new Date().toISOString()
+  const ren = saneraRitning({
+    titel: indata.titel,
+    storlek: indata.storlek,
+    sidor: indata.sidor,
+    kommentarer: indata.kommentarer,
+  }, { författare })
+  const ritning = {
+    id: randomUUID(),
+    typ: 'ritning',
+    ...ren,
+    version: 1,
+    skapad: nu,
+    andrad: nu,
+  }
+  await skriv(dataDir, ritning)
+  return ritning
+}
+
+export function sparaRitning(dataDir, id, indata = {}, { författare = null } = {}) {
+  return serialisera(id, async () => {
+    const befintlig = await lasRitning(dataDir, id)
+    if (!befintlig) return { saknas: true }
+
+    if (!Number.isInteger(indata.version)) {
+      throw fel(400, 'Fältet version krävs')
+    }
+    if (indata.version !== befintlig.version) {
+      return { konflikt: true, aktuell: befintlig }
+    }
+
+    const ren = saneraRitning(
+      { ...befintlig, ...indata },
+      { författare, befintliga: befintlig.kommentarer },
+    )
+    const ritning = {
+      ...befintlig,
+      ...ren,
+      version: befintlig.version + 1,
+      andrad: new Date().toISOString(),
+    }
+    await skriv(dataDir, ritning)
+    return { ritning }
+  })
+}
+
+export function taBortRitning(dataDir, id) {
+  return serialisera(id, async () => {
+    try {
+      await rm(vag(dataDir, id))
+      return true
+    } catch (felBort) {
+      if (felBort.code === 'ENOENT') return false
+      throw felBort
+    }
+  })
+}

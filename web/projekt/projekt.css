@@ -1,0 +1,609 @@
+/* Projekt: projektplanering med gnattschema. Dialogens fältstilar och
+   närvaro-/konfliktindikatorerna är medvetna kopior av samma mönster i
+   kalender.css/dokument.css — varje app äger sin egen kopia. */
+
+.verktygsrad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 1rem;
+}
+
+.verktygsgrupp {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding-right: 0.45rem;
+  border-right: 1px solid var(--linje, var(--g-outline, #dadce0));
+}
+
+.verktygsgrupp:last-child {
+  border-right: 0;
+}
+
+.projekt-ram {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.startvy {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.startvy h1 {
+  margin: 0 0 8px;
+}
+
+.projektlista {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.projektrad {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 10px;
+  background: var(--g-surface, var(--ark, #fff));
+}
+
+.projektrad-namn {
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.projektrad-namn:hover {
+  color: var(--app-farg, var(--g-primary, #137333));
+}
+
+.projektrad-meta {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.knapp-liten.farlig {
+  color: var(--fel, #d93025);
+}
+
+.tom-lista {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+}
+
+.projekt-redigerare {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.projekt-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--g-border, var(--linje, #dadce0));
+}
+
+/* --- Uppgiftslistan (vänster) --------------------------------------- */
+
+.uppgiftslista-rot {
+  display: flex;
+  flex-direction: column;
+  width: min(44%, 560px);
+  min-width: 320px;
+  border-right: 1px solid var(--g-border, var(--linje, #dadce0));
+}
+
+.uppgiftslista-huvud {
+  display: grid;
+  grid-template-columns: 1fr 96px 84px 84px 72px;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
+  background: var(--g-surface-alt, #f8f9fa);
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.uppgiftslista {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.uppgiftsrad {
+  display: grid;
+  grid-template-columns: 1fr 96px 84px 84px 72px;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--g-border-ljus, #edf0f3);
+  background: none;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+
+.uppgiftsrad:hover {
+  background: var(--g-surface-alt, #f8f9fa);
+}
+
+.uppgiftsrad-titel {
+  overflow: hidden;
+  color: var(--g-text, var(--bleck, #202124));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uppgiftsrad.status-klar .uppgiftsrad-titel {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  text-decoration: line-through;
+}
+
+.uppgiftsrad-milstolpe-ikon {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  background: var(--app-farg, #137333);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.uppgiftsrad-personer {
+  display: flex;
+}
+
+.uppgiftsrad-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  border: 2px solid var(--papper, var(--g-surface, #fff));
+  border-radius: 50%;
+  background: var(--avatar-farg, #1a73e8);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.uppgiftsrad-avatar:first-child {
+  margin-left: 0;
+}
+
+.uppgiftsrad-datum {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.uppgiftsrad-framsteg {
+  position: relative;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--g-border-ljus, #edf0f3);
+  overflow: hidden;
+}
+
+.uppgiftsrad-framsteg > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--app-farg, var(--g-primary, #137333));
+}
+
+.fasrad {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--g-border-ljus, #edf0f3);
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.fasrad-prick {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fasrad-bort {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: none;
+  background: rgb(255 255 255 / 0.25);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* --- Gnattschemat (höger) -------------------------------------------- */
+
+.gantt-rot {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  position: relative;
+}
+
+.gantt-yta {
+  position: relative;
+}
+
+.gantt-huvud {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--g-surface, var(--ark, #fff));
+  border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
+}
+
+.gantt-manadsrad,
+.gantt-dagrad {
+  display: flex;
+}
+
+.gantt-manad {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border-right: 1px solid var(--g-border-ljus, #edf0f3);
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.gantt-dag {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  border-right: 1px solid var(--g-border-ljus, #edf0f3);
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 10px;
+}
+
+.gantt-dag.helg {
+  background: var(--g-surface-alt, #f8f9fa);
+}
+
+.gantt-kropp {
+  position: relative;
+}
+
+.gantt-rutnat {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.gantt-rutlinje {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px solid var(--g-border-ljus, #edf0f3);
+}
+
+.gantt-rutlinje.helg {
+  background: rgb(0 0 0 / 0.02);
+}
+
+.gantt-faslinje {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  opacity: 0.08;
+}
+
+.gantt-stapelrad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+
+.gantt-stapel {
+  position: absolute;
+  top: 7px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: var(--stapel-farg, var(--app-farg, #137333));
+  color: #fff;
+  font-size: 11px;
+  cursor: grab;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  touch-action: none;
+}
+
+.gantt-stapel.dras {
+  cursor: grabbing;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  z-index: 4;
+}
+
+.gantt-handtag {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.gantt-handtag-start {
+  left: 0;
+}
+
+.gantt-handtag-slut {
+  right: 0;
+}
+
+body.gantt-drar {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.gantt-stapel.status-ej-paborjad {
+  opacity: 0.55;
+}
+
+.gantt-stapel.status-klar {
+  opacity: 0.85;
+}
+
+.gantt-stapel.status-klar .gantt-stapeltext {
+  text-decoration: line-through;
+}
+
+.gantt-fyllning {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(0 0 0 / 0.22);
+}
+
+.gantt-stapeltext {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gantt-stapel.kritisk {
+  box-shadow: 0 0 0 2px var(--g-error, #d93025), 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.gantt-milstolpe {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: var(--stapel-farg, var(--app-farg, #137333));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  cursor: grab;
+  touch-action: none;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.gantt-milstolpe.dras {
+  cursor: grabbing;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  z-index: 4;
+}
+
+.gantt-milstolpe.status-klar {
+  opacity: 0.85;
+}
+
+.gantt-milstolpe.kritisk {
+  box-shadow: 0 0 0 2px var(--g-error, #d93025), 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.gantt-milstolpetext {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--g-text, var(--bleck, #202124));
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.kritisk-linje-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 12px;
+  color: var(--g-text-muted, var(--text-svag, #5f6368));
+  cursor: help;
+}
+
+.kritisk-linje-prick {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--g-error, #d93025);
+}
+
+.gantt-pilar {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.gantt-pil {
+  fill: none;
+  stroke: var(--g-text-muted, var(--damp, #9aa0a6));
+  stroke-width: 1.5;
+}
+
+.gantt-pil marker path {
+  fill: var(--g-text-muted, var(--damp, #9aa0a6));
+}
+
+.gantt-idag {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  background: var(--fel, #d93025);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* --- Delade dialog-/skal-stilar (kopia av kalender.css-mönstret) ----- */
+
+.konflikt {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
+  background: #fef7e0;
+}
+
+.konflikt[hidden] {
+  display: none;
+}
+
+.dok-visare {
+  display: flex;
+  align-items: center;
+}
+
+.dok-visare-person {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 2px solid var(--papper, var(--g-surface, #fff));
+  background: var(--visare-farg, #1a73e8);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dok-visare-person:first-child {
+  margin-left: 0;
+}
+
+#uppgift-form {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.faltrad {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.faltrad label,
+.faltetikett {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.faltrad input,
+.faltrad textarea,
+.faltrad select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border-radius: 7px;
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+.faltrad input:focus,
+.faltrad textarea:focus,
+.faltrad select:focus {
+  outline: none;
+  border-color: var(--g-primary, var(--accent, #1a73e8));
+  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.16);
+}
+
+.faltrad-sida {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.kryssrad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 13px;
+}
+
+.kryssrad input {
+  width: auto;
+}
+
+.dialog-fel {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgb(217 48 37 / 0.10);
+  color: var(--fel, #d93025);
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  .projekt-split {
+    flex-direction: column;
+  }
+
+  .uppgiftslista-rot {
+    width: 100%;
+    max-height: 40vh;
+  }
+}

@@ -1,0 +1,363 @@
+:root {
+  color-scheme: light dark;
+
+  /* Gamla namn mappas mot Googles ytor så att apparnas CSS följer med utan
+     att varje regel skrivs om. Dokumentets textteckensnitt är kvar som
+     serif; verktygsytorna använder granssnitt.css. */
+  --papper: #f8f9fa;
+  --ark: #ffffff;
+  --bleck: #202124;
+  --damp: #5f6368;
+  --linje: #dadce0;
+  --linje-stark: #bdc1c6;
+  --accent: #1a73e8;
+  --accent-mjuk: #e8f0fe;
+  --fel: #d93025;
+
+  --radie: 8px;
+  --tecken: ui-serif, Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --granssnitt: "Roboto", "Helvetica Neue", Arial, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papper: #202124;
+    --ark: #292a2d;
+    --bleck: #e8eaed;
+    --damp: #9aa0a6;
+    --linje: #3c4043;
+    --linje-stark: #5f6368;
+    --accent: #8ab4f8;
+    --accent-mjuk: #1a3a5c;
+    --fel: #f28b82;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--papper);
+  color: var(--bleck);
+  font-family: var(--granssnitt);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent-mjuk);
+}
+
+/* Topp */
+
+.topp {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--linje);
+}
+
+.topp h1 {
+  margin: 0;
+  font-family: var(--tecken);
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.under {
+  margin: 0;
+  color: var(--damp);
+  font-size: 0.9rem;
+}
+
+/* Ram */
+
+.ram {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+}
+
+/* Sidopanel */
+
+.sidopanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--linje);
+}
+
+.knapp {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--radie);
+  background: var(--ark);
+  color: var(--bleck);
+  cursor: pointer;
+  text-align: left;
+}
+
+.knapp:hover {
+  border-color: var(--accent);
+}
+
+.knapp:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.knapp-ark {
+  margin-top: 0.75rem;
+}
+
+.dokument {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--bleck);
+}
+
+.dokument:hover {
+  background: var(--accent-mjuk);
+}
+
+.dokument.valt {
+  background: var(--accent-mjuk);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.dokument:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dokument-namn {
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dokument-tid {
+  font-size: 0.75rem;
+  color: var(--damp);
+}
+
+.tom-lista {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  color: var(--damp);
+  font-size: 0.85rem;
+}
+
+/* Redigerare */
+
+.redigerare {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tomt {
+  margin: auto;
+  max-width: 30rem;
+  padding: 2rem;
+  text-align: center;
+  color: var(--damp);
+}
+
+.tomt p {
+  margin: 0.25rem 0;
+}
+
+.tomt[hidden] {
+  display: none;
+}
+
+.ark {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 54rem;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 1.5rem 2rem 1rem;
+}
+
+.ark[hidden] {
+  display: none;
+}
+
+.titel {
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0 0 0.5rem;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--bleck);
+  font-family: var(--tecken);
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.titel::placeholder {
+  color: var(--damp);
+  opacity: 0.6;
+}
+
+.titel:focus {
+  outline: none;
+  border-bottom-color: var(--linje-stark);
+}
+
+.text {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bleck);
+  font-family: var(--tecken);
+  font-size: 1.05rem;
+  line-height: 1.75;
+  resize: none;
+}
+
+.text:focus {
+  outline: none;
+}
+
+.status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--linje);
+  color: var(--damp);
+  font-size: 0.8rem;
+}
+
+.status-hoger {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.status .fel {
+  color: var(--fel);
+}
+
+.bort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--damp);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.bort:hover {
+  color: var(--fel);
+}
+
+.bort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Smala skärmar */
+
+@media (max-width: 720px) {
+  .ram {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .sidopanel {
+    max-height: 11rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--linje);
+  }
+
+  .ark {
+    padding: 1rem;
+  }
+
+  .titel {
+    font-size: 1.4rem;
+  }
+
+  .under {
+    display: none;
+  }
+}
+
+/* Genvägar till ting-apparna */
+
+.kontor-lankar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.4rem 1.5rem;
+  border-bottom: 1px solid var(--linje);
+  font-size: 0.9rem;
+}
+
+.kontor-lankar a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.kontor-lankar a:hover {
+  text-decoration: underline;
+}
+
+.kontor-kort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.kontor-kort .knapp {
+  text-decoration: none;
+  text-align: center;
+}

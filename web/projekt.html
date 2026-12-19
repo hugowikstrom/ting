@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Projekt · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#137333" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/projekt/projekt.css" />
+    <link rel="stylesheet" href="/kontor/personvaljare.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/kontor/kommentarer.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/ai.css" />
+  </head>
+  <body class="kontor-app projekt-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+
+      <nav class="menyrad" aria-label="Menyer">
+        <details class="meny">
+          <summary>Arkiv</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="ny">Nytt projekt</button>
+            <button type="button" data-kommando="exportera-csv">Exportera CSV</button>
+            <button type="button" data-kommando="ta-bort">Ta bort projektet</button>
+            <button type="button" data-kommando="stang">Till skrivbordet</button>
+          </div>
+        </details>
+        <details class="meny">
+          <summary>Lägg till</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="ny-uppgift">Ny uppgift</button>
+            <button type="button" data-kommando="ny-fas">Ny fas</button>
+          </div>
+        </details>
+      </nav>
+
+      <input
+        id="titel"
+        class="titel-falt"
+        type="text"
+        placeholder="Namnlöst projekt"
+        aria-label="Projektets titel"
+        maxlength="300"
+        autocomplete="off"
+        spellcheck="false"
+        hidden
+      />
+      <span id="sparat" class="sparat">–</span>
+      <div id="pres-visare" class="dok-visare" aria-label="Andra som har projektet öppet" hidden></div>
+      <div id="ting-skal"></div>
+    </header>
+
+    <div id="verktygsrad" class="verktygsrad" role="toolbar" aria-label="Projekt" hidden>
+      <div class="verktygsgrupp">
+        <button type="button" data-kommando="ny-uppgift" class="knapp-liten">+ Uppgift</button>
+        <button type="button" data-kommando="ny-fas" class="knapp-liten">+ Fas</button>
+      </div>
+      <div class="verktygsgrupp">
+        <label class="falt-liten">Zoom
+          <select id="zoomval" aria-label="Zoomnivå för gnattschemat">
+            <option value="vecka">Vecka</option>
+            <option value="manad">Månad</option>
+          </select>
+        </label>
+      </div>
+      <div class="verktygsgrupp kritisk-linje-legend" title="Uppgifter som direkt avgör projektets sluttid — en försening här försenar hela projektet.">
+        <span class="kritisk-linje-prick" aria-hidden="true"></span>
+        <span>Kritisk linje</span>
+      </div>
+    </div>
+
+    <main class="projekt-ram">
+      <section id="startvy" class="startvy">
+        <h1>Projekt</h1>
+        <p>Planera projekt med ett gnattschema och fördela uppgifter till medarbetare, externa och interna.</p>
+        <button id="ny-projekt" class="knapp" type="button">Nytt projekt</button>
+        <div id="projektlista" class="projektlista" aria-label="Projekt"></div>
+      </section>
+
+      <section id="redigerare" class="projekt-redigerare" hidden>
+        <div id="konflikt" class="konflikt" hidden>
+          <span id="konflikt-text">Projektet har ändrats i en annan flik.</span>
+          <button id="ladda-om" class="knapp-liten" type="button">Ladda om</button>
+        </div>
+
+        <div class="projekt-split">
+          <aside id="uppgiftslista-rot" class="uppgiftslista-rot" aria-label="Uppgifter">
+            <div class="uppgiftslista-huvud">
+              <span>Uppgift</span>
+              <span>Tilldelad</span>
+              <span>Start</span>
+              <span>Slut</span>
+              <span>Framsteg</span>
+            </div>
+            <div id="uppgiftslista" class="uppgiftslista"></div>
+          </aside>
+
+          <div id="gantt-rot" class="gantt-rot" aria-label="Gnattschema"></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="uppgift-dialog" class="dialog">
+      <form id="uppgift-form" class="dialog-innehall" method="dialog">
+        <h2 id="uppgift-rubrik">Ny uppgift</h2>
+        <input id="uppgift-id" type="hidden" />
+
+        <div class="faltrad">
+          <label for="uppgift-titel">Titel</label>
+          <input id="uppgift-titel" type="text" maxlength="200" required autocomplete="off" />
+        </div>
+
+        <label class="kryssrad">
+          <input id="uppgift-milstolpe" type="checkbox" />
+          <span>Milstolpe (en enskild dag, ingen varaktighet)</span>
+        </label>
+
+        <div class="faltrad">
+          <label for="uppgift-beskrivning">Beskrivning</label>
+          <textarea id="uppgift-beskrivning" rows="3" maxlength="5000"></textarea>
+        </div>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="uppgift-start" id="uppgift-start-etikett">Start</label>
+            <input id="uppgift-start" type="date" required />
+          </div>
+          <div class="faltrad" id="uppgift-slut-rad">
+            <label for="uppgift-slut">Slut</label>
+            <input id="uppgift-slut" type="date" required />
+          </div>
+        </div>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="uppgift-fas">Fas</label>
+            <select id="uppgift-fas">
+              <option value="">Ingen fas</option>
+            </select>
+          </div>
+          <div class="faltrad">
+            <label for="uppgift-status">Status</label>
+            <select id="uppgift-status">
+              <option value="ej-paborjad">Ej påbörjad</option>
+              <option value="pagar">Pågår</option>
+              <option value="klar">Klar</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="faltrad" id="uppgift-framsteg-rad">
+          <label for="uppgift-framsteg">Framsteg <output id="uppgift-framsteg-varde">0 %</output></label>
+          <input id="uppgift-framsteg" type="range" min="0" max="100" step="5" value="0" />
+        </div>
+
+        <div class="faltrad">
+          <span class="faltetikett">Tilldelad</span>
+          <div id="uppgift-tilldelad"></div>
+        </div>
+
+        <div class="faltrad">
+          <label for="uppgift-beroenden">Beroende av</label>
+          <select id="uppgift-beroenden" multiple size="4"></select>
+        </div>
+
+        <div class="faltrad">
+          <label for="uppgift-farg">Färg på stapel (valfritt)</label>
+          <input id="uppgift-farg" type="color" value="#137333" />
+          <label class="kryssrad"><input id="uppgift-farg-auto" type="checkbox" checked /><span>Använd fasens färg</span></label>
+        </div>
+
+        <p id="uppgift-fel" class="dialog-fel" role="alert" hidden></p>
+
+        <div class="dialog-knappar">
+          <button id="uppgift-ta-bort" type="button" class="knapp-liten knapp-fara" hidden>Ta bort</button>
+          <button type="button" class="knapp-liten" data-dialog-stang>Avbryt</button>
+          <button type="submit" class="knapp">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="besked" class="besked" hidden></div>
+
+    <script type="module" src="/projekt/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Kontakter · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/kontakter/kontakter.css" />
+    <link rel="stylesheet" href="/kontor/personvaljare.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/ai.css" />
+  </head>
+  <body class="kontor-app kontakter-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+      <span class="sidtitel">Kontakter</span>
+      <input
+        id="sok"
+        class="sokfalt"
+        type="search"
+        placeholder="Sök namn, e-post eller företag"
+        aria-label="Sök personer"
+        autocomplete="off"
+      />
+      <a id="exportera-alla" class="knapp-liten" href="/api/personer/vcard">Exportera alla</a>
+      <button id="importera-knapp" class="knapp-liten" type="button">Importera…</button>
+      <input id="importfil" type="file" accept=".vcf,.csv,text/vcard,text/csv" hidden />
+      <button id="ny-kontakt" class="knapp knapp-liten" type="button">Ny kontakt</button>
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="kontakter-ram">
+      <aside class="kontakter-nav" aria-label="Filtrera katalogen">
+        <button type="button" class="nav-val aktiv" data-typ="alla">Alla</button>
+        <button type="button" class="nav-val" data-typ="anvandare">Användare</button>
+        <button type="button" class="nav-val" data-typ="kontakt">Kontakter</button>
+        <div id="grupp-filter" class="grupp-filter" aria-label="Filtrera på grupp"></div>
+        <p id="katalog-antal" class="katalog-antal"></p>
+      </aside>
+
+      <div class="katalog-lista-wrap">
+        <section id="katalog-lista" class="katalog-lista" aria-label="Personer"></section>
+        <nav id="az-skena" class="az-skena" aria-label="Hoppa till bokstav"></nav>
+      </div>
+      <section id="katalog-detalj" class="katalog-detalj" aria-live="polite"></section>
+    </main>
+
+    <dialog id="person-dialog" class="dialog">
+      <form id="person-form" class="dialog-innehall" method="dialog">
+        <h2 id="person-dialog-titel">Ny kontakt</h2>
+        <input id="person-id" type="hidden" />
+        <input id="person-version" type="hidden" />
+        <input id="person-typ" type="hidden" />
+
+        <div class="faltrad">
+          <label for="person-namn">Namn</label>
+          <input id="person-namn" type="text" maxlength="120" required autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="person-epost">E-post</label>
+          <input id="person-epost" type="email" maxlength="254" required autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="person-telefon">Telefon</label>
+          <input id="person-telefon" type="tel" maxlength="40" autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="person-telefon-extra">Telefon (extra)</label>
+          <input id="person-telefon-extra" type="tel" maxlength="40" autocomplete="off" placeholder="t.ex. arbete eller privat" />
+        </div>
+        <div class="faltrad">
+          <label for="person-titel">Titel</label>
+          <input id="person-titel" type="text" maxlength="120" autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="person-adress">Adress</label>
+          <input id="person-adress" type="text" maxlength="200" autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="person-fodelsedag">Födelsedag</label>
+          <input id="person-fodelsedag" type="date" />
+        </div>
+        <div class="faltrad" data-for="kontakt">
+          <label for="person-foretag">Företag</label>
+          <input id="person-foretag" type="text" maxlength="120" autocomplete="off" />
+        </div>
+        <div class="faltrad" data-for="kontakt">
+          <label for="person-grupp">Grupp</label>
+          <input id="person-grupp" type="text" maxlength="60" autocomplete="off" placeholder="t.ex. Familj, Jobb, Kund" />
+        </div>
+        <div class="faltrad" data-for="anvandare">
+          <label for="person-avdelning">Avdelning</label>
+          <input id="person-avdelning" type="text" maxlength="120" autocomplete="off" />
+        </div>
+        <div class="faltrad" data-for="kontakt">
+          <label for="person-anteckning">Anteckning</label>
+          <textarea id="person-anteckning" rows="3" maxlength="2000"></textarea>
+        </div>
+        <div class="faltrad">
+          <label for="person-farg">Färg</label>
+          <input id="person-farg" type="color" value="#1a73e8" />
+        </div>
+
+        <p id="person-fel" class="dialog-fel" role="alert" hidden></p>
+
+        <div class="dialog-knappar">
+          <button id="person-ta-bort" class="knapp-liten knapp-fara" type="button" hidden>Ta bort</button>
+          <button class="knapp-liten" type="button" data-dialog-stang>Avbryt</button>
+          <button id="person-spara" class="knapp" type="submit">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="besked" class="besked" hidden></div>
+    <script type="module" src="/kontakter/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

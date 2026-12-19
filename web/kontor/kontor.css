@@ -1,0 +1,184 @@
+/* Delad skal för Drive, dokument och presentationer. Färger och typsnitt
+   kommer från /stil.css; här finns bara appramen. */
+
+body.kontor-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.topprad {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.2rem;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--linje);
+  background: var(--ark);
+}
+
+.logga {
+  font-family: var(--tecken);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+}
+
+.sidtitel {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sparat {
+  margin-left: auto;
+  color: var(--damp);
+  font-size: 0.85rem;
+}
+
+.sparat.fel {
+  color: var(--fel);
+}
+
+.menyrad {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.meny {
+  position: relative;
+}
+
+.meny summary {
+  list-style: none;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.meny summary::-webkit-details-marker {
+  display: none;
+}
+
+.meny summary:hover,
+.meny[open] summary {
+  background: var(--accent-mjuk);
+}
+
+.meny-lista {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 50;
+  min-width: 14rem;
+  display: grid;
+  padding: 0.3rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 8px;
+  background: var(--ark);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.meny-lista button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--bleck);
+  text-align: left;
+  cursor: pointer;
+}
+
+.meny-lista button:hover {
+  background: var(--accent-mjuk);
+}
+
+.kontor-innehall {
+  flex: 1;
+  min-height: 0;
+  padding: 1.5rem;
+  overflow: auto;
+}
+
+.kontor-tom {
+  max-width: 34rem;
+  margin: 12vh auto 0;
+  text-align: center;
+  color: var(--damp);
+}
+
+.kontor-tom h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--tecken);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--bleck);
+}
+
+.kontor-tom p {
+  margin: 0 0 0.75rem;
+  line-height: 1.55;
+}
+
+.kontor-tom a.knapp {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.besked {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  padding: 0.5rem 1rem;
+  background: var(--bleck);
+  color: var(--ark);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+.dialog {
+  border: 1px solid var(--linje-stark);
+  border-radius: 10px;
+  padding: 0;
+  color: var(--bleck);
+  background: var(--ark);
+  max-width: min(36rem, 92vw);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.dialog-innehall {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.2rem;
+}
+
+.dialog-knappar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.knapp-fara {
+  margin-right: auto;
+  color: var(--fel, #d93025);
+}
+
+@media (max-width: 640px) {
+  .sidtitel {
+    display: none;
+  }
+
+  .kontor-innehall {
+    padding: 1rem;
+  }
+}

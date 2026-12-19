@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Drive · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/drive/drive.css" />
+      <link rel="stylesheet" href="/kontor/ai.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+  </head>
+  <body class="kontor-app drive-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+
+      <nav class="menyrad" aria-label="Menyer">
+        <details class="meny" id="skapa-meny">
+          <summary>Skapa</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="ny-mapp">Ny mapp…</button>
+            <button type="button" data-kommando="nytt-dokument">Dokument</button>
+            <button type="button" data-kommando="nytt-ark">Kalkylark</button>
+            <button type="button" data-kommando="ny-presentation">Presentation</button>
+          </div>
+        </details>
+        <details class="meny">
+          <summary>Ladda upp</summary>
+          <div class="meny-lista">
+            <button type="button" data-kommando="ladda-upp">Välj filer…</button>
+          </div>
+        </details>
+      </nav>
+
+      <input
+        id="sok"
+        class="sokfalt"
+        type="search"
+        placeholder="Sök i Drive"
+        aria-label="Sök i Drive"
+        autocomplete="off"
+      />
+
+      <span id="sparat" class="sparat">–</span>
+      <button id="papperskorg-knapp" class="knapp-liten" type="button">Papperskorg</button>
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="drive-ram">
+      <aside class="drive-nav" aria-label="Drive-vyer">
+        <button id="ny-knapp" type="button" class="ny-knapp"><span aria-hidden="true">+</span> Ny</button>
+        <button type="button" class="nav-val aktiv" data-vy="start">Start</button>
+        <button type="button" class="nav-val" data-vy="senaste">Senaste</button>
+        <button type="button" class="nav-val" data-vy="oppnade">Öppnade av mig</button>
+        <button type="button" class="nav-val" data-vy="stjarnmarkta">Stjärnmärkta</button>
+        <button type="button" class="nav-val" data-vy="papperskorg">Papperskorg</button>
+        <button type="button" class="nav-val" data-vy="lagring">Lagring</button>
+      </aside>
+
+      <section class="drive-huvud">
+      <nav id="brot" class="brot" aria-label="Brödsmulor"></nav>
+
+      <div class="drive-verktyg">
+        <div id="lage" class="lage">Drive</div>
+        <div class="lagring" aria-label="Lagringsutrymme">
+          <div class="lagring-matare"><span id="lagring-fyll"></span></div>
+          <span id="lagring-text" class="lagring-text"></span>
+        </div>
+        <select id="sortering" class="knapp-liten" aria-label="Sortering">
+          <option value="andrad">Senast ändrad</option>
+          <option value="namn">Namn</option>
+          <option value="storlek">Storlek</option>
+        </select>
+        <button id="vaxla-lage" type="button" class="knapp-liten">Rutnät</button>
+      </div>
+
+      <div id="bulk" class="bulk" hidden>
+        <span id="bulk-antal"></span>
+        <button id="bulk-zip" type="button" class="knapp-liten">Ladda ner som zip</button>
+        <button id="bulk-ta-bort" type="button" class="knapp-liten">Ta bort</button>
+        <button id="bulk-rensa" type="button" class="knapp-liten">Avmarkera</button>
+      </div>
+
+      <div id="slappzon" class="slappzon" hidden>Släpp filerna här</div>
+      <div id="katalog" class="katalog lista" aria-live="polite"></div>
+
+      <div id="tomt" class="kontor-tom" hidden>
+        <h2 id="tomt-rubrik">Här är tomt</h2>
+        <p id="tomt-text">Ladda upp en fil eller skapa en mapp.</p>
+        <ul id="lagring-detalj" class="lagring-detalj" hidden></ul>
+      </div>
+      </section>
+    </main>
+
+    <input id="filvaljare" type="file" multiple hidden />
+
+    <dialog id="forhandsvisning" class="dialog forhandsvisning">
+      <div class="forhands-topp">
+        <h2 id="forhands-titel"></h2>
+        <form method="dialog"><button class="dialog-stang" aria-label="Stäng">×</button></form>
+      </div>
+      <div id="forhands-innehall" class="forhands-innehall"></div>
+      <div class="dialog-knappar">
+        <button id="forhands-ladda-ner" type="button">Ladda ner</button>
+        <button id="forhands-oppna" type="button">Öppna i ting</button>
+        <form method="dialog"><button type="submit">Stäng</button></form>
+      </div>
+    </dialog>
+
+    <dialog id="textdialog" class="dialog">
+      <form id="textdialog-form" method="dialog" class="dialog-innehall">
+        <h2 id="textdialog-rubrik">Byt namn</h2>
+        <label class="dialog-falt">
+          <span id="textdialog-etikett">Namn</span>
+          <input id="textdialog-falt" type="text" autocomplete="off" />
+        </label>
+        <div class="dialog-knappar">
+          <button value="avbryt" type="submit">Avbryt</button>
+          <button value="ok" type="submit">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="fargdialog" class="dialog">
+      <form id="farg-form" method="dialog" class="dialog-innehall">
+        <h2>Mappfärg</h2>
+        <div id="farg-lista" class="farg-lista" role="group" aria-label="Färg"></div>
+        <div class="dialog-knappar">
+          <button value="avbryt" type="submit">Avbryt</button>
+          <button value="ok" type="submit">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="deladialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2>Dela <span id="dela-namn"></span></h2>
+
+        <section class="dela-sektion">
+          <label class="kryssrad">
+            <input id="dela-lank-aktiv" type="checkbox" />
+            <span>Vem som helst med länken</span>
+          </label>
+          <div id="dela-lank-rad" class="dela-lank-rad" hidden>
+            <select id="dela-lank-rattighet" aria-label="Rättighet för länken">
+              <option value="visa">Kan visa</option>
+              <option value="redigera">Kan redigera</option>
+            </select>
+            <input id="dela-lank-falt" type="text" readonly aria-label="Delningslänk" />
+            <button id="dela-lank-kopiera" type="button" class="knapp-liten">Kopiera länk</button>
+          </div>
+        </section>
+
+        <section class="dela-sektion">
+          <h3>Bjud in person</h3>
+          <div class="dela-bjud-rad">
+            <input id="dela-epost" type="email" placeholder="namn@exempel.se" aria-label="E-postadress" />
+            <select id="dela-bjud-rattighet" aria-label="Rättighet för inbjudan">
+              <option value="visa">Kan visa</option>
+              <option value="redigera">Kan redigera</option>
+            </select>
+            <button id="dela-bjud-knapp" type="button" class="knapp-liten">Bjud in</button>
+          </div>
+          <p id="dela-demo-notis" class="dela-demo-notis" hidden></p>
+          <ul id="dela-inbjudna-lista" class="dela-inbjudna-lista"></ul>
+        </section>
+
+        <div class="dialog-knappar">
+          <button id="dela-stang" type="button">Stäng</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="flyttadialog" class="dialog">
+      <form id="flytta-form" method="dialog" class="dialog-innehall">
+        <h2>Flytta</h2>
+        <label class="dialog-falt">
+          <span>Mapp</span>
+          <select id="flytta-mal"></select>
+        </label>
+        <div class="dialog-knappar">
+          <button value="avbryt" type="submit">Avbryt</button>
+          <button value="ok" type="submit">Flytta</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="papperskorgdialog" class="dialog papperskorg-dialog">
+      <div class="dialog-innehall">
+        <h2>Papperskorg</h2>
+        <div id="papperskorg-lista" class="papperskorg-lista"></div>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="besked" class="besked" hidden></div>
+    <script type="module" src="/drive/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

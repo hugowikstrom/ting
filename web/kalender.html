@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Kalender · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1a73e8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/kalender/kalender.css" />
+    <link rel="stylesheet" href="/kontor/personvaljare.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/ai.css" />
+  </head>
+  <body class="kontor-app kalender-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet">ting</a>
+      <span class="sidtitel">Kalender</span>
+
+      <div class="kalender-verktyg">
+        <button id="idag-knapp" type="button" class="knapp-liten">I dag</button>
+        <button id="foregaende" type="button" class="knapp-liten" aria-label="Föregående period">‹</button>
+        <button id="nasta" type="button" class="knapp-liten" aria-label="Nästa period">›</button>
+        <h1 id="period" class="kalender-period"></h1>
+        <select id="vyval" class="falt-liten" aria-label="Kalendervy">
+          <option value="manad">Månad</option>
+          <option value="vecka">Vecka</option>
+          <option value="agenda">Agenda</option>
+        </select>
+        <input id="hoppa-datum" class="falt-liten" type="date" aria-label="Hoppa till datum" title="Hoppa till datum" />
+        <button id="ny-handelse" type="button" class="knapp knapp-liten">Skapa</button>
+        <a id="exportera-ics" class="knapp-liten" href="/api/kalender/ics" download title="Exportera hela kalendern som .ics">Exportera</a>
+        <button id="importera-ics-knapp" type="button" class="knapp-liten" title="Importera en .ics-fil">Importera…</button>
+        <input id="importera-ics-falt" type="file" accept=".ics,text/calendar" hidden />
+      </div>
+
+      <input
+        id="sok"
+        class="sokfalt"
+        type="search"
+        placeholder="Sök i kalendern"
+        aria-label="Sök i kalendern"
+        autocomplete="off"
+      />
+
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="kalender-ram">
+      <aside class="kalender-sidopanel">
+        <div id="minikalender" class="minikalender" aria-label="Minikalender"></div>
+
+        <div class="kalender-sektion">
+          <span class="kalender-etikett">Delad kalender</span>
+          <div class="kalender-rad"><span class="kalender-prick"></span> Arbetsytan</div>
+        </div>
+        <div class="kalender-sektion">
+          <span class="kalender-etikett">Uppgifter</span>
+          <div class="kalender-rad"><span class="uppgift-prick"></span> Förfallodatum</div>
+        </div>
+      </aside>
+
+      <section id="kalender-yta" class="kalender-yta" aria-label="Kalendern"></section>
+    </main>
+
+    <dialog id="handelse-dialog" class="dialog">
+      <form id="handelse-form" class="dialog-innehall" method="dialog">
+        <h2 id="handelse-rubrik">Ny händelse</h2>
+        <input id="handelse-id" type="hidden" />
+        <input id="handelse-version" type="hidden" />
+
+        <div class="faltrad">
+          <label for="handelse-titel">Titel</label>
+          <input id="handelse-titel" type="text" maxlength="300" required autocomplete="off" />
+        </div>
+
+        <label class="kryssrad">
+          <input id="handelse-heldag" type="checkbox" />
+          <span>Heldag</span>
+        </label>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="handelse-startdatum">Startdatum</label>
+            <input id="handelse-startdatum" type="date" required />
+          </div>
+          <div class="faltrad tidfalt">
+            <label for="handelse-starttid">Starttid</label>
+            <input id="handelse-starttid" type="time" />
+          </div>
+        </div>
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="handelse-slutdatum">Slutdatum</label>
+            <input id="handelse-slutdatum" type="date" required />
+          </div>
+          <div class="faltrad tidfalt">
+            <label for="handelse-sluttid">Sluttid</label>
+            <input id="handelse-sluttid" type="time" />
+          </div>
+        </div>
+
+        <div class="faltrad">
+          <label for="handelse-plats">Plats</label>
+          <input id="handelse-plats" type="text" maxlength="200" autocomplete="off" />
+        </div>
+
+        <div class="faltrad">
+          <label for="handelse-beskrivning">Beskrivning</label>
+          <textarea id="handelse-beskrivning" rows="3" maxlength="5000"></textarea>
+        </div>
+
+        <div class="faltrad">
+          <span class="faltetikett">Deltagare</span>
+          <div id="handelse-deltagare"></div>
+        </div>
+
+        <div id="handelse-svar-rad" class="faltrad" hidden>
+          <span class="faltetikett">Ditt svar</span>
+          <div id="handelse-svar" class="handelse-svar" role="group" aria-label="Svara på inbjudan">
+            <button type="button" class="knapp-liten" data-svar="ja">Ja</button>
+            <button type="button" class="knapp-liten" data-svar="kanske">Kanske</button>
+            <button type="button" class="knapp-liten" data-svar="nej">Nej</button>
+          </div>
+        </div>
+
+        <div class="faltrad">
+          <label for="handelse-paminnelse">Påminnelse</label>
+          <select id="handelse-paminnelse">
+            <option value="">Ingen</option>
+            <option value="5">5 minuter innan</option>
+            <option value="10">10 minuter innan</option>
+            <option value="15">15 minuter innan</option>
+            <option value="30">30 minuter innan</option>
+            <option value="60">1 timme innan</option>
+            <option value="1440">1 dag innan</option>
+          </select>
+        </div>
+
+        <div class="faltrad">
+          <span class="faltetikett">Färg</span>
+          <input id="handelse-farg" type="hidden" value="" />
+          <div id="handelse-farger" class="handelse-farger" role="group" aria-label="Händelsens färg"></div>
+        </div>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="handelse-upprepning">Upprepning</label>
+            <select id="handelse-upprepning">
+              <option value="">Ingen</option>
+              <option value="dag">Varje dag</option>
+              <option value="vecka">Varje vecka</option>
+              <option value="manad">Varje månad</option>
+              <option value="ar">Varje år</option>
+            </select>
+          </div>
+          <div class="faltrad" id="handelse-upprepning-slut-rad" hidden>
+            <label for="handelse-upprepning-slut">Upprepa till och med</label>
+            <input id="handelse-upprepning-slut" type="date" />
+          </div>
+        </div>
+        <p id="handelse-upprepning-info" class="upprepning-info" hidden>
+          Redigering, borttagning och ditt svar (RSVP) gäller hela serien, inte bara denna förekomst.
+        </p>
+
+        <label class="kryssrad">
+          <input id="handelse-meet" type="checkbox" />
+          <span>Skapa ett Meet-rum</span>
+        </label>
+        <p id="handelse-meetlank" class="meetlank" hidden></p>
+
+        <p id="handelse-fel" class="dialog-fel" role="alert" hidden></p>
+
+        <div class="dialog-knappar">
+          <button id="handelse-ta-bort" type="button" class="knapp-liten knapp-fara" hidden>Ta bort</button>
+          <a id="handelse-ics" class="knapp-liten" download hidden>Exportera .ics</a>
+          <button type="button" class="knapp-liten" data-dialog-stang>Avbryt</button>
+          <button id="handelse-spara" type="submit" class="knapp">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="besked" class="besked" hidden></div>
+
+    <script type="module" src="/kalender/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

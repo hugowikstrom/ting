@@ -1,0 +1,358 @@
+/* Gemensamt gränssnitt mot Googles täthet: tokens, topprader, verktygsrader,
+   menyer och dialoger. Apparnas egna CSS äger layouten; här ligger bara
+   ytor, typografi och komponentmått som ska vara lika i alla fem ytorna. */
+
+/* hidden-attributet måste vinna över apparnas display: grid/flex. */
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --g-surface: #ffffff;
+  --g-surface-1: #f8f9fa;
+  --g-surface-2: #f1f3f4;
+  --g-surface-3: #e8eaed;
+  --g-text: #202124;
+  --g-text-secondary: #5f6368;
+  --g-text-muted: var(--g-text-secondary);
+  --g-outline: #dadce0;
+  --g-divider: #e8eaed;
+
+  --g-primary: #1a73e8;
+  --g-primary-hover: #1765cc;
+  --g-primary-pressed: #185abc;
+  --g-primary-container: #e8f0fe;
+  --g-on-primary: #ffffff;
+
+  --g-error: #d93025;
+  --g-error-container: #fce8e6;
+  --g-success: #188038;
+  --g-warning: #f9ab00;
+
+  --g-radius-sm: 4px;
+  --g-radius-md: 8px;
+  --g-shadow-1: 0 1px 2px rgb(60 64 67 / 30%), 0 1px 3px 1px rgb(60 64 67 / 15%);
+  --g-shadow-2: 0 4px 14px rgb(60 64 67 / 24%);
+
+  --g-font-ui: "Roboto", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --g-font-size-ui: 13px;
+  --g-font-size-status: 12px;
+
+  --g-topbar-h: 48px;
+  --g-toolbar-h: 40px;
+  --g-control-h: 32px;
+
+  --g-focus: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --g-surface: #202124;
+    --g-surface-1: #292a2d;
+    --g-surface-2: #3c4043;
+    --g-surface-3: #4a4d51;
+    --g-text: #e8eaed;
+    --g-text-secondary: #9aa0a6;
+    --g-outline: #5f6368;
+    --g-divider: #3c4043;
+
+    --g-primary: #8ab4f8;
+    --g-primary-hover: #aecbfa;
+    --g-primary-pressed: #d2e3fc;
+    --g-primary-container: #1a3a5c;
+    --g-on-primary: #202124;
+
+    --g-error: #f28b82;
+    --g-error-container: #4a1f1d;
+    --g-success: #81c995;
+  }
+}
+
+body {
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+  color: var(--g-text);
+  background: var(--g-surface-1);
+}
+
+/* Topprad ------------------------------------------------------------- */
+
+.topp,
+.topprad {
+  min-height: var(--g-topbar-h);
+  padding: 0 16px;
+  gap: 12px;
+  background: var(--g-surface);
+  border-bottom: 1px solid var(--g-outline);
+}
+
+.logga {
+  font-family: var(--tecken, ui-serif, Georgia, serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--g-primary);
+}
+
+/* Appfärger: används bara som en tunn kod på namn och ikoner. */
+.drive-app { --app-farg: #1a73e8; }
+.dokument-app { --app-farg: #1967d2; }
+.ark-app { --app-farg: #188038; }
+.presentation-app { --app-farg: #f29900; }
+.rita-app { --app-farg: #9334e6; }
+.mail-app { --app-farg: #d93025; }
+.kalender-app { --app-farg: #174ea6; }
+.meet-app { --app-farg: #007b83; }
+.uppgifter-app { --app-farg: #b06000; }
+.kontakter-app { --app-farg: #5f6368; }
+.projekt-app { --app-farg: #137333; }
+
+a[href="/drive"] { --app-farg: #1a73e8; }
+a[href="/dokument"] { --app-farg: #1967d2; }
+a[href="/ark"] { --app-farg: #188038; }
+a[href="/presentation"] { --app-farg: #f29900; }
+a[href="/rita"] { --app-farg: #9334e6; }
+a[href="/mail"] { --app-farg: #d93025; }
+a[href="/kalender"] { --app-farg: #174ea6; }
+a[href="/meet"] { --app-farg: #007b83; }
+a[href="/uppgifter"] { --app-farg: #b06000; }
+a[href="/kontakter"] { --app-farg: #5f6368; }
+a[href="/projekt"] { --app-farg: #137333; }
+
+.kontor-lankar a {
+  color: var(--app-farg, var(--g-primary));
+}
+
+.kontor-kort a.knapp {
+  color: var(--app-farg, var(--g-primary));
+}
+
+.sidtitel {
+  color: var(--app-farg, var(--g-text));
+}
+
+.under,
+.sprat,
+.sparat {
+  font-size: var(--g-font-size-status);
+  color: var(--g-text-secondary);
+}
+
+.menyrad {
+  gap: 0;
+}
+
+.meny summary {
+  padding: 6px 10px;
+  border-radius: var(--g-radius-sm);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+  color: var(--g-text);
+}
+
+.meny summary:hover,
+.meny summary:focus-visible {
+  background: var(--g-surface-2);
+}
+
+.meny-lista {
+  margin-top: 4px;
+  padding: 6px 0;
+  min-width: 210px;
+  background: var(--g-surface);
+  border: 0;
+  border-radius: var(--g-radius-md);
+  box-shadow: var(--g-shadow-2);
+}
+
+.meny-lista button {
+  padding: 8px 16px;
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+  color: var(--g-text);
+  text-align: left;
+}
+
+.meny-lista button:hover {
+  background: var(--g-surface-2);
+}
+
+/* Verktygsrad --------------------------------------------------------- */
+
+.verktygsrad,
+.dokument-app .verktygsrad,
+.presentation-app .verktygsrad {
+  min-height: var(--g-toolbar-h);
+  padding: 4px 8px;
+  gap: 2px;
+  background: var(--g-surface-1);
+  border-bottom: 1px solid var(--g-outline);
+}
+
+.verktygsrad button,
+.verktygsrad select,
+.verktygsrad input,
+.verktygsrad .knapp-liten {
+  height: var(--g-control-h);
+  padding: 0 8px;
+  border-radius: var(--g-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--g-text);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+}
+
+.verktygsrad button:hover,
+.verktygsrad select:hover {
+  background: var(--g-surface-2);
+}
+
+.verktygsrad button[aria-pressed="true"] {
+  background: var(--g-primary-container);
+  color: var(--g-primary);
+}
+
+/* Delad ikonuppsättning (web/kontor/ikoner.svg), refererad via <use>. */
+.ikon {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.verktygsrad select,
+.verktygsrad input[type="search"],
+.verktygsrad input[type="text"] {
+  background: var(--g-surface);
+  border: 1px solid var(--g-outline);
+}
+
+.falt-liten {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--g-control-h);
+  padding: 0 6px;
+  color: var(--g-text-secondary);
+  font-size: 12px;
+}
+
+.falt-liten input[type="color"] {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+  background: none;
+}
+
+.falt-liten input[type="number"] {
+  width: 56px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+  color: var(--g-text);
+}
+
+/* Titel, knappar och dialoger ---------------------------------------- */
+
+.titel,
+.titel-falt {
+  font-family: var(--g-font-ui);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--g-text);
+}
+
+.knapp {
+  min-height: var(--g-control-h);
+  padding: 0 16px;
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-outline);
+  background: var(--g-surface);
+  color: var(--g-primary);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+  font-weight: 500;
+}
+
+.knapp:hover {
+  background: var(--g-primary-container);
+  border-color: var(--g-primary-container);
+}
+
+.knapp-liten {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-outline);
+  background: var(--g-surface);
+  color: var(--g-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dialog,
+.radmeny-lista {
+  border: 0;
+  border-radius: var(--g-radius-md);
+  background: var(--g-surface);
+  box-shadow: var(--g-shadow-2);
+}
+
+.dialog-innehall h2 {
+  font-family: var(--g-font-ui);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.dialog-underrubrik {
+  margin: 4px 0 0;
+  font-family: var(--g-font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--g-text-secondary);
+}
+
+.dialog-knappar button {
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+  font-weight: 500;
+  color: var(--g-primary);
+}
+
+.filmknapp {
+  height: var(--g-control-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--g-radius-sm);
+  background: transparent;
+  color: var(--g-text-secondary);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-font-size-ui);
+}
+
+.filmknapp:hover {
+  background: var(--g-surface-2);
+}
+
+/* Fokus och rörelse --------------------------------------------------- */
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

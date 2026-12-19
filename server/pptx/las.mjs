@@ -1,0 +1,625 @@
+// PPTX-import. Läser PowerPoint Open XML till presentationsmodellen.
+// Grupper, diagram, SmartArt och animationer hoppas över; tabeller, text,
+// former, bilder, bakgrunder och talaranteckningar tas med.
+
+import { randomUUID } from 'node:crypto'
+import { lasZip, ZIP_GRANSER_KONTOR } from '../ooxml/zip.mjs'
+import {
+  avkodaXml,
+  tolkaXml,
+  barn,
+  forsta,
+  hitta,
+  hittaAlla,
+  attribut,
+  lokal,
+} from '../ooxml/xml.mjs'
+
+const EMU_PER_PX = 9525
+const EMU_PER_PT = 12700
+
+const MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+}
+
+function tal(varde, standard = 0) {
+  const n = Number(varde)
+  return Number.isFinite(n) ? n : standard
+}
+
+function px(emu) {
+  return Math.round(tal(emu) / EMU_PER_PX)
+}
+
+const IDENTITET = Object.freeze({ sx: 1, sy: 1, dx: 0, dy: 0, cx: 0, cy: 0 })
+
+function transformera(element, t = IDENTITET) {
+  return {
+    ...element,
+    x: Math.round(t.dx + (element.x - t.cx) * t.sx),
+    y: Math.round(t.dy + (element.y - t.cy) * t.sy),
+    bredd: Math.max(1, Math.round(element.bredd * t.sx)),
+    hojd: Math.max(1, Math.round(element.hojd * t.sy)),
+  }
+}
+
+function normaliseraMål(bas, target) {
+  if (/^[a-z]+:/i.test(target)) return target
+  const delar = `${bas}/${target}`.split('/')
+  const ut = []
+  for (const del of delar) {
+    if (!del || del === '.') continue
+    if (del === '..') ut.pop()
+    else ut.push(del)
+  }
+  return ut.join('/')
+}
+
+function läsRels(zip, stig) {
+  const data = zip.get(stig)
+  const ut = new Map()
+  if (!data) return ut
+  const rot = tolkaXml(avkodaXml(data))
+  for (const rel of hittaAlla(rot, 'Relationship')) {
+    ut.set(attribut(rel, 'Id'), {
+      target: attribut(rel, 'Target') ?? '',
+      typ: attribut(rel, 'Type') ?? '',
+      extern: attribut(rel, 'TargetMode') === 'External',
+    })
+  }
+  return ut
+}
+
+// <a:alpha val="N"/> (N i tusendels procent, 0–100000) kan sitta direkt
+// under en färgnod och göra den hel- eller delvis genomskinlig — vanligt
+// för osynliga ramar (t.ex. en "ram" som bara finns för att ge en text-
+// ruta tomt utrymme, eller en tunn linje som bara ska synas via sin
+// fyllning). Utan det här tappas genomskinligheten och en osynlig ram
+// målas upp som en solid, ofta påfallande tjock, kant.
+function alphaFrånNod(färgNod) {
+  const alpha = forsta(färgNod, 'alpha')
+  if (!alpha) return 1
+  const val = Number(attribut(alpha, 'val'))
+  return Number.isFinite(val) ? Math.max(0, Math.min(1, val / 100000)) : 1
+}
+
+function medAlpha(hex, alpha) {
+  if (alpha >= 1) return hex
+  const r = Number.parseInt(hex.slice(1, 3), 16)
+  const g = Number.parseInt(hex.slice(3, 5), 16)
+  const b = Number.parseInt(hex.slice(5, 7), 16)
+  return `rgba(${r}, ${g}, ${b}, ${Math.round(alpha * 1000) / 1000})`
+}
+
+function färgFrånNod(nod, tema = null) {
+  if (!nod) return null
+  const srgb = hitta(nod, 'srgbClr')
+  if (srgb) {
+    const val = attribut(srgb, 'val')
+    if (val && /^[0-9A-F]{6}$/i.test(val)) return medAlpha(`#${val.toLowerCase()}`, alphaFrånNod(srgb))
+  }
+  const sys = hitta(nod, 'sysClr')
+  if (sys) {
+    const val = attribut(sys, 'lastClr')
+    if (val && /^[0-9A-F]{6}$/i.test(val)) return medAlpha(`#${val.toLowerCase()}`, alphaFrånNod(sys))
+  }
+  const scheme = hitta(nod, 'schemeClr')
+  if (scheme) {
+    const val = attribut(scheme, 'val')
+    // tx1/bg1/tx2/bg2 är rollnamn som pekar på temaets dk1/lt1/dk2/lt2.
+    const alias = { tx1: 'dk1', tx2: 'dk2', bg1: 'lt1', bg2: 'lt2' }
+    const färg = tema?.farger?.[alias[val] ?? val]
+    if (färg) return medAlpha(färg, alphaFrånNod(scheme))
+  }
+  return null
+}
+
+// Omvänd av skriv.mjs:s gradientVinkel: OOXML:s <a:lin ang> (0 = åt höger,
+// medurs) tillbaka till duk.js:s CSS-vinkel (0 = uppåt, medurs).
+function gradientVinkelTillbaka(ang) {
+  return Math.round(((tal(ang) / 60000) + 90) % 360)
+}
+
+function gradientFrånNod(spPr, tema) {
+  const gradFill = forsta(spPr, 'gradFill')
+  if (!gradFill) return null
+  const stopp = barn(forsta(gradFill, 'gsLst'), 'gs')
+    .map((gs) => ({ pos: tal(attribut(gs, 'pos')), farg: färgFrånNod(gs, tema) }))
+    .filter((s) => s.farg)
+    .sort((a, b) => a.pos - b.pos)
+  if (!stopp.length) return null
+  const lin = forsta(gradFill, 'lin')
+  return {
+    typ: 'gradient',
+    from: stopp[0].farg,
+    to: stopp[stopp.length - 1].farg,
+    vinkel: lin ? gradientVinkelTillbaka(attribut(lin, 'ang')) : 0,
+  }
+}
+
+function läsRPr(rPr, tema) {
+  const ut = {}
+  if (!rPr) return ut
+  if (attribut(rPr, 'b') === '1' || attribut(rPr, 'b') === 'true') ut.fet = true
+  if (attribut(rPr, 'i') === '1' || attribut(rPr, 'i') === 'true') ut.kursiv = true
+  const u = attribut(rPr, 'u')
+  if (u && u !== 'none') ut.understruken = true
+  const strike = attribut(rPr, 'strike')
+  if (strike && strike !== 'noStrike') ut.genomstruken = true
+  const sz = attribut(rPr, 'sz')
+  if (sz) ut.storlek = Math.round(tal(sz) / 100 * 10) / 10
+  const färg = färgFrånNod(forsta(rPr, 'solidFill'), tema)
+  if (färg) ut.farg = färg
+  const latin = forsta(rPr, 'latin')
+  const teckensnitt = attribut(latin, 'typeface')
+  if (teckensnitt) ut.teckensnitt = teckensnitt
+  else if (tema?.typsnitt) ut.teckensnitt = tema.typsnitt
+  return ut
+}
+
+function läsaTextBody(txBody, tema) {
+  const runs = []
+  let justering = 'vanster'
+  let justeringSatt = false
+  let lodratt = 'topp'
+
+  const bodyPr = forsta(txBody, 'bodyPr')
+  const anchor = attribut(bodyPr, 'anchor')
+  if (anchor === 'ctr') lodratt = 'mitten'
+  else if (anchor === 'b') lodratt = 'botten'
+
+  // Modellen har en justering per form. Den första styckenivåns algn vinner,
+  // i stället för att det sista stycket tyst skriver över de andra.
+  const stycken = barn(txBody, 'p')
+  for (const [index, p] of stycken.entries()) {
+    if (index) runs.push({ text: '\n' })
+    const pPr = forsta(p, 'pPr')
+    const algn = attribut(pPr, 'algn')
+    if (!justeringSatt && algn) {
+      if (algn === 'ctr') justering = 'center'
+      else if (algn === 'r') justering = 'hoger'
+      else if (algn === 'just') justering = 'justera'
+      justeringSatt = true
+    }
+
+    // Läs barnen i dokumentordning så att a:br och a:fld hamnar på rätt
+    // plats i texten. Tidigare lades fält efter alla runs.
+    for (const del of p.barn) {
+      const namn = lokal(del.namn)
+      if (namn === 'br') {
+        runs.push({ text: '\n' })
+        continue
+      }
+      if (namn === 'r') {
+        const ut = läsRPr(forsta(del, 'rPr'), tema)
+        const text = barn(del, 't').map((t) => t.text ?? '').join('')
+        if (text) runs.push({ ...ut, text })
+        continue
+      }
+      if (namn === 'fld') {
+        const text = barn(del, 't').map((t) => t.text ?? '').join('')
+        if (text) runs.push({ ...läsRPr(forsta(del, 'rPr'), tema), text })
+      }
+    }
+  }
+
+  return { runs, justering, lodratt }
+}
+
+function läsTema(zip) {
+  const data = zip.get('ppt/theme/theme1.xml')
+  const standard = {
+    typsnitt: 'Liberation Sans',
+    farger: { bakgrund: '#ffffff', text: '#202124', accent: '#1a73e8' },
+  }
+  if (!data) return standard
+  const rot = tolkaXml(avkodaXml(data))
+  const clr = hitta(rot, 'clrScheme')
+  const läsa = (namn) => färgFrånNod(forsta(clr, namn))
+  const namn = [
+    'dk1', 'lt1', 'dk2', 'lt2',
+    'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6',
+    'hlink', 'folHlink',
+  ]
+  const farger = { ...standard.farger }
+  for (const nyckel of namn) {
+    const färg = läsa(nyckel)
+    if (färg) farger[nyckel] = färg
+  }
+  farger.bakgrund = farger.lt1 ?? standard.farger.bakgrund
+  farger.text = farger.dk1 ?? standard.farger.text
+  farger.accent = farger.accent1 ?? standard.farger.accent
+  const font = hitta(rot, 'minor')
+  return {
+    typsnitt: attribut(forsta(font, 'latin'), 'typeface') || standard.typsnitt,
+    farger,
+  }
+}
+
+function läsBild(pic, ctx, rels, transform = IDENTITET) {
+  const blip = hitta(pic, 'blip')
+  if (!blip) return null
+  const embed = attribut(blip, 'embed')
+  if (!embed) return null
+  const rel = rels.get(embed)
+  if (!rel || rel.extern) return null
+  const mål = rel.target
+  const data = ctx.zip.get(mål)
+  if (!data) return null
+
+  let bild = ctx.bildCache.get(embed)
+  if (!bild) {
+    const namn = mål.split('/').pop() || 'bild'
+    bild = {
+      id: randomUUID(),
+      data,
+      mime: MIME[namn.split('.').pop().toLowerCase()] ?? 'application/octet-stream',
+      namn,
+    }
+    ctx.bildCache.set(embed, bild)
+    ctx.bilder.push(bild)
+  }
+
+  const xfrm = hitta(pic, 'xfrm')
+  const off = forsta(xfrm, 'off')
+  const ext = forsta(xfrm, 'ext')
+  const cNvPr = hitta(pic, 'cNvPr')
+  const srcRect = hitta(pic, 'srcRect')
+  const del = (namn) => Math.max(0, Math.min(0.99, tal(attribut(srcRect, namn)) / 100000))
+  const beskarning = srcRect
+    ? { vanster: del('l'), topp: del('t'), hoger: del('r'), botten: del('b') }
+    : null
+  return transformera({
+    typ: 'bild',
+    fil: bild.id,
+    x: px(attribut(off, 'x')),
+    y: px(attribut(off, 'y')),
+    bredd: Math.max(1, px(attribut(ext, 'cx'))),
+    hojd: Math.max(1, px(attribut(ext, 'cy'))),
+    rotation: Math.round(tal(attribut(xfrm, 'rot')) / 60000),
+    text: attribut(cNvPr, 'descr') ?? attribut(cNvPr, 'name') ?? '',
+    ...(beskarning && Object.values(beskarning).some((v) => v > 0)
+      ? { beskarning }
+      : {}),
+  }, transform)
+}
+
+function läsTabell(frame, tema, transform = IDENTITET) {
+  const tbl = hitta(frame, 'tbl')
+  if (!tbl) return null
+  const rader = []
+  for (const tr of barn(tbl, 'tr')) {
+    const rad = []
+    for (const tc of barn(tr, 'tc')) {
+      const txBody = forsta(tc, 'txBody')
+      const text = txBody
+        ? läsaTextBody(txBody, tema).runs.map((run) => run.text).join('')
+        : ''
+      rad.push({ text })
+    }
+    if (rad.length) rader.push(rad)
+  }
+  if (!rader.length) return null
+
+  const xfrm = hitta(frame, 'xfrm')
+  const off = forsta(xfrm, 'off')
+  const ext = forsta(xfrm, 'ext')
+  const kolumnbredder = barn(forsta(tbl, 'tblGrid'), 'gridCol')
+    .map((kol) => Math.max(1, px(attribut(kol, 'w'))))
+  return transformera({
+    typ: 'tabell',
+    x: px(attribut(off, 'x')),
+    y: px(attribut(off, 'y')),
+    bredd: Math.max(1, px(attribut(ext, 'cx')) || 400),
+    hojd: Math.max(1, px(attribut(ext, 'cy')) || 200),
+    rotation: Math.round(tal(attribut(xfrm, 'rot')) / 60000),
+    rader,
+    ...(kolumnbredder.length ? { kolumnbredder } : {}),
+  }, transform)
+}
+
+function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = null) {
+  const spPr = forsta(sp, 'spPr')
+  const xfrm = forsta(spPr, 'xfrm')
+  const off = forsta(xfrm, 'off')
+  const ext = forsta(xfrm, 'ext')
+  const ph = hitta(sp, 'ph')
+  const layoutGeo = ph && platshållare
+    ? platshållare.efterIdx.get(String(attribut(ph, 'idx') ?? '')) ??
+      platshållare.efterTyp.get(attribut(ph, 'type') ?? '')
+    : null
+  const x = off ? px(attribut(off, 'x')) : layoutGeo?.x ?? 0
+  const y = off ? px(attribut(off, 'y')) : layoutGeo?.y ?? 0
+  const bredd = ext
+    ? Math.max(1, px(attribut(ext, 'cx')) || 240)
+    : layoutGeo?.bredd ?? 240
+  const hojd = ext
+    ? Math.max(1, px(attribut(ext, 'cy')) || 100)
+    : layoutGeo?.hojd ?? 100
+  const rotation = Math.round(tal(attribut(xfrm, 'rot')) / 60000)
+
+  const geom = attribut(forsta(spPr, 'prstGeom'), 'prst') ?? 'rect'
+  const fyllning = färgFrånNod(forsta(spPr, 'solidFill'), tema) ?? gradientFrånNod(spPr, tema)
+  const ingenFyllning = Boolean(forsta(spPr, 'noFill'))
+  const ln = forsta(spPr, 'ln')
+  const linjeFarg = färgFrånNod(forsta(ln, 'solidFill'), tema)
+  const linjeBredd = ln ? Math.max(0, Math.round(tal(attribut(ln, 'w')) / EMU_PER_PX)) : 0
+  // Pilspetsar (headEnd/tailEnd) på raka kopplingslinjer (<p:cxnSp>,
+  // prst="straightConnector1" m.fl.) — alla ickeomfångsstilar ("triangle",
+  // "arrow"/"stealth", "oval", "diamond") visas som en enkel triangel; bara
+  // "none"/saknad betyder ingen pil.
+  const harPil = (nod) => {
+    const typ = attribut(nod, 'type')
+    return Boolean(typ) && typ !== 'none'
+  }
+  const pilStart = harPil(forsta(ln, 'headEnd'))
+  const pilSlut = harPil(forsta(ln, 'tailEnd'))
+
+  const { runs, justering, lodratt } = läsaTextBody(forsta(sp, 'txBody'), tema)
+  const harText = runs.length > 0
+
+  let form = 'rektangel'
+  if (geom === 'roundRect') form = 'rundad-rektangel'
+  else if (geom === 'ellipse') form = 'ellips'
+  else if (geom === 'line' || geom === 'straightConnector1') form = 'linje'
+  else if (geom === 'rightArrow' || geom === 'leftArrow') form = 'pil'
+  else if (geom === 'triangle') form = 'triangel'
+  else if (geom === 'star5' || geom === 'star4' || geom === 'star6') form = 'stjärna'
+
+  const ärLinje = form === 'linje'
+  const harForm = Boolean(fyllning) || (linjeFarg && linjeBredd > 0) || ärLinje || geom !== 'rect'
+
+  if (harForm || !harText) {
+    return transformera({
+      typ: 'form',
+      form,
+      x,
+      y,
+      bredd,
+      hojd,
+      rotation,
+      fyllning: ingenFyllning ? 'transparent' : fyllning ?? '#ffffff',
+      linje: {
+        farg: linjeFarg ?? (ärLinje ? tema?.farger?.text ?? '#202124' : '#8c8c8c'),
+        bredd: Math.max(ärLinje ? 2 : 0, linjeBredd || 0),
+        ...(ärLinje && pilStart ? { pilStart: true } : {}),
+        ...(ärLinje && pilSlut ? { pilSlut: true } : {}),
+      },
+      justering,
+      lodratt,
+      runs,
+    }, transform)
+  }
+
+  return transformera({
+    typ: 'text',
+    x,
+    y,
+    bredd,
+    hojd,
+    rotation,
+    justering,
+    lodratt,
+    runs,
+  }, transform)
+}
+
+function läsGrupp(grp, ctx, rels, parent) {
+  const grpPr = forsta(grp, 'grpSpPr')
+  const xfrm = forsta(grpPr, 'xfrm')
+  const off = forsta(xfrm, 'off')
+  const ext = forsta(xfrm, 'ext')
+  const chOff = forsta(xfrm, 'chOff')
+  const chExt = forsta(xfrm, 'chExt')
+
+  const gx = px(attribut(off, 'x'))
+  const gy = px(attribut(off, 'y'))
+  const gw = px(attribut(ext, 'cx'))
+  const gh = px(attribut(ext, 'cy'))
+  const cx = px(attribut(chOff, 'x'))
+  const cy = px(attribut(chOff, 'y'))
+  const cw = px(attribut(chExt, 'cx'))
+  const ch = px(attribut(chExt, 'cy'))
+  const sx = cw ? gw / cw : 1
+  const sy = ch ? gh / ch : 1
+
+  const transform = {
+    sx: sx * parent.sx,
+    sy: sy * parent.sy,
+    dx: parent.dx + (gx - parent.cx) * parent.sx - cx * sx * parent.sx,
+    dy: parent.dy + (gy - parent.cy) * parent.sy - cy * sy * parent.sy,
+    cx: 0,
+    cy: 0,
+  }
+
+  const ut = []
+  for (const nod of grp.barn) {
+    const namn = lokal(nod.namn)
+    if (namn === 'sp' || namn === 'cxnSp') {
+      ut.push(läsShape(nod, ctx, rels, ctx.tema, transform))
+    } else if (namn === 'pic') {
+      const bild = läsBild(nod, ctx, rels, transform)
+      if (bild) ut.push(bild)
+    } else if (namn === 'graphicFrame') {
+      const tabell = läsTabell(nod, ctx.tema, transform)
+      if (tabell) ut.push(tabell)
+    } else if (namn === 'grpSp') {
+      ut.push(...läsGrupp(nod, ctx, rels, transform))
+    }
+  }
+
+  const gruppRotation = Math.round(tal(attribut(xfrm, 'rot')) / 60000)
+  if (gruppRotation && ut.length) {
+    const giltiga = ut.filter((el) => Number.isFinite(el.x) && Number.isFinite(el.y))
+    if (giltiga.length) {
+      const minX = Math.min(...giltiga.map((el) => el.x))
+      const maxX = Math.max(...giltiga.map((el) => el.x + (el.bredd ?? 0)))
+      const minY = Math.min(...giltiga.map((el) => el.y))
+      const maxY = Math.max(...giltiga.map((el) => el.y + (el.hojd ?? 0)))
+      const cx = (minX + maxX) / 2
+      const cy = (minY + maxY) / 2
+      const rad = gruppRotation * Math.PI / 180
+      for (const el of giltiga) {
+        const ex = el.x + (el.bredd ?? 0) / 2
+        const ey = el.y + (el.hojd ?? 0) / 2
+        const nx = cx + (ex - cx) * Math.cos(rad) - (ey - cy) * Math.sin(rad)
+        const ny = cy + (ex - cx) * Math.sin(rad) + (ey - cy) * Math.cos(rad)
+        el.x = Math.round(nx - (el.bredd ?? 0) / 2)
+        el.y = Math.round(ny - (el.hojd ?? 0) / 2)
+        el.rotation = Math.round((el.rotation ?? 0) + gruppRotation)
+      }
+    }
+  }
+  return ut
+}
+
+function läsPlatshållargeometri(zip, rels) {
+  for (const rel of rels.values()) {
+    if (!rel.typ.endsWith('/slideLayout')) continue
+    const data = zip.get(rel.target)
+    if (!data) return null
+    const rot = tolkaXml(avkodaXml(data))
+    const efterIdx = new Map()
+    const efterTyp = new Map()
+    for (const sp of hittaAlla(rot, 'sp')) {
+      const ph = hitta(sp, 'ph')
+      if (!ph) continue
+      const xfrm = hitta(sp, 'xfrm')
+      const off = forsta(xfrm, 'off')
+      const ext = forsta(xfrm, 'ext')
+      if (!off || !ext) continue
+      const geo = {
+        x: px(attribut(off, 'x')),
+        y: px(attribut(off, 'y')),
+        bredd: Math.max(1, px(attribut(ext, 'cx')) || 240),
+        hojd: Math.max(1, px(attribut(ext, 'cy')) || 100),
+      }
+      const idx = attribut(ph, 'idx')
+      if (idx !== undefined) efterIdx.set(String(idx), geo)
+      const typ = attribut(ph, 'type')
+      if (typ) efterTyp.set(typ, geo)
+    }
+    return { efterIdx, efterTyp }
+  }
+  return null
+}
+
+function läsSlide(zip, stig, ctx) {
+  const data = zip.get(stig)
+  if (!data) return null
+  const rot = tolkaXml(avkodaXml(data))
+  const delar = stig.split('/')
+  const fil = delar.pop()
+  const bas = delar.join('/')
+  const relsStig = `${bas}/_rels/${fil}.rels`
+  const rels = new Map(
+    [...läsRels(zip, relsStig)].map(([id, rel]) => [
+      id,
+      { ...rel, target: normaliseraMål(bas, rel.target) },
+    ]),
+  )
+  ctx.bildCache = new Map()
+  const cSld = hitta(rot, 'cSld')
+  const bg = hitta(cSld, 'bg')
+  const bgFärg = färgFrånNod(hitta(bg, 'solidFill'), ctx.tema)
+  const spTree = forsta(cSld, 'spTree')
+  const element = []
+  const platshållare = läsPlatshållargeometri(zip, rels)
+
+  for (const nod of spTree?.barn ?? []) {
+    const namn = lokal(nod.namn)
+    if (namn === 'sp' || namn === 'cxnSp') {
+      const shape = läsShape(nod, ctx, rels, ctx.tema, IDENTITET, platshållare)
+      if (shape) element.push(shape)
+    } else if (namn === 'pic') {
+      const bild = läsBild(nod, ctx, rels, IDENTITET)
+      if (bild) element.push(bild)
+    } else if (namn === 'graphicFrame') {
+      const tabell = läsTabell(nod, ctx.tema, IDENTITET)
+      if (tabell) element.push(tabell)
+    } else if (namn === 'grpSp') {
+      element.push(...läsGrupp(nod, ctx, rels, IDENTITET))
+    }
+  }
+
+  let anteckningar = ''
+  for (const rel of rels.values()) {
+    if (!rel.typ.endsWith('/notesSlide')) continue
+    const notesData = zip.get(rel.target)
+    if (!notesData) continue
+    const notesRot = tolkaXml(avkodaXml(notesData))
+    const kropp = []
+    const övriga = []
+    for (const sp of hittaAlla(notesRot, 'sp')) {
+      const ph = hitta(sp, 'ph')
+      const typ = attribut(ph, 'type')
+      if (['sldNum', 'sldImg', 'hdr', 'ftr', 'dt'].includes(typ)) continue
+      const texter = hittaAlla(sp, 't').map((t) => t.text ?? '').filter(Boolean)
+      if (!texter.length) continue
+      if (typ === 'body') kropp.push(...texter)
+      else övriga.push(...texter)
+    }
+    const valda = kropp.length ? kropp : övriga
+    anteckningar = valda
+      .filter((text) => !/^[‹<].*[›>]$/.test(text.trim()))
+      .join('\n')
+      .trim()
+    break
+  }
+
+  return {
+    id: randomUUID(),
+    bakgrund: bgFärg ?? ctx.tema.farger.bakgrund,
+    bakgrundAnpassad: bgFärg != null,
+    anteckningar,
+    element,
+  }
+}
+
+export function lasPptx(buffer, { titel = '' } = {}) {
+  const zip = lasZip(buffer, ZIP_GRANSER_KONTOR)
+  const presentationData = zip.get('ppt/presentation.xml')
+  if (!presentationData) throw new Error('Filen saknar ppt/presentation.xml')
+
+  const rels = läsRels(zip, 'ppt/_rels/presentation.xml.rels')
+  const tema = läsTema(zip)
+  const ctx = { zip, tema, bilder: [], bildCache: new Map() }
+  const rot = tolkaXml(avkodaXml(presentationData))
+  const sldSz = hitta(rot, 'sldSz')
+  const storlek = {
+    bredd: px(attribut(sldSz, 'cx')) || 960,
+    hojd: px(attribut(sldSz, 'cy')) || 540,
+  }
+
+  const slides = []
+  for (const sldId of hittaAlla(rot, 'sldId')) {
+    const rel = rels.get(attribut(sldId, 'r:id') ?? attribut(sldId, 'id'))
+    if (!rel || rel.extern) continue
+    const slide = läsSlide(zip, normaliseraMål('ppt', rel.target), ctx)
+    if (slide) slides.push(slide)
+  }
+
+  let dokumentTitel = titel
+  if (!dokumentTitel) {
+    const core = zip.get('docProps/core.xml')
+    if (core) {
+      const coreRot = tolkaXml(avkodaXml(core))
+      dokumentTitel = hitta(coreRot, 'title')?.text?.trim() ?? ''
+    }
+  }
+
+  return {
+    titel: dokumentTitel,
+    storlek,
+    tema,
+    slides,
+    bilder: ctx.bilder,
+  }
+}

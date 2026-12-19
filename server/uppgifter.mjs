@@ -1,0 +1,330 @@
+// Uppgifter (TDL): listor och uppgifter i en gemensam arbetsyta. Servern äger
+// id, version, klar-datum och ansvarigvalidering.
+
+import { join } from 'node:path'
+import {
+  arDatum,
+  giltigtId,
+  lasJson,
+  listaJson,
+  nuIso,
+  personfarg,
+  saneraEnkelText,
+  saneraEnum,
+  saneraFarg,
+  saneraText,
+  saneraUpprepning,
+  saneraPåminnelse,
+  serialisera,
+  skapaId,
+  skrivJson,
+} from './lagring.mjs'
+import { lasAnvandare, publikAnvandare } from './personer.mjs'
+import { nastaUpprepning } from '../web/kontor/tid.js'
+
+const PRIORITETER = ['lag', 'normal', 'hog']
+
+function fel(status, meddelande) {
+  throw Object.assign(new Error(meddelande), { status })
+}
+
+export function listMapp(dataDir) {
+  return join(dataDir, 'uppgifter', 'listor')
+}
+
+export function uppgiftMapp(dataDir) {
+  return join(dataDir, 'uppgifter', 'uppgifter')
+}
+
+function dagensDatum() {
+  const nu = new Date()
+  const två = (tal) => String(tal).padStart(2, '0')
+  return `${nu.getFullYear()}-${två(nu.getMonth() + 1)}-${två(nu.getDate())}`
+}
+
+function saneraLista(indata, { id, version, skapad, andrad }) {
+  const namn = saneraEnkelText(indata?.namn, 100)
+  if (!namn) fel(400, 'Listan behöver ett namn')
+  return {
+    id,
+    typ: 'uppgiftslista',
+    namn,
+    farg: saneraFarg(indata?.farg, personfarg(namn)),
+    ordning: Number.isFinite(Number(indata?.ordning)) ? Number(indata.ordning) : 0,
+    arkiverad: indata?.arkiverad === true,
+    version,
+    skapad,
+    andrad,
+  }
+}
+
+function saneraDelmoment(lista) {
+  if (!Array.isArray(lista)) return []
+  return lista
+    .slice(0, 50)
+    .map((del) => ({
+      id: giltigtId(del?.id) ? del.id : skapaId(),
+      text: saneraEnkelText(del?.text, 200),
+      klar: del?.klar === true,
+    }))
+    .filter((del) => del.text)
+}
+
+function saneraUppgift(indata, {
+  id,
+  version,
+  skapad,
+  andrad,
+  skapadAv,
+  befintlig = null,
+}) {
+  const titel = saneraEnkelText(indata?.titel, 300)
+  if (!titel) fel(400, 'Uppgiften behöver en titel')
+  if (!giltigtId(indata?.listaId)) fel(400, 'Ogiltig lista')
+  const förfaller = indata?.forfaller === '' || indata?.forfaller == null
+    ? null
+    : indata.forfaller
+  if (förfaller !== null && !arDatum(förfaller)) fel(400, 'Ogiltigt förfallodatum')
+  const klar = indata?.klar === true
+  let klarDatum = null
+  if (klar) {
+    if (befintlig?.klar && befintlig.klarDatum) klarDatum = befintlig.klarDatum
+    else if (typeof indata?.klarDatum === 'string' && !Number.isNaN(Date.parse(indata.klarDatum))) {
+      klarDatum = indata.klarDatum
+    } else klarDatum = dagensDatum()
+  }
+  return {
+    id,
+    typ: 'uppgift',
+    listaId: indata.listaId,
+    titel,
+    anteckning: saneraText(indata?.anteckning, 5000).trim(),
+    klar,
+    klarDatum,
+    forfaller: förfaller,
+    prioritet: saneraEnum(indata?.prioritet, PRIORITETER, 'normal'),
+    ansvarigId: giltigtId(indata?.ansvarigId) ? indata.ansvarigId : null,
+    upprepning: saneraUpprepning(indata?.upprepning),
+    paminnelse: saneraPåminnelse(indata?.paminnelse),
+    delmoment: saneraDelmoment(indata?.delmoment),
+    ordning: Number.isFinite(Number(indata?.ordning)) ? Number(indata.ordning) : 0,
+    skapadAv: skapadAv ?? befintlig?.skapadAv ?? null,
+    version,
+    skapad,
+    andrad,
+  }
+}
+
+export async function listaListor(dataDir) {
+  const poster = await listaJson(listMapp(dataDir))
+  return poster
+    .filter((post) => post.typ === 'uppgiftslista' && giltigtId(post.id))
+    .sort((a, b) => Number(a.ordning) - Number(b.ordning) ||
+      String(a.namn).localeCompare(String(b.namn), 'sv'))
+}
+
+export async function lasLista(dataDir, id) {
+  if (!giltigtId(id)) return null
+  const post = await lasJson(join(listMapp(dataDir), `${id}.json`))
+  return post?.typ === 'uppgiftslista' ? post : null
+}
+
+export async function säkerställStandardLista(dataDir) {
+  const listor = await listaListor(dataDir)
+  if (listor.length) return listor[0]
+  return skapaLista(dataDir, { namn: 'Mina uppgifter', farg: '#1a73e8' })
+}
+
+export async function skapaLista(dataDir, indata) {
+  return serialisera('uppgiftslista-skapande', async () => {
+    const nu = nuIso()
+    const lista = saneraLista(indata, {
+      id: skapaId(),
+      version: 1,
+      skapad: nu,
+      andrad: nu,
+    })
+    await skrivJson(join(listMapp(dataDir), `${lista.id}.json`), lista)
+    return lista
+  })
+}
+
+export async function sparaLista(dataDir, id, indata) {
+  return serialisera(`uppgiftslista:${id}`, async () => {
+    const befintlig = await lasLista(dataDir, id)
+    if (!befintlig) fel(404, 'Listan finns inte')
+    if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
+      const konflikt = Object.assign(new Error('Listan har ändrats'), { status: 409 })
+      konflikt.aktuell = befintlig
+      throw konflikt
+    }
+    const uppdaterad = saneraLista({ ...befintlig, ...indata }, {
+      id,
+      version: befintlig.version + 1,
+      skapad: befintlig.skapad,
+      andrad: nuIso(),
+    })
+    await skrivJson(join(listMapp(dataDir), `${id}.json`), uppdaterad)
+    return uppdaterad
+  })
+}
+
+export async function taBortLista(dataDir, id) {
+  return serialisera(`uppgiftslista:${id}`, async () => {
+    const befintlig = await lasLista(dataDir, id)
+    if (!befintlig) return false
+    const listor = await listaListor(dataDir)
+    if (listor.length <= 1) fel(409, 'Den sista listan kan inte tas bort')
+    const uppgifter = await listaJson(uppgiftMapp(dataDir))
+    if (uppgifter.some((post) => post.listaId === id)) {
+      fel(409, 'Listan innehåller uppgifter')
+    }
+    const { rm } = await import('node:fs/promises')
+    await rm(join(listMapp(dataDir), `${id}.json`), { force: true })
+    return true
+  })
+}
+
+async function hydrera(dataDir, uppgift) {
+  const ansvarig = uppgift.ansvarigId
+    ? await lasAnvandare(dataDir, uppgift.ansvarigId)
+    : null
+  return {
+    ...uppgift,
+    ansvarig: ansvarig ? publikAnvandare(ansvarig) : null,
+  }
+}
+
+export async function listaUppgifter(dataDir, {
+  lista = '',
+  status = 'alla',
+  fran = '',
+  till = '',
+  q = '',
+} = {}) {
+  const poster = (await listaJson(uppgiftMapp(dataDir)))
+    .filter((post) => post.typ === 'uppgift' && giltigtId(post.id))
+  const text = saneraEnkelText(q, 100).toLowerCase()
+  // En arkiverad lista är avsiktligt gömd ur navigeringen - dess uppgifter
+  // ska då inte heller dyka upp i I dag/Kommande/Alla (annars "läcker" de
+  // in i de vyerna för alltid, även nya instanser av en återkommande
+  // uppgift). Öppnas listan explicit (t.ex. via "Visa arkiverade listor")
+  // ska dess uppgifter däremot fortfarande synas.
+  const arkiveradeListor = new Set(
+    (await listaListor(dataDir)).filter((l) => l.arkiverad).map((l) => l.id),
+  )
+  const filtrerade = poster.filter((post) => {
+    if (lista && post.listaId !== lista) return false
+    if (!lista && arkiveradeListor.has(post.listaId)) return false
+    if (status === 'oppna' && post.klar) return false
+    if (status === 'klara' && !post.klar) return false
+    if (fran || till) {
+      if (!post.forfaller) return false
+      if (fran && post.forfaller < fran) return false
+      if (till && post.forfaller > till) return false
+    }
+    if (text && !`${post.titel} ${post.anteckning}`.toLowerCase().includes(text)) return false
+    return true
+  })
+  filtrerade.sort((a, b) => {
+    if (a.ordning !== b.ordning) return Number(a.ordning) - Number(b.ordning)
+    if (a.forfaller !== b.forfaller) {
+      if (!a.forfaller) return 1
+      if (!b.forfaller) return -1
+      return a.forfaller.localeCompare(b.forfaller)
+    }
+    const prio = { hog: 0, normal: 1, lag: 2 }
+    return (prio[a.prioritet] ?? 1) - (prio[b.prioritet] ?? 1) ||
+      String(a.titel).localeCompare(String(b.titel), 'sv')
+  })
+  return Promise.all(filtrerade.map((post) => hydrera(dataDir, post)))
+}
+
+export async function lasUppgift(dataDir, id) {
+  if (!giltigtId(id)) return null
+  const post = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
+  if (post?.typ !== 'uppgift') return null
+  return hydrera(dataDir, post)
+}
+
+export async function skapaUppgift(dataDir, indata, { skapadAv = null } = {}) {
+  await säkerställStandardLista(dataDir)
+  const lista = await lasLista(dataDir, indata?.listaId)
+  if (!lista) fel(400, 'Listan finns inte')
+  if (indata?.ansvarigId && !giltigtId(indata.ansvarigId)) {
+    fel(400, 'Ogiltig ansvarig')
+  }
+  if (indata?.ansvarigId && !(await lasAnvandare(dataDir, indata.ansvarigId))) {
+    fel(400, 'Ansvarig finns inte')
+  }
+  return serialisera(`uppgift-skapande:${lista.id}`, async () => {
+    const nu = nuIso()
+    const uppgift = saneraUppgift(indata, {
+      id: skapaId(),
+      version: 1,
+      skapad: nu,
+      andrad: nu,
+      skapadAv,
+    })
+    await skrivJson(join(uppgiftMapp(dataDir), `${uppgift.id}.json`), uppgift)
+    return hydrera(dataDir, uppgift)
+  })
+}
+
+export async function sparaUppgift(dataDir, id, indata) {
+  return serialisera(`uppgift:${id}`, async () => {
+    const befintlig = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
+    if (befintlig?.typ !== 'uppgift') fel(404, 'Uppgiften finns inte')
+    if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
+      const konflikt = Object.assign(new Error('Uppgiften har ändrats'), { status: 409 })
+      konflikt.aktuell = await hydrera(dataDir, befintlig)
+      throw konflikt
+    }
+    const lista = await lasLista(dataDir, indata?.listaId ?? befintlig.listaId)
+    if (!lista) fel(400, 'Listan finns inte')
+    if (indata?.ansvarigId && !(await lasAnvandare(dataDir, indata.ansvarigId))) {
+      fel(400, 'Ansvarig finns inte')
+    }
+    const uppgift = saneraUppgift(
+      { ...befintlig, ...indata, listaId: lista.id },
+      {
+        id,
+        version: befintlig.version + 1,
+        skapad: befintlig.skapad,
+        andrad: nuIso(),
+        skapadAv: befintlig.skapadAv,
+        befintlig,
+      },
+    )
+    await skrivJson(join(uppgiftMapp(dataDir), `${id}.json`), uppgift)
+
+    // Bockas en återkommande uppgift av skapas nästa förekomst automatiskt
+    // med nytt förfallodatum, istället för att serien bara tar slut.
+    if (uppgift.klar && !befintlig.klar && uppgift.upprepning) {
+      const nästaFörfaller = nastaUpprepning(
+        uppgift.forfaller ?? nuIso().slice(0, 10),
+        uppgift.upprepning,
+      )
+      if (nästaFörfaller && (!uppgift.upprepning.slutDatum || nästaFörfaller <= uppgift.upprepning.slutDatum)) {
+        const nu = nuIso()
+        const nästa = saneraUppgift(
+          { ...uppgift, forfaller: nästaFörfaller, klar: false, delmoment: [] },
+          { id: skapaId(), version: 1, skapad: nu, andrad: nu, skapadAv: uppgift.skapadAv },
+        )
+        await skrivJson(join(uppgiftMapp(dataDir), `${nästa.id}.json`), nästa)
+      }
+    }
+
+    return hydrera(dataDir, uppgift)
+  })
+}
+
+export async function taBortUppgift(dataDir, id) {
+  return serialisera(`uppgift:${id}`, async () => {
+    const befintlig = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
+    if (befintlig?.typ !== 'uppgift') return false
+    const { rm } = await import('node:fs/promises')
+    await rm(join(uppgiftMapp(dataDir), `${id}.json`), { force: true })
+    return true
+  })
+}

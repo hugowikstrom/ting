@@ -1,0 +1,17 @@
+[Unit]
+Description=ting — ett europeiskt kontor på webben
+After=network.target
+
+[Service]
+Type=simple
+User=hugo
+WorkingDirectory=/home/hugo/ting
+Environment=TING_PORT=8195
+Environment=TING_VARD=127.0.0.1
+ExecStart=/usr/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

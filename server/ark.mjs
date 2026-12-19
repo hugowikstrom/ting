@@ -1,0 +1,611 @@
+import { readFile, writeFile, readdir, mkdir, rename, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { saneraKommentarer } from './dokument.mjs'
+
+const MAX_TITEL = 200
+const MAX_FORMEL = 8192
+const MAX_NAMN = 255
+const MAX_BLAD = 100
+
+const REF = /^[A-Z]{1,3}[1-9][0-9]{0,6}$/
+
+const JUSTERINGAR = new Set(['vanster', 'center', 'hoger'])
+const STILNYCKLAR = new Set([
+  'fet', 'kursiv', 'understruken', 'genomstruken', 'justering', 'nummerformat',
+  'bakgrund', 'farg', 'ram', 'ramfarg', 'storlek', 'teckensnitt', 'radbrytning',
+  'lodratt', 'rotation',
+])
+const VILLKORSTYPER = new Set([
+  'storre', 'mindre', 'lika', 'mellan', 'textInnehaller', 'tom', 'inteTom',
+])
+const DIAGRAMTYPER = new Set(['stapel', 'linje', 'cirkel'])
+const FARG = /^#[0-9a-fA-F]{6}$/
+
+// Spara och radera samma kalkylark serialiseras per id. Utan kön kan två
+// samtidiga PUT läsa samma version och båda svara 200, vilket tyst skriver
+// över den andra flikens arbete.
+const köer = new Map()
+
+function serialisera(id, fn) {
+  const föregående = köer.get(id) ?? Promise.resolve()
+  const resultat = föregående.then(fn, fn)
+  const säkrad = resultat.catch(() => {})
+  köer.set(id, säkrad)
+  säkrad.finally(() => {
+    if (köer.get(id) === säkrad) köer.delete(id)
+  })
+  return resultat
+}
+
+function arHeltal(v, min, max) {
+  return Number.isInteger(v) && v >= min && v <= max
+}
+
+function arText(v, max = MAX_NAMN) {
+  return typeof v === 'string' && v.length <= max
+}
+
+function normaliseraTitel(varde) {
+  return typeof varde === 'string' ? varde.trim().slice(0, MAX_TITEL) : ''
+}
+
+function arFarligNyckel(nyckel) {
+  return nyckel === '__proto__' || nyckel === 'constructor' || nyckel === 'prototype'
+}
+
+export function arkMapp(dataDir) {
+  return join(dataDir, 'ark')
+}
+
+function arkVag(dataDir, id) {
+  return join(arkMapp(dataDir), `${id}.json`)
+}
+
+export function tomArbetsbok(titel = '') {
+  const nu = new Date().toISOString()
+  return {
+    id: randomUUID(),
+    typ: 'ark',
+    titel: normaliseraTitel(titel),
+    version: 1,
+    skapad: nu,
+    andrad: nu,
+    aktivaBlad: 'Blad1',
+    datum1904: false,
+    blad: [
+      {
+        namn: 'Blad1',
+        celler: {},
+        rader: 1000,
+        kolumner: 26,
+        kolumnbredder: {},
+        radhojder: {},
+        fruset: { rader: 0, kolumner: 0 },
+        sammanfogade: [],
+        villkor: [],
+        diagram: [],
+      },
+    ],
+    format: {},
+    namngivna: {},
+  }
+}
+
+function rensaVarde(varde) {
+  if (varde === null || typeof varde === 'string' || typeof varde === 'boolean') {
+    return varde
+  }
+  if (typeof varde === 'number' && Number.isFinite(varde)) return varde
+  if (varde && typeof varde === 'object' && arText(varde.e, 32)) {
+    return { e: varde.e }
+  }
+  return undefined
+}
+
+function rensaCell(cell) {
+  if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return null
+  const ut = {}
+  let harNagot = false
+
+  if ('v' in cell) {
+    const v = rensaVarde(cell.v)
+    if (v !== undefined) {
+      ut.v = v
+      harNagot = true
+    }
+  }
+  if (typeof cell.f === 'string' && cell.f.trim().length && cell.f.length <= MAX_FORMEL) {
+    // Formler lagras alltid med inledande likhetstecken, även när importen
+    // lämnar dem utan.
+    ut.f = cell.f.trim().startsWith('=') ? cell.f.trim() : `=${cell.f.trim()}`
+    harNagot = true
+  }
+  if (typeof cell.stil === 'string' && cell.stil.length <= 64) {
+    ut.stil = cell.stil
+    harNagot = true
+  }
+  if (cell.kommentar && typeof cell.kommentar === 'object' && arText(cell.kommentar.text, 2000)) {
+    ut.kommentar = { text: cell.kommentar.text }
+    harNagot = true
+  }
+  if (cell.validering && typeof cell.validering === 'object' && cell.validering.typ === 'lista') {
+    const varden = Array.isArray(cell.validering.varden)
+      ? cell.validering.varden.filter((v) => arText(v, 200)).slice(0, 200)
+      : []
+    if (varden.length) {
+      ut.validering = { typ: 'lista', varden }
+      harNagot = true
+    }
+  }
+  return harNagot ? ut : null
+}
+
+function rensaStil(stil) {
+  if (!stil || typeof stil !== 'object' || Array.isArray(stil)) return null
+  const ut = {}
+  for (const [nyckel, varde] of Object.entries(stil)) {
+    if (!STILNYCKLAR.has(nyckel) || arFarligNyckel(nyckel)) continue
+    if (nyckel === 'justering') {
+      if (JUSTERINGAR.has(varde)) ut.justering = varde
+    } else if (nyckel === 'nummerformat') {
+      if (arText(varde, 120)) ut.nummerformat = varde
+    } else if (nyckel === 'bakgrund' || nyckel === 'farg' || nyckel === 'ramfarg') {
+      if (typeof varde === 'string' && FARG.test(varde)) ut[nyckel] = varde.toLowerCase()
+    } else if (nyckel === 'storlek') {
+      const storlek = Number(varde)
+      if (Number.isFinite(storlek) && storlek >= 6 && storlek <= 200) {
+        ut.storlek = Math.round(storlek * 10) / 10
+      }
+    } else if (nyckel === 'lodratt') {
+      if (['topp', 'mitten', 'botten'].includes(varde)) ut.lodratt = varde
+    } else if (nyckel === 'rotation') {
+      const rotation = Number(varde)
+      if (Number.isFinite(rotation) && rotation >= -90 && rotation <= 90) {
+        ut.rotation = Math.round(rotation)
+      }
+    } else if (nyckel === 'teckensnitt') {
+      if (typeof varde === 'string' && /^[A-Za-zÅÄÖåäö0-9 ,._-]{1,80}$/.test(varde.trim())) {
+        ut.teckensnitt = varde.trim()
+      }
+    } else if (nyckel === 'ram') {
+      if (varde && typeof varde === 'object' && !Array.isArray(varde)) {
+        const sidor = {}
+        for (const sida of ['topp', 'hoger', 'botten', 'vanster']) {
+          if (varde[sida] === true) sidor[sida] = true
+        }
+        if (Object.keys(sidor).length) ut.ram = sidor
+      }
+    } else if (varde === true) {
+      ut[nyckel] = true
+    }
+  }
+  return Object.keys(ut).length ? ut : null
+}
+
+function rensaBlad(blad, index) {
+  if (!blad || typeof blad !== 'object' || Array.isArray(blad)) {
+    throw Object.assign(new Error(`Blad ${index + 1} är ogiltigt`), { status: 400 })
+  }
+
+  if (typeof blad.namn === 'string' && blad.namn.trim().length > 31) {
+    throw Object.assign(
+      new Error('Ett bladnamn får vara högst 31 tecken, som i Excel'),
+      { status: 400 },
+    )
+  }
+  const namn = arText(blad.namn, MAX_BLAD) && blad.namn.trim()
+    ? blad.namn
+    : `Blad${index + 1}`
+
+  const celler = Object.create(null)
+  if (blad.celler && typeof blad.celler === 'object' && !Array.isArray(blad.celler)) {
+    for (const [nyckel, cell] of Object.entries(blad.celler)) {
+      if (arFarligNyckel(nyckel)) continue
+      const ref = nyckel.toUpperCase()
+      if (!REF.test(ref)) continue
+      const rensad = rensaCell(cell)
+      if (rensad) celler[ref] = rensad
+    }
+  }
+
+  const kolumnbredder = Object.create(null)
+  if (blad.kolumnbredder && typeof blad.kolumnbredder === 'object') {
+    for (const [nyckel, bredd] of Object.entries(blad.kolumnbredder)) {
+      const kol = nyckel.toUpperCase()
+      if (!/^[A-Z]{1,3}$/.test(kol) || !Number.isFinite(bredd)) continue
+      kolumnbredder[kol] = Math.max(20, Math.min(2000, Math.round(bredd)))
+    }
+  }
+
+  const radhojder = Object.create(null)
+  if (blad.radhojder && typeof blad.radhojder === 'object') {
+    for (const [nyckel, hojd] of Object.entries(blad.radhojder)) {
+      const rad = Number(nyckel)
+      if (!arHeltal(rad, 1, 1_000_000) || !Number.isFinite(hojd)) continue
+      radhojder[rad] = Math.max(10, Math.min(1000, Math.round(hojd)))
+    }
+  }
+
+  const fruset = blad.fruset && typeof blad.fruset === 'object' ? blad.fruset : {}
+  const sammanfogade = []
+  if (Array.isArray(blad.sammanfogade)) {
+    for (const omrade of blad.sammanfogade.slice(0, 10_000)) {
+      const fran = typeof omrade?.fran === 'string' ? omrade.fran.toUpperCase() : ''
+      const till = typeof omrade?.till === 'string' ? omrade.till.toUpperCase() : ''
+      if (REF.test(fran) && REF.test(till)) sammanfogade.push({ fran, till })
+    }
+  }
+
+  const villkor = []
+  if (Array.isArray(blad.villkor)) {
+    for (const regel of blad.villkor.slice(0, 500)) {
+      if (!regel || typeof regel !== 'object') continue
+      const omrade = typeof regel.omrade === 'string' ? regel.omrade.toUpperCase() : ''
+      const omradeDelar = omrade.split(':')
+      if (
+        omradeDelar.length !== 2 ||
+        !REF.test(omradeDelar[0]) ||
+        !REF.test(omradeDelar[1]) ||
+        !VILLKORSTYPER.has(regel.typ)
+      ) {
+        continue
+      }
+      const ut = {
+        id: arText(regel.id, 64) ? regel.id : `v${villkor.length + 1}`,
+        omrade,
+        typ: regel.typ,
+      }
+      if (typeof regel.varde === 'number' && Number.isFinite(regel.varde)) ut.varde = regel.varde
+      else if (arText(regel.varde, 200)) ut.varde = regel.varde
+      if (typeof regel.varde2 === 'number' && Number.isFinite(regel.varde2)) ut.varde2 = regel.varde2
+      else if (arText(regel.varde2, 200)) ut.varde2 = regel.varde2
+      if (typeof regel.bakgrund === 'string' && FARG.test(regel.bakgrund)) {
+        ut.bakgrund = regel.bakgrund.toLowerCase()
+      }
+      if (typeof regel.farg === 'string' && FARG.test(regel.farg)) {
+        ut.farg = regel.farg.toLowerCase()
+      }
+      villkor.push(ut)
+    }
+  }
+
+  const doldaRader = Array.isArray(blad.doldaRader)
+    ? [...new Set(blad.doldaRader.filter((r) => arHeltal(r, 1, 1_048_576)))].slice(0, 100_000).sort((a, b) => a - b)
+    : []
+
+  const doldaKolumner = Array.isArray(blad.doldaKolumner)
+    ? [...new Set(blad.doldaKolumner.filter((k) => arHeltal(k, 1, 16_384)))].slice(0, 16_384).sort((a, b) => a - b)
+    : []
+
+  const autofilter = {}
+  if (blad.autofilter && typeof blad.autofilter === 'object' && !Array.isArray(blad.autofilter)) {
+    for (const [nyckel, rader] of Object.entries(blad.autofilter)) {
+      const kol = Number(nyckel)
+      if (!arHeltal(kol, 1, 16_384) || !Array.isArray(rader)) continue
+      const giltiga = [...new Set(rader.filter((r) => arHeltal(r, 1, 1_048_576)))].slice(0, 100_000)
+      if (giltiga.length) autofilter[kol] = giltiga
+    }
+  }
+
+  let utskriftsomrade = null
+  if (blad.utskriftsomrade && typeof blad.utskriftsomrade === 'object') {
+    const start = blad.utskriftsomrade.start
+    const slut = blad.utskriftsomrade.slut
+    if (
+      arHeltal(start?.rad, 1, 1_048_576) && arHeltal(start?.kol, 1, 16_384) &&
+      arHeltal(slut?.rad, 1, 1_048_576) && arHeltal(slut?.kol, 1, 16_384)
+    ) {
+      utskriftsomrade = {
+        start: { rad: start.rad, kol: start.kol },
+        slut: { rad: slut.rad, kol: slut.kol },
+      }
+    }
+  }
+
+  const skyddat = blad.skyddat === true
+
+  const diagram = []
+  if (Array.isArray(blad.diagram)) {
+    for (const d of blad.diagram.slice(0, 50)) {
+      if (!d || typeof d !== 'object' || !DIAGRAMTYPER.has(d.typ)) continue
+      const start = d.omrade?.start
+      const slut = d.omrade?.slut
+      if (
+        !arHeltal(start?.rad, 1, 1_048_576) || !arHeltal(start?.kol, 1, 16_384) ||
+        !arHeltal(slut?.rad, 1, 1_048_576) || !arHeltal(slut?.kol, 1, 16_384)
+      ) {
+        continue
+      }
+      diagram.push({
+        id: arText(d.id, 64) ? d.id : `d${diagram.length + 1}`,
+        typ: d.typ,
+        titel: arText(d.titel, 200) ? d.titel : '',
+        omrade: {
+          start: { rad: start.rad, kol: start.kol },
+          slut: { rad: slut.rad, kol: slut.kol },
+        },
+      })
+    }
+  }
+
+  return {
+    namn,
+    celler,
+    rader: arHeltal(blad.rader, 1, 1_048_576) ? blad.rader : 1000,
+    kolumner: arHeltal(blad.kolumner, 1, 16_384) ? blad.kolumner : 26,
+    kolumnbredder,
+    radhojder,
+    fruset: {
+      rader: arHeltal(fruset.rader, 0, 1_048_576) ? fruset.rader : 0,
+      kolumner: arHeltal(fruset.kolumner, 0, 16_384) ? fruset.kolumner : 0,
+    },
+    sammanfogade,
+    villkor,
+    diagram,
+    doldaRader,
+    doldaKolumner,
+    autofilter,
+    utskriftsomrade,
+    skyddat,
+  }
+}
+
+// Tar emot ett dokument från klienten och returnerar en sanerad kopia.
+// Servern äger id, version, skapad och andrad — klientens värden ignoreras.
+export function saneraArbetsbok(indata, {
+  id,
+  version,
+  skapad,
+  andrad,
+  författare = null,
+  befintligaKommentarer = null,
+}) {
+  if (!indata || typeof indata !== 'object' || Array.isArray(indata)) {
+    throw Object.assign(new Error('Ogiltig arbetsbok'), { status: 400 })
+  }
+  if (!Array.isArray(indata.blad) || indata.blad.length === 0) {
+    throw Object.assign(new Error('Arbetsboken saknar blad'), { status: 400 })
+  }
+  if (indata.blad.length > 500) {
+    throw Object.assign(new Error('För många blad'), { status: 400 })
+  }
+
+  const blad = indata.blad.map(rensaBlad)
+  const namn = new Set()
+  for (const ettBlad of blad) {
+    if (namn.has(ettBlad.namn)) {
+      throw Object.assign(new Error(`Bladnamnet "${ettBlad.namn}" används två gånger`), {
+        status: 400,
+      })
+    }
+    namn.add(ettBlad.namn)
+  }
+
+  const format = Object.create(null)
+  if (indata.format && typeof indata.format === 'object' && !Array.isArray(indata.format)) {
+    for (const [nyckel, stil] of Object.entries(indata.format)) {
+      if (!/^s[0-9]{1,9}$/.test(nyckel)) continue
+      const rensad = rensaStil(stil)
+      if (rensad) format[nyckel] = rensad
+    }
+  }
+
+  const namngivna = Object.create(null)
+  if (indata.namngivna && typeof indata.namngivna === 'object' && !Array.isArray(indata.namngivna)) {
+    for (const [nyckel, varde] of Object.entries(indata.namngivna)) {
+      if (arFarligNyckel(nyckel) || !arText(nyckel, 255) || !arText(varde, 1024)) continue
+      namngivna[nyckel] = varde
+    }
+  }
+
+  return {
+    id,
+    typ: 'ark',
+    titel: normaliseraTitel(indata.titel),
+    version,
+    skapad,
+    andrad,
+    aktivaBlad: namn.has(indata.aktivaBlad) ? indata.aktivaBlad : blad[0].namn,
+    datum1904: indata.datum1904 === true,
+    blad,
+    format,
+    namngivna,
+    kommentarer: saneraKommentarer(indata.kommentarer, {
+      författare,
+      befintliga: befintligaKommentarer,
+    }),
+  }
+}
+
+export async function lasArk(dataDir, id) {
+  try {
+    return JSON.parse(await readFile(arkVag(dataDir, id), 'utf8'))
+  } catch (fel) {
+    if (fel.code === 'ENOENT') return null
+    throw fel
+  }
+}
+
+export async function listaArk(dataDir) {
+  let filer = []
+  try {
+    filer = await readdir(arkMapp(dataDir))
+  } catch (fel) {
+    if (fel.code !== 'ENOENT') throw fel
+  }
+
+  const ark = []
+  for (const fil of filer) {
+    if (!fil.endsWith('.json')) continue
+    const bok = await lasArk(dataDir, fil.slice(0, -5))
+    if (bok) {
+      ark.push({
+        id: bok.id,
+        titel: bok.titel,
+        version: bok.version,
+        skapad: bok.skapad,
+        andrad: bok.andrad,
+        antalBlad: Array.isArray(bok.blad) ? bok.blad.length : 0,
+      })
+    }
+  }
+  return ark.sort((a, b) => String(b.andrad).localeCompare(String(a.andrad)))
+}
+
+async function skrivArk(dataDir, bok) {
+  await mkdir(arkMapp(dataDir), { recursive: true })
+  const fil = arkVag(dataDir, bok.id)
+  const tmp = `${fil}.${randomUUID()}.tmp`
+  await writeFile(tmp, JSON.stringify(bok, null, 2), 'utf8')
+  await rename(tmp, fil)
+}
+
+export async function skapaArk(dataDir, indata = {}) {
+  const bok = tomArbetsbok(indata.titel)
+  await skrivArk(dataDir, bok)
+  return bok
+}
+
+// Sparar en ny version. Klientens version måste matcha den på disk;
+// annars returneras { konflikt: true, aktuell } så anroparen kan svara 409.
+export async function sparaArk(dataDir, id, indata = {}, { författare = null } = {}) {
+  return serialisera(id, async () => {
+    const befintlig = await lasArk(dataDir, id)
+    if (!befintlig) return { saknas: true }
+
+    if (!Number.isInteger(indata.version)) {
+      throw Object.assign(new Error('Fältet version krävs'), { status: 400 })
+    }
+    if (indata.version !== befintlig.version) {
+      return { konflikt: true, aktuell: befintlig }
+    }
+
+    const nu = new Date().toISOString()
+    const bok = saneraArbetsbok(indata, {
+      id: befintlig.id,
+      version: befintlig.version + 1,
+      skapad: befintlig.skapad,
+      andrad: nu,
+      författare,
+      befintligaKommentarer: befintlig.kommentarer,
+    })
+    await skrivArk(dataDir, bok)
+    return { bok }
+  })
+}
+
+export async function taBortArk(dataDir, id) {
+  try {
+    await rm(arkVag(dataDir, id))
+    return true
+  } catch (fel) {
+    if (fel.code === 'ENOENT') return false
+    throw fel
+  }
+}
+
+export async function importeraArk(dataDir, buffer, { titel = '' } = {}) {
+  const { lasXlsx } = await import('./xlsx/las.mjs')
+  const importerad = lasXlsx(buffer)
+
+  const nu = new Date().toISOString()
+  const bok = saneraArbetsbok(
+    {
+      ...importerad,
+      titel: normaliseraTitel(titel) || normaliseraTitel(importerad.titel),
+      aktivaBlad: importerad.blad?.[0]?.namn,
+    },
+    {
+      id: randomUUID(),
+      version: 1,
+      skapad: nu,
+      andrad: nu,
+    },
+  )
+  await skrivArk(dataDir, bok)
+  return bok
+}
+
+// Live-närvaro och sparnings-aviseringar via SSE. Håller bara reda på vilka
+// flikar som har ett kalkylark öppet just nu — ingen data sparas här, det är
+// redan versionsfältet i sparaArk() som äger konflikthanteringen.
+const strömmar = new Map()
+
+function sseSkriv(res, händelse, data) {
+  try {
+    res.write(`event: ${händelse}\ndata: ${JSON.stringify(data)}\n\n`)
+  } catch {
+    // Städas via close-händelsen.
+  }
+}
+
+function visarLista(ark) {
+  return [...ark.values()].map((post) => ({
+    klientId: post.klientId,
+    namn: post.namn,
+    initialer: post.initialer,
+    farg: post.farg,
+  }))
+}
+
+function arkRuntime(id) {
+  let ark = strömmar.get(id)
+  if (!ark) {
+    ark = new Map()
+    strömmar.set(id, ark)
+  }
+  return ark
+}
+
+function broadcastaArk(id, händelse, data, { utom = null } = {}) {
+  const ark = strömmar.get(id)
+  if (!ark) return
+  for (const post of ark.values()) {
+    if (post.klientId === utom) continue
+    sseSkriv(post.svar, händelse, data)
+  }
+}
+
+export function anslutArkStrom(id, { klientId, anvandare, svar }) {
+  const ark = arkRuntime(id)
+  const befintlig = ark.get(klientId)
+  if (befintlig) {
+    try {
+      befintlig.svar.end()
+    } catch {
+      // Redan stängd.
+    }
+  }
+  const post = {
+    klientId,
+    namn: anvandare?.namn ?? 'Gäst',
+    initialer: anvandare?.initialer ?? '?',
+    farg: anvandare?.farg ?? '#1a73e8',
+    svar,
+  }
+  ark.set(klientId, post)
+  sseSkriv(svar, 'valkommen', { klientId, visare: visarLista(ark) })
+  broadcastaArk(id, 'visare', { visare: visarLista(ark) }, { utom: klientId })
+  return post
+}
+
+export function kopplaBortArkStrom(id, klientId) {
+  const ark = strömmar.get(id)
+  if (!ark) return
+  ark.delete(klientId)
+  broadcastaArk(id, 'visare', { visare: visarLista(ark) })
+  if (!ark.size) strömmar.delete(id)
+}
+
+export function aviseraArkSparat(id, { version, ändratAv }, { utom = null } = {}) {
+  broadcastaArk(id, 'sparat', { version, ändratAv }, { utom })
+}
+
+export function skrivArkHeartbeat(res) {
+  try {
+    res.write(': ping\n\n')
+  } catch {
+    // Stängs av close-hanteraren.
+  }
+}

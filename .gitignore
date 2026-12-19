@@ -1,0 +1,10 @@
+node_modules/
+data/*
+!data/.gitkeep
+var/jamfor/
+var/prestanda/
+var/paritet/
+
+__pycache__/
+*.pyc
+data-demo/

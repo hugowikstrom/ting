@@ -1,0 +1,30 @@
+/* Rita-appen återanvänder presentation.css rakt av för själva duken (samma
+   .p-element/.p-form/.p-text/.p-bild-klasser via det delade renderings-
+   biblioteket i web/presentation/duk.js) — den här filen lägger bara till
+   det som är unikt för Rita: frihandslinjens SVG och pennverktygets läge. */
+
+.p-frihand-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+#duk.rita-pennlage {
+  cursor: crosshair;
+}
+
+.rita-forhandsstrok {
+  fill: none;
+  stroke: var(--app-farg, #9334e6);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+#penna-knapp[aria-pressed="true"] {
+  background: var(--g-vald-bakgrund, #e8f0fe);
+  color: var(--app-farg, #9334e6);
+}

@@ -1,0 +1,1217 @@
+/* Skrivaren: verktygsrad, A4-sida och dokumentlista. */
+
+.dokument-app .titel-falt {
+  flex: 1;
+  max-width: 30rem;
+  margin-left: auto;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bleck);
+}
+
+.dokument-app .titel-falt:hover,
+.dokument-app .titel-falt:focus {
+  border-color: var(--linje-stark);
+  background: var(--papper);
+  outline: none;
+}
+
+.dokument-app .sparat {
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+.verktygsrad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--linje);
+  background: var(--ark);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.verktygsrad[hidden] {
+  display: none;
+}
+
+.verktygsgrupp {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding-right: 0.45rem;
+  border-right: 1px solid var(--linje);
+}
+
+.verktygsgrupp:last-child {
+  border-right: 0;
+}
+
+.verktygsrad button {
+  font: inherit;
+  font-size: 0.88rem;
+  min-width: 2rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bleck);
+  cursor: pointer;
+}
+
+.verktygsrad button:hover {
+  background: var(--accent-mjuk);
+}
+
+.verktygsrad button[aria-pressed="true"] {
+  background: var(--accent-mjuk);
+  border-color: var(--linje-stark);
+}
+
+.verktygsrad select {
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 6px;
+  background: var(--ark);
+  color: var(--bleck);
+}
+
+.sokgrupp {
+  margin-left: auto;
+  border-right: 0;
+}
+
+.sokgrupp input {
+  font: inherit;
+  font-size: 0.85rem;
+  width: 11rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 999px;
+  background: var(--papper);
+  color: var(--bleck);
+}
+
+.dokument-ram {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.5rem;
+  background: color-mix(in srgb, var(--papper) 62%, var(--linje));
+}
+
+.redigerare {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.redigerare[hidden] {
+  display: none;
+}
+
+.dok-sidor {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.dok-linjal {
+  position: relative;
+  width: 794px;
+  height: 18px;
+  margin: 0 auto 4px;
+  border: 1px solid var(--linje);
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, var(--linje-stark) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, var(--damp) 0 1px, transparent 1px 80px),
+    var(--ark);
+  background-size: auto 6px, auto 10px, auto;
+  background-position: bottom, bottom, 0 0;
+  background-repeat: repeat-x;
+}
+
+.linjal-handtag {
+  position: absolute;
+  top: -3px;
+  width: 9px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--accent);
+  cursor: ew-resize;
+  z-index: 2;
+}
+
+.linjal-vanster {
+  left: 0;
+}
+
+.linjal-hoger {
+  right: 0;
+}
+
+.linjal-indrag {
+  position: absolute;
+  top: 12px;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 8px solid var(--accent);
+  cursor: ew-resize;
+  z-index: 2;
+  transform: translateX(-6px);
+}
+
+@media print {
+  .dok-linjal {
+    display: none;
+  }
+}
+
+.dok-sida {
+  position: relative;
+  display: block;
+  width: 794px;
+  min-height: 1123px;
+  box-sizing: border-box;
+  background: var(--ark);
+  color: var(--bleck);
+  box-shadow: 0 2px 18px rgb(0 0 0 / 0.18);
+  font-family: "Liberation Serif", "Liberation Serif", serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.dok-sidhuvud,
+.dok-sidfot {
+  min-height: 1.8em;
+  font-size: 0.78rem;
+  color: var(--damp);
+  white-space: pre-wrap;
+  outline: none;
+}
+
+.dok-sidhuvud {
+  position: absolute;
+  top: calc(var(--dok-margin-top, 96px) * 0.34);
+  left: var(--dok-margin-left, 96px);
+  right: var(--dok-margin-right, 96px);
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--linje);
+}
+
+.dok-sidfot {
+  position: absolute;
+  bottom: calc(var(--dok-margin-bottom, 96px) * 0.34);
+  left: var(--dok-margin-left, 96px);
+  right: var(--dok-margin-right, 96px);
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--linje);
+  text-align: center;
+}
+
+.dok-sidhuvud:empty:focus::before {
+  content: "Sidhuvud…";
+  color: var(--damp);
+  opacity: 0.6;
+}
+
+.dok-sidfot:empty:focus::before {
+  content: "Sidfot…";
+  color: var(--damp);
+  opacity: 0.6;
+}
+
+.dok-innehall {
+  outline: none;
+}
+
+.dok-stycke,
+.dok-rubrik {
+  min-height: 1.4em;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+
+.dok-stycke:focus,
+.dok-rubrik:focus,
+.dok-lista-block li:focus {
+  outline: none;
+}
+
+.dok-stycke:focus:empty::before {
+  content: "Skriv här…";
+  color: var(--damp);
+  opacity: 0.6;
+}
+
+.dok-rubrik {
+  margin: 1.1em 0 0.35em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dok-rubrik:first-child {
+  margin-top: 0;
+}
+
+.dok-lista-block {
+  margin: 0.3rem 0;
+}
+
+.dok-lista-block ul,
+.dok-lista-block ol {
+  margin: 0;
+  padding-left: 1.7rem;
+}
+
+.dok-lista-block li {
+  min-height: 1.35em;
+  margin: 0;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+
+.dok-sidbrytning {
+  margin: 1.4rem 0;
+  padding-top: 0.3rem;
+  border-top: 2px dashed var(--linje-stark);
+  color: var(--damp);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.dok-sidspacer {
+  border-bottom: 1px dashed var(--linje-stark);
+  pointer-events: none;
+}
+
+.dok-tabell-block {
+  margin: 0.7rem 0;
+  overflow-x: auto;
+}
+
+.dok-tabell {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dok-tabell td {
+  min-width: 2.5rem;
+  padding: 0 3px;
+  border: 1px solid var(--linje-stark);
+  vertical-align: top;
+  white-space: pre-wrap;
+  outline: none;
+  line-height: 1.05;
+}
+
+.dok-tabell td:focus {
+  background: color-mix(in srgb, var(--accent-mjuk) 45%, transparent);
+}
+
+.dok-tabell-zebra tr:nth-child(even) td {
+  background: var(--papper-dampad, color-mix(in srgb, var(--papper) 92%, var(--bleck)));
+}
+
+.dok-tabell-rubrikrad tr:first-child td {
+  background: var(--accent-mjuk);
+  font-weight: 600;
+}
+
+.dok-bild {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0.8rem 0;
+  text-align: left;
+}
+
+.dok-bild img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.dok-bild figcaption {
+  font-size: 0.8rem;
+  color: var(--damp);
+}
+
+.dok-bild-handtag {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--g-primary, #1967d2);
+  border: 1px solid #fff;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.1s;
+  touch-action: none;
+}
+
+.dok-bild:hover .dok-bild-handtag,
+.dok-bild-handtag:active {
+  opacity: 1;
+}
+
+@media print {
+  .dok-bild-handtag {
+    display: none;
+  }
+}
+
+.zoom-falt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zoom-falt select {
+  height: 24px;
+  border: 1px solid var(--linje);
+  border-radius: 4px;
+  background: var(--ark);
+  color: var(--bleck);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.dok-status {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  color: var(--damp);
+  font-size: 0.78rem;
+}
+
+.konflikt {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 8px;
+  background: var(--accent-mjuk);
+  color: var(--bleck);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+}
+
+.konflikt[hidden] {
+  display: none;
+}
+
+.dialog-falt {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.dialog-falt input,
+.dialog-falt select,
+.bilddialog input {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 6px;
+  background: var(--papper);
+  color: var(--bleck);
+}
+
+.dialog-rad {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.dialog-rad .dialog-falt {
+  flex: 1;
+}
+
+.bildlista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.bildlista button {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border: 1px solid var(--linje);
+  border-radius: 8px;
+  background: var(--ark);
+  color: var(--bleck);
+  font-size: 0.75rem;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.bildlista button:hover {
+  border-color: var(--accent);
+}
+
+.bildlista img {
+  width: 100%;
+  height: 4.5rem;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--papper);
+}
+
+.startvy {
+  max-width: 44rem;
+  margin: 5vh auto 0;
+}
+
+.startvy h1 {
+  margin: 0 0 0.5rem;
+  font-family: var(--tecken);
+  font-size: 1.8rem;
+  color: var(--accent);
+}
+
+.startvy p {
+  margin: 0 0 1rem;
+  color: var(--damp);
+  line-height: 1.55;
+}
+
+.dokumentlista {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 1.2rem;
+}
+
+.dokumentrad {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.55rem 0.35rem;
+  border-bottom: 1px solid var(--linje);
+}
+
+.dokumentrad-namn {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--bleck);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dokumentrad-namn:hover {
+  background: var(--accent-mjuk);
+}
+
+.dokumentrad-tid {
+  color: var(--damp);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.knapp-liten {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--linje-stark);
+  border-radius: 6px;
+  background: var(--ark);
+  color: var(--bleck);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.knapp-liten.farlig {
+  color: var(--fel);
+}
+
+@media (max-width: 900px) {
+  .dokument-ram {
+    padding: 0.75rem;
+  }
+
+  .dok-sida {
+    width: 100%;
+    min-width: 0;
+    min-height: 70vh;
+  }
+
+  .sokgrupp {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .sokgrupp input {
+    flex: 1;
+    width: auto;
+  }
+}
+
+#dok-utskrift {
+  display: none;
+}
+
+@media print {
+  body.dok-utskrift-aktiv .dokument-ram {
+    display: none !important;
+  }
+
+  body.dok-utskrift-aktiv #dok-utskrift {
+    display: block !important;
+  }
+
+  .dok-utskrift-sida {
+    position: relative;
+    width: 210mm;
+    min-height: 297mm;
+    box-sizing: border-box;
+    padding: 25mm 20mm;
+    background: #fff;
+    color: #000;
+    page-break-after: always;
+  }
+
+  .dok-utskrift-sida:last-child {
+    page-break-after: auto;
+  }
+
+  .dok-utskrift-sidhuvud {
+    position: absolute;
+    top: 10mm;
+    left: 20mm;
+    right: 20mm;
+    padding-bottom: 2mm;
+    border-bottom: 1px solid #999;
+    font-size: 9pt;
+  }
+
+  .dok-utskrift-sidfot {
+    position: absolute;
+    bottom: 10mm;
+    left: 20mm;
+    right: 20mm;
+    padding-top: 2mm;
+    border-top: 1px solid #999;
+    text-align: center;
+    font-size: 9pt;
+  }
+
+  .dok-utskrift-vattenstampel {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transform: rotate(-35deg);
+    font-size: 48pt;
+    font-weight: 700;
+    color: rgb(0 0 0 / 0.08);
+    pointer-events: none;
+    overflow: hidden;
+    word-break: break-word;
+    text-align: center;
+  }
+
+  /* Vattenstämpeln är positionerad (absolute) och skulle annars målas ovanpå
+     det opositionerade innehållet enligt CSS:s målningsordning, oavsett
+     DOM-ordning. z-index lyfter innehållet över stämpeln så den verkligen
+     ligger i bakgrunden, inte bara göms av sin låga opacitet. */
+  .dok-utskrift-innehall {
+    position: relative;
+    z-index: 1;
+  }
+
+  .topprad,
+  .verktygsrad,
+  .dok-status,
+  .konflikt {
+    display: none !important;
+  }
+
+  .dokument-ram {
+    padding: 0;
+    background: #fff;
+    overflow: visible;
+  }
+
+  .dok-sida {
+    width: auto;
+    min-height: 0;
+    box-shadow: none;
+  }
+
+  #sidor {
+    zoom: 1 !important;
+  }
+
+  .dok-sidspacer {
+    display: none;
+  }
+
+  .dok-sidhuvud,
+  .dok-sidfot {
+    border: 0;
+  }
+
+  .dok-sidbrytning {
+    break-after: page;
+  }
+
+  /* Stycken och listor får delas över en sidgräns; tabeller och bilder
+     hålls ihop så att de inte klipps. Sidhuvud/sidfot upprepas ännu inte
+     per sida — det står i README:s kända avvikelser. */
+  .dok-tabell-block,
+  .dok-bild {
+    break-inside: avoid;
+  }
+}
+
+.dok-checklista ul,
+.dok-checklista ol {
+  list-style: none;
+  padding-left: 0.2em;
+}
+
+.dok-checklista li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45em;
+}
+
+.dok-checklista input[type="checkbox"] {
+  margin-top: 0.25em;
+  flex: none;
+}
+
+.stilpanel-knapp {
+  margin-left: 4px;
+}
+
+.stilpanel {
+  position: fixed;
+  /* Samma top som kommentarspanelens Dokument-override nedan och
+     ändringshistorik/rubriknavigator — annars döljer en öppen panel
+     Kommentar/Stilar/Rubriker/Historik-knapparna i verktygsradens andra
+     rad (de ligger kvar ovanför, inom 4.2rem–7.8rem). */
+  top: 7.8rem;
+  /* Kommentarspanelen (web/kontor/kommentarer.css) öppnas i samma hörn med
+     samma top/z-index — stå bredvid den (right: 1rem + dess 320px bredd +
+     mellanrum) så de inte kan hamna ovanpå varandra om båda är öppna. */
+  right: calc(1rem + 320px + 12px);
+  z-index: 200;
+  width: 260px;
+  max-height: calc(100dvh - 9.1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--linje);
+  border-radius: 10px;
+  background: var(--ark);
+  box-shadow: 0 10px 36px rgb(0 0 0 / 0.25);
+}
+
+.stilpanel[hidden] {
+  display: none;
+}
+
+.stilpanel-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stilpanel-topp h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.stilpanel-stang {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--damp);
+  cursor: pointer;
+}
+
+.stilpanel-lista {
+  display: grid;
+  gap: 6px;
+}
+
+.stilpanel-stil {
+  text-align: left;
+  padding: 6px 10px;
+  border: 1px solid var(--linje);
+  border-radius: 6px;
+  background: var(--papper);
+  color: var(--bleck);
+  cursor: pointer;
+}
+
+.stilpanel-stil:hover {
+  border-color: var(--linje-stark);
+}
+
+.stilpanel-farger {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--linje);
+  padding-top: 10px;
+}
+
+.stilpanel-farg {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--linje-stark);
+  cursor: pointer;
+}
+
+.kortkommandolista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+}
+
+.kortkommandolista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.kortkommandolista kbd {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.8rem;
+  background: var(--g-surface-2, #f1f3f4);
+  border: 1px solid var(--g-outline, #dadce0);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.specialtecken-rutnat {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  min-width: 260px;
+}
+
+.specialtecken-rutnat button {
+  padding: 8px 0;
+  border: 1px solid var(--linje);
+  border-radius: 6px;
+  background: var(--papper);
+  color: var(--bleck);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.specialtecken-rutnat button:hover {
+  border-color: var(--linje-stark);
+  background: var(--g-surface-2, #f1f3f4);
+}
+
+/* Rubriknavigator (web/dokument/navigator.js) — dockad till vänster, så den
+   aldrig krockar med Stilar-panelen eller kommentarspanelen som båda ligger
+   till höger. */
+.rubriknavigator-knapp {
+  margin-left: 4px;
+}
+
+.rubriknavigator {
+  position: fixed;
+  top: 7.8rem;
+  left: 1rem;
+  z-index: 200;
+  width: 240px;
+  max-height: calc(100dvh - 9.1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--linje);
+  border-radius: 10px;
+  background: var(--ark);
+  box-shadow: 0 10px 36px rgb(0 0 0 / 0.25);
+  overflow-y: auto;
+}
+
+.rubriknavigator[hidden] {
+  display: none;
+}
+
+.rubriknavigator-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rubriknavigator-topp h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.rubriknavigator-stang {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--damp);
+  cursor: pointer;
+}
+
+.rubriknavigator-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rubriknavigator-tom {
+  color: var(--damp);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.rubriknavigator-post {
+  text-align: left;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bleck);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rubriknavigator-post:hover {
+  background: var(--g-surface-2, #f1f3f4);
+}
+
+.rubriknavigator-niva-2 { padding-left: 1rem; font-size: 0.95em; }
+.rubriknavigator-niva-3 { padding-left: 1.5rem; font-size: 0.9em; }
+.rubriknavigator-niva-4 { padding-left: 2rem; font-size: 0.85em; }
+.rubriknavigator-niva-5 { padding-left: 2.5rem; font-size: 0.8em; }
+.rubriknavigator-niva-6 { padding-left: 3rem; font-size: 0.8em; }
+
+/* Sökträffar markerade samtidigt (CSS Custom Highlight API). */
+::highlight(sok-traff) {
+  background-color: #fff176;
+}
+
+/* Numrerade rubriker (Visa-menyn), ren CSS-räknare, ingen modelländring. */
+.dok-innehall.visa-rubriknumrering {
+  counter-reset: r1 0 r2 0 r3 0 r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-1 {
+  counter-increment: r1;
+  counter-reset: r2 0 r3 0 r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-1::before { content: counter(r1) ". "; }
+.dok-innehall.visa-rubriknumrering .dok-rubrik-2 {
+  counter-increment: r2;
+  counter-reset: r3 0 r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-2::before { content: counter(r1) "." counter(r2) " "; }
+.dok-innehall.visa-rubriknumrering .dok-rubrik-3 {
+  counter-increment: r3;
+  counter-reset: r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-3::before {
+  content: counter(r1) "." counter(r2) "." counter(r3) " ";
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-4 {
+  counter-increment: r4;
+  counter-reset: r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-4::before {
+  content: counter(r1) "." counter(r2) "." counter(r3) "." counter(r4) " ";
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-5 {
+  counter-increment: r5;
+  counter-reset: r6 0;
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-5::before {
+  content: counter(r1) "." counter(r2) "." counter(r3) "." counter(r4) "." counter(r5) " ";
+}
+.dok-innehall.visa-rubriknumrering .dok-rubrik-6 { counter-increment: r6; }
+.dok-innehall.visa-rubriknumrering .dok-rubrik-6::before {
+  content: counter(r1) "." counter(r2) "." counter(r3) "." counter(r4) "." counter(r5) "." counter(r6) " ";
+}
+/* En rubrik som redan har ett riktigt nummer från DOCX-importen
+   (.dok-rubrik-nummer) ska inte också få den syntetiska CSS-räknarens
+   prefix — annars dubbleras numreringen ("1. 1. Rubrik"). */
+.dok-innehall.visa-rubriknumrering .dok-rubrik:has(.dok-rubrik-nummer)::before {
+  content: none;
+}
+
+/* Radnumrering: ett löpnummer per stycke/rubrik i vänstermarginalen. Numrerar
+   inte rader inuti tabeller eller listor - en medveten förenkling. */
+.dok-innehall.visa-radnumrering {
+  counter-reset: rad 0;
+}
+.dok-innehall.visa-radnumrering .dok-stycke,
+.dok-innehall.visa-radnumrering .dok-rubrik {
+  counter-increment: rad;
+  position: relative;
+}
+.dok-innehall.visa-radnumrering .dok-stycke::after,
+.dok-innehall.visa-radnumrering .dok-rubrik::after {
+  content: counter(rad);
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  min-width: 2em;
+  text-align: right;
+  font-size: 0.7em;
+  font-weight: 400;
+  color: var(--damp);
+  user-select: none;
+}
+
+/* Numrerade rubriker + radnumrering samtidigt: counter-increment/-reset är
+   enkelvärda egenskaper - två regler med samma specificitet på samma element
+   slår ut varandra (den sist deklarerade vinner), vilket annars tyst nollar
+   rubriknumreringen när radnumrering också är på. Högre specificitet (båda
+   klasserna på föräldern) säkerställer att båda räknarna sätts tillsammans. */
+.dok-innehall.visa-rubriknumrering.visa-radnumrering {
+  counter-reset: r1 0 r2 0 r3 0 r4 0 r5 0 r6 0 rad 0;
+}
+.dok-innehall.visa-rubriknumrering.visa-radnumrering .dok-rubrik-1 {
+  counter-increment: r1 1 rad 1;
+  counter-reset: r2 0 r3 0 r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering.visa-radnumrering .dok-rubrik-2 {
+  counter-increment: r2 1 rad 1;
+  counter-reset: r3 0 r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering.visa-radnumrering .dok-rubrik-3 {
+  counter-increment: r3 1 rad 1;
+  counter-reset: r4 0 r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering.visa-radnumrering .dok-rubrik-4 {
+  counter-increment: r4 1 rad 1;
+  counter-reset: r5 0 r6 0;
+}
+.dok-innehall.visa-rubriknumrering.visa-radnumrering .dok-rubrik-5 {
+  counter-increment: r5 1 rad 1;
+  counter-reset: r6 0;
+}
+.dok-innehall.visa-rubriknumrering.visa-radnumrering .dok-rubrik-6 {
+  counter-increment: r6 1 rad 1;
+}
+
+.dok-visare {
+  display: flex;
+  align-items: center;
+}
+
+.dok-visare-person {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 2px solid var(--papper, #fff);
+  background: var(--visare-farg, #1a73e8);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.dok-visare-person:first-child {
+  margin-left: 0;
+}
+
+/* Innehållsförteckning (blocktyp) ------------------------------------- */
+
+.dok-toc {
+  margin: 1.2em 0;
+  padding: 0.8em 1em;
+  border: 1px solid var(--linje);
+  border-radius: 8px;
+  background: var(--g-surface-1, #f8f9fa);
+}
+
+.dok-toc-rubrik {
+  margin: 0 0 0.5em;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.dok-toc-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dok-toc-tom {
+  margin: 0;
+  color: var(--damp);
+  font-size: 0.9em;
+}
+
+.dok-toc-rad {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 2px 0;
+}
+
+.dok-toc-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dok-toc-sida {
+  flex: none;
+  color: var(--damp);
+  font-variant-numeric: tabular-nums;
+}
+
+.dok-toc-niva-2 { padding-left: 1rem; font-size: 0.95em; }
+.dok-toc-niva-3 { padding-left: 1.5rem; font-size: 0.9em; }
+.dok-toc-niva-4 { padding-left: 2rem; font-size: 0.85em; }
+.dok-toc-niva-5 { padding-left: 2.5rem; font-size: 0.8em; }
+.dok-toc-niva-6 { padding-left: 3rem; font-size: 0.8em; }
+
+/* Marginal-dialogens kryssrad ------------------------------------------ */
+
+.kryssrad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0.6em 0;
+  font-size: 0.9em;
+}
+
+/* Ändringshistorik ------------------------------------------------------ */
+
+.andringshistorik-knapp {
+  margin-left: 4px;
+}
+
+.andringshistorik {
+  position: fixed;
+  top: 7.8rem;
+  left: calc(1rem + 240px + 12px);
+  z-index: 200;
+  width: 240px;
+  max-height: calc(100dvh - 9.1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--linje);
+  border-radius: 10px;
+  background: var(--ark);
+  box-shadow: 0 10px 36px rgb(0 0 0 / 0.25);
+  overflow-y: auto;
+}
+
+.andringshistorik[hidden] {
+  display: none;
+}
+
+.andringshistorik-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.andringshistorik-topp h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.andringshistorik-stang {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--damp);
+  cursor: pointer;
+}
+
+.andringshistorik-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.andringshistorik-tom {
+  color: var(--damp);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.andringshistorik-rad {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--linje);
+  font-size: 0.85rem;
+}
+
+.andringshistorik-tid {
+  flex: none;
+  color: var(--damp);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dokument-override av den delade kommentarspanelen (web/kontor/kommentarer.css):
+   Dokument har en andra verktygsradsrad (Kommentar/Stilar/Rubriker/Historik-
+   knapparna) som den delade panelens standard-top (4.2rem) annars döljer och
+   blockerar klick på — matcha samma top/max-height som Stilar/Historik/
+   Rubriknavigator ovan. Ark och Presentation, som inte har denna extra rad,
+   behåller den delade standardpositioneringen opåverkad. */
+body.dokument-app .kommentarspanel {
+  top: 7.8rem;
+  max-height: calc(100dvh - 9.1rem);
+}
