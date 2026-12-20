@@ -866,7 +866,7 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
 .kanal-instagram { background: #fde7f1; color: #a3195b; }
 .kanal-sms, .kanal-webbchatt { background: #fff1d6; color: #7a4d00; }
 .kanal-autosvar { background: #ede7fb; color: #5a31b5; }
-.kanal-fel { background: #fde8e6; color: var(--fel, #d93025); }
+.kanal-fel { background: var(--g-error-container); color: var(--fel); }
 
 .snabbsvar {
   display: grid;
@@ -1051,4 +1051,8 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   .inkorg-kanal-rad {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 700px) {
+  .mail-nav { max-height: 29dvh; overflow-y: auto; }
 }

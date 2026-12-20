@@ -14,6 +14,10 @@
   --g-text-muted: var(--damp);
   --g-outline: var(--linje);
   --g-border: var(--linje);
+  --g-border-ljus: var(--linje);
+  --g-primary-soft: var(--accent-mjuk);
+  --g-surface-alt: var(--papper);
+  --g-text-dim: var(--damp);
   --g-divider: var(--linje);
   --g-primary: var(--accent);
   --g-primary-hover: color-mix(in srgb, var(--accent), var(--bleck) 20%);
@@ -407,4 +411,31 @@ body .skriv-knapp:hover {
     flex-shrink: 0;
   }
   .verktygsrad > * { flex-shrink: 0; }
+}
+
+body .tillstand-tomt .tillstand-rubrik {
+  font: 600 22px var(--tecken);
+}
+
+body .tillstand-text {
+  line-height: 1.55;
+  max-width: 32ch;
+}
+
+body :is(.nav-val, .mapp-rad, .sokfalt, .mail-sok) {
+  border-radius: var(--g-radius-sm);
+}
+
+body :is(.mail-nav, .kontakter-nav, .uppgifter-nav, .kalender-sidopanel) {
+  background: var(--ark);
+}
+
+body :is(#ny-kontakt, #ny-handelse, #lobby-skapa, #snabbtillagg button) {
+  color: var(--ark);
+  background: var(--accent);
+  border-color: transparent;
+}
+
+body :is(#ny-kontakt, #ny-handelse, #lobby-skapa, #snabbtillagg button):hover {
+  background: var(--g-primary-hover);
 }

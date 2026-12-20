@@ -130,6 +130,6 @@
   border: 0;
   border-radius: 4px;
   background: var(--accent);
-  color: #fff;
+  color: var(--ark);
   cursor: pointer;
 }

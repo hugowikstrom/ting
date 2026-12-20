@@ -291,7 +291,7 @@ function ritaLista() {
   listaRaderEl.append(el('div', 'mail-listhuvud', mappNamn()))
   uppdateraBulk()
   if (!trådar.length) {
-    visaTomt(listaRaderEl, 'Inga mail', etikett || sok ? 'Inget matchar filtret.' : 'Här är tomt.')
+    visaTomt(listaRaderEl, 'Inga mail', etikett || sok ? 'Inget matchar filtret.' : 'Välj Skriv för att skicka ett nytt mail.')
     return
   }
   for (const [index, tråd] of trådar.entries()) {
@@ -361,7 +361,7 @@ function ritaLäsareTom() {
   const tom = el('div', 'tillstand tillstand-tomt')
   tom.append(
     el('p', 'tillstand-rubrik', 'Välj ett mail'),
-    el('p', 'tillstand-text', 'Välj en tråd i listan för att läsa den.'),
+    el('p', 'tillstand-text', 'Öppna en tråd för att läsa och svara.'),
   )
   läsareEl.append(tom)
 }
