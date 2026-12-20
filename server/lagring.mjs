@@ -20,12 +20,22 @@ export function giltigtId(id) {
   return typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id)
 }
 
+// Allmän JSON-läsning tillåter ofullständiga listor. För appdata kan
+// ett tomt standardvärde däremot leda till att nästa sparning skriver
+// över befintligt innehåll. Konton och enheter behåller tidigare beteende.
+function appmapp(mapp) {
+  return /(?:^|[/])(?:kontakter|mail|mail-forslag|kalender|moten|uppgifter[/](?:listor|uppgifter))$/.test(mapp)
+}
+
+function appfil(fil) {
+  return appmapp(dirname(fil)) || /(?:^|[/])mail-(?:etikettfarger|filterregler|mallar|inkorg|larande)\.json$/.test(fil)
+}
+
 export async function lasJson(fil, standard = null) {
   try {
     return JSON.parse(await readFile(fil, 'utf8'))
   } catch (fel) {
-    // Behåll inloggningens befintliga hantering av konton och enheter.
-    if (fel.code === 'ENOENT' || /[/]anvandare[/]|[/]enheter\.json$/.test(fil)) return standard
+    if (fel.code === 'ENOENT' || !appfil(fil)) return standard
     const meddelande = fel instanceof SyntaxError
       ? 'En datafil är skadad. Be administratören kontrollera filen och säkerhetskopian.'
       : 'Kunde inte läsa en datafil. Be administratören kontrollera lagringen.'
@@ -61,7 +71,7 @@ export async function listaJson(mapp) {
   try {
     namn = await readdir(mapp)
   } catch (fel) {
-    if (fel.code === 'ENOENT' || mapp.endsWith('/anvandare')) return []
+    if (fel.code === 'ENOENT' || !appmapp(mapp)) return []
     throw Object.assign(new Error('Kunde inte läsa mappen. Kontrollera lagringen.', { cause: fel }), { status: 500 })
   }
   const ut = []

@@ -131,3 +131,25 @@ test('full disk ger besked vid skapande i varje app', async t => {
     syncBuiltinESMExports()
   }
 })
+
+test('listor visar läsfel för skadade appdata', async t => {
+  const s = await startaAuth()
+  t.after(s.stäng)
+  const { cookie } = await s.loggaIn()
+  for (const [mapp, resurs] of [
+    ['mail', 'mail/tradar'],
+    ['uppgifter/uppgifter', 'uppgifter'],
+    ['kalender', 'kalender'],
+    ['moten', 'moten'],
+  ]) {
+    await t.test(mapp, async () => {
+      await fs.mkdir(join(s.dataDir, mapp), { recursive: true })
+      const fil = join(s.dataDir, mapp, 'avbrott.json')
+      await fs.writeFile(fil, '{')
+      const { svar, data } = await s.json('/api/' + resurs, { headers: { cookie } })
+      assert.equal(svar.status, 500)
+      assert.match(data.fel, /skadad/)
+      assert.equal(await fs.readFile(fil, 'utf8'), '{')
+    })
+  }
+})
