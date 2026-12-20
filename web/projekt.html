@@ -166,9 +166,20 @@
       </section>
     </main>
 
+    <div id="rapport-utskrift" hidden></div>
     <dialog id="uppfoljning" class="dialog" aria-labelledby="uppfoljning-rubrik">
       <form class="dialog-innehall" method="dialog">
         <h2 id="uppfoljning-rubrik">Uppföljning</h2>
+        <div class="rapport-knappar">
+          <button type="button" class="knapp-liten" id="skriv-rapport">Skriv ut rapport</button>
+          <button type="button" class="knapp-liten" id="brev-rapport">Öppna i Mail</button>
+        </div>
+        <p id="rapport-fel" role="alert"></p>
+        <details id="rapport-vy"><summary>Lägesrapport</summary><div id="rapport-text"></div></details>
+        <h3>Resurskonflikter i projektet</h3>
+        <div id="konflikter"></div>
+        <h3>Senaste sju dagarna</h3>
+        <div id="aterblick"></div>
         <h3>Beläggning</h3>
         <p>Flest samtidiga öppna uppgifter per person. Milstolpar räknas separat.</p>
         <div id="resurser"></div>

@@ -735,6 +735,24 @@ async function varvKontroller(browser, server, page) {
       await mobil.reload()
       await mobil.click('#visa-uppfoljning')
       e2e.kolla('milstolpens utfall jämförs med baslinjen', (await mobil.textContent('#avvikelser')).includes('−1 dag'))
+      const krockar = await mobil.locator('#konflikter button').allTextContents()
+      e2e.kolla('konflikter pekar ut båda arbetena utan milstolpen', krockar.length === 2 &&
+        krockar.some(r => r.includes('Bygg')) && krockar.some(r => r.includes('Granska')))
+      const vecka = await mobil.textContent('#aterblick')
+      e2e.kolla('återblicken minns flytt och avslut', vecka.includes('Bygg · Flyttad') && vecka.includes('Leverans · Klar'), vecka)
+      await mobil.evaluate(() => { window.print = () => { window.utskriven = true } })
+      await mobil.press('#skriv-rapport', 'Enter')
+      await mobil.emulateMedia({ media: 'print' })
+      const rapport = await mobil.textContent('#rapport-utskrift')
+      e2e.kolla('utskriften visar bara rapporten med kritisk linje och marginal', await mobil.evaluate(() => window.utskriven) &&
+        await mobil.isVisible('#rapport-utskrift') && !await mobil.isVisible('#uppfoljning') &&
+        rapport.includes('Kritisk linje') && rapport.includes('Marginal') && rapport.includes('−1 dag'), rapport)
+      await mobil.emulateMedia({ media: 'screen' })
+      await mobil.press('#brev-rapport', 'Enter')
+      await mobil.waitForSelector('#skriv-text')
+      e2e.kolla('brevet går att granska i Mail', (await mobil.inputValue('#skriv-amne')).startsWith('Lägesrapport') &&
+        (await mobil.innerText('#skriv-text')).includes('🚀 Åsa Örn') && (await mobil.innerText('#skriv-text')).includes('−1 dag'))
+
     } finally {
       await mobil.close()
     }

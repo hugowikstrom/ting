@@ -1794,6 +1794,16 @@ if (paramTill) {
     namn: new URLSearchParams(window.location.search).get('tillNamn') || paramTill,
     epost: paramTill.toLowerCase(),
   }])
+} else if (new URLSearchParams(location.search).has('rapport')) {
+  const rapport = sessionStorage.getItem('ting-rapport')
+  sessionStorage.removeItem('ting-rapport')
+  history.replaceState(null, '', '/mail')
+  if (rapport) {
+    öppnaSkriv()
+    skrivAmne.value = rapport.split('\n', 1)[0].slice(0, 300)
+    skrivText.innerText = rapport
+    schemaläggUtkast()
+  }
 } else if (new URLSearchParams(location.search).has('grupputskick')) {
   const till = JSON.parse(sessionStorage.getItem('ting-grupputskick') || '[]')
   sessionStorage.removeItem('ting-grupputskick')
