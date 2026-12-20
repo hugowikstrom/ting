@@ -415,3 +415,18 @@ textarea::placeholder {
   }
   .start .kontor-kort .knapp { grid-auto-flow: row; }
 }
+
+.start #filsok {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--radie);
+  background: var(--papper);
+  color: var(--bleck);
+  font: inherit;
+}
+
+.start #filsok:focus-visible { outline: 2px solid var(--accent); }
+.start .sidopanel p { margin: 0; font-size: .9rem; }
+.start .sidopanel [role="alert"] { color: var(--fel); overflow-wrap: anywhere; }

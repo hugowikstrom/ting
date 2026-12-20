@@ -73,10 +73,6 @@ function temaväljare(skal) {
     })
     meny.append(val)
   }
-  // Låt t.ex. Mail lämna Enter åt knappen även om en tråd är markerad.
-  knapp.addEventListener('keydown', (händelse) => {
-    if (händelse.key === 'Enter' || händelse.key === ' ') händelse.stopPropagation()
-  })
   knapp.addEventListener('click', () => {
     växla(knapp, meny)
     if (meny.hidden) return
@@ -225,7 +221,7 @@ async function start() {
   mer.type = 'button'
   mer.setAttribute('aria-expanded', 'false')
   mer.append(rutnät.cloneNode(true), 'Mer')
-  mer.addEventListener('click', () => växla(mer, appPanel))
+
   rad.append(mer)
   skal.append(rad)
 
@@ -250,7 +246,47 @@ async function start() {
     topp.prepend(bak)
   }
 
-  apparKnapp.addEventListener('click', () => växla(apparKnapp, appPanel))
+  skal.addEventListener('keydown', händelse => {
+    if (['Enter', ' '].includes(händelse.key)) händelse.stopPropagation()
+  })
+  appPanel.setAttribute('aria-label', 'Appar')
+  const val = [...appPanel.children]
+  for (const knapp of [apparKnapp, mer]) {
+    knapp.setAttribute('aria-haspopup', 'menu')
+    knapp.addEventListener('click', () => {
+      växla(knapp, appPanel)
+      if (!appPanel.hidden) val[0].focus()
+    })
+  }
+  appPanel.addEventListener('keydown', händelse => {
+    händelse.stopPropagation()
+    const index = val.indexOf(document.activeElement)
+    // Apparna ligger i tre kolumner. Variantlänken har en egen rad.
+    const sista = val.length - 1
+    let nästa
+    switch (händelse.key) {
+      case ' ': if (!händelse.repeat) val[index]?.click(); break
+      case 'ArrowRight': nästa = (index + 1) % val.length; break
+      case 'ArrowLeft': nästa = (index + sista) % val.length; break
+      case 'ArrowDown': nästa = Math.min(index + 3, sista); break
+      case 'ArrowUp': nästa = index === sista ? sista - (sista % 3 || 3) : Math.max(index - 3, 0); break
+      case 'Home': nästa = 0; break
+      case 'End': nästa = sista; break
+      case 'Escape': {
+        const öppnare = skal.querySelector('[aria-expanded="true"]')
+        stängAlla(skal)
+        öppnare?.focus()
+        break
+      }
+      default: return
+    }
+    händelse.preventDefault()
+    if (nästa !== undefined) val[nästa].focus()
+  })
+  document.addEventListener('focusin', händelse => {
+    if (!appPanel.hidden && !appPanel.contains(händelse.target) &&
+        händelse.target !== mer && händelse.target !== apparKnapp) stängAlla(skal)
+  })
   kontoKnapp.addEventListener('click', () => växla(kontoKnapp, kontoPanel))
 
   document.addEventListener('click', (händelse) => {

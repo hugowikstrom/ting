@@ -1,3 +1,4 @@
+import { testaFilsök, testaVäxlare } from './e2e/start.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { appendFile, cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -54,6 +55,8 @@ async function startsida(sida, bas) {
   await sida.waitForSelector('#temaknapp')
   assert.equal(await sida.getAttribute('html', 'data-tema'), teman.at(-1))
   const mobil = sida.viewportSize().width === 390
+  await testaVäxlare(sida)
+  await testaFilsök(sida)
   if (bas.endsWith('/lokalt')) {
     await sida.click('.skal-film')
     await sida.waitForFunction(() => document.querySelector('.filmdialog video')?.readyState >= 1)

@@ -260,3 +260,8 @@
 }
 
 .skal-panel .skal-variant { grid-column: 1 / -1; text-align: center; }
+
+.skal-panel {
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+}

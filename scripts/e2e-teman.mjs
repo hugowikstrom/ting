@@ -1,3 +1,4 @@
+import { testaFilsök, testaVäxlare, testaStartfel } from './e2e/start.mjs'
 import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
 const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']
@@ -82,6 +83,19 @@ try {
     await page.keyboard.press('Escape')
   }
   await page.setViewportSize({ width: 1280, height: 800 })
+  for (const typ of ['dokument', 'ark', 'presentationer']) {
+    const svar = await page.request.post(server.bas + '/api/' + typ, { data: { titel: 'Åäö 🌿 ' + typ } })
+    e2e.kolla('Skapa ' + typ + ' för filsökning', svar.ok())
+  }
+  await page.reload()
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await testaVäxlare(page)
+    await testaFilsök(page)
+  }
+  const felprov = await page.context().newPage()
+  await testaStartfel(felprov, server.bas, e2e.kolla)
+  await felprov.close()
   await page.goto(server.bas + '/mail')
   await kontrolleraAllaLoggor(page, 'appskal')
   e2e.kolla('inga sidfel', !e2e.sidfel.length, e2e.sidfel.join(' | '))

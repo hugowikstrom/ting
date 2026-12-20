@@ -5,14 +5,9 @@
 import { initieraAI } from './kontor/ai.js'
 import './film.js'
 
-const lista = document.querySelector('#lista')
-const arkLista = document.querySelector('#ark-lista')
-const presentationslista = document.querySelector('#presentationslista')
-const tomt = document.querySelector('#tomt')
-
-const nyttKnapp = document.querySelector('#nytt')
-const nyttArkKnapp = document.querySelector('#nytt-ark')
-const nyPresentationKnapp = document.querySelector('#ny-presentation')
+const sök = document.querySelector('#filsok')
+const träffar = document.querySelector('#traffar')
+const skapafel = document.querySelector('#skapafel')
 
 async function api(stig, valjanden = {}) {
   const svar = await fetch(stig, valjanden)
@@ -59,6 +54,7 @@ function visaLista(element, poster, tomText, vag) {
     tid.className = 'dokument-tid'
     tid.textContent = nar(post.andrad)
 
+    knapp.title = namn.textContent
     knapp.append(namn, tid)
     knapp.addEventListener('click', () => {
       window.location.href = `${vag}?id=${encodeURIComponent(post.id)}`
@@ -67,40 +63,57 @@ function visaLista(element, poster, tomText, vag) {
   }
 }
 
-async function skapa(vag, resurs) {
-  const post = await api(resurs, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ titel: '' }),
+function filtrera() {
+  const fråga = sök.value.trim().toLowerCase()
+  let antal = 0
+  for (const knapp of document.querySelectorAll('.sidopanel .dokument')) {
+    knapp.hidden = !knapp.title.toLowerCase().includes(fråga)
+    if (!knapp.hidden) antal++
+  }
+  träffar.hidden = !fråga
+  träffar.textContent = antal ? `Antal träffar ${antal}` : 'Inga träffar i listorna.'
+}
+
+sök.addEventListener('input', filtrera)
+
+async function förbered(knappId, listaId, typ, tomText, väg) {
+  const knapp = document.getElementById(knappId)
+  const lista = document.getElementById(listaId)
+  const resurs = `/api/${typ}`
+  knapp.addEventListener('click', async () => {
+    knapp.disabled = true
+    skapafel.hidden = true
+    try {
+      const post = await api(resurs, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ titel: '' }),
+      })
+      window.location.href = `${väg}?id=${encodeURIComponent(post.id)}`
+    } catch (fel) {
+      knapp.disabled = false
+      skapafel.textContent = `Kunde inte skapa filen. ${fel.message}`
+      skapafel.hidden = false
+      skapafel.scrollIntoView({ block: 'nearest' })
+    }
   })
-  window.location.href = `${vag}?id=${encodeURIComponent(post.id)}`
+
+  try {
+    const data = await api(resurs)
+    visaLista(lista, data[typ], tomText, väg)
+    filtrera()
+  } catch (fel) {
+    lista.setAttribute('role', 'alert')
+    lista.textContent = `Kunde inte läsa listan. ${fel.message}`
+  }
 }
 
-async function laddaAlla() {
-  const [dokument, ark, presentationer] = await Promise.all([
-    api('/api/dokument'),
-    api('/api/ark'),
-    api('/api/presentationer'),
-  ])
-  visaLista(lista, dokument.dokument, 'Inga dokument än.', '/dokument')
-  visaLista(arkLista, ark.ark, 'Inga kalkylark än.', '/ark')
-  visaLista(
-    presentationslista,
-    presentationer.presentationer,
-    'Inga presentationer än.',
-    '/presentation',
-  )
-}
+förbered('nytt', 'lista', 'dokument', 'Inga dokument än.', '/dokument')
+förbered('nytt-ark', 'ark-lista', 'ark', 'Inga kalkylark än.', '/ark')
+förbered('ny-presentation', 'presentationslista', 'presentationer', 'Inga presentationer än.', '/presentation')
 
-nyttKnapp.addEventListener('click', () => skapa('/dokument', '/api/dokument'))
-nyttArkKnapp.addEventListener('click', () => skapa('/ark', '/api/ark'))
-nyPresentationKnapp.addEventListener('click', () => skapa('/presentation', '/api/presentationer'))
-
-laddaAlla().catch((fel) => {
-  tomt.replaceChildren()
-  const p = document.createElement('p')
-  p.textContent = `Kunde inte nå ting: ${fel.message}`
-  tomt.append(p)
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload()
 })
 
 initieraAI({ app: 'drive' })
