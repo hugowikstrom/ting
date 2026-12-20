@@ -34,9 +34,20 @@ async function main() {
       return (await svar.json()).rum
     })
 
+    let antalErbjudanden = 0
     for (const sida of [ett.page, två.page]) {
+      sida.on('request', (begäran) => {
+        if (begäran.url().endsWith('/signal') && begäran.postDataJSON().typ === 'erbjudande') {
+          antalErbjudanden++
+        }
+      })
       await sida.goto(`${server.bas}/meet?rum=${rum.id}`, { waitUntil: 'networkidle' })
       await sida.waitForSelector('#lobby-rum:not([hidden])')
+      // Gå med när båda spåren finns och kameran faktiskt ger bild.
+      await sida.waitForFunction(() => {
+        const video = document.querySelector('#lobby-video')
+        return video.videoWidth > 0 && video.srcObject.getAudioTracks().length > 0
+      })
       await sida.click('#lobby-ga-med')
       await sida.waitForSelector('#rum:not([hidden])')
     }
@@ -46,7 +57,6 @@ async function main() {
     await två.page.waitForFunction(() =>
       document.querySelector('#deltagarantal')?.textContent === '2', null, { timeout: 15_000 })
     e2e.kolla('båda deltagarna syns i rummet', true)
-    await e2e.taSkarmbild(ett.page, 'e2e-meet')
 
     await ett.page.waitForFunction(() => {
       const rutor = [...document.querySelectorAll('#videorutnat .video-tile')]
@@ -55,6 +65,9 @@ async function main() {
         ruta.querySelector('video')?.videoWidth > 0)
     }, null, { timeout: 20_000 })
     e2e.kolla('fjärrvideon får bildrutor', true)
+    e2e.kolla('en enda deltagare inleder videoförhandlingen', antalErbjudanden === 1,
+      String(antalErbjudanden))
+    await e2e.taSkarmbild(ett.page, 'e2e-meet')
 
     const ljud = await ett.page.evaluate(() => {
       const video = document.querySelector('#videorutnat .video-tile video')
@@ -128,6 +141,7 @@ async function main() {
     e2e.kolla('den som lämnar försvinner ur listan', true)
 
     await två.page.waitForSelector('#lobby-video')
+    await två.page.waitForFunction(() => document.querySelector('#lobby-video').srcObject?.getVideoTracks().length)
     e2e.kolla('utkast följer inte med till nästa möte', !await två.page.inputValue('#chattfalt'))
     e2e.kolla('avstängd kamera förblir av i förhandsvisningen', await två.page.evaluate(() =>
       !document.querySelector('#lobby-video').srcObject.getVideoTracks()[0].enabled))
