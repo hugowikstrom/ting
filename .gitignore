@@ -16,3 +16,6 @@ var/design-lyft.bundle
 
 /dist/
 /var/wasm/
+
+# Nya skärmbilder som webbläsartesterna genererar lokalt
+/var/skarmbilder/e2e-*.png
