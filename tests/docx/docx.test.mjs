@@ -256,16 +256,26 @@ test('sidnummer i sidfoten exporteras som fält och slås på igen vid import', 
   assert.match(fot, /<w:instrText[^>]*>\s*PAGE\s*</)
   assert.match(fot, /<w:instrText[^>]*>\s*NUMPAGES\s*</)
 
+  // Sidnumret läses tillbaka som ett fält i sidfotens egen rad, inte som en
+  // fryst siffra: då behåller det sin plats, sin justering och sitt format.
   const igen = lasDocx(buffer, { titel: 'igen' })
   assert.equal(igen.sida.visaSidnummer, true)
-  assert.deepEqual(igen.sidfot.map(textAv), ['Fotens egen text'])
+  assert.deepEqual(igen.sidfot.map(textAv), ['Fotens egen text', 'Sida 1 av 1'])
+  assert.deepEqual(
+    igen.sidfot[1].runs.map((run) => run.sidnummer ?? run.text),
+    ['Sida ', 'sida', ' av ', 'antal'],
+  )
+
+  // En andra vända får inte lägga till numret en gång till.
+  const tredje = lasDocx(skrivDocx(igen, new Map()), { titel: 'tredje' })
+  assert.deepEqual(tredje.sidfot.map(textAv), ['Fotens egen text', 'Sida 1 av 1'])
 
   // Utan egen fottext behövs ändå en sidfot för numret.
   const utan = skrivDocx(grund([stycke('Text')], { sida: { ...SIDA, visaSidnummer: true } }), new Map())
   assert.ok(lasZip(utan).has('word/footer1.xml'))
   const utanIgen = lasDocx(utan, { titel: 'igen' })
   assert.equal(utanIgen.sida.visaSidnummer, true)
-  assert.deepEqual(utanIgen.sidfot, [])
+  assert.deepEqual(utanIgen.sidfot.map(textAv), ['Sida 1 av 1'])
 })
 
 test('en fil utan sidnummerfält får inte sidnummer påslaget', async () => {
@@ -450,4 +460,317 @@ test('fotnot och slutnot bevaras som Word-noter vid import och export', () => {
   assert.equal(dok.block[0].runs[1].fotnot, 'Källa Å 🌙')
   assert.equal(dok.block[0].runs[3].fotnot, 'Källa Ö')
   assert.equal(dok.block[0].runs[3].slutnot, true)
+})
+
+// --- Trohet mot Word-förlagor ------------------------------------------
+//
+// Kontrollerna nedan bygger på små egna docx-filer som skrivs här i koden,
+// inte på någon inläst fil.
+
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+const WPS = 'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" ' +
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+  'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+  'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" ' +
+  'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" ' +
+  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+
+function byggDocx(delar) {
+  const poster = new Map([
+    ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'],
+  ])
+  for (const [namn, innehåll] of Object.entries(delar)) poster.set(namn, innehåll)
+  return skrivZipFörTest(poster)
+}
+
+function kropp(innehåll, sect = '') {
+  return `<?xml version="1.0"?><w:document ${W} ${WPS}><w:body>${innehåll}${sect}</w:body></w:document>`
+}
+
+test('styckeluft läses ur docDefaults, stilen och stycket självt', () => {
+  const styles = `<?xml version="1.0"?><w:styles ${W}>` +
+    '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Tahoma"/><w:sz w:val="22"/></w:rPr></w:rPrDefault>' +
+    '<w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+    '<w:style w:type="paragraph" w:styleId="Luftig"><w:name w:val="Luftig"/><w:basedOn w:val="Normal"/>' +
+    '<w:pPr><w:spacing w:before="240"/></w:pPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>' +
+    '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style></w:styles>'
+  const p = (stil, spacing) =>
+    `<w:p><w:pPr>${stil ? `<w:pStyle w:val="${stil}"/>` : ''}${spacing}</w:pPr><w:r><w:t>Text</w:t></w:r></w:p>`
+  const dok = lasDocx(byggDocx({
+    'word/styles.xml': styles,
+    'word/document.xml': kropp(
+      p('', '') +
+      p('Luftig', '') +
+      p('', '<w:spacing w:after="200"/>') +
+      `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Rubrik</w:t></w:r></w:p>`,
+    ),
+  }), { titel: 'luft' })
+
+  // Grundvärdet ur docDefaults: 80 twips = 4 punkter, radavstånd 276/240.
+  assert.equal(dok.block[0].luftEfter, 4)
+  assert.equal(dok.block[0].radavstand, 1.15)
+  assert.equal(dok.block[0].luftFore, undefined)
+  // Stilens egen luft före, grundvärdets luft efter.
+  assert.equal(dok.block[1].luftFore, 12)
+  assert.equal(dok.block[1].luftEfter, 4)
+  // Styckets eget värde vinner över grundvärdet.
+  assert.equal(dok.block[2].luftEfter, 10)
+  // Varje stil ärver docDefaults typsnitt: utan det ritas rubriken i ramens
+  // grundsnitt i stället för dokumentets.
+  assert.equal(dok.stilar.Rubrik1.teckensnitt, 'Tahoma')
+  assert.equal(dok.stilar.Rubrik1.storlek, 16)
+  assert.equal(dok.stilar.Normal.teckensnitt, 'Tahoma')
+})
+
+test('styckeluft och styckeskuggning överlever export och import', () => {
+  const dok = grund([
+    stycke('Luftigt', { luftFore: 6, luftEfter: 12, radavstand: 1.5 }),
+    stycke('Band', { bakgrund: '#156d77', helbredd: true }),
+  ])
+  const buffer = skrivDocx(saneraDokument(dok), new Map())
+  const xml = lasZip(buffer).get('word/document.xml').toString('utf8')
+  // Radavstånd och luft hör hemma i samma w:spacing; två element skulle
+  // göra att Word bara läser det sista.
+  assert.equal((xml.match(/<w:spacing /g) ?? []).length, 1)
+  assert.match(xml, /w:before="120"/)
+  assert.match(xml, /w:after="240"/)
+
+  const igen = lasDocx(buffer, { titel: 'igen' })
+  assert.equal(igen.block[0].luftFore, 6)
+  assert.equal(igen.block[0].luftEfter, 12)
+  assert.equal(igen.block[0].radavstand, 1.5)
+  assert.equal(igen.block[1].bakgrund, '#156d77')
+})
+
+test('en centrerad bild behåller justeringen och Words beskrivning blir alt', () => {
+  const bild = Buffer.from('89504e470d0a1a0a', 'hex')
+  const drawing = '<w:drawing><wp:inline><wp:extent cx="1905000" cy="952500"/>' +
+    '<wp:docPr descr="Ett rum med gröna tråg  Beskrivning skapad automatiskt"/>' +
+    '<a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId9"/></pic:blipFill></pic:pic>' +
+    '</a:graphicData></a:graphic></wp:inline></w:drawing>'
+  const dok = lasDocx(byggDocx({
+    'word/_rels/document.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId9" Type="bild" Target="media/bild.png"/></Relationships>',
+    'word/media/bild.png': bild,
+    'word/document.xml': kropp(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r>${drawing}</w:r></w:p>`),
+  }), { titel: 'bild' })
+
+  const block = dok.block.find((del) => del.typ === 'bild')
+  assert.equal(block.justering, 'center')
+  assert.equal(block.bredd, 200)
+  // Beskrivningen är skärmläsartext, inte en synlig bildtext.
+  assert.match(block.alt, /^Ett rum med gröna tråg/)
+  assert.equal(block.text, undefined)
+
+  // Justering och alt följer med ut igen.
+  const rensad = saneraDokument({ ...dok, block: dok.block })
+  const bildBlock = rensad.block.find((del) => del.typ === 'bild')
+  assert.equal(bildBlock.justering, 'center')
+  assert.equal(bildBlock.text, '')
+  const xml = lasZip(skrivDocx(rensad, new Map([[bildBlock.fil, { data: bild, mime: 'image/png' }]])))
+    .get('word/document.xml').toString('utf8')
+  assert.match(xml, /<w:jc w:val="center"/)
+  assert.match(xml, /descr="Ett rum med gröna tråg/)
+})
+
+test('sidhuvudets färgband läses som ett stycke med bakgrund över hela bredden', () => {
+  const form = '<mc:AlternateContent><mc:Choice Requires="wpg"><w:drawing><wp:anchor>' +
+    '<wp:extent cx="8258175" cy="238430"/>' +
+    '<a:graphic><a:graphicData><wps:wsp><wps:spPr><a:solidFill><a:srgbClr val="156D77"/></a:solidFill></wps:spPr>' +
+    '<wps:txbx><w:txbxContent><w:p><w:pPr><w:jc w:val="center"/></w:pPr>' +
+    '<w:r><w:rPr><w:b/></w:rPr><w:t>BAND I SIDHUVUDET</w:t></w:r></w:p></w:txbxContent></wps:txbx>' +
+    '</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>' +
+    '<mc:Fallback><w:p><w:r><w:t>Samma band som bild</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent>'
+  const dok = lasDocx(byggDocx({
+    'word/_rels/document.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdH" Type="hdr" Target="header1.xml"/></Relationships>',
+    'word/header1.xml': `<?xml version="1.0"?><w:hdr ${W} ${WPS}><w:p><w:r>${form}</w:r></w:p></w:hdr>`,
+    'word/document.xml': kropp(
+      '<w:p><w:r><w:t>Brödtext</w:t></w:r></w:p>',
+      '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/>' +
+      '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:bottom="1440" w:left="1800" w:right="850"/></w:sectPr>',
+    ),
+  }), { titel: 'band' })
+
+  assert.equal(dok.sidhuvud.length, 1, JSON.stringify(dok.sidhuvud))
+  assert.equal(dok.sidhuvud[0].bakgrund, '#156d77')
+  assert.equal(dok.sidhuvud[0].helbredd, true)
+  assert.equal(dok.sidhuvud[0].justering, 'center')
+  assert.equal(textAv(dok.sidhuvud[0]), 'BAND I SIDHUVUDET')
+})
+
+test('en flytande textruta i brödtexten importeras som stycken', () => {
+  const form = '<mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor>' +
+    '<wp:extent cx="4333875" cy="3366770"/>' +
+    '<a:graphic><a:graphicData><wps:wsp><wps:spPr><a:noFill/></wps:spPr>' +
+    '<wps:txbx><w:txbxContent>' +
+    '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>TITELN</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:t>Undertitel</w:t></w:r></w:p>' +
+    '</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>' +
+    '</mc:AlternateContent>'
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(`<w:p><w:r>${form}</w:r></w:p><w:p><w:r><w:t>Efter</w:t></w:r></w:p>`),
+  }), { titel: 'ruta' })
+
+  // Det tomma stycket som formen är förankrad i blir kvar, som i Word.
+  assert.deepEqual(dok.block.map(textAv), ['TITELN', 'Undertitel', '', 'Efter'])
+  assert.equal(dok.block[0].justering, 'center')
+  assert.equal(dok.block[0].bakgrund, undefined)
+  assert.equal(dok.block[0].helbredd, undefined)
+})
+
+test('ett PAGE-fält i Words sidfot blir en sidnummerrun på rätt plats', () => {
+  const fält = '<w:r><w:fldChar w:fldCharType="begin"/><w:instrText>PAGE</w:instrText>' +
+    '<w:fldChar w:fldCharType="separate"/><w:t>7</w:t><w:fldChar w:fldCharType="end"/></w:r>'
+  const dok = lasDocx(byggDocx({
+    'word/_rels/document.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdF" Type="ftr" Target="footer1.xml"/></Relationships>',
+    'word/footer1.xml': `<?xml version="1.0"?><w:ftr ${W}><w:p><w:pPr><w:jc w:val="right"/></w:pPr>${fält}</w:p></w:ftr>`,
+    'word/document.xml': kropp('<w:p><w:r><w:t>Text</w:t></w:r></w:p>',
+      '<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/></w:sectPr>'),
+  }), { titel: 'sidnummer' })
+
+  assert.equal(dok.sida.visaSidnummer, true)
+  assert.equal(dok.sidfot.length, 1)
+  assert.equal(dok.sidfot[0].justering, 'hoger')
+  // Den frysta siffran "7" följer inte med: bara platshållaren.
+  assert.deepEqual(dok.sidfot[0].runs.map((run) => run.sidnummer ?? run.text), ['sida'])
+
+  // Exporten skriver ett riktigt fält igen och lägger inte till en egen rad.
+  const ut = lasZip(skrivDocx(saneraDokument(dok), new Map())).get('word/footer1.xml').toString('utf8')
+  assert.match(ut, /<w:instrText[^>]*>\s*PAGE\s*</)
+  assert.doesNotMatch(ut, /Sida /)
+})
+
+test('Words egen förteckning får ingen extra rubrik från ting', () => {
+  const fält = (typ) => `<w:r><w:fldChar w:fldCharType="${typ}"/></w:r>`
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(
+      `<w:p>${fält('begin')}<w:r><w:instrText xml:space="preserve"> TOC \\o "1-3" </w:instrText></w:r>${fält('separate')}</w:p>` +
+      '<w:p><w:r><w:t>Inledning\t4</w:t></w:r></w:p>' +
+      `<w:p>${fält('end')}</w:p>` +
+      '<w:p><w:r><w:t>Brödtext</w:t></w:r></w:p>',
+    ),
+  }), { titel: 'toc' })
+
+  assert.equal(dok.block[0].typ, 'innehallsforteckning')
+  assert.equal(dok.block[0].utanRubrik, true)
+  assert.equal(saneraDokument(dok).block[0].utanRubrik, true)
+  // Tings egen förteckning behåller sin rubrik.
+  assert.equal(saneraDokument({ block: [{ typ: 'innehallsforteckning' }] }).block[0].utanRubrik, undefined)
+})
+
+test('en ankrad bild med textomflöde blir en flytande bild och förblir det', () => {
+  const bild = Buffer.from('89504e470d0a1a0a', 'hex')
+  const ankrad = (offset) => '<w:drawing><wp:anchor>' +
+    `<wp:positionH relativeFrom="column"><wp:posOffset>${offset}</wp:posOffset></wp:positionH>` +
+    '<wp:extent cx="1092200" cy="1092200"/><wp:wrapSquare wrapText="bothSides"/>' +
+    '<a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId9"/></pic:blipFill></pic:pic>' +
+    '</a:graphicData></a:graphic></wp:anchor></w:drawing>'
+  const inbäddad = '<w:drawing><wp:inline><wp:extent cx="1092200" cy="1092200"/>' +
+    '<a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId9"/></pic:blipFill></pic:pic>' +
+    '</a:graphicData></a:graphic></wp:inline></w:drawing>'
+  const dok = lasDocx(byggDocx({
+    'word/_rels/document.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId9" Type="bild" Target="media/bild.png"/></Relationships>',
+    'word/media/bild.png': bild,
+    'word/document.xml': kropp(
+      `<w:p><w:r>${ankrad(4695825)}</w:r></w:p>` +
+      `<w:p><w:r>${ankrad(0)}</w:r></w:p>` +
+      `<w:p><w:r>${inbäddad}</w:r></w:p>`,
+    ),
+  }), { titel: 'flyt' })
+
+  const bilder = dok.block.filter((del) => del.typ === 'bild')
+  assert.equal(bilder.length, 3)
+  assert.equal(bilder[0].flyt, 'hoger')
+  assert.equal(bilder[1].flyt, 'vanster')
+  // En vanlig inbäddad bild flyter inte.
+  assert.equal(bilder[2].flyt, undefined)
+
+  const rensad = saneraDokument(dok)
+  const media = new Map(rensad.block.filter((d) => d.typ === 'bild')
+    .map((d) => [d.fil, { data: bild, mime: 'image/png' }]))
+  const xml = lasZip(skrivDocx(rensad, media)).get('word/document.xml').toString('utf8')
+  assert.match(xml, /<wp:anchor[^>]*>/)
+  assert.match(xml, /<wp:wrapSquare wrapText="bothSides"\/>/)
+  assert.match(xml, /<wp:align>right<\/wp:align>/)
+  assert.match(xml, /<wp:align>left<\/wp:align>/)
+  assert.match(xml, /<wp:inline/)
+
+  const igen = lasDocx(skrivDocx(rensad, media), { titel: 'igen' })
+  assert.deepEqual(
+    igen.block.filter((d) => d.typ === 'bild').map((d) => d.flyt ?? 'inbakad'),
+    ['hoger', 'vanster', 'inbakad'],
+  )
+})
+
+test('cellens justering och lodräta läge läses, bevaras och exporteras', () => {
+  const cell = (jc, vAlign, text) =>
+    `<w:tc><w:tcPr>${vAlign ? `<w:vAlign w:val="${vAlign}"/>` : ''}</w:tcPr>` +
+    `<w:p><w:pPr>${jc ? `<w:jc w:val="${jc}"/>` : ''}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(
+      '<w:tbl><w:tblGrid><w:gridCol w:w="1560"/><w:gridCol w:w="1580"/><w:gridCol w:w="1040"/></w:tblGrid>' +
+      '<w:tr>' + cell('center', 'center', 'Rubrik') + cell('right', null, 'Tal') + cell(null, 'bottom', 'Text') +
+      '</w:tr></w:tbl>',
+    ),
+  }), { titel: 'celler' })
+
+  const tabell = dok.block.find((del) => del.typ === 'tabell')
+  assert.deepEqual(tabell.rader[0].map((c) => c.block[0].justering),
+    ['center', 'hoger', 'vanster'])
+  assert.deepEqual(tabell.rader[0].map((c) => c.lodratt), ['mitt', undefined, 'botten'])
+  // Kolumnbredderna i bildpunkter: 1560 twips = 78 pt = 104 px.
+  assert.deepEqual(tabell.kolumnbredder, [104, 105, 69])
+
+  const rensad = saneraDokument(dok)
+  const kvar = rensad.block.find((del) => del.typ === 'tabell')
+  assert.deepEqual(kvar.rader[0].map((c) => c.lodratt), ['mitt', undefined, 'botten'])
+
+  const xml = lasZip(skrivDocx(rensad, new Map())).get('word/document.xml').toString('utf8')
+  assert.match(xml, /<w:vAlign w:val="center"/)
+  assert.match(xml, /<w:vAlign w:val="bottom"/)
+
+  const igen = lasDocx(skrivDocx(rensad, new Map()), { titel: 'igen' })
+  const igenTabell = igen.block.find((del) => del.typ === 'tabell')
+  assert.deepEqual(igenTabell.rader[0].map((c) => c.lodratt), ['mitt', undefined, 'botten'])
+  assert.deepEqual(igenTabell.rader[0].map((c) => c.block[0].justering),
+    ['center', 'hoger', 'vanster'])
+})
+
+test('en sidbrytning först i ett stycke hamnar före stycket, inte efter', () => {
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(
+      '<w:p><w:r><w:t>Slutet på sidan</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' +
+      '<w:r><w:br w:type="page"/></w:r><w:r><w:t>Ny rubrik</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Före brytningen</w:t></w:r><w:r><w:br w:type="page"/></w:r></w:p>' +
+      '<w:p><w:r><w:t>Efter</w:t></w:r></w:p>',
+    ),
+  }), { titel: 'brytning' })
+
+  const sammanfattning = dok.block.map((del) =>
+    del.typ === 'sidbrytning' ? '— brytning —' : (del.runs ?? []).map((r) => r.text).join(''))
+  assert.deepEqual(sammanfattning, [
+    'Slutet på sidan',
+    '— brytning —',
+    'Ny rubrik',
+    'Före brytningen',
+    '— brytning —',
+    'Efter',
+  ])
+  // Stycket med texten blir kvar som ett block, inte ett tomt stycke före
+  // brytningen och ett till efter.
+  assert.equal(dok.block.length, 6)
+
+  // Turen och retur flyttar inte brytningen.
+  const rensad = saneraDokument(dok)
+  const igen = lasDocx(skrivDocx(rensad, new Map()), { titel: 'igen' })
+  assert.deepEqual(
+    igen.block.map((del) => del.typ === 'sidbrytning'
+      ? '— brytning —' : (del.runs ?? []).map((r) => r.text).join('')),
+    sammanfattning,
+  )
 })

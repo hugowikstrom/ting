@@ -700,4 +700,207 @@ export async function testaClaude2({ e2e, browser, server }) {
       brister.length === 0 && saknade.length === 0, [...new Set(saknade)].map((namn) => `saknas: ${namn}`).concat(brister).slice(0, 12).join(' | ') + (brister.length > 12 ? ` … ${brister.length} brister` : ''))
   })
 
+  // --- Trohet mot Word-förlagor ---------------------------------------
+
+  await avsnitt('Word-trohet: band, bildjustering, fotnoter per sida och förteckning', async () => {
+    const band = {
+      typ: 'stycke', justering: 'center', bakgrund: '#156d77', helbredd: true,
+      runs: [{ text: 'BIG AKWA BUSINESS PLAN', fet: true, storlek: 10, farg: '#000000', teckensnitt: 'Arial' }],
+    }
+    const långt = (nr) => stycke(`Stycke ${nr}. ` + 'Marginaljusterad brödtext som fyller en rad. '.repeat(6))
+    const block = []
+    for (let i = 1; i <= 26; i += 1) {
+      block.push({ ...långt(i), justering: 'justera', luftEfter: 6, radavstand: 1.15 })
+      if (i === 2) block[block.length - 1].runs.push({ text: '*', fotnot: `Not till stycke ${i}` })
+      if (i === 24) block[block.length - 1].runs.push({ text: '*', fotnot: `Not till stycke ${i}` })
+    }
+    block.unshift(rubrik(1, 'Rubrik ett'))
+    block.splice(1, 0, { typ: 'innehallsforteckning', utanRubrik: true })
+    block.push(rubrik(2, 'Rubrik två'))
+    const dok = await skapa(bas, {
+      titel: 'Word-trohet',
+      sida: { bredd: 612, hojd: 792, marginal: { topp: 72, botten: 72, vanster: 90, hoger: 42.5 }, visaSidnummer: true },
+      stilar: { Normal: { teckensnitt: 'Arial', storlek: 11 }, 'footnote text': { storlek: 7.5, kursiv: true, farg: '#595959' } },
+      block,
+      sidhuvud: [band],
+      sidfot: [{ typ: 'stycke', justering: 'hoger', runs: [{ text: '1', sidnummer: 'sida' }] }],
+    })
+    await öppna(page, bas, dok.id)
+    await page.waitForTimeout(400)
+
+    const skärm = await page.evaluate(() => {
+      const rad = document.querySelector('#sidhuvud [data-huvudrad]')
+      const fot = document.querySelector('#sidfot [data-sidnummer]')
+      const toc = document.querySelector('.dok-toc')
+      const utfyllnad = document.querySelector('.dok-toc-utfyllnad')
+      const sidnr = document.querySelector('.dok-toc-sida')
+      const stycke = document.querySelector('.dok-stycke')
+      return {
+        bandFärg: rad && getComputedStyle(rad).backgroundColor,
+        bandCentrerat: rad && getComputedStyle(rad).textAlign === 'center',
+        bandBreddare: rad ? rad.getBoundingClientRect().width >
+          document.querySelector('#dok-innehall').getBoundingClientRect().width : false,
+        fotHöger: fot && getComputedStyle(fot.parentElement).textAlign === 'right',
+        tocRam: toc && getComputedStyle(toc).borderBottomWidth,
+        utfyllnad: utfyllnad && getComputedStyle(utfyllnad).borderBottomStyle,
+        sidnrText: sidnr?.textContent ?? '',
+        justerat: stycke && getComputedStyle(stycke).textAlign === 'justify',
+        luft: stycke && getComputedStyle(stycke).marginBottom,
+        notlistor: document.querySelectorAll('.dok-noter').length,
+        notPåEgenSida: [...document.querySelectorAll('.dok-sidspacer .dok-noter')].length,
+        notGrad: (() => {
+          const n = document.querySelector('.dok-noter')
+          return n ? getComputedStyle(n).fontSize : ''
+        })(),
+      }
+    })
+    e2e.kolla('sidhuvudets band får sin färg och går utanför textytan',
+      skärm.bandFärg === 'rgb(21, 109, 119)' && skärm.bandCentrerat && skärm.bandBreddare, JSON.stringify(skärm))
+    e2e.kolla('sidfotens sidnummerfält behåller sin högerställning', Boolean(skärm.fotHöger), JSON.stringify(skärm))
+    e2e.kolla('förteckningen har punktutfyllnad och bara talet som sidnummer',
+      skärm.utfyllnad === 'dotted' && /^\d+$/.test(skärm.sidnrText) && skärm.tocRam === '0px', JSON.stringify(skärm))
+    e2e.kolla('marginaljustering och styckeluft följer med från modellen',
+      skärm.justerat && skärm.luft === '8px', JSON.stringify(skärm))
+    e2e.kolla('fotnoterna delas upp per sida i dokumentets notstil',
+      skärm.notlistor >= 2 && skärm.notPåEgenSida >= 1 && skärm.notGrad === '10px', JSON.stringify(skärm))
+
+    await page.evaluate(() => { window.print = () => {} })
+    await meny(page, 'Arkiv', 'skriv-ut')
+    await page.waitForSelector('#dok-utskrift .dok-utskrift-sida', { state: 'attached' })
+    const utskrift = await page.evaluate(() => {
+      const sidor = [...document.querySelectorAll('.dok-utskrift-sida')]
+      return {
+        sidor: sidor.length,
+        bandPåAlla: sidor.every((s) => s.querySelector('.dok-utskrift-sidhuvud [data-bakgrund]')),
+        nummer: sidor.map((s) => s.querySelector('.dok-utskrift-sidfot [data-sidnummer]')?.textContent ?? ''),
+        noter: sidor.filter((s) => s.querySelector('.dok-noter')).length,
+      }
+    })
+    e2e.kolla('utskriften upprepar sidhuvudets band på varje sida',
+      utskrift.sidor >= 2 && utskrift.bandPåAlla, JSON.stringify(utskrift))
+    e2e.kolla('varje utskriven sida får sitt eget sidnummer ur fältet',
+      utskrift.nummer.join(',') === utskrift.nummer.map((_, i) => String(i + 1)).join(','), JSON.stringify(utskrift))
+    e2e.kolla('fotnoterna står på de sidor där noterna finns',
+      utskrift.noter >= 2, JSON.stringify(utskrift))
+    await page.evaluate(() => document.querySelector('#dok-utskrift')?.remove())
+  })
+
+  await avsnitt('Word-trohet: ankrad bild flyter vid sidan av texten', async () => {
+    const fil = await (await fetch(`${bas}/api/drive/filer?namn=punkt.png`, {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64'),
+    })).json()
+    const dok = await skapa(bas, {
+      titel: 'Flytande bild',
+      block: [
+        stycke('Inledning.'),
+        { typ: 'bild', fil: fil.id, bredd: 120, hojd: 120, flyt: 'hoger' },
+        { ...stycke('Texten ska löpa bredvid bilden. '.repeat(14)), justering: 'justera' },
+      ],
+    })
+    await öppna(page, bas, dok.id)
+    await page.waitForTimeout(300)
+    const mått = await page.evaluate(() => {
+      const bild = document.querySelector('.dok-bild')
+      const text = document.querySelectorAll('.dok-stycke')[1]
+      return {
+        flyt: bild && getComputedStyle(bild).float,
+        bildHöger: bild && text
+          ? bild.getBoundingClientRect().right > text.getBoundingClientRect().right - 2 : false,
+        delarRad: bild && text
+          ? bild.getBoundingClientRect().top < text.getBoundingClientRect().bottom : false,
+      }
+    })
+    e2e.kolla('en ankrad bild flyter till höger och texten löper bredvid',
+      mått.flyt === 'right' && mått.bildHöger && mått.delarRad, JSON.stringify(mått))
+  })
+
+  await avsnitt('Word-trohet: tabellens bredd och cellernas justering', async () => {
+    const cell = (text, justering, lodratt) => ({
+      block: [{ typ: 'stycke', runs: [{ text }], ...(justering ? { justering } : {}) }],
+      ...(lodratt ? { lodratt } : {}),
+    })
+    const dok = await skapa(bas, {
+      titel: 'Smal tabell',
+      block: [{
+        typ: 'tabell',
+        kolumnbredder: [90, 70, 60],
+        rader: [
+          [cell('Post', 'center', 'mitt'), cell('Antal', 'center'), cell('Summa', 'hoger')],
+          [cell('Foder'), cell('12', 'center'), cell('6585', 'hoger')],
+        ],
+      }],
+    })
+    await öppna(page, bas, dok.id)
+    await page.waitForTimeout(200)
+    const mått = await page.evaluate(() => {
+      const tabell = document.querySelector('.dok-tabell')
+      const rader = [...tabell.querySelectorAll('tr')]
+      const celler = [...rader[0].children, ...rader[1].children]
+      return {
+        bredd: Math.round(tabell.getBoundingClientRect().width),
+        yta: Math.round(tabell.parentElement.getBoundingClientRect().width),
+        justering: celler.map((td) => getComputedStyle(td).textAlign),
+        lodratt: getComputedStyle(rader[0].children[0]).verticalAlign,
+      }
+    })
+    e2e.kolla('en smal Word-tabell stretchas inte ut till hela textytan',
+      Math.abs(mått.bredd - 220) <= 4 && mått.yta > mått.bredd + 100, JSON.stringify(mått))
+    e2e.kolla('cellernas justering följer med från Word',
+      JSON.stringify(mått.justering) === JSON.stringify(
+        ['center', 'center', 'right', 'start', 'center', 'right']),
+      JSON.stringify(mått.justering))
+    e2e.kolla('cellens lodräta läge följer med från Word',
+      mått.lodratt === 'middle', mått.lodratt)
+  })
+
+  await avsnitt('Word-trohet: hård sidbrytning avslutar sidan', async () => {
+    const dok = await skapa(bas, {
+      titel: 'Hård brytning',
+      block: [
+        stycke('Första sidan.'),
+        { typ: 'sidbrytning' },
+        ...Array.from({ length: 30 }, (_, i) => stycke(`Rad ${i + 1} på andra sidan.`)),
+      ],
+    })
+    await öppna(page, bas, dok.id)
+    await page.waitForTimeout(400)
+    const mått = await page.evaluate(() => {
+      const rot = document.querySelector('#dok-innehall')
+      const brytning = rot.querySelector('.dok-sidbrytning')
+      const före = brytning.previousElementSibling
+      return {
+        spacerFöre: före?.classList.contains('dok-sidspacer') ?? false,
+        spacerHöjd: Math.round(före?.getBoundingClientRect().height ?? 0),
+      }
+    })
+    e2e.kolla('en hård sidbrytning fyller ut sidan före den',
+      mått.spacerFöre && mått.spacerHöjd > 200, JSON.stringify(mått))
+    await page.evaluate(() => { window.print = () => {} })
+    await page.evaluate(() => {
+      document.querySelector('.meny summary').parentElement.open = true
+      document.querySelector('[data-kommando="skriv-ut"]').click()
+    })
+    await page.waitForSelector('#dok-utskrift .dok-utskrift-sida', { state: 'attached' })
+    const utskrift = await page.evaluate(() => {
+      const sidor = [...document.querySelectorAll('.dok-utskrift-sida')]
+      return {
+        antal: sidor.length,
+        första: sidor[0].querySelector('.dok-utskrift-innehall').textContent.trim(),
+        svämmar: sidor.some((s) => {
+          const st = getComputedStyle(s)
+          const plats = parseFloat(st.height) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom)
+          return s.querySelector('.dok-utskrift-innehall').scrollHeight > plats + 2
+        }),
+      }
+    })
+    e2e.kolla('brytningen ger en egen sida och ingen sida svämmar över',
+      utskrift.antal >= 2 && utskrift.första === 'Första sidan.' && !utskrift.svämmar,
+      JSON.stringify(utskrift))
+    await page.evaluate(() => document.querySelector('#dok-utskrift')?.remove())
+  })
+
 }
