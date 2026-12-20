@@ -41,6 +41,7 @@ const ALIAS = {
   '/kalender': 'kalender.html',
   '/mail': 'mail.html',
   '/meet': 'meet.html',
+  '/nytt': 'nytt.html',
 }
 
 export function svara(res, status, kropp, typ = 'application/json; charset=utf-8') {

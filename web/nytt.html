@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <script src="/teman.js"></script>
+    <link rel="stylesheet" href="/teman.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Nytt i ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#06605b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/nytt/nytt.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/mobil.css" />
+  </head>
+  <body class="kontor-app nytt-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet" aria-label="ting">t<span class="logga-i">i</span>ng</a>
+      <span class="sidtitel">Nytt i ting</span>
+      <input
+        id="sok"
+        class="sokfalt"
+        type="search"
+        placeholder="Sök i nyheterna"
+        aria-label="Sök i nyheterna"
+        autocomplete="off"
+      />
+      <div id="ting-skal"></div>
+    </header>
+
+    <main class="nytt-ram">
+      <div class="nytt-spalt">
+        <header class="nytt-topp">
+          <h1>Nytt i ting</h1>
+          <p>Dag för dag: nya funktioner, rättade fel och vad genomgångarna av apparna har kommit fram till.</p>
+        </header>
+
+        <div class="nytt-filter">
+          <div id="typ-filter" class="nytt-typer" role="group" aria-label="Visa typ">
+            <button type="button" class="nytt-val" data-typ="alla" aria-pressed="true">Allt</button>
+            <button type="button" class="nytt-val" data-typ="funktion" aria-pressed="false">Nya funktioner</button>
+            <button type="button" class="nytt-val" data-typ="rattning" aria-pressed="false">Rättningar</button>
+            <button type="button" class="nytt-val" data-typ="iakttagelse" aria-pressed="false">Iakttagelser</button>
+            <button type="button" class="nytt-val" data-typ="jamforelse" aria-pressed="false">Jämförelser</button>
+          </div>
+          <label class="nytt-appval">
+            <span>App</span>
+            <select id="app-filter">
+              <option value="alla">Alla appar</option>
+            </select>
+          </label>
+        </div>
+
+        <p id="nytt-antal" class="nytt-antal" role="status"></p>
+        <div id="nytt-lista" class="nytt-lista"></div>
+      </div>
+    </main>
+
+    <script type="module" src="/nytt/app.js"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

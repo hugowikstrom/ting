@@ -14,6 +14,7 @@ const APPAR = [
   { namn: 'Uppgifter', stig: '/uppgifter', klass: 'uppgifter' },
   { namn: 'Projekt', stig: '/projekt', klass: 'projekt' },
   { namn: 'Kontakter', stig: '/kontakter', klass: 'kontakter' },
+  { namn: 'Nytt i ting', stig: '/nytt', klass: 'nytt' },
 ]
 
 function el(tagg, klass = '', text = '') {
@@ -171,7 +172,8 @@ async function start() {
   const app = window.location.pathname.split('/')[1] || 'start'
   const filmKnapp = el('button', 'skal-knapp skal-film')
   filmKnapp.type = 'button'
-  filmKnapp.dataset.film = `intro-${app}`
+  // Nyhetssidan har ingen egen film; där visas skrivbordets.
+  filmKnapp.dataset.film = `intro-${app === 'nytt' ? 'start' : app}`
   filmKnapp.title = 'Introduktionsfilm'
   filmKnapp.setAttribute('aria-label', 'Se introduktionsfilmen')
   const spela = el('span', 'skal-spela')

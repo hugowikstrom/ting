@@ -1,0 +1,65 @@
+[
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Sidan Nytt i ting",
+    "text": "Här samlas dag för dag vad som har hänt i ting: nya funktioner, rättade fel och vad genomgångarna av apparna har kommit fram till. Filtrera på app och typ eller sök i texten. Sidan nås från appväxlaren och från skrivbordet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Nytt utseende i alla appar",
+    "text": "ting har fått ett eget uttryck med linne, bläck och petrol i stället för de lånade färgerna. Knappar, fält, menyer och tomma lägen ser likadana ut i alla appar, och skrivbordet och inloggningen har fått ett skärgårdsmotiv."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Tio teman att välja mellan",
+    "text": "Palettknappen uppe till höger byter tema direkt: ting, Strikt, Candy, Cartoon, Google, Microsoft, LibreOffice, Flower Power, 8-bit och Svartvit. Alla finns i ljust och mörkt läge. Valet sparas i webbläsaren och gäller även inloggningen och delade filer."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "En gemensam logga",
+    "text": "Ordmärket ting skrivs nu likadant överallt, med blå text och röd prick över i:et. Samma logga finns på appikonerna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Mobilgränssnitt med bottenrad",
+    "text": "På telefonen finns Drive, Mail, Kalender och Uppgifter i en rad längst ner, och resten av apparna under Mer. Listor öppnar en detaljvy med tillbakaknapp, verktygsrader rullar i sidled och knapparna har fått större tryckytor. ting går också att installera som webbapp på hemskärmen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "ting lokalt med WebAssembly",
+    "text": "Det finns en variant av ting som kör helt i webbläsaren, utan server och utan inloggning. Filerna sparas lokalt och apparna fungerar utan nät. Hela arbetsytan kan exporteras till en fil och läsas in igen. Mail, Meet, delning och AI finns bara i webbvarianten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "26 nya introduktionsfilmer",
+    "text": "Varje app har en berättad introduktionsfilm som startas med filmknappen uppe till höger. Filmerna finns i liggande format för datorn och stående format för telefonen, och rätt format väljs efter skärmen. Två filmer förklarar WebAssembly-varianten och skillnaden mellan varianterna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Logga in med mejllänk eller gemensamt lösenord",
+    "text": "Skriv din e-postadress på inloggningssidan så kommer en länk som loggar in dig. Enheten du öppnar länken på blir ihågkommen. Som alternativ går det att logga in med e-post och kontorets gemensamma lösenord."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Bättre kontrast i text och markeringar",
+    "text": "Initialer, statusmarkeringar och text på inloggningssidan hade på några ställen för svag kontrast. De är nu tydligt läsbara i både ljust och mörkt läge."
+  }
+]

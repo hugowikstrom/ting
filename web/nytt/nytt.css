@@ -1,0 +1,272 @@
+/* Nytt i ting. Färger, typsnitt och form kommer från temats variabler. */
+
+.nytt-app {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.nytt-app .sokfalt {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 420px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: var(--linjebredd) solid var(--linje);
+  background: var(--g-surface-2);
+  color: var(--bleck);
+  font: inherit;
+  font-size: 13px;
+}
+
+.nytt-app .sokfalt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  background: var(--ark);
+}
+
+.nytt-ram {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 28px 20px 48px;
+}
+
+.nytt-spalt {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.nytt-topp h1 {
+  margin: 0 0 6px;
+  font-family: var(--tecken);
+  font-size: 30px;
+  font-weight: var(--rubrikvikt);
+  line-height: 1.15;
+}
+
+.nytt-topp p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--damp);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.nytt-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 22px;
+}
+
+.nytt-typer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nytt-val {
+  min-height: var(--g-control-h);
+  padding: 0 14px;
+  border: var(--linjebredd) solid var(--linje-stark);
+  border-radius: var(--knappradie);
+  background: var(--ark);
+  color: var(--bleck);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nytt-val:hover {
+  background: var(--accent-mjuk);
+}
+
+.nytt-val[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ark);
+}
+
+.nytt-val:focus-visible,
+.nytt-appval select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.nytt-appval {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--damp);
+}
+
+.nytt-appval select {
+  min-height: var(--g-control-h);
+  padding: 0 8px;
+  border: var(--linjebredd) solid var(--linje-stark);
+  border-radius: var(--knappradie);
+  background: var(--ark);
+  color: var(--bleck);
+  font: inherit;
+}
+
+.nytt-antal {
+  min-height: 1.4em;
+  margin: 14px 0 0;
+  color: var(--damp);
+  font-size: 12px;
+}
+
+.nytt-dag {
+  margin-top: 22px;
+}
+
+.nytt-dagrubrik {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: var(--linjebredd) solid var(--linje-stark);
+  font-family: var(--tecken);
+  font-size: 19px;
+  font-weight: var(--rubrikvikt);
+}
+
+.nytt-dagantal {
+  color: var(--damp);
+  font-family: var(--granssnitt);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.nytt-poster {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nytt-post {
+  padding: 14px 16px 15px;
+  border: var(--linjebredd) solid var(--linje);
+  border-radius: var(--radie);
+  background: var(--ark);
+  box-shadow: var(--kort-skugga);
+  overflow-wrap: anywhere;
+}
+
+.nytt-marken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.nytt-typ {
+  padding: 2px 9px;
+  border: var(--linjebredd) solid var(--accent);
+  border-radius: var(--knappradie);
+  font-weight: 600;
+}
+
+.nytt-typ-funktion {
+  background: var(--accent);
+  color: var(--ark);
+}
+
+.nytt-typ-rattning {
+  border-color: var(--accent-mjuk);
+  background: var(--accent-mjuk);
+  color: var(--accent);
+}
+
+.nytt-typ-iakttagelse {
+  border-color: var(--linje-stark);
+  color: var(--damp);
+}
+
+.nytt-typ-jamforelse {
+  border-style: dashed;
+  border-color: var(--linje-stark);
+  color: var(--bleck);
+}
+
+.nytt-appnamn {
+  color: var(--damp);
+}
+
+.nytt-rubrik {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.nytt-text {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--bleck);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.nytt-lista .tillstand {
+  margin-top: 40px;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  /* Loggan och skalet delar första raden; sökfältet får en egen under. */
+  .nytt-app .topprad {
+    flex-wrap: wrap;
+  }
+
+  .nytt-app .topprad .sokfalt {
+    order: 3;
+    height: 44px;
+    margin: 0 0 6px;
+  }
+
+  .nytt-ram {
+    padding: 18px 14px 32px;
+  }
+
+  .nytt-topp h1 {
+    font-size: 25px;
+  }
+
+  .nytt-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Typvalen rullar i sidled i stället för att bryta i flera rader. */
+  .nytt-typer {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px;
+    margin: -3px;
+  }
+
+  .nytt-val {
+    flex: none;
+  }
+
+  .nytt-appval select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nytt-val {
+    transition: background-color 0.12s, color 0.12s;
+  }
+}
