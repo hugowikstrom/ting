@@ -425,11 +425,11 @@ function matcharSök(post, text) {
   return underlag.includes(text)
 }
 
-// Tolkar sökoperatorer (från:/ämne:/är:oläst/har:stjärna/etikett:) ur en
+// Tolkar sökoperatorer (från:/ämne:/är:oläst/har:stjärna/har:bilaga/etikett:) ur en
 // fritextfråga, t.ex. "från:anna är:oläst etikett:jobb rapport" → fritext
 // "rapport" + strukturerade filter.
 function tolkaSökfråga(rå) {
-  const fråga = { fritext: [], från: null, ämne: null, oläst: false, stjärna: false, etikett: null }
+  const fråga = { fritext: [], från: null, ämne: null, oläst: false, stjärna: false, bilaga: false, etikett: null }
   for (const token of rå.split(/\s+/).filter(Boolean)) {
     const matchning = token.match(/^([a-zåäö]+):(.+)$/i)
     const nyckel = matchning?.[1]?.toLowerCase()
@@ -437,6 +437,7 @@ function tolkaSökfråga(rå) {
     if (nyckel === 'från' || nyckel === 'fran') fråga.från = värde
     else if (nyckel === 'ämne' || nyckel === 'amne') fråga.ämne = värde
     else if (nyckel === 'är' || nyckel === 'ar') fråga.oläst ||= värde === 'oläst' || värde === 'olast'
+    else if (nyckel === 'har' && värde === 'bilaga') fråga.bilaga = true
     else if (nyckel === 'har') fråga.stjärna ||= värde === 'stjärna' || värde === 'stjarna'
     else if (nyckel === 'etikett' || nyckel === 'label') fråga.etikett = värde
     else fråga.fritext.push(token)
@@ -478,6 +479,7 @@ export async function listaTrådar(dataDir, {
       (post.fran?.epost ?? '').toLowerCase().includes(sökfråga.från) ||
       (post.fran?.namn ?? '').toLowerCase().includes(sökfråga.från))) continue
     if (sökfråga.ämne && !alla.some((post) => (post.amne ?? '').toLowerCase().includes(sökfråga.ämne))) continue
+    if (sökfråga.bilaga && !alla.some((post) => post.bilagor?.length)) continue
     if (sökfråga.oläst && !alla.some((post) => !post.las)) continue
     if (sökfråga.stjärna && !alla.some((post) => post.stjarna)) continue
     const behövdEtikett = etikett || sökfråga.etikett
