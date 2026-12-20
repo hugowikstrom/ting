@@ -48,6 +48,14 @@ async function provaTräd(page, namn) {
   e2e.kolla(namn + ' visar beroendet efter omladdning',
     (await page.textContent('.beroende-rad')).includes('Öppen · Förarbete ' + namn) &&
     (await page.textContent('.uppgift-rad.vald')).includes('Väntar'))
+  await page.selectOption('#uppgift-beroendefilter', 'vantar')
+  const väntande = await titlar(page)
+  await page.selectOption('#uppgift-beroendefilter', 'redo')
+  const redo = await titlar(page)
+  e2e.kolla(namn + ' skiljer mellan väntande och startklara uppgifter',
+    väntande.includes('Träd ' + namn) && !väntande.includes('Förarbete ' + namn) &&
+    redo.includes('Förarbete ' + namn) && !redo.includes('Träd ' + namn))
+  await page.selectOption('#uppgift-beroendefilter', '')
   await page.press('.beroende-ta-bort', 'Enter')
   await page.waitForSelector('.beroende-rad', { state: 'detached' })
   e2e.kolla(namn + ' tar bort beroendet', !(await page.textContent('.uppgift-rad.vald')).includes('Väntar'))
@@ -458,6 +466,9 @@ async function nyheter(page, server, browser) {
   const efter = await page.locator('.uppgift-rad:not(.klar)').count()
   e2e.kolla('etikettfiltret smalnar av listan', efter >= 1 && efter < före, `${efter} av ${före}`)
 
+  e2e.kolla("etikettfilter skyddar dolda uppgifters ordning",
+    await page.locator('.uppgift-rad[draggable=true]').count() === 0)
+
   // Etiketten bärs av form och text även i Svartvit, inte bara av färg.
   await page.evaluate(() => window.valjTema('svartvit'))
   await page.waitForTimeout(350)
@@ -482,6 +493,7 @@ async function nyheter(page, server, browser) {
     JSON.stringify(svartvit))
   await page.evaluate(() => window.valjTema('ting'))
 
+  await page.selectOption('#uppgift-beroendefilter', 'redo')
   await page.click('#spara-vy')
   await page.waitForSelector('#fragadialog[open]')
   await page.fill('#fraga-falt', 'Hälsa')
@@ -490,6 +502,11 @@ async function nyheter(page, server, browser) {
   e2e.kolla('urvalet kan sparas som en egen vy',
     (await page.textContent('#egna-vyer .listnamn')) === 'Hälsa')
 
+  await page.selectOption('#uppgift-sortering', 'datum')
+  e2e.kolla('en ändrad sortering avmarkerar den sparade vyn',
+    await page.getAttribute('#egna-vyer .nav-val', 'aria-pressed') === 'false')
+
+  await page.selectOption('#uppgift-beroendefilter', '')
   // Byt bort filtret och plocka tillbaka det med den sparade vyn.
   await page.click('.etikettval.aktiv')
   await page.waitForFunction(() => document.querySelectorAll('.etikettval.aktiv').length === 0)
@@ -497,6 +514,8 @@ async function nyheter(page, server, browser) {
   await page.waitForFunction(() => document.querySelector('#vy-titel').textContent === 'I dag')
   await page.click('#egna-vyer .nav-val')
   await page.waitForFunction(() => document.querySelector('#vy-titel').textContent === 'Alla')
+  e2e.kolla('en egen vy återställer beroendefilter och sortering',
+    await page.inputValue('#uppgift-beroendefilter') === 'redo' && await page.inputValue('#uppgift-sortering') === 'manuell')
   e2e.kolla('en egen vy återställer vy och etiketter',
     (await page.locator('.etikettval.aktiv').count()) === 1 &&
       (await page.textContent('.etikettval.aktiv')) === 'hälsa')

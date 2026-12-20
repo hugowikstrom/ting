@@ -130,6 +130,7 @@
 
 .uppgift-verktyg {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -656,7 +657,7 @@
 }
 
 @media (max-width: 700px) {
-  .uppgift-verktyg, .bulk { flex-wrap: wrap; }
+  .bulk { flex-wrap: wrap; }
   .uppgift-verktyg input[type="search"] { flex-basis: 100%; }
   .snabbtillagg input { min-width: 0; }
 }

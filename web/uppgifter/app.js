@@ -53,6 +53,7 @@ const listaArkivera = document.querySelector('#lista-arkivera')
 const etiketterFält = document.querySelector('#uppgift-etiketter')
 const etikettFörslag = document.querySelector('#etikettförslag')
 const etikettFilter = document.querySelector('#etikettfilter')
+const beroendefilter = document.querySelector('#uppgift-beroendefilter')
 const prioritetsfilter = document.querySelector('#uppgift-prioritetsfilter')
 const tidFält = document.querySelector('#uppgift-forfaller-tid')
 const egnaVyerEl = document.querySelector('#egna-vyer')
@@ -395,7 +396,8 @@ function ritaTomt(text = TOMMA_VYER[vy] ?? 'Skriv en uppgift i fältet ovan och 
 
 
 function kanDras() {
-  return sortering === 'manuell' && !sökText && !valLäge
+  return sortering === 'manuell' && !sökText && !valLäge &&
+    !prioritetsval && !valdaEtiketter.size && !beroendefilter.value
 }
 
 async function omorndaUppgifter(dragId, släppId) {
@@ -499,7 +501,7 @@ function skapaRad(task) {
     const badgeKlass = allaKlara ? 'uppgift-delmoment-badge uppgift-delmoment-badge-klar' : 'uppgift-delmoment-badge'
     meta.append(el('span', badgeKlass, `${klara}/${task.delmoment.length}`))
   }
-  if (!task.klar && task.foregangare?.some(u => !u.klar)) {
+  if (!task.klar && väntar(task)) {
     meta.append(el('span', 'uppgift-etikett', 'Väntar'))
   }
   if (task.prioritet === 'hog') meta.append(el('span', 'uppgift-prioritet', 'Hög'))
@@ -510,7 +512,13 @@ function skapaRad(task) {
   return rad
 }
 
+function väntar(task) {
+  return task.foregangare?.some(u => !u.klar) ?? false
+}
+
 function sökTräff(task) {
+  const beroende = beroendefilter.value
+  if (beroende && (task.klar || väntar(task) !== (beroende === 'vantar'))) return false
   if (prioritetsval && task.prioritet !== prioritetsval) return false
   if (valdaEtiketter.size) {
     const egna = etiketterAv(task).map((namn) => namn.toLowerCase())
@@ -587,7 +595,7 @@ function ritaUppgifter() {
     `${öppnaVisade.length} ${öppnaVisade.length === 1 ? 'öppen' : 'öppna'}`
 
   if (!träffar.length) {
-    ritaTomt(sökText ? 'Inga uppgifter matchar sökningen.' : undefined)
+    ritaTomt(sökText || beroendefilter.value || prioritetsval || valdaEtiketter.size ? 'Inga uppgifter matchar sökningen.' : undefined)
     return
   }
 
@@ -1198,6 +1206,7 @@ sokFält.addEventListener('input', () => {
 sorteringFält.addEventListener('change', () => {
   sortering = sorteringFält.value
   ritaUppgifter()
+  ritaEgnaVyer()
 })
 
 valjFleraKnapp.addEventListener('click', () => {
@@ -1465,13 +1474,15 @@ function aktuelltUrval() {
     vy: FASTA_VYER.includes(vy) ? vy : 'alla',
     etiketter: [...valdaEtiketter],
     prioritet: prioritetsval,
+    beroende: beroendefilter.value,
     sok: sökText,
     sortering,
   }
 }
 
 function sammaUrval(a, b) {
-  return a.vy === b.vy && a.prioritet === (b.prioritet ?? '') && a.sok === (b.sok ?? '') &&
+  return a.sortering === (b.sortering ?? 'manuell') && a.beroende === (b.beroende ?? '') &&
+    a.vy === b.vy && a.prioritet === (b.prioritet ?? '') && a.sok === (b.sok ?? '') &&
     [...a.etiketter].sort().join('\u0000') === [...(b.etiketter ?? [])].sort().join('\u0000')
 }
 
@@ -1479,6 +1490,7 @@ function urvalstext(urval) {
   const delar = [vyEtikett(urval.vy)]
   if (urval.etiketter?.length) delar.push(urval.etiketter.join(', '))
   if (urval.prioritet) delar.push({ hog: 'hög', normal: 'normal', lag: 'låg' }[urval.prioritet] + ' prioritet')
+  if (urval.beroende) delar.push(urval.beroende === 'vantar' ? 'väntar på andra' : 'kan påbörjas')
   if (urval.sok) delar.push(`”${urval.sok}”`)
   return delar.join(' · ')
 }
@@ -1521,6 +1533,7 @@ async function användEgenVy(egen) {
   valdaEtiketter = new Set(egen.etiketter ?? [])
   prioritetsval = egen.prioritet ?? ''
   prioritetsfilter.value = prioritetsval
+  beroendefilter.value = egen.beroende ?? ''
   sökText = egen.sok ?? ''
   sokFält.value = sökText
   sortering = egen.sortering ?? 'manuell'
@@ -1544,6 +1557,11 @@ sparaVyKnapp.addEventListener('click', async () => {
   if (!namn || !namn.trim()) return
   egnaVyer = [...egnaVyer.filter((post) => post.namn !== namn.trim()), { namn: namn.trim(), ...urval }]
   besked.visa(sparaEgnaVyer() ? 'Vyn sparades' : 'Vyn gäller bara på den här sidan.')
+  ritaEgnaVyer()
+})
+
+beroendefilter.addEventListener('change', () => {
+  ritaUppgifter()
   ritaEgnaVyer()
 })
 
