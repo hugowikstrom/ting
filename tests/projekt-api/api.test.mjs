@@ -104,7 +104,8 @@ test('en uppgift som blir klar utan datum får dagens, medan äldre klara lämna
     })
     assert.equal(ettan.data.uppgifter[0].klardatum, null)
 
-    const idag = new Date().toISOString().slice(0, 10)
+    // Klardatum är ett lokalt kalenderdatum även när UTC har en annan dag.
+    const idag = new Date().toLocaleDateString('sv-SE')
     const tvåan = await s.json(`/api/projekt/${id}`, {
       ...jsonInit({
         version: ettan.data.version,
