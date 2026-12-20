@@ -310,6 +310,9 @@ function skrivTabell(block, ctx) {
           (Number(cell.spridning) > 1
             ? element('w:gridSpan', { 'w:val': String(Math.round(cell.spridning)) })
             : '') +
+          (cell.lodratt === 'mitt' || cell.lodratt === 'botten'
+            ? element('w:vAlign', { 'w:val': cell.lodratt === 'mitt' ? 'center' : 'bottom' })
+            : '') +
           (cell.vmerge === 'restart'
             ? element('w:vMerge', { 'w:val': 'restart' })
             : cell.vmerge === 'continue'

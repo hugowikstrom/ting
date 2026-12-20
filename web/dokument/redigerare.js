@@ -756,13 +756,19 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       tabell.classList.toggle('dok-tabell-rubrikrad', Boolean(block.rubrikrad))
       if (Array.isArray(block.kolumnbredder) && block.kolumnbredder.length) {
         const colgroup = document.createElement('colgroup')
+        let summa = 0
         for (const bredd of block.kolumnbredder) {
           const kol = document.createElement('col')
-          kol.style.width = `${Math.max(20, Number(bredd) || 120)}px`
+          const px = Math.max(20, Number(bredd) || 120)
+          summa += px
+          kol.style.width = `${px}px`
           colgroup.append(kol)
         }
         tabell.append(colgroup)
         tabell.style.tableLayout = 'fixed'
+        // En tabell som i Word är smalare än textytan ska förbli smalare.
+        tabell.style.width = `${summa}px`
+        tabell.style.maxWidth = '100%'
       }
       for (const [radIndex, rad] of (block.rader ?? []).entries()) {
         const tr = document.createElement('tr')
@@ -803,6 +809,12 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
             if (delIndex) runs.push({ text: '\n' })
             runs.push(...(del.runs ?? []))
           }
+          // Cellens egen justering ur Word: sifferkolumner är ofta
+          // högerställda eller centrerade.
+          const cellJust = cell.block?.find((del) => (del.runs ?? []).length)?.justering
+          if (cellJust && cellJust !== 'vanster') td.style.textAlign = cssJustering(cellJust)
+          if (cell.lodratt === 'mitt') td.style.verticalAlign = 'middle'
+          else if (cell.lodratt === 'botten') td.style.verticalAlign = 'bottom'
           läggRuns(td, runs)
           registrera(td, index, null, { rad: radIndex, kol: kolIndex })
           tr.append(td)

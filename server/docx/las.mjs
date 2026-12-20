@@ -505,6 +505,9 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
   const runs = []
   const bilder = []
   let sidbrytning = false
+  // En sidbrytning före all text i stycket hör hemma före stycket: annars
+  // hamnar en rubrik ensam kvar på föregående sida.
+  let sidbrytningFöre = false
   let sidnummerfält = false
 
   function lägg(run, länk) {
@@ -586,8 +589,12 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
         } else if (barnNamn === 'tab') {
           lägg({ ...format, text: '\t' }, länk)
         } else if (barnNamn === 'br' || barnNamn === 'cr') {
-          if (attribut(barnNod, 'type') === 'page') sidbrytning = true
-          else lägg({ ...format, text: '\n' }, länk)
+          if (attribut(barnNod, 'type') === 'page') {
+            if (!sidbrytning && !runs.length && !bilder.length) sidbrytningFöre = true
+            sidbrytning = true
+          } else if (runs.length || bilder.length) {
+            lägg({ ...format, text: '\n' }, länk)
+          }
         } else if (barnNamn === 'noBreakHyphen') {
           lägg({ ...format, text: '-' }, länk)
         } else if (barnNamn === 'footnoteReference' || barnNamn === 'endnoteReference') {
@@ -615,7 +622,7 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
   }
 
   gå(nod, ärvdLänk)
-  return { runs, bilder, sidbrytning, sidnummerfält }
+  return { runs, bilder, sidbrytning, sidbrytningFöre, sidnummerfält }
 }
 
 function läsParagraph(p, ctx) {
@@ -630,7 +637,7 @@ function läsParagraph(p, ctx) {
     niva = stilInfo.numNiva ?? 0
   }
 
-  const { runs, bilder, sidbrytning, sidnummerfält } = läsRuns(p, ctx)
+  const { runs, bilder, sidbrytning, sidbrytningFöre, sidnummerfält } = läsRuns(p, ctx)
   const direktJustering = attribut(forsta(pPr, 'jc'), 'val')
   const justering = direktJustering ? läsJustering(pPr) : (stilInfo?.justering ?? 'vanster')
 
@@ -676,7 +683,7 @@ function läsParagraph(p, ctx) {
     if (ctx.numrering.get(numId)?.get(niva) !== 'none') {
       block.nummer = beräknaRubriknummer(ctx, numId, niva)
     }
-    return { block, runs, bilder, sidbrytning, sidnummerfält, numInfo: null }
+    return { block, runs, bilder, sidbrytning, sidbrytningFöre, sidnummerfält, numInfo: null }
   }
 
   const numInfo = numId && numId !== '0'
@@ -687,7 +694,7 @@ function läsParagraph(p, ctx) {
     }
     : null
 
-  return { block, runs, bilder, sidbrytning, sidnummerfält, numInfo }
+  return { block, runs, bilder, sidbrytning, sidbrytningFöre, sidnummerfält, numInfo }
 }
 
 const OMSLAG = new Set(['sdtContent', 'customXml', 'smartTag', 'ins', 'moveTo'])
@@ -780,6 +787,9 @@ function läsTabell(tbl, ctx, djup = 0) {
           if (ramfarg) rensad.ramfarg = ramfarg
         }
       }
+      const vAlign = attribut(forsta(tcPr, 'vAlign'), 'val')
+      if (vAlign === 'center') rensad.lodratt = 'mitt'
+      else if (vAlign === 'bottom') rensad.lodratt = 'botten'
       const shading = forsta(tcPr, 'shd')
       const fyllning = shading ? attribut(shading, 'fill') : null
       if (fyllning && /^[0-9A-F]{6}$/i.test(fyllning) && fyllning.toLowerCase() !== 'auto') {
@@ -1028,9 +1038,12 @@ export function lasDocx(buffer, { titel = '' } = {}) {
         blocks.push({ typ: 'sidbrytning' })
         continue
       }
+      // Ligger brytningen före styckets text hör den före stycket, annars
+      // efter — som i Word.
+      if (info.sidbrytningFöre) blocks.push({ typ: 'sidbrytning' })
       if (info.runs.length || info.bilder.length === 0) blocks.push(info.block)
       blocks.push(...info.bilder)
-      if (info.sidbrytning) blocks.push({ typ: 'sidbrytning' })
+      if (info.sidbrytning && !info.sidbrytningFöre) blocks.push({ typ: 'sidbrytning' })
     } else if (namn === 'tbl') {
       lista = stängLista(blocks, lista)
       const tabell = läsTabell(nod, ctx)

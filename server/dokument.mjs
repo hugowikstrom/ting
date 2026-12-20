@@ -351,6 +351,9 @@ function saneraBlock(block, djup = 0) {
         if (cell?.vmerge === 'restart' || cell?.vmerge === 'continue') {
           rensadCell.vmerge = cell.vmerge
         }
+        if (cell?.lodratt === 'mitt' || cell?.lodratt === 'botten') {
+          rensadCell.lodratt = cell.lodratt
+        }
         const bakgrund = saneraFärg(cell?.bakgrund)
         if (bakgrund) rensadCell.bakgrund = bakgrund
         if (cell?.ram && typeof cell.ram === 'object' && !Array.isArray(cell.ram)) {
