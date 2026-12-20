@@ -104,6 +104,7 @@ export function initieraKommentarer({
         <option value="">Alla</option>
         <option value="oppna">Öppna</option>
         <option value="losta">Lösta</option>
+        <option value="mina">Mina inlägg</option>
         <option value="mig">Nämner mig</option>
       </select>
     </div>
@@ -142,6 +143,7 @@ export function initieraKommentarer({
     .catch(() => {})
 
   let öppetSvar = null
+  const svarsutkast = new Map()
 
   function uppdateraMärke() {
     const antal = (hämta() ?? []).filter(
@@ -156,8 +158,9 @@ export function initieraKommentarer({
   }
 
   function passarFilter(post, fråga) {
+    if (filter.value === 'mina' && (!jag || post.forfattare !== jag)) return false
     if (filter.value === 'mig' && !(jag && nämner(post.text, jag))) return false
-    if (filter.value && filter.value !== 'mig' && Boolean(post.lost) !== (filter.value === 'losta')) {
+    if (['oppna', 'losta'].includes(filter.value) && Boolean(post.lost) !== (filter.value === 'losta')) {
       return false
     }
     return !fråga || [post.text, post.forfattare, malText(post.mal)]
@@ -188,8 +191,18 @@ export function initieraKommentarer({
   function rita() {
     // Märket på knappen ska stämma även när panelen är stängd.
     uppdateraMärke()
-    if (panel.hidden) return
     const alla = hämta() ?? []
+    // En borttagen tråd kan inte längre öppnas. Gör svaret åtkomligt
+    // även om tråden togs bort från en annan flik med panelen stängd.
+    for (const [id, text] of svarsutkast) {
+      if (alla.some(post => post.id === id)) continue
+      falt.value = falt.value ? falt.value + '\n' + text : text
+      fel.textContent = 'Tråden togs bort. Ditt oskickade svar finns i kommentarsfältet.'
+      svarsutkast.delete(id)
+      if (öppetSvar === id) öppetSvar = null
+      bevakaUtkast()
+    }
+    if (panel.hidden) return
     const fråga = sök.value.trim().toLowerCase()
     const svarFör = new Map()
     for (const post of alla) {
@@ -206,6 +219,9 @@ export function initieraKommentarer({
     const föräldralösa = alla.filter((post) => post.svarPa && !idn.has(post.svarPa))
       .filter((post) => passarFilter(post, fråga))
 
+    // Behåll svar och markör även när en annan användares ändring ritar om listan.
+    const aktivt = lista.querySelector('.kommentar-svarsform textarea:focus')
+    const markering = aktivt && [aktivt.selectionStart, aktivt.selectionEnd]
     lista.replaceChildren()
     if (!rötter.length && !föräldralösa.length) {
       const tom = document.createElement('p')
@@ -222,7 +238,7 @@ export function initieraKommentarer({
 
       const åtgärder = document.createElement('div')
       åtgärder.className = 'kommentar-åtgärder'
-      if (svar) {
+      if (svar && !post.lost) {
         const svarKnapp = document.createElement('button')
         svarKnapp.type = 'button'
         svarKnapp.textContent = 'Svara'
@@ -252,13 +268,19 @@ export function initieraKommentarer({
       åtgärder.append(lösKnapp, bort)
       rad.append(åtgärder)
 
-      if (svar && öppetSvar === post.id) {
+      if (svar && !post.lost && öppetSvar === post.id) {
         const svarsform = document.createElement('form')
         svarsform.className = 'kommentar-svarsform'
         const fält = document.createElement('textarea')
         fält.rows = 2
         fält.setAttribute('aria-label', 'Svar på kommentaren')
         fält.placeholder = 'Svara…'
+        fält.value = svarsutkast.get(post.id) ?? ''
+        fält.addEventListener('input', () => {
+          if (fält.value.trim()) svarsutkast.set(post.id, fält.value)
+          else svarsutkast.delete(post.id)
+          bevakaUtkast()
+        })
         const skicka = document.createElement('button')
         skicka.type = 'submit'
         skicka.textContent = 'Svara'
@@ -268,6 +290,8 @@ export function initieraKommentarer({
           const text = fält.value.trim()
           if (!text) return
           if (!skickaIn(text, { svarPa: post.id })) return
+          svarsutkast.delete(post.id)
+          bevakaUtkast()
           öppetSvar = null
           rita()
         })
@@ -275,7 +299,11 @@ export function initieraKommentarer({
       }
       lista.append(rad)
     }
-    uppdateraMärke()
+    if (markering) {
+      const nytt = lista.querySelector('.kommentar-svarsform textarea')
+      nytt?.focus({ preventScroll: true })
+      nytt?.setSelectionRange(...markering)
+    }
   }
 
   function öppna() {
@@ -318,8 +346,12 @@ export function initieraKommentarer({
     return true
   }
 
+  function bevakaUtkast() {
+    if (falt.value.trim() || svarsutkast.size) window.addEventListener('beforeunload', varna)
+    else window.removeEventListener('beforeunload', varna)
+  }
+
   function varna(händelse) {
-    if (!falt.value.trim()) return
     händelse.preventDefault()
     händelse.returnValue = true
   }
@@ -389,8 +421,7 @@ export function initieraKommentarer({
 
   falt.addEventListener('input', () => {
     fel.textContent = ''
-    if (falt.value.trim()) window.addEventListener('beforeunload', varna)
-    else window.removeEventListener('beforeunload', varna)
+    bevakaUtkast()
     clearTimeout(personTimer)
     personTimer = setTimeout(sökPersoner, 160)
   })
@@ -412,8 +443,8 @@ export function initieraKommentarer({
     if (!skickaIn(text)) return
     sök.value = ''
     filter.value = ''
-    window.removeEventListener('beforeunload', varna)
     falt.value = ''
+    bevakaUtkast()
     stängPersoner()
     rita()
     lista.scrollTop = lista.scrollHeight

@@ -73,14 +73,15 @@ export function skapaModell(data) {
     }
   }
 
-  function läggTillKommentar(text, mal = null) {
+  function läggTillKommentar(text, mal = null, { forfattare, svarPa } = {}) {
     const text2 = text.trim()
     if (!text2) return false
     projekt.kommentarer.push({
       id: nyId(),
       text: text2,
       skapad: new Date().toISOString(),
-      forfattare: '',
+      ...(forfattare ? { forfattare } : {}),
+      ...(svarPa ? { svarPa } : {}),
       lost: false,
       ...(mal ? { mal } : {}),
     })
@@ -88,12 +89,13 @@ export function skapaModell(data) {
   }
 
   function sättKommentarLöst(id, lost) {
-    const k = projekt.kommentarer.find((k) => k.id === id)
-    if (k) k.lost = lost
+    for (const post of projekt.kommentarer) {
+      if (post.id === id || post.svarPa === id) post.lost = lost
+    }
   }
 
   function taBortKommentar(id) {
-    projekt.kommentarer = projekt.kommentarer.filter((k) => k.id !== id)
+    projekt.kommentarer = projekt.kommentarer.filter((k) => k.id !== id && k.svarPa !== id)
   }
 
   function sättVersion(version) {

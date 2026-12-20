@@ -1990,7 +1990,7 @@ export function skapaModell(indata, {
     sprakLage = nytt === 'sv' ? 'sv' : 'en'
   }
 
-  function läggTillKommentar(text, mal = null) {
+  function läggTillKommentar(text, mal = null, { forfattare, svarPa } = {}) {
     const rensad = String(text ?? '').trim().slice(0, 2000)
     if (!rensad) return null
     const id = crypto.randomUUID()
@@ -2001,6 +2001,8 @@ export function skapaModell(indata, {
           id,
           text: rensad,
           skapad: new Date().toISOString(),
+          ...(forfattare ? { forfattare } : {}),
+          ...(svarPa ? { svarPa } : {}),
           lost: false,
           ...(mal ? { mal } : {}),
         },
@@ -2012,15 +2014,16 @@ export function skapaModell(indata, {
 
   function sättKommentarLöst(id, lost = true) {
     transaktion(() => {
-      const kommentar = (data.kommentarer ?? []).find((post) => post.id === id)
-      if (kommentar) kommentar.lost = lost === true
+      for (const post of data.kommentarer ?? []) {
+        if (post.id === id || post.svarPa === id) post.lost = lost === true
+      }
     })
     meddela('andring')
   }
 
   function taBortKommentar(id) {
     transaktion(() => {
-      data.kommentarer = (data.kommentarer ?? []).filter((post) => post.id !== id)
+      data.kommentarer = (data.kommentarer ?? []).filter((post) => post.id !== id && post.svarPa !== id)
     })
     meddela('andring')
   }

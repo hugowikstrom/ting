@@ -516,9 +516,10 @@ function skrollaSynk(källa, mål) {
 }
 
 kommentarer = initieraKommentarer({
+  svar: true,
   hämta: () => modell?.data().kommentarer ?? [],
-  läggTill: (text) => {
-    if (modell?.läggTillKommentar(text)) autosparning?.schemalägg()
+  läggTill: (text, extra) => {
+    if (modell?.läggTillKommentar(text, null, extra)) autosparning?.schemalägg()
   },
   lös: (id, lost) => {
     modell?.sättKommentarLöst(id, lost)

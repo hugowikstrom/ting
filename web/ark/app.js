@@ -78,13 +78,14 @@ let es = null
 let tystOmladdningTimer = null
 
 kommentarer = initieraKommentarer({
+  svar: true,
   hämta: () => modell?.data.kommentarer ?? [],
-  läggTill: (text) => {
+  läggTill: (text, extra) => {
     if (!modell) return
     const u = modell.urval()
     const omrade = `${kolTillText(u.omrade.start.kol)}${u.omrade.start.rad}:` +
       `${kolTillText(u.omrade.slut.kol)}${u.omrade.slut.rad}`
-    if (modell.läggTillKommentar(text, { blad: modell.data.aktivaBlad, omrade })) {
+    if (modell.läggTillKommentar(text, extra.svarPa ? null : { blad: modell.data.aktivaBlad, omrade }, extra)) {
       schemalaggSparning()
     }
   },
