@@ -29,6 +29,9 @@ const MAX_MS = 30 * 24 * 60 * 60 * 1000
 const FÖNSTER_MS = 15 * 60 * 1000
 const MAX_PER_EPOST = 8
 const MAX_PER_IP = 30
+// Inloggningslänkar: högst så här många begärda per IP-adress och timme.
+const LÄNK_FÖNSTER_MS = 60 * 60 * 1000
+const LÄNKAR_PER_IP = 3
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 }
 
@@ -194,7 +197,10 @@ export function skapaAuth({
   demo = false,
   testAnvandare = null,
   skicka = skickaUt,
+  länkarPerIp = Number(process.env.TING_LANKAR_PER_IP) || LÄNKAR_PER_IP,
+  klientLösenHash = MEJL.klientLösenHash,
 } = {}) {
+  const länkbegäran = new Map()
   const sessioner = new Map()
   const misslyckanden = new Map()
   const verifieringskoder = new Map()
@@ -204,12 +210,13 @@ export function skapaAuth({
   //   av       ingen självregistrering, länken fungerar bara för befintliga konton
   //   domaner  nya konton för adresser på kända domäner (standard)
   //   oppen    vem som helst med en e-postadress (standard i demokopian)
-  const registrering = ['av', 'domaner', 'oppen'].includes(process.env.TING_REGISTRERING)
-    ? process.env.TING_REGISTRERING
+  const valdRegistrering = process.env.TING_REGISTRERING ?? MEJL.registrering
+  const registrering = ['av', 'domaner', 'oppen'].includes(valdRegistrering)
+    ? valdRegistrering
     : demo ? 'oppen' : 'domaner'
   const regDomäner = new Set([
     ...Object.keys(DOMÄN_GRUPPER),
-    ...String(process.env.TING_REG_DOMANER ?? '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
+    ...String(process.env.TING_REG_DOMANER ?? MEJL.regDomäner ?? '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
   ])
   const enhetsFil = join(dataDir, 'enheter.json')
   const mejlFångas = skicka === skickaUt && MEJL.fångas
@@ -405,6 +412,7 @@ export function skapaAuth({
           inloggad: Boolean(anvandare),
           ...(anvandare ? { anvandare: publikAnvandare(anvandare) } : {}),
           demo,
+          ...(klientLösenHash ? { klientlosen: true } : {}),
         }),
       }
     }
@@ -610,6 +618,31 @@ export function skapaAuth({
         return { hanterad: true }
       }
       räknaMisslyckande(ip, epost)
+
+      // En ny enhet verifieras med kontorets gemensamma lösenord innan någon
+      // länk mejlas. Fel lösenord räknas av spärren ovan.
+      if (klientLösenHash) {
+        const angivet = typeof kropp?.klientlosen === 'string' ? kropp.klientlosen.slice(0, 200) : ''
+        if (!angivet || !(await verifieraLosenord(angivet, klientLösenHash))) {
+          return { hanterad: true, svar: svara(res, 403, { fel: 'Fel lösenord för kontoret. Enheten måste verifieras med kontorets lösenord innan en länk kan mejlas.', klientlosen: true }) }
+        }
+      }
+
+      // Högst tre länkar per IP-adress och timme, oavsett vilka adresser de
+      // gäller, så att ingen kan använda ting för att mejla runt.
+      const nuLänk = Date.now()
+      const tidigare = (länkbegäran.get(ip) ?? []).filter((tid) => nuLänk - tid < LÄNK_FÖNSTER_MS)
+      if (tidigare.length >= länkarPerIp) {
+        const kvar = Math.ceil((LÄNK_FÖNSTER_MS - (nuLänk - tidigare[0])) / 1000)
+        res.writeHead(429, { ...SÄKERHETS_HUVUDEN, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(kvar) })
+        res.end(JSON.stringify({ fel: `Du har begärt ${länkarPerIp} länkar den senaste timmen. Använd den senaste länken i din e-post, eller försök igen om ${Math.ceil(kvar / 60)} minuter.` }))
+        return { hanterad: true }
+      }
+      tidigare.push(nuLänk)
+      länkbegäran.set(ip, tidigare)
+      for (const [adress, tider] of länkbegäran) {
+        if (tider.every((tid) => nuLänk - tid >= LÄNK_FÖNSTER_MS)) länkbegäran.delete(adress)
+      }
 
       const finns = Boolean(await hittaAnvandareViaEpost(dataDir, epost))
       // Ett konto ska ha en adress som går att mejla. Interna toppdomäner är

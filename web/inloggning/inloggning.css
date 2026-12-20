@@ -241,12 +241,14 @@
   margin: 1.25rem auto 0;
 }
 
-#losenordsdel {
+#losenordsdel,
+#klientdel {
   display: grid;
   gap: 0.5rem;
   margin-top: 1rem;
 }
 
-#losenordsdel[hidden] {
+#losenordsdel[hidden],
+#klientdel[hidden] {
   display: none;
 }

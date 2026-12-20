@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { jsonInit, startaAuth } from './hjalp.mjs'
-import { skapaAuth } from '../../server/auth.mjs'
+import { hashLosenord, skapaAuth } from '../../server/auth.mjs'
 import { skapaServer } from '../../server/ting.mjs'
 
 function brevlåda() {
@@ -166,5 +166,72 @@ test('bakom en proxy som byter Host godkänns ursprunget via X-Forwarded-Host', 
     assert.equal((await bakomProxy({})).status, 403)
   } finally {
     await s.stäng()
+  }
+})
+
+test('samma IP-adress får högst tre länkar i timmen', async () => {
+  const låda = brevlåda()
+  const s = await startaAuth({ skicka: låda.skicka })
+  const begär = (epost, ip) => s.json('/api/autentisering/lank/begar', {
+    ...jsonInit({ epost }, 'POST'),
+    headers: { ...jsonInit({}, 'POST').headers, 'x-forwarded-for': ip },
+  })
+  try {
+    for (const namn of ['a', 'b', 'c']) {
+      assert.equal((await begär(`${namn}@nattviken.com`, '203.0.113.7')).svar.status, 200)
+    }
+    const fjärde = await begär('d@nattviken.com', '203.0.113.7')
+    assert.equal(fjärde.svar.status, 429)
+    assert.match(fjärde.data.fel, /3 länkar/)
+    assert.ok(Number(fjärde.svar.headers.get('retry-after')) > 0)
+    assert.equal(låda.brev.length, 3)
+
+    // En annan adress berörs inte.
+    assert.equal((await begär('d@nattviken.com', '203.0.113.8')).svar.status, 200)
+    assert.equal(låda.brev.length, 4)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('med kontorets lösenord satt krävs det innan en länk mejlas', async () => {
+  const låda = brevlåda()
+  const s = await startaAuth({
+    skicka: låda.skicka,
+    auth: { klientLösenHash: await hashLosenord('kontorets-test') },
+  })
+  const begär = (kropp) => s.json('/api/autentisering/lank/begar', jsonInit(kropp, 'POST'))
+  try {
+    const status = await s.json('/api/autentisering/status')
+    assert.equal(status.data.klientlosen, true)
+
+    const utan = await begär({ epost: 'ny@nattviken.com' })
+    assert.equal(utan.svar.status, 403)
+    assert.equal(utan.data.klientlosen, true)
+    const fel = await begär({ epost: 'ny@nattviken.com', klientlosen: 'gissning' })
+    assert.equal(fel.svar.status, 403)
+    assert.equal(låda.brev.length, 0)
+
+    const rätt = await begär({ epost: 'ny@nattviken.com', klientlosen: 'kontorets-test' })
+    assert.equal(rätt.svar.status, 200)
+    assert.equal(låda.brev.length, 1)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('öppen registrering mejlar en länk till vilken adress som helst', async () => {
+  const låda = brevlåda()
+  process.env.TING_REGISTRERING = 'oppen'
+  let s
+  try {
+    s = await startaAuth({ skicka: låda.skicka })
+    const begär = await s.json('/api/autentisering/lank/begar', jsonInit({ epost: 'vem@example.com' }, 'POST'))
+    assert.equal(begär.svar.status, 200)
+    assert.equal(begär.data.utanforDoman, undefined)
+    assert.equal(låda.brev.length, 1)
+  } finally {
+    delete process.env.TING_REGISTRERING
+    await s?.stäng()
   }
 })

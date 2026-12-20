@@ -61,7 +61,11 @@ bara hashen sparas i `enheter.json`) så att den loggas in av sig själv även
 efter en omstart. Utloggning glömmer enheten. Vem som får skapa konto styrs av
 `TING_REGISTRERING`: `domaner` (standard: bara `nattviken.com` och domänerna i
 `TING_REG_DOMANER`), `oppen` (vem som helst, standard i demokopian) eller `av`.
-Befintliga konton får alltid en länk. `TING_PUBLIK_URL` bör sättas i drift så
+Befintliga konton får alltid en länk. Samma IP-adress får begära högst tre
+länkar i timmen (`TING_LANKAR_PER_IP`). Med `TING_KLIENTLOSEN_HASH` satt måste
+en ny enhet dessutom ange kontorets gemensamma lösenord innan länken mejlas;
+raden skapas med `node scripts/mejl.mjs klientlosen` (lösenordet på stdin) och
+kan liksom `TING_REGISTRERING` ligga i `~/.config/ting/mejl.env`. `TING_PUBLIK_URL` bör sättas i drift så
 att länken alltid pekar rätt.
 
 **Mejlutskick.** Utan inställning går allt till det lokala testreläet på

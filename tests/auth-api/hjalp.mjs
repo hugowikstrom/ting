@@ -8,10 +8,10 @@ import { seedaTest } from '../../server/seed.mjs'
 
 const ROT = fileURLToPath(new URL('../..', import.meta.url))
 
-export async function startaAuth({ demo = false, ai = {}, skicka = undefined } = {}) {
+export async function startaAuth({ demo = false, ai = {}, skicka = undefined, auth: authVal = {} } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'ting-auth-api-'))
   await seedaTest(dataDir)
-  const auth = skapaAuth({ dataDir, demo, ...(skicka ? { skicka } : {}) })
+  const auth = skapaAuth({ dataDir, demo, ...(skicka ? { skicka } : {}), ...authVal })
   await auth.init()
 
   const server = skapaServer({

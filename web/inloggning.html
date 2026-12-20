@@ -27,6 +27,12 @@
         <label for="epost">Din e-post</label>
         <input id="epost" name="epost" type="email" autocomplete="email" placeholder="namn@exempel.se" required autofocus />
 
+        <div id="klientdel" hidden>
+          <label for="klientlosen">Kontorets lösenord</label>
+          <input id="klientlosen" name="klientlosen" type="password" autocomplete="off" disabled />
+          <p class="lank-forklaring">Behövs en gång per enhet, innan länken mejlas.</p>
+        </div>
+
         <button id="lankKnapp" type="submit" class="knapp inloggningsknapp">
           <span aria-hidden="true">✉</span> Mejla mig en inloggningslänk
         </button>

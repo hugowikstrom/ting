@@ -28,7 +28,16 @@ function visa() {
 }
 
 try {
-  if (kommando === 'visa') {
+  if (kommando === 'klientlosen') {
+    // Läser kontorets lösenord från stdin och skriver ut raden som ska in i
+    // ~/.config/ting/mejl.env. Lösenordet sparas aldrig i klartext.
+    const { hashLosenord } = await import('../server/auth.mjs')
+    let text = ''
+    for await (const bit of process.stdin) text += bit
+    const losen = text.replace(/\r?\n$/, '')
+    if (losen.length < 8) throw new Error('Lösenordet måste vara minst 8 tecken.')
+    console.log(`TING_KLIENTLOSEN_HASH=${await hashLosenord(losen)}`)
+  } else if (kommando === 'visa') {
     visa()
   } else if (kommando === 'prova') {
     visa()

@@ -42,12 +42,21 @@ function visaFormulär() {
   rubrik.textContent = RUBRIK
 }
 
+const klientdel = document.querySelector('#klientdel')
+const klientlosen = document.querySelector('#klientlosen')
+
+function visaKlientlösen() {
+  klientdel.hidden = false
+  klientlosen.disabled = false
+}
+
 async function redanInloggad() {
   try {
     const svar = await fetch('/api/autentisering/status', { headers: { accept: 'application/json' } })
     if (!svar.ok) return
     const data = await svar.json()
     if (data.inloggad) window.location.replace(nastaSida())
+    if (data.klientlosen) visaKlientlösen()
     if (data.demo) {
       demokonton.hidden = false
       demokonton.textContent = 'Demokonton: hugo@ting.local, anna@ting.local, erik@ting.local, maria@ting.local — lösenord demo1234.'
@@ -95,16 +104,29 @@ async function skickaLänk() {
     epost.select()
     return
   }
+  if (!klientdel.hidden && !klientlosen.value) {
+    visaFel('Skriv kontorets lösenord, så verifieras den här enheten och länken mejlas.')
+    klientlosen.focus()
+    return
+  }
   lankKnapp.disabled = true
   lankKnapp.textContent = 'Skickar mejlet…'
   try {
     const svar = await fetch('/api/autentisering/lank/begar', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ epost: adress, nasta: nastaSida() }),
+      body: JSON.stringify({
+        epost: adress,
+        nasta: nastaSida(),
+        ...(klientdel.hidden ? {} : { klientlosen: klientlosen.value }),
+      }),
     })
     const data = await svar.json().catch(() => null)
     if (!svar.ok) {
+      if (data?.klientlosen) {
+        visaKlientlösen()
+        klientlosen.select()
+      }
       visaFel(svar.status === 404
         ? 'Inloggningslänkar är inte påslagna på den här servern än. Logga in med lösenord.'
         : data?.fel ?? 'Kunde inte skicka länken.')

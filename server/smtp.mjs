@@ -230,7 +230,9 @@ export async function provaAnslutning(inställning) {
 export function mejlInställningar(fil = join(homedir(), '.config', 'ting', 'mejl.env')) {
   const filen = {}
   try {
-    for (const rad of readFileSync(fil, 'utf8').split('\n')) {
+    // Tester ska aldrig styras av (eller mejla via) maskinens riktiga inställning.
+    const iTest = arguments.length === 0 && (process.env.NODE_TEST_CONTEXT || process.env.TING_TEST_LAGE === '1')
+    for (const rad of iTest ? [] : readFileSync(fil, 'utf8').split('\n')) {
       const i = rad.indexOf('=')
       if (i < 0 || rad.trim().startsWith('#')) continue
       filen[rad.slice(0, i).trim()] = rad.slice(i + 1).trim().replace(/^["']|["']$/g, '')
@@ -253,6 +255,12 @@ export function mejlInställningar(fil = join(homedir(), '.config', 'ting', 'mej
     frånNamn: läs('TING_SMTP_NAMN', 'ting'),
     // Adressen som länkar i mejlen ska peka på, t.ex. https://ting.exempel.se.
     publikUrl: läs('TING_PUBLIK_URL').replace(/\/+$/, ''),
+    // Vem som får skapa konto via inloggningslänk (av | domaner | oppen).
+    registrering: läs('TING_REGISTRERING'),
+    regDomäner: läs('TING_REG_DOMANER'),
+    // Hash av kontorets lösenord (skapas med `node scripts/mejl.mjs klientlosen`).
+    // Finns den måste en ny enhet ange lösenordet innan en länk mejlas.
+    klientLösenHash: läs('TING_KLIENTLOSEN_HASH'),
     // Sökväg till en Google-tjänstekontonyckel med domänvid delegering. Finns
     // den skickas mejlen genom Gmail-API:t som avsändaradressen, utan lösenord.
     googleNyckel,
