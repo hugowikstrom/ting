@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 19. Inga nya frågor. Delningsmodell, registreringspolicy, CardDAV, TURN och modellfilen i Meet är oförändrade.
+
 Varv 18. Inga nya frågor. Underlaget för sidmätningen är nu tillgängligt. De fem öppna ägarfrågorna är oförändrade.
 
 Varv 17. Inga nya vägval. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren. För kontroll av sidmålet behövs en testkopia av affärsplanen och gärna förlagans PDF utanför skarpa data.
@@ -23,6 +25,31 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 19 · Drive, Skrivaren, Kalkylark samt Rita och Presentationer
+
+**Nästa trio är Presentationer, Rita och Mail.** De två första fick ett extra pass i varv 19. Börja med extern omsparning av grupper och kopplingar samt stora bilagor i Mail. För Skrivaren är nästa avvikelse efter sidan 10 övergången 11–12. Även förteckningen behöver undersökas.
+
+### Sidbyten och utskrift
+
+- Mål för den som läser eller skriver ut en importerad affärsplan var samma innehåll per sida och fortsatt 51 sidor. Lokal mätning med ägarens DOCX och PDF. Kör från roten med `TMPDIR="$PWD/var/v19/tmp" node var/v19/mat.mjs nyttprov`. Skriptet importerar på separat testserver, fångar varje utskriftssektion i Chrome och kör mat.py med pdftotext, pdftoppm och Pillow. Bilder och rapporter är privata, inget i var är incheckat.
+- Jämför `var/v19/fore-rapport` med `var/v19/slutlig-rapport`. Båda har 51 sidor. **2 → 11 sidor** med exakt samma uppsättning bokstavsord och antal förekomster oberoende av ordning och skiftläge. Före 5 och 51. Efter 5–10, 13, 25, 46, 47 och 51. Tal och skiljetecken ingår inte i ordmåttet. Separat kontroll av alfanumeriska ord på dessa elva gav bara skillnader i sidnummer och fotnotsnumrering. Försättsbladet gav enbart sidnummer i PDF-texten och räknas inte som en träff.
+- Varje rad i rapporten visar även bildlikhet, sidstarter, unika femordsfraser som flyttat mellan sidor (ting → PDF) och ordskillnader. Bildmåttet är ett minus medelabsolut gråskillnad delad med summan av båda bildernas genomsnittliga svärta efter nedskalning och utjämning. Sida 6 gick från 0,677 till 0,731, sida 7 från 0,609 till 0,844. Ingen garanti för identisk placering. På sida 9 har texten i tabellkolumnerna olika läsordning. Inget anspråk på full visuell överensstämmelse.
+- En rubrik drog med sig hela nästa stycke och föregående fotnot hindrade radbrytning inom stycket. Noterna kunde också byta ordning vid ny paginering. Nya Chrome-prov föll före och passerade efter rättning. Nu ryms rubrik och inledande rader tillsammans. Tillåt ensam rad styr skyddet för ett stycke.
+- Bilder i tabellceller saknades i vyn och kunde försvinna vid redigering. Små grader fick för höga rader. Bildstyckets avstånd försvann vid importen, vilket visade sig avgörande vid 7–8. Provat före och efter. Vid ny DOCX-import används mindre extra luft runt tabeller och bilder och en uppskattad radfaktor 1,13 för enhetlig Arial med proportionellt avstånd över ett. Äldre dokument behåller sina tidigare layoutinställningar. Ändra inte originalet för att återskapa provet. Kontrollera gärna fler typsnitt, zoomnivåer, redigering av blandade bild- och textceller och noternas skärmplacering. I skärmvyn ligger noten under hela det redigerbara stycket, vid utskrift på rätt sida.
+
+### Övriga appar
+
+- Drive fick Namn Ö–A på hela listan, testat med 205 sökträffar och omladdning. De båda gamla MIME-proven passerar oförändrade. Felet före varv 1 var att SVG fick visas direkt. Filtypen känns fortfarande igen och servern skickar bilaga. Färgproven i Svartvit redan rättade och verifierade i ljust och mörkt.
+- Kalkylark fick egna färgformler, intervall och egna villkor för dataverifiering, felbesked och målsökning. Namngivna områden fanns. Oberoende granskning fann att intern inklistring kunde ta bort regeln. Rättat även för specialinklistring och autofyll. Calc → ting → Calc omfattade två blad, namngivet område, villkor, verifiering och fem diagramtyper. Utseende, placering, avancerade typer och serier över flera blad är inte förlustfria. Ingen körning i Excel.
+- Presentationer fick objektlista, kopplingar vid flytt och låsbart eller dolt underlag. Hjälplinjer vid flytt rättade. PPTX-export har grupper i flera nivåer, prov öppnat med Impress. Kopplingar blir linjer och återimport löser upp grupper.
+- Rita fick val av fästpunkt samt SVG-import och ODG-export. Bilder i undergrupper följer med i SVG. Egna oförändrade exporter kan återställa redigeringsdata. Draw öppnade och sparade om prov med former, underlag och koppling. Testa fler externa filer, grupprotation, textformat och gradienter. Fler lager och fästpunkter redan under nyritning återstår. Inkscape jämfört via handbok. Se idélistan för källor och prioriteringar.
+
+### Kontroll och överlämning
+
+- Egen demo på 8297 stoppad. Provobjekt kan finnas kvar i demokopian. Chrome i 390 och 1280 px, ljust och mörkt, minst ting, Candy och Svartvit. Bland annat långt namn, 5 MB textfil, sökning, historik, åäö och emoji, två flikar, redigering, ångra/gör om, omladdning och tangentbord. Inte alla funktioner med varje kantfall i varje kombination. Ingen fysisk mobil.
+- Alla 21 webbläsarkommandon i package.json gröna inklusive Wasm och Meet (198/198 på första försöket). Omprov efter senare ändringar i Skrivaren 132/132, Rita 90/90, Nytt 74/74. Sist npm test 703/703. Cachen v51. Ingen push eller driftsättning.
+- Ordinarie index är skrivskyddat även vid git reset. Använd `GIT_INDEX_FILE="$PWD/var/v19/index" git status` för det synkade separata indexet. När ordinarie index är skrivbart igen, kontrollera först andra eventuella ändringar och synka med `git reset HEAD -- .`. Inga filer i var ingår i incheckningarna.
 
 ## 2026-12-20 · Varv 18 · Skrivaren, Projekt, startsidan, skalet och inloggningen
 

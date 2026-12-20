@@ -3,6 +3,36 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 19 · Dokument och filutbyte
+
+### Skrivaren
+
+- [x] P1 Jämför varje utskriftssida mot PDF, återge bilder i celler och behåll fotnoternas ordning vid ombrytning. Prova först övergången 6–7.
+- [x] P2 Tillåt en ensam rad per stycke. [Writer](https://help.libreoffice.org/latest/en-US/text/swriter/01/05030200.html) skiljer också på stycken som inte får delas och skydd för enstaka rader.
+- [ ] P1 Mät förteckningens radmått och sidnummer på sidorna 2–4 samt listor och bildankare från sida 11. Kontrollera siffror och tabellkolumner separat. Arial använder en uppskattad faktor, andra teckensnitt och blandade grader behöver egna mått.
+- [ ] P2 Visa två utskrifter med markering av första ändrade sidbytet och låt användaren låsa ett godkänt sidbyte.
+
+### Kalkylark
+
+- [x] P1 Pröva två blad, namngivet område, villkorsformat, verifiering och fem diagramtyper i Calc. Namn fanns redan. Egna färgregler och inmatningsvillkor kompletterar listorna i stil med [Google Kalkylark](https://support.google.com/docs/answer/186103).
+- [x] P2 Målsökning med en variabel som i [Calc](https://help.libreoffice.org/latest/en-US/text/scalc/01/06040000.html), [Excel](https://support.microsoft.com/en-us/office/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value-320cb99e-f4a4-417f-b1c3-4f369d6e66c7) och [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/spreadsheet_editor/GoalSeek.aspx).
+- [ ] P1 Bevara diagrammens plats, stil och serier över flera blad. Visa vad som riskerar att gå förlorat före export. Prova med filer sparade direkt av Excel.
+- [ ] P2 Föreslå ett helt intervall av möjliga värden och visa vilka verifieringsregler som begränsar målsökningen.
+
+### Rita och Presentationer
+
+- [x] P1 Bevara bilder i grupper vid SVG-export. Erbjud ODG i Rita och export av nästlade grupper i PPTX. Prova med Draw och Impress.
+- [x] P2 Kopplingar som följer objekt i Presentationer och val av fästpunkt i Rita. Flerval via objektlista även på mobil. Kontrollera befintlig gruppering i flera nivåer.
+- [ ] P1 Bevara lager, grupper och dynamiska kopplingar efter extern omsparning. Testa roterade grupper, frihandskurvor, bilder och textstilar i Draw och Inkscape. Läs tillbaka riktiga PPTX-grupper.
+- [ ] P2 Fler namngivna lager, flera fästpunkter per form och vinklade linjer som i [Draw och Impress](https://help.libreoffice.org/latest/en-US/text/simpress/02/10100000.html). Visa hjälplinjer redan när en ny form ritas. Jämför med [Inkscapes justering av objekt och noder](https://inkscape-manuals.readthedocs.io/en/latest/align-and-distribute.html).
+- [ ] P3 Föreslå en förflyttning som tar bort korsande pilar utan att rubba låsta objekt.
+
+### Drive
+
+- [x] P2 Omvänd alfabetisk sortering även över flera resultatsidor. Jämför [Nextcloud Files](https://docs.nextcloud.com/server/latest/user_manual/en/files/access_webgui.html).
+- [ ] P1 Prova samtidig flytt och namnbyte i en stor aktiv sökning över flera sidor.
+- [ ] P2 Sortera på filtyp och spara vald ordning per mapp.
+
 ## Varv 18 · Sidindelning, arbetsplanering och första besöket
 
 Underlaget är egna Chrome-prov, en jämförelse med Writer och offentliga handböcker. Nyare resultat här ersätter äldre öppna punkter.
