@@ -9,6 +9,9 @@ import { bygg } from '../wasm/bygg.mjs'
 import { testaAppar, testaRadering } from './e2e/wasm-mobil.mjs'
 import { testaOffice } from './e2e/wasm-office.mjs'
 import { testaStorFil } from './e2e/wasm-stor.mjs'
+import { testaDriveClaude2 } from './e2e/wasm-drive-claude2.mjs'
+import { testaDokumentClaude2 } from './e2e/wasm-dokument-claude2.mjs'
+import { testaArkClaude2 } from './e2e/wasm-ark-claude2.mjs'
 
 const mapp = 'var/design-skarmbilder/wasm'
 await mkdir(mapp, { recursive:true })
@@ -231,10 +234,17 @@ try {
     if (adress === bas) {
       const office = await nySida(bredd, bas)
       await testaOffice(office, bas)
+      await testaDokumentClaude2(office, bas)
       await office.close()
+      const ark = await nySida(bredd, bas)
+      await testaArkClaude2(ark, bas)
+      await ark.close()
       const drive = await nySida(bredd, bas)
       await testaStorFil(drive, bas)
       await drive.close()
+      const driveNytt = await nySida(bredd, bas)
+      await testaDriveClaude2(driveNytt, bas)
+      await driveNytt.close()
     }
     assert.deepEqual(fel, [])
   }
