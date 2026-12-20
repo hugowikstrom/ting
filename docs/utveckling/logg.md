@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 21. Inga nya frågor. Delning, registrering, CardDAV, TURN, extern e-post och modellfil är oförändrade.
+
 Varv 20. Inga nya frågor. Delning, registrering, CardDAV, TURN, extern e-post och modellfil i Meet är oförändrade.
 
 Varv 19. Inga nya frågor. Delningsmodell, registreringspolicy, CardDAV, TURN och modellfilen i Meet är oförändrade.
@@ -27,6 +29,37 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-21 · Varv 21 · Meet, Kalender och Uppgifter
+
+**Nästa trio är Projekt, Kontakter och startsidan/skalet/inloggningen.** Prova först importen via Flytta på mobil under last. Kontrollera om filvalet kan komma före att sidan registrerat lyssnaren. För Projekt, prova omplanering efter beroenden. För Kontakter, gå igenom dubbletter efter import. Bevara inloggningsbeteendet.
+
+### Meet
+
+- Första prioritet var att få obruten bild och rätta granskningens fynd. I en upprepad serie bakgrundsbyten i Chrome på 8297 passerade väntan på bredd, nästa avläsning visade 0 och strax därpå 1280 med samma ström-id. Motorn ritade fortfarande. Tidigare kunde knappen visa nytt läge medan WebRTC ännu bytte spår. Väntan kunde då godkänna den gamla bilden direkt, trots taket 15 sekunder. En ny MediaStream för samma spår nollställde sedan förhandsvisningen. Inga belägg för att alla tidigare fall berodde på svält i ritslingan.
+- Nu behålls förhandsvisningen mellan effekter. Provet väntar på rätt spår och bild, kontrollerar även nya rutor hos motparten och kräver tillbaka exakt ursprungskameran. Lobbyn hade samma kapplöpning. Dess effektspår följer nu också avstängd kamera.
+- Separat prov med fungerande kamera och en duk utan nya rutor. Vakthunden läser utgående video var 500 ms och återställer efter fyra sekunder utan framsteg med kameran på. Sista nedtrappningen gör samma sak. Både sändning och egen bild återställs. Knappen slocknar och statusraden varnar om att bilden visas utan effekt. Vid osäker mask syns i stället bara vald bakgrund eller helbildsoskärpa. Röda prov före ändring med röd testkamera, stannad duk, trög ritning och kamera 2 × 720. Maskhöjd högst 320.
+- Nytt val Glöm rumsbilden. Oberoende granskning hittade även gammal mask vid kamerabyte och utebliven effekt efter skärmdelning. Båda reproducerades och rättades. Effekten förbereds före videosändning vid mötesstart.
+- Insläpp gäller under deltagande. Vid strömavbrott får sista fliken 15 sekunders frist, uttryckligt avsked återkallar fristen även om det kommer senare. Gemensamma gränser per konto och rum under tio sekunder för 20 mediaändringar, 80 signalenheter om 8 KiB och 15 röster. Högst sex nya omröstningar per minut. Spara rum får bara ändra sanerat namn. Sju nya serverprov föll före rättning.
+- Kvar att mäta på riktiga enheter är låst skärm, långvarig last, webbläsarens egen oskärpa, nya nätverksavbrott och stora möten. Vakthunden behöver en körbar händelseslinga och kan inte upptäcka alla nätfel. Ett besked vid kollision mellan klient-id kvarstår från granskningen.
+
+### Övriga appar och svarshuvuden
+
+- Kalender söker även deltagarnamn och adresser och normaliserar Unicode. Uppgifter kan spara filter för Kan påbörjas och Väntar på andra. Ändrad sortering avmarkerar egen vy och filtrerade rader kan inte dras om så att dolda rader förlorar sin ordning. Tre fel bekräftade före rättning.
+- Webhook kräver HTTP-huvud. Byt äldre bryggor före uppdatering enligt README. Caddy-mallen filtrerar nyckeln och låter serverns Referrer-Policy gälla. Verifierad med caddy adapt, inte installerad. Även omdirigering och offlinefel får hänvisningsskydd. COOP och CORP same-origin. Trusted Types enbart i rapportläge eftersom befintliga redigerare använder strängar. Inga externa rapporter. Länkar normaliseras mot sidans bas och kalenderns svarsrutt kontrollerar id. Ingen ändring av skarp drift eller inloggning.
+- De gamla Drive-felen var redan åtgärdade. MIME avgörs av innehållet och SVG identifieras men får inte visas direkt. Svartvits färgprov redan rättade och gröna i båda lägen. Nio poster i Nytt i ting, cache v54.
+
+### Affärsplanen
+
+- Behöll **26 av 51**. Bildstyckena vid 27 anger sex punkters luft både före och efter. Läsaren överförde avstånden till bilder bara i tabeller. Ett utökat DOCX-prov föll och gick sedan igenom med gemensam hantering. Men full jämförelse med var/v20/mat.mjs gav 52 sidor och 17 träffar, första avvikelse redan vid 22. Försöket är återtaget. Prova gemensam marginalberäkning för angränsande block, rubriker och bilder innan ändringen tas in. Kontrollera 22–24 och 27–29 mot PDF inklusive noternas höjd. Lokal patch med prov finns i var/design-kontroll/v21/bildluft.patch. Mät med originalskriptet, snabbprovet probe.mjs utan utskriftsläge tappar ordgränser.
+
+### Kontroller och leverans
+
+- Alla 21 webbläsarkommandon i package.json passerade, inklusive Wasm. Chrome med låtsaskameror på demokopian 8297 och separata testservrar. Meet 204/204 på demo och efter skärpt mobilkontroll 205/205 på egen testserver. Kalender 103/103, Uppgifter 231/231, Nytt 74/74, teman 637/637. Startsidan fick timeout vid vCard-val och passerade sedan 31/31 utan ändring. Orsaken ännu okänd.
+- Skrivbord och 390 px, ljust och mörkt, bland annat ting, Candy och Svartvit. Provade bland annat tomma lägen, långa namn, emoji, tangentbord, två flikar, bakåt, omladdning, delning och större filer. Ingen fysisk telefon eller fullständig korsning av alla funktioner, teman och kantfall. Demoprocessen stoppad, testobjekt kan finnas kvar i demokopian.
+- Första npm test gav 732/733. Vid 00.29 i Stockholm väntade Projekt-provet fortfarande gårdagens UTC-datum medan servern korrekt sparade lokalt klardatum. Rättade bara testets referensdatum. Samma strikta jämförelse i Stockholm och New York.
+- Slutlig npm test **733/733** inklusive båda Drive-proven. Loggar, mätningar och separat index i var/design-kontroll/v21. Projektet ting i Backlog default hade åtta öppna uppgifter, inga pågående, minnen eller dokument. Varvets beslut och nästa steg finns i arbetskopians logg och idélista.
+- Ordinarie index är skrivskyddat även vid git reset. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v21/index" git status`. När ordinarie index är skrivbart igen, kontrollera först andra eventuella ändringar och synka med `git reset HEAD -- .`. Inget under var är incheckat i varvet. Ingen push.
 
 ## 2026-12-20 · Varv 20 · Presentationer, Rita, Mail och Skrivaren
 
