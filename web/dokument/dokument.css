@@ -1499,3 +1499,8 @@ body.dokument-app .dialog-knappar button:disabled {
     padding-bottom: 0;
   }
 }
+
+/* Notankaret tar alltid ett tecken i modellen, oavsett antal siffror. */
+.dok-innehall [data-fotnot] { font-size: 0; vertical-align: super; }
+.dok-innehall [data-fotnot]::after { content: attr(data-nummer); font-size: 10pt; }
+.dok-noter { border-top: 1px solid currentColor; padding-top: 0.6em; font-size: 10pt; white-space: pre-wrap; overflow-wrap: anywhere; }

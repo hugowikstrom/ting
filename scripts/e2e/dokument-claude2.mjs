@@ -89,6 +89,44 @@ export async function testaClaude2({ e2e, browser, server }) {
     }
   }
 
+  await avsnitt('Formaterad inklistring och fotnot', async () => {
+    const dok = await skapa(bas, { titel: 'Källor', block: [stycke('Hej')] })
+    await öppna(page, bas, dok.id)
+    await markera(page, '.dok-stycke', 0, 3)
+    await klistra(page, '.dok-stycke', {
+      'text/plain': 'A\tB',
+      'text/html': '<table><tr><td>A</td><td>B</td></tr></table>',
+    })
+    e2e.kolla('tabellens celler skiljs åt vid inklistring', await page.textContent('.dok-stycke') === 'A\tB')
+    await markera(page, '.dok-stycke', 0, 3)
+    await klistra(page, '.dok-stycke', {
+      'text/plain': 'Måne🌙\nÖ',
+      'text/html': '<p><strong>Måne🌙</strong></p><p><a href="javascript:void(0)" style="font-style:italic">Ö</a><script>fel</script></p>',
+    })
+    e2e.kolla('HTML bevarar stycken, fetstil och kursiv utan aktivt innehåll',
+      await page.locator('.dok-stycke [data-fet]').count() === 1 &&
+      await page.locator('.dok-stycke [data-kursiv]').count() === 1 &&
+      (await page.locator('.dok-stycke').allTextContents()).join('|') === 'Måne🌙|Ö' &&
+      await page.locator('.dok-stycke a').count() === 0)
+    await meny(page, 'Infoga', 'fotnot')
+    await page.fill('#textdialog-falt', 'Källa 1')
+    await page.click('#textdialog button[value="ok"]')
+    await sparat(page)
+    await öppna(page, bas, dok.id)
+    e2e.kolla('fotnoten följer med vid sparning och omladdning',
+      await page.textContent('.dok-noter li') === 'Källa 1')
+  })
+
+  await avsnitt('Tomt svar vid öppning', async () => {
+    const dok = await skapa(bas, { titel: 'Avbruten hämtning' })
+    await page.route(bas + '/api/dokument/' + dok.id, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '' }), { times: 1 })
+    await page.goto(bas + '/dokument?id=' + dok.id)
+    await page.waitForSelector('#nytt-dokument')
+    e2e.kolla('avbruten hämtning ger begripligt besked',
+      await page.getByText('Kunde inte läsa dokumentet. Försök igen.', { exact: true }).isVisible())
+  })
+
   // --- Fel ----------------------------------------------------------
 
   // Ctrl+Z i ett vanligt textfält ångrade dokumentet bakom dialogen.

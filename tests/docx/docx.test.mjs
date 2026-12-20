@@ -1,3 +1,4 @@
+import { saneraDokument } from '../../server/dokument.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -431,4 +432,22 @@ test('en fil från LibreOffice behåller länk, sammanfogade celler, bild, sidhu
   assert.equal(dok.bilder.length, 1)
   assert.equal(textAv(dok.sidhuvud[0]), 'Sidhuvud från LibreOffice')
   assert.match(textAv(dok.sidfot[0]), /^Sidfot sida/)
+})
+
+test('fotnot och slutnot bevaras som Word-noter vid import och export', () => {
+  const block = [{ typ: 'stycke', runs: [
+    { text: 'Måne' }, { text: '*', fotnot: 'Källa Å 🌙' },
+    { text: 'Sol' }, { text: '*', fotnot: 'Källa Ö', slutnot: true },
+  ] }]
+  const fil = skrivDocx(saneraDokument({ block }))
+  const delar = lasZip(fil)
+  for (const typ of ['footnote', 'endnote']) {
+    assert.ok(delar.has('word/' + typ + 's.xml'))
+    assert.match(delar.get('word/document.xml').toString(), new RegExp(typ + 'Reference'))
+  }
+  const dok = lasDocx(fil)
+  assert.equal(dok.block.length, 1)
+  assert.equal(dok.block[0].runs[1].fotnot, 'Källa Å 🌙')
+  assert.equal(dok.block[0].runs[3].fotnot, 'Källa Ö')
+  assert.equal(dok.block[0].runs[3].slutnot, true)
 })

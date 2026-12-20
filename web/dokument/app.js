@@ -485,6 +485,11 @@ async function öppna(id) {
     return visaStart()
   }
 
+  if (!Array.isArray(data?.block)) {
+    besked.visa('Kunde inte läsa dokumentet. Försök igen.')
+    return visaStart()
+  }
+
   dok = data
   modell = skapaModell(data)
 
@@ -820,6 +825,17 @@ function infogaInnehallsforteckning() {
   const index = aktuellBlockIndex()
   modell.läggTillBlockEfter(index, { typ: 'innehallsforteckning' })
   ritaOm()
+  påÄndring('struktur')
+}
+
+async function infogaFotnot() {
+  const nu = redigerare.aktuell()
+  if (!nu || nu.cell) return besked.visa('Klicka i dokumenttexten utanför tabellen först.')
+  const fotnot = await frågaText({ rubrik: 'Infoga fotnot', etikett: 'Nottext', ok: 'Infoga' })
+  if (!fotnot) return
+  const fokus = modell.infogaText(nu.blockIndex, nu.punktIndex, nu.slut, [[{ text: '*', fotnot }]])
+  redigerare.rita()
+  if (fokus) redigerare.fokusera(fokus.blockIndex, fokus.punktIndex, fokus.offset)
   påÄndring('struktur')
 }
 
@@ -1379,7 +1395,7 @@ document.addEventListener('click', (händelse) => {
   if (!knapp) return
   const kommando = knapp.dataset.kommando
   const kräverDokument = [
-    'ladda-ner', 'skriv-ut', 'tabell', 'bild', 'lank', 'sidbrytning', 'ersatt', 'marginaler',
+    'ladda-ner', 'skriv-ut', 'tabell', 'bild', 'lank', 'fotnot', 'sidbrytning', 'ersatt', 'marginaler',
     'klipp-ut', 'kopiera', 'klistra-in', 'specialtecken', 'visa-rubriknumrering', 'datum-tid',
     'visa-radnumrering', 'innehallsforteckning', 'ordrakning', 'versioner',
   ]
@@ -1395,6 +1411,7 @@ document.addEventListener('click', (händelse) => {
   else if (kommando === 'ta-bort') taBort()
   else if (kommando === 'tabell') infogaTabell()
   else if (kommando === 'bild') öppnaBildDialog()
+  else if (kommando === 'fotnot') infogaFotnot()
   else if (kommando === 'lank') infogaLänk()
   else if (kommando === 'sidbrytning') infogaSidbrytning()
   else if (kommando === 'innehallsforteckning') infogaInnehallsforteckning()

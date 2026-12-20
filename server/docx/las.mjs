@@ -364,35 +364,21 @@ function läsNumrering(zip) {
   return ut
 }
 
-// Fot-/slutnoter (word/footnotes.xml, word/endnotes.xml). id -1 och 0 är
-// Words egna avskiljare mellan brödtext och notapparat, inte riktigt
-// innehåll. Each note kan ha flera stycken; de slås ihop till enkla
-// run-listor separerade med radbrytning — notens egen cNvPr-text för
-// "footnoteRef"-platshållaren hoppas över, siffran skrivs ut separat av
-// anroparen.
-function läsFotnoter(zip, sökväg, tema) {
+// En not är knuten till sitt referenstecken, även i listor och tabeller.
+// Skiljetecken identifieras efter typ. Writer kan ge en riktig not id 0.
+function läsFotnoter(zip, sökväg) {
   const data = zip.get(sökväg)
   const ut = new Map()
   if (!data) return ut
   const rot = tolkaXml(avkodaXml(data))
   const tagg = sökväg.includes('endnotes') ? 'endnote' : 'footnote'
   for (const not of hittaAlla(rot, tagg)) {
-    const id = attribut(not, 'id')
-    if (id === '-1' || id === '0') continue
-    const runs = []
-    for (const p of hittaAlla(not, 'p')) {
-      for (const r of barn(p, 'r')) {
-        if (hitta(r, 'footnoteRef') || hitta(r, 'endnoteRef')) continue
-        const format = läsRPr(forsta(r, 'rPr'), tema)
-        for (const barnNod of r.barn) {
-          const barnNamn = lokal(barnNod.namn)
-          if (barnNamn === 't' && barnNod.text) runs.push({ ...format, text: barnNod.text })
-          else if (barnNamn === 'tab') runs.push({ ...format, text: '\t' })
-        }
-      }
-      runs.push({ text: ' ' })
-    }
-    if (runs.length) ut.set(id, runs)
+    const typ = attribut(not, 'type')
+    if (typ && typ !== 'normal') continue
+    const text = hittaAlla(not, 'p').map((p) =>
+      hittaAlla(p, 't').map((t) => t.text).join(''),
+    ).join('\n').trim()
+    if (text) ut.set(attribut(not, 'id'), text)
   }
   return ut
 }
@@ -517,10 +503,9 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
           const id = attribut(barnNod, 'id')
           const källa = barnNamn === 'footnoteReference' ? ctx.fotnoter : ctx.slutnoter
           if (id && källa.has(id)) {
-            const nyckel = `${barnNamn === 'footnoteReference' ? 'f' : 'e'}${id}`
-            if (!ctx.fotnotOrdning.includes(nyckel)) ctx.fotnotOrdning.push(nyckel)
-            const nummer = ctx.fotnotOrdning.indexOf(nyckel) + 1
-            lägg({ ...format, text: String(nummer), upphöjd: true }, länk)
+            const not = { text: '*', fotnot: källa.get(id) }
+            if (barnNamn === 'endnoteReference') not.slutnot = true
+            lägg(not)
           }
         } else if (barnNamn === 'drawing' || barnNamn === 'pict') {
           const bild = läsBild(barnNod, ctx, rels)
@@ -780,8 +765,8 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   const tema = läsTema(zip)
   const { karta, ut: stilar } = läsStilar(zip, tema)
   const numrering = läsNumrering(zip)
-  const fotnoter = läsFotnoter(zip, 'word/footnotes.xml', tema)
-  const slutnoter = läsFotnoter(zip, 'word/endnotes.xml', tema)
+  const fotnoter = läsFotnoter(zip, 'word/footnotes.xml')
+  const slutnoter = läsFotnoter(zip, 'word/endnotes.xml')
   const ctx = {
     zip,
     rels,
@@ -793,7 +778,6 @@ export function lasDocx(buffer, { titel = '' } = {}) {
     rubriknummer: new Map(),
     fotnoter,
     slutnoter,
-    fotnotOrdning: [],
   }
 
   const rot = tolkaXml(avkodaXml(dokumentData))
@@ -876,24 +860,6 @@ export function lasDocx(buffer, { titel = '' } = {}) {
     }
   }
   stängLista(blocks, lista)
-
-  // Fot-/slutnoter skrivs ut i sin egen sektion i slutet av dokumentet,
-  // i den ordning de först refererades — istället för att bara tappa
-  // innehållet (siffran i brödtexten syftar annars på ingenting).
-  if (ctx.fotnotOrdning.length) {
-    blocks.push({ typ: 'rubrik', niva: Math.min(6, 2), justering: 'vanster', runs: [{ text: 'Fotnoter' }] })
-    for (const nyckel of ctx.fotnotOrdning) {
-      const nummer = ctx.fotnotOrdning.indexOf(nyckel) + 1
-      const [typ, id] = [nyckel[0], nyckel.slice(1)]
-      const innehåll = (typ === 'f' ? ctx.fotnoter : ctx.slutnoter).get(id) ?? []
-      blocks.push({
-        typ: 'stycke',
-        stil: 'Normal',
-        justering: 'vanster',
-        runs: [{ text: `${nummer}. `, upphöjd: true }, ...innehåll],
-      })
-    }
-  }
 
   samlaChecklistor(blocks)
 

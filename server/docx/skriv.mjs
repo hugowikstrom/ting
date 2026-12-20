@@ -89,6 +89,12 @@ function rPr(run, { länk = false } = {}) {
 
 function skrivRun(run, ctx, { länkar = true } = {}) {
   const innehåll = []
+  if (run.fotnot) {
+    const typ = run.slutnot ? 'endnote' : 'footnote'
+    const id = ctx.noter[typ].push(run.fotnot)
+    return element('w:r', null, rPr({ upphöjd: true }) +
+      sjalvstangande('w:' + typ + 'Reference', { 'w:id': id }))
+  }
   const rader = String(run.text ?? '').replace(/\r/g, '').split('\n')
 
   for (const [radIndex, rad] of rader.entries()) {
@@ -537,6 +543,9 @@ function skrivContentTypes(ctx) {
     ['/word/numbering.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml'],
     ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml'],
   ]
+  for (const typ of ctx.notdelar) {
+    overrides.push([`/word/${typ}s.xml`, `application/vnd.openxmlformats-officedocument.wordprocessingml.${typ}s+xml`])
+  }
   if (ctx.harSidhuvud) overrides.push(['/word/header1.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml'])
   if (ctx.harSidfot) overrides.push(['/word/footer1.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml'])
 
@@ -588,6 +597,11 @@ function skrivDokumentRels(ctx) {
     }),
   ]
 
+  for (const typ of ctx.notdelar) {
+    rels.push(sjalvstangande('Relationship', {
+      Id: 'rId' + typ, Type: `${NS.r}/${typ}s`, Target: `${typ}s.xml`,
+    }))
+  }
   if (ctx.harSidhuvud) {
     rels.push(sjalvstangande('Relationship', {
       Id: 'rIdHeader',
@@ -632,6 +646,7 @@ export function skrivDocx(dok, bilder = new Map()) {
   let länkRäknare = 0
 
   const ctx = {
+    noter: { footnote: [], endnote: [] },
     harSidhuvud: Array.isArray(dok.sidhuvud) && dok.sidhuvud.length > 0,
     harSidfot: (Array.isArray(dok.sidfot) && dok.sidfot.length > 0) || Boolean(dok.sida?.visaSidnummer),
     rubriker: (dok.block ?? [])
@@ -683,6 +698,17 @@ export function skrivDocx(dok, bilder = new Map()) {
   }, element('w:body', null, kropp)))
 
   const poster = new Map()
+  ctx.notdelar = Object.keys(ctx.noter).filter((typ) => ctx.noter[typ].length)
+  for (const typ of ctx.notdelar) {
+    const noter = ctx.noter[typ].map((text, i) => {
+      const nummer = element('w:r', null, rPr({ upphöjd: true }) + sjalvstangande('w:' + typ + 'Ref'))
+      const innehåll = text.split('\n').map((rad, j) =>
+        element('w:p', null, (j ? '' : nummer) + skrivRun({ text: j ? rad : ' ' + rad }, ctx)),
+      ).join('')
+      return element('w:' + typ, { 'w:id': i + 1 }, innehåll)
+    })
+    poster.set(`word/${typ}s.xml`, xmlDokument(element('w:' + typ + 's', { 'xmlns:w': NS.w }, noter.join(''))))
+  }
   poster.set('[Content_Types].xml', skrivContentTypes(ctx))
   poster.set('_rels/.rels', skrivPaketRels())
   poster.set('docProps/core.xml', skrivCore(dok))

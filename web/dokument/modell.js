@@ -26,6 +26,7 @@ function kopia(varde) {
 }
 
 function runLika(a, b) {
+  if (a.fotnot || b.fotnot) return false
   if ((a.lank?.href ?? '') !== (b.lank?.href ?? '')) return false
   return FORMAT_NYCKLAR.every((nyckel) => (a[nyckel] ?? null) === (b[nyckel] ?? null))
 }
@@ -567,7 +568,9 @@ export function skapaModell(dokument) {
   // Infogar text vid offset. Med slut > offset ersätts tecknen däremellan;
   // formatering och länkar utanför det ersatta området rörs inte.
   function infogaText(blockIndex, punktIndex, offset, text, slut = offset) {
-    const rader = String(text ?? '').replace(/\r\n?/g, '\n').split('\n')
+    // Formaterad inklistring ger en lista av runs per rad.
+    const rader = Array.isArray(text) ? text : String(text ?? '').replace(/\r\n?/g, '\n')
+      .split('\n').map((rad) => [{ text: rad }])
     const tillOffset = Math.max(offset, Number(slut) || 0)
     return ändra((d) => {
       const block = d.block[blockIndex]
@@ -578,10 +581,10 @@ export function skapaModell(dokument) {
         if (!punkt) return null
         const vänster = delaRuns(punkt.runs ?? [], offset)[0]
         const höger = delaRuns(punkt.runs ?? [], tillOffset)[1]
-        punkt.runs = normaliseraRuns([...vänster, { text: rader[0] }])
+        punkt.runs = normaliseraRuns([...vänster, ...rader[0]])
         let sistaIndex = punktIndex
         for (let i = 1; i < rader.length; i += 1) {
-          block.punkter.splice(sistaIndex + 1, 0, { niva: punkt.niva, runs: [{ text: rader[i] }] })
+          block.punkter.splice(sistaIndex + 1, 0, { niva: punkt.niva, runs: normaliseraRuns(rader[i]) })
           sistaIndex += 1
         }
         const sista = block.punkter[sistaIndex]
@@ -597,24 +600,24 @@ export function skapaModell(dokument) {
       const vänster = delaRuns(block.runs ?? [], offset)[0]
       const höger = delaRuns(block.runs ?? [], tillOffset)[1]
       if (rader.length === 1) {
-        block.runs = normaliseraRuns([...vänster, { text: rader[0] }, ...höger])
-        return { blockIndex, punktIndex: null, offset: offset + rader[0].length }
+        block.runs = normaliseraRuns([...vänster, ...rader[0], ...höger])
+        return { blockIndex, punktIndex: null, offset: offset + runsLängd(rader[0]) }
       }
 
-      block.runs = normaliseraRuns([...vänster, { text: rader[0] }])
+      block.runs = normaliseraRuns([...vänster, ...rader[0]])
       const mellan = rader.slice(1, -1).map((rad) => {
         const stycke = tomtStycke()
-        stycke.runs = rad ? [{ text: rad }] : []
+        stycke.runs = normaliseraRuns(rad)
         return stycke
       })
       const sista = tomtStycke(block.justering ?? 'vanster')
-      sista.runs = normaliseraRuns([{ text: rader[rader.length - 1] }, ...höger])
+      sista.runs = normaliseraRuns([...rader.at(-1), ...höger])
       d.block.splice(blockIndex + 1, 0, ...mellan, sista)
 
       return {
         blockIndex: blockIndex + mellan.length + 1,
         punktIndex: null,
-        offset: rader[rader.length - 1].length,
+        offset: runsLängd(rader.at(-1)),
       }
     }, { grupp: 'klistra' })
   }

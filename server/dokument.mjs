@@ -189,6 +189,10 @@ function saneraRun(run) {
   const text = saneraText(run.text)
   if (text === '') return null
 
+  if (text === '*' && typeof run.fotnot === 'string') {
+    const fotnot = saneraText(run.fotnot).trim()
+    if (fotnot) return { text, fotnot, ...(run.slutnot === true ? { slutnot: true } : {}) }
+  }
   const ut = { text }
   for (const flagga of ['fet', 'kursiv', 'understruken', 'genomstruken', 'upphöjd', 'nedsänkt']) {
     if (run[flagga] === true) ut[flagga] = true
@@ -235,7 +239,7 @@ function saneraRuns(lista) {
     const run = saneraRun(del)
     if (!run) continue
     const förra = ut[ut.length - 1]
-    if (förra && runNyckel(förra) === runNyckel(run)) {
+    if (förra && !förra.fotnot && !run.fotnot && runNyckel(förra) === runNyckel(run)) {
       förra.text += run.text
     } else {
       ut.push(run)
@@ -435,7 +439,7 @@ function textTillBlock(text) {
 }
 
 function runsText(runs) {
-  return (runs ?? []).map((run) => run.text).join('')
+  return (runs ?? []).map((run) => run.fotnot || run.text).join('')
 }
 
 function blockText(block) {

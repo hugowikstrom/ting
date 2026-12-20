@@ -19,6 +19,10 @@ function punktVidOffset(element, offset) {
   let kvar = Math.max(0, offset)
   let nod
   while ((nod = vandrare.nextNode())) {
+    if (nod.parentElement.dataset.fotnot !== undefined && kvar <= nod.data.length) {
+      const el = nod.parentElement
+      return { nod: el.parentNode, offset: [...el.parentNode.childNodes].indexOf(el) + kvar }
+    }
     if (kvar <= nod.data.length) return { nod, offset: kvar }
     kvar -= nod.data.length
   }
@@ -104,17 +108,50 @@ function läggRuns(element, runs) {
       el.rel = 'noopener noreferrer'
     }
     el.textContent = run.text
+    if (run.fotnot) {
+      el.dataset.fotnot = run.fotnot
+      if (run.slutnot) el.dataset.slutnot = '1'
+      el.contentEditable = 'false'
+      el.title = run.fotnot
+    }
     stila(el, run)
     element.append(el)
   }
 }
 
-function läsRuns(element) {
+// En mall laddar inga bilder eller andra resurser från urklippet.
+// Bara text, godkända länkar och utvalda format förs över till modellen.
+function läsUrklipp(html) {
+  if (!html || html.length > 1_000_000) return null
+  const mall = document.createElement('template')
+  // Lägg format i ett dataattribut så webbläsaren aldrig tillämpar
+  // urklippets CSS. Läs bara ut textformat nedan.
+  mall.innerHTML = html.replace(/<[a-z][^>]*>/gi, (tagg) =>
+    tagg.replace(/(\s)style\s*=/gi, '$1data-urklippsstil='))
+  mall.content.querySelectorAll('script,style,noscript,svg,iframe,object,template,[hidden]').forEach((el) => el.remove())
+  const rader = [[]]
+  let längd = 0
+  for (const run of läsRuns(mall.content, true)) {
+    längd += run.text.length
+    if (längd > 200_000) return null
+    const delar = run.text.split('\n')
+    for (const [i, text] of delar.entries()) {
+      if (i) rader.push([])
+      if (text) rader.at(-1).push({ ...run, text })
+      if (rader.at(-1).length > 10000) return null
+    }
+  }
+  return längd ? rader : null
+}
+
+function läsRuns(element, externt = false) {
   const ut = []
 
   function läsa(nod, ärvd) {
     if (nod.nodeType === Node.TEXT_NODE) {
-      if (nod.data) ut.push({ ...ärvd, text: nod.data })
+      const text = externt ? nod.data.replace(/[\t\r\n ]+/g, ' ') : nod.data
+      if (externt && text === ' ' && /[\r\n]/.test(nod.data)) return
+      if (text) ut.push({ ...ärvd, text })
       return
     }
     if (nod.nodeType !== Node.ELEMENT_NODE) return
@@ -122,7 +159,7 @@ function läsRuns(element) {
     // Det icke-redigerbara rubriknummer-prefixet (från DOCX-importens
     // flernivånumrering) är bara en visuell markering — det ska aldrig
     // läsas tillbaka som del av rubrikens egen text.
-    if (nod.classList?.contains('dok-rubrik-nummer')) return
+    if (!externt && nod.classList?.contains('dok-rubrik-nummer')) return
 
     const tag = nod.tagName
     if (tag === 'BR') {
@@ -139,21 +176,40 @@ function läsRuns(element) {
     if (tag === 'SUB') format.nedsänkt = true
     if (tag === 'A') {
       const href = nod.getAttribute('href')
-      if (href) format.lank = { href }
+      if (href && href.length <= 2048 && /^(https?:\/\/|mailto:)/i.test(href) && URL.canParse(href)) {
+        format.lank = { href }
+      }
     }
 
-    if (nod.dataset.fet === '1') format.fet = true
-    if (nod.dataset.kursiv === '1') format.kursiv = true
-    if (nod.dataset.understruken === '1') format.understruken = true
-    if (nod.dataset.genomstruken === '1') format.genomstruken = true
-    if (nod.dataset.upphöjd === '1') format.upphöjd = true
-    if (nod.dataset.nedsänkt === '1') format.nedsänkt = true
-    if (nod.dataset.farg) format.farg = nod.dataset.farg
-    if (nod.dataset.markering) format.markering = nod.dataset.markering
-    if (nod.dataset.storlek) format.storlek = Number(nod.dataset.storlek)
-    if (nod.dataset.teckensnitt) format.teckensnitt = nod.dataset.teckensnitt
+    if (externt) {
+      const stil = document.createElement('span').style
+      stil.cssText = nod.dataset.urklippsstil ?? ''
+      if (stil.fontWeight) format.fet = stil.fontWeight === 'bold' || Number(stil.fontWeight) >= 600
+      if (stil.fontStyle) format.kursiv = stil.fontStyle === 'italic'
+      if (stil.textDecorationLine?.includes('underline')) format.understruken = true
+      if (stil.textDecorationLine?.includes('line-through')) format.genomstruken = true
+    } else {
+      if (nod.dataset.fotnot) {
+        ut.push({ text: '*', fotnot: nod.dataset.fotnot, ...(nod.dataset.slutnot ? { slutnot: true } : {}) })
+        return
+      }
+      if (nod.dataset.fet === '1') format.fet = true
+      if (nod.dataset.kursiv === '1') format.kursiv = true
+      if (nod.dataset.understruken === '1') format.understruken = true
+      if (nod.dataset.genomstruken === '1') format.genomstruken = true
+      if (nod.dataset.upphöjd === '1') format.upphöjd = true
+      if (nod.dataset.nedsänkt === '1') format.nedsänkt = true
+      if (nod.dataset.farg) format.farg = nod.dataset.farg
+      if (nod.dataset.markering) format.markering = nod.dataset.markering
+      if (nod.dataset.storlek) format.storlek = Number(nod.dataset.storlek)
+      if (nod.dataset.teckensnitt) format.teckensnitt = nod.dataset.teckensnitt
+    }
 
     for (const barn of nod.childNodes) läsa(barn, format)
+    if (externt && nod.nextElementSibling) {
+      if (tag === 'TH' || tag === 'TD') ut.push({ text: '\t' })
+      if (tag === 'TR' || tag === 'THEAD' || tag === 'TBODY') ut.push({ text: '\n' })
+    }
     if (BLOCK_TAGGAR.has(tag) && nod.nextSibling) ut.push({ ...format, text: '\n' })
   }
 
@@ -285,6 +341,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       block,
       `text:${info.blockIndex}:${info.punktIndex ?? ''}${cellNyckel}`,
     )
+    if (notankare.some((el) => !el.isConnected)) ritaNoter()
     const delar = urval()
     senasteUrval = delar.length ? delar : []
     påÄndring('text', delar)
@@ -298,21 +355,14 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
   function påPaste(händelse) {
     händelse.preventDefault()
     const data = händelse.clipboardData ?? window.clipboardData
-    let text = data?.getData('text/plain') ?? ''
-    if (!text) {
-      const html = data?.getData('text/html') ?? ''
-      if (html) {
-        const dokument = new DOMParser().parseFromString(html, 'text/html')
-        text = dokument.body.textContent ?? ''
-      }
-    }
-    text = String(text)
+    const info = närmasteRedigerbar(händelse.target)
+    if (!info) return
+    const rader = läsUrklipp(data?.getData('text/html'))
+    const text = (data?.getData('text/plain') || rader?.flat().map((run) => run.text).join('') || '')
       .replace(/\r\n?/g, '\n')
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
       .slice(0, 200_000)
-
-    const info = närmasteRedigerbar(händelse.target)
-    if (!info || text === '') return
+    if (!text && !rader) return
 
     if (info.cell) {
       document.execCommand('insertText', false, text.replace(/\n/g, ' '))
@@ -330,7 +380,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     if (flera) {
       const plats = modell.raderaUrval(delar)
       if (!plats) return
-      const fokus = modell.infogaText(plats.blockIndex, plats.punktIndex, plats.offset, text)
+      const fokus = modell.infogaText(plats.blockIndex, plats.punktIndex, plats.offset, rader ?? text)
       rita()
       if (fokus) fokusera(fokus.blockIndex, fokus.punktIndex, fokus.offset)
       påÄndring('struktur', urval())
@@ -342,7 +392,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
 
     // Modellen ersätter bara de markerade tecknen. Formatering och länkar i
     // resten av stycket ligger kvar, och inklistringen blir ett ångra-steg.
-    const fokus = modell.infogaText(info.blockIndex, info.punktIndex, start, text, slut)
+    const fokus = modell.infogaText(info.blockIndex, info.punktIndex, start, rader ?? text, slut)
     rita()
     if (fokus) fokusera(fokus.blockIndex, fokus.punktIndex, fokus.offset)
     påÄndring('struktur', urval())
@@ -863,6 +913,22 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     }
   })
 
+  let notankare = []
+  function ritaNoter() {
+    rot.querySelector('.dok-noter')?.remove()
+    const lista = document.createElement('ol')
+    lista.className = 'dok-noter'
+    lista.setAttribute('aria-label', 'Fotnoter och slutnoter')
+    notankare = [...rot.querySelectorAll('[data-fotnot]')]
+    for (const el of notankare) {
+      const rad = document.createElement('li')
+      rad.textContent = el.dataset.fotnot
+      lista.append(rad)
+      el.dataset.nummer = String(lista.childElementCount)
+    }
+    if (lista.childElementCount) rot.append(lista)
+  }
+
   function rita() {
     redigerbara.length = 0
     senasteUrval = []
@@ -872,6 +938,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     for (const [index, block] of data.block.entries()) {
       rot.append(ritaBlock(block, index, data))
     }
+    ritaNoter()
     ritaHuvud(sidhuvud, 'sidhuvud', data.sidhuvud)
     ritaHuvud(sidfot, 'sidfot', data.sidfot)
   }
