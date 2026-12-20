@@ -130,3 +130,10 @@ test('initialer och personfärg är stabila', () => {
   assert.equal(personfarg('anna@example.org'), personfarg('anna@example.org'))
   assert.match(personfarg('anna@example.org'), /^#[0-9a-f]{6}$/)
 })
+
+test('initialer hoppar över symboler och fristående emoji', () => {
+  assert.equal(initialer('🌿 Åsa 🧑‍🎨Öberg'), 'ÅÖ')
+  assert.equal(initialer('🐟A\u030asa'), 'ÅS')
+  assert.equal(initialer('🎉 123'), '?')
+  assert.equal(initialer('李 小龍'), '李小')
+})

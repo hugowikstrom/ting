@@ -116,8 +116,9 @@ export function arTid(varde) {
 }
 
 export function initialer(namn) {
-  const delar = saneraEnkelText(namn, 120)
+  const delar = saneraEnkelText(namn, 120).normalize('NFC')
     .split(/\s+/)
+    .map(del => del.replace(/[^\p{L}]/gu, ''))
     .filter(Boolean)
   if (!delar.length) return '?'
   if (delar.length === 1) return [...delar[0]].slice(0, 2).join('').toUpperCase()
