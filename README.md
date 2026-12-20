@@ -704,7 +704,9 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   är sekundär och sidbrytningen kan skilja (två sidor mot Writers tre i
   fixturen). Den svagaste dokumentfixturen når 0,943 mot målet 0,95. I
   utskrift får stycken och listor delas, men skärmvyn paginerar fortfarande
-  per block.
+  per block. Långa innehållsförteckningar och tabeller delas rad för rad.
+  `keepNext` och änkor/horungar följs inte, så en rubrik kan hamna sist på
+  en sida.
 - Anpassade Word-stilar mappas till Normal eller närmaste rubriknivå.
   Teckensnitt som inte finns på maskinen får en ersättningskedja i
   `web/dokument/typsnitt.js`: Calibri→Carlito, Cambria→Caladea,
@@ -718,6 +720,11 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   försättsblad hamnar något annorlunda.
 - Fotnoter placeras längst ned på den sida där noten står, med avskiljande
   linje och dokumentets egen notstil.
+- Tabellernas kolumnbredder, cellernas justering och lodräta läge följer
+  med; en tabell som är smalare än textytan i Word förblir smal.
+- Utskriftens sidor har dokumentets eget pappersmått och marginaler och en
+  fast höjd, så en sida kan aldrig svämma över till en nästan tom extrasida.
+  En hård sidbrytning avslutar sidan både på skärmen och i utskriften.
 - Jämförelsen bortser från 1×1-dekorationsbilder och räknar varje unik
   bildrelation en gång.
 

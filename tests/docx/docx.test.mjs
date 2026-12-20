@@ -705,3 +705,72 @@ test('en ankrad bild med textomflöde blir en flytande bild och förblir det', (
     ['hoger', 'vanster', 'inbakad'],
   )
 })
+
+test('cellens justering och lodräta läge läses, bevaras och exporteras', () => {
+  const cell = (jc, vAlign, text) =>
+    `<w:tc><w:tcPr>${vAlign ? `<w:vAlign w:val="${vAlign}"/>` : ''}</w:tcPr>` +
+    `<w:p><w:pPr>${jc ? `<w:jc w:val="${jc}"/>` : ''}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(
+      '<w:tbl><w:tblGrid><w:gridCol w:w="1560"/><w:gridCol w:w="1580"/><w:gridCol w:w="1040"/></w:tblGrid>' +
+      '<w:tr>' + cell('center', 'center', 'Rubrik') + cell('right', null, 'Tal') + cell(null, 'bottom', 'Text') +
+      '</w:tr></w:tbl>',
+    ),
+  }), { titel: 'celler' })
+
+  const tabell = dok.block.find((del) => del.typ === 'tabell')
+  assert.deepEqual(tabell.rader[0].map((c) => c.block[0].justering),
+    ['center', 'hoger', 'vanster'])
+  assert.deepEqual(tabell.rader[0].map((c) => c.lodratt), ['mitt', undefined, 'botten'])
+  // Kolumnbredderna i bildpunkter: 1560 twips = 78 pt = 104 px.
+  assert.deepEqual(tabell.kolumnbredder, [104, 105, 69])
+
+  const rensad = saneraDokument(dok)
+  const kvar = rensad.block.find((del) => del.typ === 'tabell')
+  assert.deepEqual(kvar.rader[0].map((c) => c.lodratt), ['mitt', undefined, 'botten'])
+
+  const xml = lasZip(skrivDocx(rensad, new Map())).get('word/document.xml').toString('utf8')
+  assert.match(xml, /<w:vAlign w:val="center"/)
+  assert.match(xml, /<w:vAlign w:val="bottom"/)
+
+  const igen = lasDocx(skrivDocx(rensad, new Map()), { titel: 'igen' })
+  const igenTabell = igen.block.find((del) => del.typ === 'tabell')
+  assert.deepEqual(igenTabell.rader[0].map((c) => c.lodratt), ['mitt', undefined, 'botten'])
+  assert.deepEqual(igenTabell.rader[0].map((c) => c.block[0].justering),
+    ['center', 'hoger', 'vanster'])
+})
+
+test('en sidbrytning först i ett stycke hamnar före stycket, inte efter', () => {
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(
+      '<w:p><w:r><w:t>Slutet på sidan</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' +
+      '<w:r><w:br w:type="page"/></w:r><w:r><w:t>Ny rubrik</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Före brytningen</w:t></w:r><w:r><w:br w:type="page"/></w:r></w:p>' +
+      '<w:p><w:r><w:t>Efter</w:t></w:r></w:p>',
+    ),
+  }), { titel: 'brytning' })
+
+  const sammanfattning = dok.block.map((del) =>
+    del.typ === 'sidbrytning' ? '— brytning —' : (del.runs ?? []).map((r) => r.text).join(''))
+  assert.deepEqual(sammanfattning, [
+    'Slutet på sidan',
+    '— brytning —',
+    'Ny rubrik',
+    'Före brytningen',
+    '— brytning —',
+    'Efter',
+  ])
+  // Stycket med texten blir kvar som ett block, inte ett tomt stycke före
+  // brytningen och ett till efter.
+  assert.equal(dok.block.length, 6)
+
+  // Turen och retur flyttar inte brytningen.
+  const rensad = saneraDokument(dok)
+  const igen = lasDocx(skrivDocx(rensad, new Map()), { titel: 'igen' })
+  assert.deepEqual(
+    igen.block.map((del) => del.typ === 'sidbrytning'
+      ? '— brytning —' : (del.runs ?? []).map((r) => r.text).join('')),
+    sammanfattning,
+  )
+})
