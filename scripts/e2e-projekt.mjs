@@ -54,6 +54,14 @@ async function prova(namn, fn) {
 
 async function hämtaXlsx(sida) {
   await sida.click('.meny summary:has-text("Arkiv")')
+  const [kopia] = await Promise.all([
+    sida.waitForEvent('download', { timeout: 5000 }),
+    sida.click('[data-kommando="exportera-json"]'),
+  ])
+  const data = JSON.parse(await readFile(await kopia.path(), 'utf8'))
+  e2e.kolla('JSON innehåller projektets uppgifter och faser',
+    kopia.suggestedFilename() === data.titel + '.json' && data.uppgifter.length && Array.isArray(data.faser))
+  await sida.click('.meny summary:has-text("Arkiv")')
   const [fil] = await Promise.all([
     sida.waitForEvent('download', { timeout: 5000 }),
     sida.click('[data-kommando="exportera-xlsx"]'),

@@ -1033,6 +1033,10 @@ document.addEventListener('click', (händelse) => {
   else if (kommando === 'ny-uppgift') öppnaUppgiftDialog(null)
   else if (kommando === 'ny-fas') nyFas()
   else if (kommando === 'ta-bort') taBortProjekt()
+  else if (kommando === 'exportera-json' && modell) {
+    const data = { ...modell.tillJson(), titel: titelFalt.value.trim() }
+    laddaNer(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'json')
+  }
   else if (kommando === 'exportera-csv') exporteraCsv()
   else if (kommando === 'exportera-xlsx') exporteraXlsx(knapp)
   else if (kommando === 'stang') window.location.href = '/'
