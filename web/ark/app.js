@@ -1,4 +1,6 @@
-import { api } from '../kontor/api.js'
+import { kopplaMeny } from '../kontor/meny.js'
+import { skapaAutosparning } from '../kontor/autosparning.js'
+import { api, jsonKropp } from '../kontor/api.js'
 import '../film.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaModell } from './modell.js'
@@ -9,6 +11,8 @@ import { formateraVarde } from './motor/formatering.js'
 import { initieraKommentarer } from '../kontor/kommentarer.js'
 import { bekräfta, fråga } from '../kontor/bekraftelse.js'
 import { tolkaReferens } from './motor/referens.js'
+
+kopplaMeny(document)
 
 const rutnatRot = document.querySelector('#rutnat')
 const formelradEl = document.querySelector('.formelrad')
@@ -65,8 +69,6 @@ let rutnat = null
 let interaktion = null
 let verktyg = null
 let bok = null
-let sparTimer = null
-let sparaKo = Promise.resolve()
 let harKonflikt = false
 let ospard = false
 let andringsnummer = 0
@@ -298,13 +300,9 @@ function bytNamnPåBlad(gammalt) {
 }
 
 function schemalaggSparning() {
-  if (harKonflikt) return
-  clearTimeout(sparTimer)
-  andringsnummer += 1
+  andringsnummer++
   ospard = true
-  sparatFalt.textContent = 'Sparar…'
-  sparatFalt.classList.remove('fel')
-  sparTimer = setTimeout(() => spara(), 700)
+  if (!harKonflikt) autosparning.schemalägg()
 }
 
 window.addEventListener('beforeunload', (händelse) => {
@@ -313,60 +311,73 @@ window.addEventListener('beforeunload', (händelse) => {
   händelse.returnValue = true
 })
 
+// Registrera före autosparningen så att även den påbörjade cellen följer med.
 window.addEventListener('pagehide', () => {
   if (interaktion?.harUtkast()) interaktion.avslutaRedigering()
-  if (ospard) spara(true)
-})
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && ospard) spara(true)
-})
-window.addEventListener('online', () => {
-  if (ospard || sparatFalt.classList.contains('fel')) spara()
 })
 
-function spara(lämnar = false) {
-  if (!modell || harKonflikt) return sparaKo
-  clearTimeout(sparTimer)
-  const data = modell.tillJson()
-  data.titel = titelFalt.value.trim()
-  const sparadAndring = andringsnummer
-
-  sparaKo = sparaKo.then(async () => {
-    if (harKonflikt) return
-    // En tidigare sparning i kön kan ha höjt versionen.
-    data.version = bok.version
-    try {
-      const { svar, data: ny } = await api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
-        method: 'PUT', slutspara: lämnar === true,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-
-      if (svar.status === 409) {
-        harKonflikt = true
-        konflikt.hidden = false
-        konfliktText.textContent =
-          'Kalkylarket har ändrats i en annan flik. Ladda om för att fortsätta därifrån.'
-        sparatFalt.textContent = 'Konflikt'
-        sparatFalt.classList.add('fel')
-        return
-      }
-
-      if (!svar.ok) throw new Error(ny?.fel ?? `Fel ${svar.status}`)
-
-      bok.version = ny.version
-      bok.andrad = ny.andrad
-      if (sparadAndring !== andringsnummer || harKonflikt) return
-      ospard = false
-      sparatFalt.textContent = `Sparat ${klockslag(ny.andrad)}`
-      sparatFalt.classList.remove('fel')
-    } catch (fel) {
-      sparatFalt.textContent = `Kunde inte spara: ${fel.message}`
-      sparatFalt.classList.add('fel')
-    }
-  })
-  return sparaKo
+function visaKonflikt(namn) {
+  harKonflikt = true
+  ospard = true
+  konflikt.hidden = false
+  konfliktText.textContent = `Kalkylarket har ändrats${namn ? ' av ' + namn : ''} i en annan flik. Laddar du om försvinner dina ändringar.`
+  sparatFalt.textContent = 'Konflikt'
+  sparatFalt.classList.add('fel')
 }
+
+const autosparning = skapaAutosparning({
+  data: () => modell.tillJson(),
+  spara: async (data, slutspara) => {
+    if (harKonflikt) return { svar: { status: 409 } }
+    data.version = bok.version
+    return api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
+      ...jsonKropp(data), slutspara,
+    })
+  },
+  påKonflikt: () => visaKonflikt(),
+  påStatus({ typ, data, fel }) {
+    if (harKonflikt) return
+    if (typ === 'sparat') {
+      bok.version = data.version
+      bok.andrad = data.andrad
+      if (autosparning.harVäntande()) return
+      ospard = false
+      sparatFalt.textContent = `Sparat ${klockslag(data.andrad)}`
+    } else if (typ === 'sparar') {
+      sparatFalt.textContent = 'Sparar…'
+    } else if (typ === 'fel') {
+      sparatFalt.textContent = `Kunde inte spara: ${fel.message}`
+    }
+    sparatFalt.classList.toggle('fel', typ === 'fel')
+  },
+})
+
+function spara() {
+  if (interaktion?.harUtkast()) interaktion.avslutaRedigering()
+  return autosparning.vänta()
+}
+
+document.querySelector('#spara-kopia').addEventListener('click', async ({ currentTarget: knapp }) => {
+  if (interaktion.harUtkast() && !interaktion.avslutaRedigering()) return
+  knapp.disabled = true
+  const nummer = andringsnummer
+  try {
+    const kopia = modell.tillJson()
+    kopia.titel = 'Kopia av ' + (titelFalt.value.trim() || 'Namnlöst kalkylark')
+    const { svar, data } = await api('/api/ark', jsonKropp(kopia, 'POST'))
+    if (!svar.ok) throw new Error(data?.fel ?? 'Kunde inte spara kopian.')
+    if (nummer !== andringsnummer || interaktion.harUtkast()) {
+      visaBesked('Kopian är sparad men saknar dina senaste ändringar.')
+      return
+    }
+    ospard = false
+    window.location.href = '/ark?id=' + encodeURIComponent(data.id)
+  } catch (fel) {
+    visaBesked(fel.message)
+  } finally {
+    knapp.disabled = false
+  }
+})
 
 function ritaVisare(lista) {
   if (!arkVisare) return
@@ -406,15 +417,7 @@ function öppnaStröm() {
     const data = JSON.parse(händelse.data)
     if (!bok || data.version <= bok.version) return
     if (ospard || interaktion?.harUtkast()) {
-      if (!harKonflikt && bok && data.version !== bok.version) {
-        harKonflikt = true
-        konflikt.hidden = false
-        konfliktText.textContent =
-          `Kalkylarket har ändrats av ${data.ändratAv ?? 'någon annan'} i en annan flik. ` +
-          'Ladda om för att fortsätta därifrån.'
-        sparatFalt.textContent = 'Konflikt'
-        sparatFalt.classList.add('fel')
-      }
+      if (!harKonflikt) visaKonflikt(data.ändratAv)
       return
     }
     schemaläggTystOmladdning()
@@ -464,7 +467,7 @@ async function taBortKalkylark() {
     text: `Ta bort "${titelFalt.value || 'Namnlös'}"? Det går inte att ångra.`,
   })
   if (!ok) return
-  await sparaKo
+  await autosparning.inväntaKö()
   await api(`/api/ark/${bok.id}`, { method: 'DELETE' })
   window.location.href = '/ark'
 }

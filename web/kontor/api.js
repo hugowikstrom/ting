@@ -4,8 +4,7 @@
 
 export async function api(stig, valjanden = {}) {
   // Även första sparningen måste kunna slutföras utan fliken.
-  const sparning = valjanden.slutspara === true ||
-    (valjanden.slutspara === false && !stig.startsWith('/api/ark/'))
+  const sparning = typeof valjanden.slutspara === 'boolean'
   const svar = await (sparning ? slutspara : fetch)(stig, valjanden)
   if (svar.status === 204) return { svar, data: null }
 

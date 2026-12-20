@@ -783,8 +783,12 @@ select {
   align-items: center;
   gap: 14px;
   padding: 10px 16px;
-  background: #fef7e0;
-  border: 1px solid #f0c36d;
+  background: var(--ark);
+  color: var(--bleck);
+  width: min(680px, calc(100vw - 24px));
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  border: 1px solid var(--linje);
   border-radius: 6px;
   box-shadow: 0 4px 14px rgba(60, 64, 67, 0.25);
 }

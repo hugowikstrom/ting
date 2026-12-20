@@ -120,6 +120,7 @@ async function långsamtSvar(app, { extra = false, töm = false } = {}) {
   }
   try {
     await sida.fill(fält, 'Första ' + app)
+    if (app === 'ark') await sida.press(fält, 'Enter')
 
     await Promise.race([första.promise, sida.waitForTimeout(4000).then(() => { throw Error('Ingen sparning') })])
     if (extra) {
@@ -172,12 +173,13 @@ async function tvåKalenderutkast() {
 }
 
 try {
-  for (const app of ['presentation', 'rita', 'dokument', 'projekt', 'mail', 'uppgifter']) {
+  for (const app of ['ark', 'presentation', 'rita', 'dokument', 'projekt', 'mail', 'uppgifter']) {
     const ok = await långsamtSvar(app).catch(fel => { console.error(app, fel.message); return false })
     console.log(app, 'långsamt svar', ok)
     if (!ok) process.exitCode = 1
   }
   if (!await långsamtSvar('mail', { töm: true })) throw Error('Tömt ämne återkom')
+  if (!await långsamtSvar('ark', { extra: true })) throw Error('Tre ändringar i arkets kö')
   if (!await långsamtSvar('presentation', { extra: true })) throw Error('Tre ändringar i samma kö')
   await tvåKalenderutkast()
   for (const sätt of ['ladda om', 'länk', 'stäng']) {

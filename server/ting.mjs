@@ -447,7 +447,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       }
 
       if (stig === '/api/ark' && req.method === 'POST') {
-        const bok = await skapaArk(data, tolkaJson(await lasKropp(req, MAX_KROPP_ARK)))
+        const bok = await skapaArk(data, tolkaJson(await lasKropp(req, MAX_KROPP_ARK)), { författare: aktuell.namn })
         await synkaDrive()
         return svara(res, 201, bok)
       }

@@ -486,8 +486,9 @@ async function skrivArk(dataDir, bok) {
   await rename(tmp, fil)
 }
 
-export async function skapaArk(dataDir, indata = {}) {
-  const bok = tomArbetsbok(indata.titel)
+export async function skapaArk(dataDir, indata = {}, { författare = null } = {}) {
+  const tom = tomArbetsbok(indata.titel)
+  const bok = indata.blad ? saneraArbetsbok(indata, { ...tom, författare }) : tom
   await skrivArk(dataDir, bok)
   return bok
 }

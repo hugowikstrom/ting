@@ -565,7 +565,7 @@ async function main() {
 
     // Fördröj det första svaret så att båda sparningarna hamnar i samma kö.
     const stig = `**/api/ark/${id}?*`
-    await page.route(stig, async (route) => {
+    await kontext.route(stig, async (route) => {
       const svar = await route.fetch()
       await vanta(250)
       await route.fulfill({ response: svar })
@@ -573,11 +573,11 @@ async function main() {
     await page.fill('#titel', 'Ångström')
     await page.keyboard.press('Control+s')
     await page.fill('#titel', 'Ångström 🌲')
-    const andraSvar = page.waitForResponse((svar) =>
+    const andraSvar = kontext.waitForEvent('response', (svar) =>
       svar.request().method() === 'PUT' && svar.request().postDataJSON().titel === 'Ångström 🌲')
     await page.keyboard.press('Control+s')
     kolla('köad sparning utgår från föregående svar', (await andraSvar).ok())
-    await page.unroute(stig)
+    await kontext.unroute(stig)
     await page.reload()
     await page.waitForSelector('.cell')
     kolla('senaste titeln sparades', await page.inputValue('#titel') === 'Ångström 🌲')
@@ -602,6 +602,15 @@ async function main() {
     kolla('konflikten skrev inte över disken', efter.blad[0].celler.B2.v === 11, String(efter.blad[0].celler.B2.v))
 
     await page2.screenshot({ path: join(rot, 'var/skarmbilder/e2e-konflikt.png') })
+
+    await page2.setViewportSize({ width: 390, height: 844 })
+    await page2.emulateMedia({ colorScheme: 'dark' })
+    await page2.click('#spara-kopia', { timeout: 3000 })
+    await page2.waitForURL(url => url.searchParams.get('id') !== id)
+    await page2.waitForSelector('.cell')
+    kolla('den andra flikens ändring finns kvar i en separat kopia', await text(page2, 2, 2) === '99')
+    const original = JSON.parse(await readFile(join(dataDir, 'ark', `${id}.json`), 'utf8'))
+    kolla('kopian ändrade inte originalet', original.blad[0].celler.B2.v === 11)
 
     // Import och svenskt formelläge i en tredje flik.
     const page3 = await kontext.newPage()
