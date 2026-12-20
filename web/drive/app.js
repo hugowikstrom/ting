@@ -47,11 +47,9 @@ let sok = ''
 let sokTimer = null
 let serie = 0
 let vy = 'start'
-let sortering =
-  localStorage.getItem('ting-drive-sortering') === 'namn' ||
-  localStorage.getItem('ting-drive-sortering') === 'storlek'
-    ? localStorage.getItem('ting-drive-sortering')
-    : 'andrad'
+const sparadSortering = localStorage.getItem('ting-drive-sortering')
+let sortering = [...sorteringEl.options].some(val => val.value === sparadSortering)
+  ? sparadSortering : 'andrad'
 
 let lista = { sida: 0, totalt: 0 }
 
@@ -1393,7 +1391,7 @@ document.addEventListener('click', (händelse) => {
 const sparatLäge = localStorage.getItem('ting-drive-lage')
 sorteringEl.value = sortering
 sorteringEl.addEventListener('change', () => {
-  sortering = ['namn', 'storlek'].includes(sorteringEl.value) ? sorteringEl.value : 'andrad'
+  sortering = sorteringEl.value || 'andrad'
   localStorage.setItem('ting-drive-sortering', sortering)
   laddaOm()
 })

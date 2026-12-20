@@ -554,6 +554,15 @@ async function återhämtning(browser) {
     e2e.kolla('servern skickar 100 av 205 sökträffar', resultat.totalt === 205 && resultat.objekt.length === 100)
     await page.waitForSelector('.objekt')
     if (e2e.kolla('stor katalog bygger bara första sidan', await page.locator('.objekt').count() === 100)) {
+      await page.selectOption('#sortering', 'omvant')
+      await page.locator('.objekt-namn').first().filter({ hasText: 'Fil 204' }).waitFor()
+      await page.reload()
+      await page.waitForSelector('.objekt')
+      e2e.kolla('omvänd namnordning gäller hela sökningen efter omladdning',
+        await page.inputValue('#sortering') === 'omvant' &&
+        await page.locator('.objekt-namn').first().textContent() === 'Fil 204')
+      await page.selectOption('#sortering', 'namn')
+      await page.waitForFunction(() => document.querySelector('.objekt-namn')?.textContent === 'Fil 0')
       await page.locator('.objekt-val').first().check()
       await page.locator('.objekt').last().focus()
       await page.keyboard.press('ArrowDown')

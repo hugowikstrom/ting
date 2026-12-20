@@ -540,6 +540,7 @@ export function skapaDrive({
       const mappar = Number(b.slag === 'mapp') - Number(a.slag === 'mapp')
       if (mappar) return mappar
       const ordning = sortering === 'namn' ? namnordning(a.namn, b.namn)
+        : sortering === 'omvant' ? namnordning(b.namn, a.namn)
         : sortering === 'storlek' ? (b.storlek || 0) - (a.storlek || 0)
           : String(b.andrad ?? '').localeCompare(String(a.andrad ?? ''))
       return ordning || a.id.localeCompare(b.id)
