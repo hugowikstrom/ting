@@ -737,7 +737,7 @@ export function tolkaImportfil(text, filnamn = '') {
 
 // Hela importen körs i samma kö som övrigt skapande. Upptagna adresser läses
 // en gång i stället för en gång per rad, så att stora filer går fort.
-export async function importeraPersoner(dataDir, poster, { förhandsgranska = false } = {}) {
+export async function importeraPersoner(dataDir, poster, { förhandsgranska = false, påRad } = {}) {
   return serialisera(kontaktMapp(dataDir), async () => {
     const upptagna = new Set(
       [...await listaAnvandare(dataDir), ...await listaKontakter(dataDir)].map((post) => post.epost),
@@ -745,14 +745,16 @@ export async function importeraPersoner(dataDir, poster, { förhandsgranska = fa
     const nya = []
     let skapade = 0
     const hoppade = []
-    for (const rad of poster) {
+    for (const [index, rad] of poster.entries()) {
       const namn = saneraEnkelText(rad.namn, 120)
       const epost = kontaktadress(rad.epost)
       if (!namn || epost === null) {
+        påRad?.(index, 'Ogiltig')
         hoppade.push({ namn: namn || '(utan namn)', orsak: !namn ? 'saknar namn' : 'ogiltig e-postadress' })
         continue
       }
       if (epost && upptagna.has(epost)) {
+        påRad?.(index, 'Dubblett')
         hoppade.push({ namn, orsak: 'e-postadressen finns redan' })
         continue
       }
@@ -778,6 +780,7 @@ export async function importeraPersoner(dataDir, poster, { förhandsgranska = fa
       }, { id: skapaId(), version: 1, skapad: nu, andrad: nu, favorit: false })
       await skrivJson(join(kontaktMapp(dataDir), `${kontakt.id}.json`), kontakt)
       upptagna.add(epost)
+      påRad?.(index, 'Importerad')
       skapade++
     }
     return förhandsgranska ? { nya, hoppade } : { skapade, hoppade }

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { importera } from '../../server/import.mjs'
 import { skapaDrive } from '../../server/drive.mjs'
-import { listaKontakter } from '../../server/personer.mjs'
+import { listaKontakter, skapaKontakt } from '../../server/personer.mjs'
 import { listaMeddelanden } from '../../server/mail.mjs'
 import { skrivDocx } from '../../server/docx/skriv.mjs'
 import { skrivPptx } from '../../server/pptx/skriv.mjs'
 import { skrivXlsx } from '../../server/xlsx/skriv.mjs'
 import { tomArbetsbok } from '../../server/ark.mjs'
-import { saneraDokument } from '../../server/dokument.mjs'
+import { saneraDokument, skapaDokument } from '../../server/dokument.mjs'
 import { saneraPresentation } from '../../server/presentation.mjs'
 import { odf } from '../../server/export-format.mjs'
 
@@ -90,4 +90,37 @@ test('Import avvisar osäkra stigar, främmande bekräftelse och för många pos
   await assert.rejects(importera(data, driv, { filer: [fil('../Ö.vcf', 'hej')] }), { status: 400 })
   await assert.rejects(importera(data, driv, { filer: [fil('Ö.vcf', 'BEGIN:VCARD\nFN:Alva\nEND:VCARD\n'.repeat(2001))] }), { status: 413 })
   assert.deepEqual(await readdir(data), [])
+})
+
+test('Dubblettgranskning efter omstart får inte skapa Drive-länkar', async t => {
+  const { data, driv } = await tomt(t)
+  const bytes = skrivDocx(saneraDokument({ titel: 'Brev' }))
+  await driv.laddaUpp({ namn: 'Brev.docx', data: bytes })
+  await skapaDokument(data, { titel: 'Saknar länk' })
+  const före = await readdir(data + '/drive/objekt')
+  const { poster } = await importera(data, skapaDrive({ dataDir: data }), {
+    filer: [fil('Brev.docx', bytes)],
+  })
+  assert.equal(poster[0].status, 'Dubblett')
+  assert.deepEqual(await readdir(data + '/drive/objekt'), före)
+})
+
+test('Samtidig kontaktändring döljer inte redan importerade filer eller namnar', async t => {
+  const { data, driv } = await tomt(t)
+  const kort = epost => 'BEGIN:VCARD\nVERSION:4.0\nFN:Åke\nEMAIL:' + epost + '\nEND:VCARD\n'
+  const filer = [
+    fil('Brev.docx', skrivDocx(saneraDokument({ titel: 'Brev' }))),
+    fil('Alla.vcf', kort('a@example.org') + kort('b@example.org')),
+  ]
+  const { bekräfta } = await importera(data, driv, { filer })
+  const samtidig = {
+    ...driv,
+    async laddaUpp(indata) {
+      await skapaKontakt(data, { namn: 'Annan', epost: 'b@example.org' })
+      return driv.laddaUpp(indata)
+    },
+  }
+  const { poster } = await importera(data, samtidig, { filer, bekräfta })
+  assert.deepEqual(poster.map(p => p.status), ['Importerad', 'Importerad', 'Dubblett'])
+  assert.equal((await listaKontakter(data)).length, 2)
 })

@@ -5,7 +5,7 @@ import { listaJson, normaliseraEpost, saneraEnkelText, serialisera } from './lag
 import { importeraPersoner, listaAnvandare, listaKontakter, tolkaImportfil } from './personer.mjs'
 import { förhandsgranskaICS, skapaHändelse } from './kalender.mjs'
 import { mailMapp, taEmotMeddelande } from './mail.mjs'
-import { normaliseraFilnamn } from './drive.mjs'
+import { normaliseraFilnamn, skapaDrive } from './drive.mjs'
 import { listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { tolkaBrev } from './import-brev.mjs'
 
@@ -31,7 +31,7 @@ async function planera(data, driv, filer, anvandare) {
   const mappar = new Map()
   const sedda = new Set()
   const nyaKontakter = []
-  let kontakter, brev, objekt
+  let kontakter, brev, objekt, läskopia
   let storlek = 0
 
   function lägg(stig, namn, app, status, utför) {
@@ -118,8 +118,10 @@ async function planera(data, driv, filer, anvandare) {
       for (const p of objekt) {
         if (dubblett) break
         if (!p.kastad && p.slag === 'binar' && p.storlek === bytes.length) {
-          await driv.init()
-          try { dubblett = (await driv.läsInnehåll(p.id)).data.equals(bytes) }
+          // Samma skrivfria ögonblicksbild som i zip-arbetaren. En kall
+          // initiering av vanliga Drive kan ändra dokumentlänkar på disk.
+          läskopia ??= skapaDrive({ dataDir: data, zipIndex: objekt })
+          try { dubblett = (await läskopia.läsInnehåll(p.id)).data.equals(bytes) }
           catch (e) { if (e.status !== 404) throw e }
         }
       }
@@ -145,9 +147,14 @@ async function planera(data, driv, filer, anvandare) {
   }
   // En gemensam skrivkö för hela adressboken, utan att läsa om den per post.
   if (nyaKontakter.length) åtgärder.push(async () => {
-    const resultat = await importeraPersoner(data, nyaKontakter.map(k => k.p))
-    if (resultat.hoppade.length) fel(409, 'Adressboken ändrades. Granska filerna igen.')
-    for (const { rad } of nyaKontakter) rad.status = 'Importerad'
+    try {
+      await importeraPersoner(data, nyaKontakter.map(k => k.p), {
+        påRad(index, status) { nyaKontakter[index].rad.status = status },
+      })
+    } catch {
+      // Behåll kvittenser för redan skrivna kort om lagringen avbryts.
+      for (const { rad } of nyaKontakter) if (rad.status === 'Ny') rad.status = 'Misslyckades'
+    }
   })
   return { poster, åtgärder }
 }
