@@ -221,6 +221,18 @@ export function aktivaDeltagare(id) {
   return rum ? deltagareLista(rum) : []
 }
 
+// Är kontot insläppt i mötet just nu? Den som väntar på att bli insläppt,
+// och den som aldrig anslutit, räknas inte.
+export function ärInsläppt(id, anvandareId) {
+  if (!anvandareId) return false
+  const rum = aktiva.get(id)
+  if (!rum) return false
+  for (const post of rum.deltagare.values()) {
+    if (post.anvandareId === anvandareId) return true
+  }
+  return false
+}
+
 export function kontrolleraMötesklient(id, klientId, anvandare) {
   const rum = aktiva.get(id)
   const post = rum?.deltagare.get(klientId) ?? rum?.vantande.get(klientId)
