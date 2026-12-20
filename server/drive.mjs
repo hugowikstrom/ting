@@ -16,6 +16,7 @@ import { skrivZip } from './ooxml/zip-skriv.mjs'
 import { lasDokument, listaDokument, skapaDokument, taBortDokument } from './dokument.mjs'
 import { importeraArk, lasArk, listaArk, skapaArk, taBortArk } from './ark.mjs'
 import { lasPresentation, skapaPresentation, taBortPresentation } from './presentation.mjs'
+import { läsOdf } from './import-odf.mjs'
 import { lasDocx } from './docx/las.mjs'
 import { skrivDocx } from './docx/skriv.mjs'
 import { lasPptx } from './pptx/las.mjs'
@@ -1078,6 +1079,18 @@ export function skapaDrive({
     }
     const typ = bestamMime(data)
     const titel = utanÄndelse(post.namn) || standardNamn('dokument')
+
+    if (typ.filtyp === 'zip' && /\.od[tsp]$/i.test(post.namn)) {
+      const odf = tolkaImport(() => läsOdf(data, titel))
+      const skapa = { ark: skapaArk, dokument: skapaDokument, presentation: skapaPresentation }[odf.typ]
+      const innehall = await skapa(dataDir, odf)
+      const länk = await skapaLänk(odf.typ, innehall.id, post.foralder, titel)
+      post.oppnad = { typ: odf.typ, id: innehall.id, länk: länk.id }
+      post.version += 1
+      post.andrad = new Date().toISOString()
+      await skrivObjekt(post)
+      return { objekt: länk, innehall }
+    }
 
     if (typ.filtyp === 'docx') {
       const importerad = tolkaImport(() => lasDocx(data, { titel }))

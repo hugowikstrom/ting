@@ -920,7 +920,7 @@ export async function mailÖversikt(dataDir) {
 // Tar emot ett meddelande utifrån (chatt, sociala medier, sms, e-post via en
 // brygga). Samma motpart i samma kanal fortsätter i samma tråd, så en
 // chattkonversation blir en tråd och inte hundra.
-export async function taEmotMeddelande(dataDir, indata) {
+export async function taEmotMeddelande(dataDir, indata, { importdatum } = {}) {
   const kanal = KANALER.includes(indata?.kanal) ? indata.kanal : 'annan'
   const fran = externPerson(indata?.fran)
   if (!fran) fel(400, 'Avsändare saknas (fran.namn, fran.handtag eller fran.epost)')
@@ -953,6 +953,7 @@ export async function taEmotMeddelande(dataDir, indata) {
     const nu = nuIso()
     const id = skapaId()
     const meddelande = await tillämpaFilterRegler(dataDir, saneraMeddelande({
+      datum: importdatum,
       amne: saneraEnkelText(indata?.amne, 300) || föregående?.amne || (kanal === 'epost' ? '(Inget ämne)' : `Samtal med ${fran.namn}`),
       text,
       mapp: 'inkorg',

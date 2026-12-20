@@ -109,7 +109,7 @@ function lasAttribut(text, nod) {
   }
 }
 
-export function tolkaXml(text) {
+export function tolkaXml(text, { textnoder = false } = {}) {
   if (typeof text !== 'string') {
     throw new Error('XML-tolken väntar sig en sträng')
   }
@@ -119,8 +119,12 @@ export function tolkaXml(text) {
   const n = text.length
   let i = 0
 
-  const laggTillText = (bit) => {
-    if (bit) stack[stack.length - 1].text += avkodaEntiteter(bit)
+  const laggTillText = (bit, rå = false) => {
+    if (!bit) return
+    const nod = stack[stack.length - 1]
+    const innehåll = rå ? bit : avkodaEntiteter(bit)
+    if (textnoder) nod.barn.push({ ...nyNod('#text'), text: innehåll })
+    else nod.text += innehåll
   }
 
   while (i < n) {
@@ -141,7 +145,7 @@ export function tolkaXml(text) {
     if (text.startsWith('<![CDATA[', start)) {
       const slut = text.indexOf(']]>', start + 9)
       if (slut < 0) throw new Error('Ogiltig XML: CDATA-avsnittet avslutas aldrig')
-      stack[stack.length - 1].text += text.slice(start + 9, slut)
+      laggTillText(text.slice(start + 9, slut), true)
       i = slut + 3
       continue
     }
