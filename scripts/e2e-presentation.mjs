@@ -106,6 +106,16 @@ async function kontrolleraPresentatorsvy(page) {
   e2e.kolla('bilden skalas ner till ramen',
     await vy.locator('#pres-nu .presentation-stage').evaluate(
       (el) => el.style.transform.startsWith('scale(')))
+  // Ett <style>-block som skrivs in som markup blockeras av sidans CSP:
+  // utan egen stilfil står hela presentatörsvyn ostilad.
+  const stil = await vy.locator('.pres-topprad').evaluate((el) => ({
+    topprad: getComputedStyle(el).display,
+    ram: getComputedStyle(document.querySelector('.pres-ram-nu')).width,
+    tema: document.documentElement.dataset.tema ?? '',
+  }))
+  e2e.kolla('presentatörsvyns stilar laddas', stil.topprad === 'flex' && stil.ram === '560px',
+    JSON.stringify(stil))
+  e2e.kolla('presentatörsvyn ärver temat', stil.tema === await page.evaluate(() => document.documentElement.dataset.tema ?? ''), stil.tema)
   e2e.kolla('klockan börjar på noll', (await vy.textContent('#pres-tid')) === '00:00')
   e2e.kolla('bildklockan syns', (await vy.textContent('#pres-bildtid')).startsWith('På bilden'))
   e2e.kolla('ingen måltid visas utan mål', await vy.locator('#pres-kvar').isHidden())

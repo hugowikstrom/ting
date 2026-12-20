@@ -24,31 +24,17 @@ export function öppnaPresentatörsvy({ modell, index, visaBesked }) {
   const kanal = new BroadcastChannel(`ting-presentator-${data.id}`)
 
   fönster.document.title = `Presentatörsvy — ${data.titel || 'Namnlös'}`
+  // Samma tema som huvudfönstret, och samma språk för skärmläsaren.
+  fönster.document.documentElement.lang = 'sv'
+  const tema = document.documentElement.dataset.tema
+  if (tema) fönster.document.documentElement.dataset.tema = tema
   fönster.document.head.insertAdjacentHTML('beforeend', `
     <meta charset="utf-8">
-    <link rel="stylesheet" href="/stil.css">
-    <link rel="stylesheet" href="/granssnitt.css">
-    <link rel="stylesheet" href="/presentation/presentation.css">
-    <style>
-      body { margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--ark, #f8f9fa); }
-      .pres-topprad { display: flex; justify-content: space-between; align-items: baseline; }
-      .pres-tid { font-variant-numeric: tabular-nums; font-size: 1.4rem; font-weight: 600; }
-      .pres-klocka { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; }
-      .pres-klocka button { font: inherit; padding: 2px 10px; border: 1px solid var(--linje-stark, #80868b); border-radius: 6px; background: var(--papper, #fff); color: var(--bleck, #202124); cursor: pointer; }
-      .pres-klocka input { font: inherit; width: 4.5rem; padding: 2px 6px; border: 1px solid var(--linje-stark, #80868b); border-radius: 6px; background: var(--papper, #fff); color: var(--bleck, #202124); }
-      .pres-smatid { font-variant-numeric: tabular-nums; font-size: 0.9rem; color: var(--damp, #5f6368); }
-      /* Övertid markeras med både text och ram, inte bara färg: i temat
-         Svartvit finns ingen färg att gå efter. */
-      .pres-tid.pres-over { outline: 2px solid currentColor; outline-offset: 2px; padding: 0 4px; }
-      .pres-tid.pres-pausad::after { content: " (pausad)"; font-size: 0.8rem; font-weight: 400; }
-      .pres-rad { display: flex; gap: 16px; align-items: flex-start; }
-      .pres-ram-nu, .pres-ram-nasta { border: 1px solid var(--linje, #dadce0); border-radius: 8px; overflow: hidden; background: #fff; position: relative; flex: none; }
-      .pres-ram-nu { width: 560px; height: 315px; }
-      .pres-ram-nasta { width: 200px; height: 112px; }
-      .pres-ram-nasta.pres-tom { display: flex; align-items: center; justify-content: center; color: var(--damp, #5f6368); font-size: 0.8rem; }
-      .pres-etikett { margin: 0 0 4px; font-size: 0.8rem; color: var(--damp, #5f6368); text-transform: uppercase; letter-spacing: 0.03em; }
-      .pres-anteckningar { white-space: pre-wrap; font-size: 1.1rem; line-height: 1.6; min-height: 4rem; }
-    </style>
+    <link rel="stylesheet" href="${location.origin}/teman.css">
+    <link rel="stylesheet" href="${location.origin}/stil.css">
+    <link rel="stylesheet" href="${location.origin}/granssnitt.css">
+    <link rel="stylesheet" href="${location.origin}/presentation/presentation.css">
+    <link rel="stylesheet" href="${location.origin}/presentation/presentator.css">
   `)
   fönster.document.body.innerHTML = `
     <div class="pres-topprad">
