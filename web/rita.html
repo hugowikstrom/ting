@@ -58,6 +58,7 @@
             <button type="button" data-kommando="kursiv">Kursiv</button>
             <button type="button" data-kommando="understruken">Understruken</button>
             <button type="button" data-kommando="genomstruken">Genomstruken</button>
+            <button type="button" data-kommando="matt">Position och storlek…</button>
             <button type="button" data-kommando="markera-alla" aria-keyshortcuts="Control+A Meta+A">Markera alla på sidan</button>
             <button type="button" data-kommando="gruppera">Gruppera</button>
             <button type="button" data-kommando="avgruppera">Avgruppera</button>
@@ -106,6 +107,7 @@
         <button type="button" data-textformat="fet" data-kommando="fet" title="Fet (Ctrl+B)" aria-label="Fet" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#fet"/></svg></button>
         <button type="button" data-textformat="kursiv" data-kommando="kursiv" title="Kursiv (Ctrl+I)" aria-label="Kursiv" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#kursiv"/></svg></button>
         <button type="button" data-textformat="understruken" data-kommando="understruken" title="Understruken (Ctrl+U)" aria-label="Understruken" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#understruken"/></svg></button>
+        <button type="button" data-textformat="genomstruken" data-kommando="genomstruken" title="Genomstruken" aria-label="Genomstruken" aria-pressed="false"><s>S</s></button>
         <select id="slide-teckensnitt" aria-label="Teckensnitt">
           <option value="">Teckensnitt</option>
           <option value="Liberation Serif">Liberation Serif</option>
@@ -202,7 +204,7 @@
       <section id="startvy" class="startvy">
         <svg aria-hidden="true"><use href="/kontor/appar.svg#rita"/></svg>
         <h1>Ritningar</h1>
-        <p>Börja med en tom sida och rita på fri hand eller kombinera former och pilar.</p>
+        <p>Rita på fri hand eller kombinera former och pilar. Dra en ram från en tom yta för att markera flera objekt.</p>
         <button id="ny-presentation" class="knapp" type="button">Ny ritning</button>
         <div id="presentationslista" class="presentationslista" aria-label="Ritningar"></div>
       </section>
@@ -241,6 +243,23 @@
         </footer>
       </section>
     </main>
+
+    <dialog id="matt" class="dialog" aria-labelledby="matt-rubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="matt-rubrik">Position och storlek</h2>
+        <div class="matt-rutnat">
+          <label class="dialog-falt">X (px)<input name="x" type="number" step="0.1" min="-10000" max="10000" required></label>
+          <label class="dialog-falt">Y (px)<input name="y" type="number" step="0.1" min="-10000" max="10000" required></label>
+          <label class="dialog-falt">Bredd (px)<input name="bredd" type="number" step="0.1" min="1" max="20000" required></label>
+          <label class="dialog-falt">Höjd (px)<input name="hojd" type="number" step="0.1" min="1" max="20000" required></label>
+          <label class="dialog-falt">Vinkel (°)<input name="rotation" type="number" step="0.1" min="-360" max="360" required></label>
+        </div>
+        <div class="dialog-knappar">
+          <button type="button" id="matt-avbryt">Avbryt</button>
+          <button type="submit" class="knapp">Använd</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="bilddialog" class="dialog bilddialog">
       <div class="dialog-innehall">

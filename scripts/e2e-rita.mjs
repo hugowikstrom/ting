@@ -41,6 +41,49 @@ async function hämta(page, bas, id) {
   return (await fetch(`${bas}/api/ritningar/${id}`)).json()
 }
 
+async function meny(page, kommando) {
+  const knapp = page.locator(`.menyrad [data-kommando="${kommando}"]`)
+  await knapp.locator('xpath=ancestor::details/summary').click()
+  await knapp.click()
+}
+
+async function kontrolleraMått(page) {
+  await meny(page, 'matt')
+  await page.fill('#matt [name=x]', '420')
+  await page.fill('#matt [name=bredd]', '160')
+  await page.fill('#matt [name=rotation]', '12')
+  await page.click('#matt button[type=submit]')
+  e2e.kolla('exakt position, bredd och rotation', await page.locator('#duk .vald').evaluate(el =>
+    el.style.left === '420px' && el.style.width === '160px' && el.style.transform === 'rotate(12deg)'))
+  await page.keyboard.press('Control+z')
+}
+
+async function kontrolleraRam(page) {
+  const yta = await page.locator('#duk').boundingBox()
+  const valda = page.locator('#duk > .vald')
+  const cdp = await page.context().newCDPSession(page)
+  async function draMedFinger(x1, y1, x2, y2) {
+    for (const [type, x, y] of [['touchStart', x1, y1], ['touchMove', x2, y2], ['touchEnd']]) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    }
+  }
+  await draMedFinger(yta.x + 2, yta.y + 2, yta.x + yta.width - 2, yta.y + yta.height - 2)
+  e2e.kolla('ramen väljer fyra objekt med fingret', await valda.count() === 4)
+  const lägen = () => page.locator('#duk > .p-element').evaluateAll(lista => lista.map(el => parseFloat(el.style.left)))
+  const före = await lägen()
+  const form = await page.locator('#duk .p-el-form').boundingBox()
+  const x = form.x + form.width / 2
+  const y = form.y + form.height / 2
+  await draMedFinger(x, y, x + 24, y)
+  await cdp.detach()
+  const efter = await lägen()
+  e2e.kolla('fingerdrag flyttar alla lika långt', efter[0] > före[0] && efter.every((x, i) => x - före[i] === efter[0] - före[0]))
+  await page.keyboard.press('Control+z')
+  e2e.kolla('ett ångra återställer hela flytten', (await lägen()).every((x, i) => x === före[i]))
+}
+
 async function kontrolleraGrupper(page) {
   const knapp = (id) => page.locator(`#verktygsrad [data-kommando="${id}"]`)
   const valda = page.locator('#duk > .vald')
@@ -54,8 +97,15 @@ async function kontrolleraGrupper(page) {
   await page.locator('.slid').first().click()
   await page.keyboard.press('Control+a')
   e2e.kolla('Ctrl+A väljer alla objekt på sidan', await valda.count() === 4)
+  const lägen = () => valda.evaluateAll(lista => lista.map(el => parseFloat(el.style.left)))
+  const före = await lägen()
+  await page.keyboard.press('Shift+ArrowRight')
+  e2e.kolla('piltangenten flyttar hela markeringen', (await lägen()).every((x, i) => x === före[i] + 10))
+  await page.keyboard.press('Control+z')
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 840 })
+  await page.waitForTimeout(150)
+  await kontrolleraRam(page)
   e2e.kolla('miniatyren ryms i sidknappen på mobil', await page.locator('.slid').first().evaluate((el) =>
     el.querySelector('.slid-thumb').getBoundingClientRect().right <= el.getBoundingClientRect().right))
   await page.locator('.menyrad').getByText('Format', { exact: true }).click()
@@ -122,6 +172,9 @@ async function main() {
     await page.waitForTimeout(120)
     e2e.kolla('textrutan kan redigeras', (await page.textContent('#duk .p-text')) === 'Rubrik')
 
+    await meny(page, 'genomstruken')
+    e2e.kolla('Format kan stryka över text', await page.locator('#duk [data-genomstruken]').count() === 1)
+    await meny(page, 'genomstruken')
     await page.click('#verktygsrad [data-kommando="rektangel"]')
     await page.waitForSelector('#duk .p-el-form')
     const rektangel = page.locator('#duk .p-element.vald')
@@ -136,6 +189,7 @@ async function main() {
     const storlekEfter = await rektangel.evaluate((el) => ({ w: el.style.width, h: el.style.height }))
     e2e.kolla('formen ändrar storlek', storlekFöre.w !== storlekEfter.w)
 
+    await kontrolleraMått(page)
     // Frihandspenna: aktivera verktyget och dra ett stråk över duken.
     await page.click('#penna-knapp')
     e2e.kolla('pennverktyget aktiveras', (await page.getAttribute('#penna-knapp', 'aria-pressed')) === 'true')
@@ -152,6 +206,26 @@ async function main() {
 
     await page.click('#verktygsrad [data-kommando="bild"]')
     await page.waitForSelector('#bildlista button')
+    let släpp
+    const vänta = new Promise(klar => { släpp = klar })
+    const sökning = '**/api/drive/sok?q=ok%C3%A4nd'
+    await page.route(sökning, async rutt => {
+      await vänta
+      await rutt.fulfill({ json: { objekt: [] } })
+    })
+    const sentSvar = page.waitForResponse(sökning)
+    const söker = page.waitForRequest(sökning)
+    await page.fill('#bildsok', 'okänd')
+    await söker
+    await page.fill('#bildsok', 'bild')
+    await page.waitForResponse('**/api/drive/sok?q=bild')
+    await page.waitForSelector('#bildlista button')
+    släpp()
+    await sentSvar
+    await page.waitForTimeout(100)
+    e2e.kolla('sen bildsökning ersätter inte nyare träffar', await page.locator('#bildlista button').count() === 1)
+    await page.fill('#bildsok', '')
+    await page.waitForResponse('**/api/drive')
     await page.click('#bildlista button')
     await page.waitForSelector('#duk .p-bild')
     e2e.kolla('bild från Drive infogas', true)

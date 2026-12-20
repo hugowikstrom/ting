@@ -1,4 +1,5 @@
 import '../film.js'
+import { kopplaMarkering } from './markering.js'
 import { api, jsonKropp } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { kopplaMeny } from '../kontor/meny.js'
@@ -334,6 +335,7 @@ async function öppna(id) {
     påÄndra: (typ) => påÄndring(typ),
   })
 
+  kopplaMarkering(dukEl, duk, flyttaValda)
   interaktion = kopplaInteraktion({
     stage: dukEl,
     modell,
@@ -481,7 +483,10 @@ function hanteraFjärrSparat(payload) {
 
 // --- Bilder från Drive ----------------------------------------------
 
+let bildsökning = 0
+
 async function fyllBilder(text = '') {
+  const omgång = ++bildsökning
   bildlista.replaceChildren(Object.assign(document.createElement('p'), {
     className: 'tom-lista',
     textContent: 'Läser bilder…',
@@ -490,6 +495,7 @@ async function fyllBilder(text = '') {
   const { svar, data } = await api(
     text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
   )
+  if (omgång !== bildsökning) return
   if (!svar.ok) {
     bildlista.replaceChildren(Object.assign(document.createElement('p'), {
       className: 'tom-lista',
@@ -530,6 +536,7 @@ async function fyllBilder(text = '') {
 }
 
 function öppnaBildDialog() {
+  clearTimeout(bildsokTimer)
   bildsok.value = ''
   if (!bilddialog.open) bilddialog.showModal()
   fyllBilder()
@@ -563,6 +570,7 @@ async function infogaBild(post) {
 }
 
 bildsok.addEventListener('input', () => {
+  bildsökning++
   clearTimeout(bildsokTimer)
   bildsokTimer = setTimeout(() => fyllBilder(bildsok.value.trim()), 250)
 })
@@ -664,6 +672,40 @@ function kopplaPenna() {
 }
 
 // --- Ångra, tangentbord och status ----------------------------------
+
+const mått = document.querySelector('#matt')
+const måttfält = mått.querySelectorAll('input')
+
+function visaMått() {
+  const element = modell.slide(index).element.find(el => el.id === duk.valtId())
+  if (!element || duk.valda().length !== 1) {
+    besked.visa('Markera ett objekt för att ange position och storlek.')
+    return
+  }
+  for (const fält of måttfält) {
+    fält.value = Math.round((element[fält.name] ?? 0) * 10) / 10
+  }
+  mått.showModal()
+}
+
+document.querySelector('#matt-avbryt').addEventListener('click', () => mått.close())
+mått.addEventListener('submit', () => {
+  const nya = Object.fromEntries([...måttfält].map(fält => [fält.name, fält.valueAsNumber]))
+  modell.uppdateraElement(index, duk.valtId(), nya)
+  påÄndring('struktur')
+})
+
+function flyttaValda(dx, dy, grupp) {
+  const valda = new Set(duk.valda())
+  for (const el of modell.slide(index).element) {
+    if (!valda.has(el.id)) continue
+    const x = el.x + dx
+    const y = el.y + dy
+    modell.uppdateraElement(index, el.id, { x, y }, grupp)
+    duk.flyttaElement(el.id, x, y)
+  }
+  påÄndring('drag')
+}
 
 function markeraAlla() {
   sättPennaAktiv(false)
@@ -907,13 +949,7 @@ document.addEventListener('keydown', (händelse) => {
   }[händelse.key]
   if (riktning) {
     händelse.preventDefault()
-    const element = modell.data().slides[index]?.element.find((del) => del.id === valt)
-    if (!element) return
-    const x = element.x + riktning[0]
-    const y = element.y + riktning[1]
-    modell.uppdateraElement(index, valt, { x, y }, `tangent:${valt}`)
-    duk.flyttaElement(valt, x, y)
-    påÄndring('drag')
+    flyttaValda(...riktning, `tangent:${duk.valda().join(',')}`)
   }
 })
 
@@ -928,6 +964,7 @@ document.addEventListener('click', (händelse) => {
   }
 
   if (kommando === 'ny') nyRitning()
+  else if (kommando === 'matt') visaMått()
   else if (kommando === 'markera-alla') {
     stängSorterare()
     markeraAlla()
