@@ -774,7 +774,7 @@ export function skapaInteraktion({
             try {
               return `=${translatera(
                 cell,
-                { blad: mål.blad, rad: 1, kol: 1 },
+                { blad: mål.blad, rad: 1 + radIndex, kol: 1 + kolIndex },
                 { blad: mål.blad, rad: mål.rad + radIndex, kol: mål.kol + kolIndex },
               )}`
             } catch {

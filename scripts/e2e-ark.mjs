@@ -528,6 +528,11 @@ async function main() {
     kolla('nytt kalkylark öppnas', Boolean(id), page.url())
     await testaArkMeny(page)
 
+    await (await cell(page, 1, 1)).click()
+    await klistraIn(page, '2\t3\t=A1*B1\n4\t5\t=A2*B2')
+    kolla('formler i inklistrad text förskjuts lika långt som tabellen', (await text(page, 2, 3)) === '20')
+    await page.keyboard.press('Control+z')
+    await vanta(120)
     await skriv(page, 1, 1, 'Artikel')
     await skriv(page, 1, 2, 'Pris')
     await skriv(page, 1, 3, 'Antal')
