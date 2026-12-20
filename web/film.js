@@ -1,6 +1,6 @@
-// En filmknapp som öppnar jämförelsefilmen i en dialog. Modulen laddas av
-// skrivbordet och alla tre apparna; knappen markeras med data-film och väljer
-// film ur manifestet nedan. Utan värde visas kalkylarkets film.
+// En filmknapp som öppnar en film i en dialog. Modulen laddas av skalet i
+// varje app; knappen markeras med data-film och väljer film ur manifestet
+// nedan. Utan värde visas kalkylarkets jämförelsefilm.
 
 const FILMER = {
   ark: {
@@ -18,6 +18,30 @@ const FILMER = {
     beskrivning: 'ting, Google Slides och LibreOffice Impress sida vid sida',
     text: 'ting · Google Slides · LibreOffice Impress — samma PPTX i tre miljöer. Google-panelen kräver inloggning; jämförelsen är ting mot Impress. 25 sekunder, ljudlös.',
   },
+}
+
+// Berättade introduktionsfilmer, en per app. Byggs med `npm run film:intro`.
+const INTRO = {
+  start: 'skrivbordet',
+  drive: 'Drive',
+  dokument: 'Skrivaren',
+  ark: 'Kalkylark',
+  presentation: 'Presentationer',
+  rita: 'Rita',
+  mail: 'Mail',
+  meet: 'Meet',
+  kalender: 'Kalender',
+  uppgifter: 'Uppgifter',
+  projekt: 'Projekt',
+  kontakter: 'Kontakter',
+}
+for (const [nyckel, namn] of Object.entries(INTRO)) {
+  FILMER[`intro-${nyckel}`] = {
+    kalla: `/filmer/intro-${nyckel}.mp4`,
+    beskrivning: `Introduktion till ${namn}`,
+    text: `Introduktion till ${namn} i ting. Med berättarröst.`,
+    rubrik: 'Introduktionsfilm',
+  }
 }
 
 const STANDARD = 'ark'
@@ -75,6 +99,7 @@ if (!document.querySelector('.filmdialog')) {
       video.src = film.kalla
       video.dataset.nyckel = nyckel
       video.setAttribute('aria-label', film.beskrivning)
+      dialog.setAttribute('aria-label', film.rubrik ?? 'Jämförelsefilm')
       text.textContent = film.text
     }
 

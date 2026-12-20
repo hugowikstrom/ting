@@ -32,6 +32,7 @@
     "film:dokument": "node scripts/film-dokument.mjs",
     "film:presentation": "node scripts/film-presentation.mjs",
     "film:kontroll": "node scripts/film-kontroll.mjs",
+    "film:intro": "node scripts/film-intro.mjs",
     "prestanda": "node scripts/prestanda.mjs",
     "prestanda:dokument": "node scripts/prestanda-dokument.mjs",
     "prestanda:presentation": "node scripts/prestanda-presentation.mjs",

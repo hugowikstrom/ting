@@ -103,6 +103,24 @@ async function start() {
     appPanel.append(länk)
   }
 
+  // Introduktionsfilmen för den app man står i. Spelaren ligger i film.js.
+  const app = window.location.pathname.split('/')[1] || 'start'
+  const filmKnapp = el('button', 'skal-knapp skal-film')
+  filmKnapp.type = 'button'
+  filmKnapp.dataset.film = `intro-${app}`
+  filmKnapp.title = 'Introduktionsfilm'
+  filmKnapp.setAttribute('aria-label', 'Se introduktionsfilmen')
+  const spela = el('span', 'skal-spela')
+  spela.setAttribute('aria-hidden', 'true')
+  filmKnapp.append(spela)
+  if (!document.querySelector('link[href="/film.css"]')) {
+    const stil = el('link')
+    stil.rel = 'stylesheet'
+    stil.href = '/film.css'
+    document.head.append(stil)
+  }
+  import('/film.js').catch(() => { filmKnapp.hidden = true })
+
   const kontoKnapp = el('button', 'skal-knapp skal-avatar', anvandare.initialer ?? '–')
   kontoKnapp.type = 'button'
   kontoKnapp.setAttribute('aria-label', `Konto: ${anvandare.namn}`)
@@ -123,7 +141,7 @@ async function start() {
   kontoPanel.append(kontaktLänk, utKnapp)
 
   const höger = el('div', 'skal-höger')
-  höger.append(apparKnapp, appPanel, kontoKnapp, kontoPanel)
+  höger.append(filmKnapp, apparKnapp, appPanel, kontoKnapp, kontoPanel)
   skal.append(höger)
 
   apparKnapp.addEventListener('click', () => växla(apparKnapp, appPanel))

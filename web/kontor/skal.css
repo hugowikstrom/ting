@@ -33,6 +33,25 @@
   background: var(--g-surface-2, rgb(0 0 0 / 0.06));
 }
 
+.skal-spela {
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  position: relative;
+}
+
+.skal-spela::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  transform: translate(-50%, -50%);
+  border-style: solid;
+  border-width: 4.5px 0 4.5px 7px;
+  border-color: transparent transparent transparent currentColor;
+}
+
 .skal-rutnät {
   display: grid;
   grid-template-columns: repeat(3, 4px);
