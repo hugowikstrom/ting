@@ -13,6 +13,12 @@ import { körFunktionskontroller } from './e2e/meet-funktioner.mjs'
 
 const e2e = skapaE2E()
 
+// Bakgrundsvalet är en popover som stängs när ett läge väljs men inte när en
+// inställning ändras. Öppna den bara när den faktiskt är stängd.
+async function öppnaBakgrundsval(sida) {
+  if (await sida.isHidden('#bakgrundval')) await sida.click('#kontroll-bakgrund')
+}
+
 async function main() {
   const demo = process.env.MEET_DEMO === '1'
   const dataDir = demo ? null : await skapaDataKatalog('ting-e2e-meet-')
@@ -120,8 +126,51 @@ async function main() {
       return ruta?.querySelector('video')?.videoWidth > 0
     }, null, { timeout: 10_000 })
     e2e.kolla('oskarp bakgrund skickar video', true)
-    await ett.page.click('#kontroll-bakgrund')
+    await öppnaBakgrundsval(ett.page)
+    e2e.kolla('oskärpans styrka erbjuds bara för oskarp bakgrund',
+      await ett.page.isVisible('#bakgrund-styrka') &&
+      await ett.page.getAttribute('[data-oskarpa="mellan"]', 'aria-pressed') === 'true')
+    await ett.page.click('[data-oskarpa="kraftig"]')
+    e2e.kolla('vald oskärpa markeras',
+      await ett.page.getAttribute('[data-oskarpa="kraftig"]', 'aria-pressed') === 'true')
+
+    // Varje läge ska ge en levande bild hos motparten, och aldrig en trasig.
+    for (const läge of ['kontor', 'himmel', 'skog']) {
+      await öppnaBakgrundsval(ett.page)
+      await ett.page.click(`[data-bakgrund="${läge}"]`)
+      await ett.page.waitForFunction((id) =>
+        document.querySelector(`[data-bakgrund="${id}"]`)?.getAttribute('aria-pressed') === 'true',
+        läge, { timeout: 10_000 })
+      const levande = await ett.page.evaluate(() => {
+        const spår = document.querySelector('.video-tile video')?.srcObject?.getVideoTracks()[0]
+        return { läge: spår?.readyState, bredd: document.querySelector('.video-tile video')?.videoWidth }
+      })
+      e2e.kolla(`bakgrunden ${läge} ger ett levande spår`,
+        levande.läge === 'live' && levande.bredd > 0, JSON.stringify(levande))
+    }
+    await öppnaBakgrundsval(ett.page)
+    e2e.kolla('oskärpan göms för utbytta bakgrunder',
+      await ett.page.isHidden('#bakgrund-styrka') &&
+      await ett.page.isVisible('#bakgrund-las-rum'))
+    await ett.page.click('#bakgrund-las-rum')
+    await ett.page.waitForFunction(() =>
+      document.querySelector('#bakgrund-status')?.textContent === 'Rummet är inläst.',
+      null, { timeout: 15_000 })
+    e2e.kolla('rummet går att läsa in under mötet', true)
+    const mätt = await ett.page.evaluate(() => window.tingBakgrundsmotor.mätning)
+    e2e.kolla('bakgrunden ritas utan att kväva bildrutan',
+      mätt.rutMs > 0 && mätt.rutMs < 40, JSON.stringify(mätt))
+    e2e.kolla('valet sparas till nästa gång', await ett.page.evaluate(() =>
+      JSON.parse(localStorage.getItem('ting-meet-bakgrund') ?? '{}').läge === 'skog'))
+
+    await öppnaBakgrundsval(ett.page)
     await ett.page.click('[data-bakgrund="av"]')
+    await ett.page.waitForFunction(() =>
+      !document.querySelector('#kontroll-bakgrund').classList.contains('aktiv'))
+    e2e.kolla('ingen bakgrund lämnar kameraspåret orört', await ett.page.evaluate(() => {
+      const video = document.querySelector('.video-tile video')
+      return video?.srcObject?.getVideoTracks()[0]?.readyState === 'live' && video.videoWidth > 0
+    }))
 
     await ett.page.click('#kontroll-mikrofon')
     await två.page.waitForFunction(() =>
@@ -270,6 +319,23 @@ async function main() {
       return document.elementFromPoint(x + 5, y + 5) === knapp
     }))
     await två.page.click('#kontroll-reaktion')
+    await öppnaBakgrundsval(två.page)
+    e2e.kolla('bakgrundsvalet ryms och går att träffa på mobil', await två.page.evaluate(() => {
+      const val = document.querySelector('#bakgrundval')
+      const ruta = val.getBoundingClientRect()
+      const knapp = val.querySelector('[data-bakgrund="oskarp"]')
+      const k = knapp.getBoundingClientRect()
+      return ruta.left >= -1 && ruta.right <= innerWidth + 1 &&
+        document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2) === knapp
+    }))
+    await två.page.click('[data-bakgrund="oskarp"]')
+    await två.page.waitForFunction(() =>
+      document.querySelector('#kontroll-bakgrund').classList.contains('aktiv'))
+    e2e.kolla('bakgrunden går att slå på från mobilen', await två.page.waitForFunction(() =>
+      [...document.querySelectorAll('.video-tile video')].some((v) => v.videoWidth > 0),
+      null, { timeout: 10_000 }).then(() => true, () => false))
+    await öppnaBakgrundsval(två.page)
+    await två.page.click('[data-bakgrund="av"]')
     await två.page.click('#kontroll-kamera')
     await två.page.fill('#chattfalt', 'Eget utkast')
     await två.page.click('#kontroll-lamna')
@@ -286,6 +352,19 @@ async function main() {
       !document.querySelector('#lobby-video').srcObject.getVideoTracks()[0].enabled))
     e2e.kolla('långa namn ryms i lobbyn', await två.page.evaluate(() =>
       document.querySelector('#lobby').scrollWidth <= innerWidth))
+
+    // Bakgrunden ska gå att välja innan man går med, och minnas till nästa gång.
+    await två.page.waitForSelector('#lobby-bakgrund:not([hidden])')
+    await två.page.click('[data-lobbybakgrund="himmel"]')
+    await två.page.waitForFunction(() =>
+      document.querySelector('[data-lobbybakgrund="himmel"]')?.getAttribute('aria-pressed') === 'true')
+    e2e.kolla('bakgrunden går att välja i lobbyn', await två.page.evaluate(() =>
+      document.querySelector('#lobby-video').videoWidth > 0))
+    await två.page.reload()
+    await två.page.waitForSelector('#lobby-bakgrund:not([hidden])')
+    e2e.kolla('lobbyns bakgrundsval minns sig', await två.page.evaluate(() =>
+      document.querySelector('[data-lobbybakgrund="himmel"]')?.getAttribute('aria-pressed') === 'true'))
+    await två.page.click('[data-lobbybakgrund="av"]')
     await ett.page.keyboard.press('Control+d')
     await ett.page.keyboard.press('Control+e')
     e2e.kolla('genvägar på mikrofon och kamera', await ett.page.evaluate(() =>

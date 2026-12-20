@@ -46,6 +46,18 @@
             <label><input id="lobby-mikrofon" type="checkbox" checked /> Mikrofon</label>
             <label><input id="lobby-kamera" type="checkbox" checked /> Kamera</label>
           </div>
+
+          <div id="lobby-bakgrund" class="lobby-bakgrund" hidden>
+            <span id="lobby-bakgrund-rubrik" class="lobby-etikett">Bakgrund</span>
+            <div class="lobby-bakgrundval" role="group" aria-labelledby="lobby-bakgrund-rubrik">
+              <button type="button" data-lobbybakgrund="av" aria-pressed="true">Ingen</button>
+              <button type="button" data-lobbybakgrund="oskarp" aria-pressed="false">Oskarp</button>
+              <button type="button" data-lobbybakgrund="kontor" aria-pressed="false">Kontor</button>
+              <button type="button" data-lobbybakgrund="himmel" aria-pressed="false">Himmel</button>
+              <button type="button" data-lobbybakgrund="skog" aria-pressed="false">Skog</button>
+            </div>
+            <p id="lobby-bakgrund-status" class="lobby-bakgrund-status" role="status"></p>
+          </div>
           <div id="lobby-enheter" class="enhetsval" aria-label="Enheter"></div>
 
           <div id="lobby-rum" class="lobby-rum" hidden>
@@ -176,12 +188,24 @@
           <button id="kontroll-kamera" aria-keyshortcuts="Control+E Meta+E" title="Kamera (Ctrl+E eller Cmd+E)" class="kontroll aktiv" type="button" aria-pressed="true">Kamera</button>
           <div class="kontroll-popover-grupp">
             <button id="kontroll-bakgrund" class="kontroll" type="button" aria-expanded="false">Bakgrund</button>
-            <div id="bakgrundval" class="kontroll-popover" hidden role="menu">
-              <button type="button" data-bakgrund="av">Ingen</button>
-              <button type="button" data-bakgrund="oskarp">Oskarp</button>
-              <button type="button" data-bakgrund="kontor">Kontor</button>
-              <button type="button" data-bakgrund="himmel">Himmel</button>
-              <button type="button" data-bakgrund="skog">Skog</button>
+            <div id="bakgrundval" class="kontroll-popover bakgrundval" hidden role="menu">
+              <div class="bakgrund-lagen">
+                <button type="button" data-bakgrund="av">Ingen</button>
+                <button type="button" data-bakgrund="oskarp">Oskarp</button>
+                <button type="button" data-bakgrund="kontor">Kontor</button>
+                <button type="button" data-bakgrund="himmel">Himmel</button>
+                <button type="button" data-bakgrund="skog">Skog</button>
+              </div>
+              <div id="bakgrund-styrka" class="bakgrund-styrka" hidden>
+                <span id="bakgrund-styrka-rubrik">Oskärpa</span>
+                <div class="bakgrund-styrkaval" role="group" aria-labelledby="bakgrund-styrka-rubrik">
+                  <button type="button" data-oskarpa="latt" aria-pressed="false">Lätt</button>
+                  <button type="button" data-oskarpa="mellan" aria-pressed="true">Mellan</button>
+                  <button type="button" data-oskarpa="kraftig" aria-pressed="false">Kraftig</button>
+                </div>
+              </div>
+              <button id="bakgrund-las-rum" class="bakgrund-rum" type="button" hidden>Läs in rummet</button>
+              <p id="bakgrund-status" class="bakgrund-status" role="status"></p>
             </div>
           </div>
           <button id="kontroll-skarm" class="kontroll" type="button" aria-pressed="false">Dela skärm</button>

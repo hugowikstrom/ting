@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Himmel</title>
+  <defs>
+    <linearGradient id="luft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f84ab"/>
+      <stop offset="0.45" stop-color="#8fb6d2"/>
+      <stop offset="0.78" stop-color="#cfe0e9"/>
+      <stop offset="1" stop-color="#f0e4d6"/>
+    </linearGradient>
+    <radialGradient id="sol" cx="0.76" cy="0.74" r="0.38">
+      <stop offset="0" stop-color="#fff3dc" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fff3dc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moln" cx="0.5" cy="0.6" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="kant" cx="0.5" cy="0.4" r="0.78">
+      <stop offset="0.55" stop-color="#1d3346" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1d3346" stop-opacity="0.25"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#luft)"/>
+  <rect width="1280" height="720" fill="url(#sol)"/>
+
+  <g>
+    <ellipse cx="250" cy="196" rx="252" ry="94" fill="url(#moln)" opacity="0.85"/>
+    <ellipse cx="438" cy="152" rx="166" ry="66" fill="url(#moln)" opacity="0.6"/>
+    <ellipse cx="1004" cy="252" rx="288" ry="104" fill="url(#moln)" opacity="0.75"/>
+    <ellipse cx="820" cy="206" rx="150" ry="56" fill="url(#moln)" opacity="0.5"/>
+    <ellipse cx="640" cy="432" rx="356" ry="88" fill="url(#moln)" opacity="0.42"/>
+    <ellipse cx="166" cy="492" rx="248" ry="68" fill="url(#moln)" opacity="0.35"/>
+    <ellipse cx="1140" cy="520" rx="268" ry="74" fill="url(#moln)" opacity="0.32"/>
+  </g>
+
+  <rect width="1280" height="720" fill="url(#kant)"/>
+</svg>

@@ -1,0 +1,405 @@
+// Bakgrundsmotorn: tar kamerans videospår, skiljer personen från rummet och
+// lämnar tillbaka ett nytt spår med suddig eller utbytt bakgrund.
+//
+// Först frågas webbläsaren om den kan göra arbetet själv. Chrome på Windows,
+// ChromeOS och nyare macOS kan ibland sudda bakgrunden direkt i mediaspåret,
+// och då är det både snyggare och billigare att låta den göra det. Går det
+// inte ritas bilden om här, med masken från urskiljning.js.
+//
+// Motorn mäter hur lång tid varje bildruta tar och trappar ned av sig själv -
+// först maskens upplösning, sedan bildens - om maskinen inte hinner med. Når
+// den inte en rimlig bildfrekvens ändå stängs effekten av och kameran fortsätter
+// utan den. Bilden ska aldrig bli trasig.
+
+import { maskTillRGBA, maskstorlek, skapaUrskiljning } from './urskiljning.js'
+
+export const BAKGRUNDER = [
+  { id: 'av', namn: 'Ingen' },
+  { id: 'oskarp', namn: 'Oskarp' },
+  { id: 'kontor', namn: 'Kontor' },
+  { id: 'himmel', namn: 'Himmel' },
+  { id: 'skog', namn: 'Skog' },
+]
+
+export const BILDER = {
+  kontor: '/meet/bakgrunder/kontor.svg',
+  himmel: '/meet/bakgrunder/himmel.svg',
+  skog: '/meet/bakgrunder/skog.svg',
+}
+
+export const OSKÄRPOR = [
+  { id: 'latt', namn: 'Lätt', radie: 8 },
+  { id: 'mellan', namn: 'Mellan', radie: 16 },
+  { id: 'kraftig', namn: 'Kraftig', radie: 28 },
+]
+
+// Trappan motorn går nedför när maskinen inte hinner med.
+const TRAPPA = [
+  { maskbredd: 160, utbredd: 1280 },
+  { maskbredd: 160, utbredd: 960 },
+  { maskbredd: 112, utbredd: 640 },
+  { maskbredd: 80, utbredd: 480 },
+]
+
+const MÅLRUTOR = 24
+// Oskärpan ritas i en fjärdedels storlek och skalas upp igen.
+const SUDDSKALA = 4
+
+export function plattformenKan(spår) {
+  try {
+    const stöd = navigator.mediaDevices?.getSupportedConstraints?.() ?? {}
+    const förmåga = spår?.getCapabilities?.() ?? {}
+    const lista = förmåga.backgroundBlur
+    return Boolean(stöd.backgroundBlur) && Array.isArray(lista) && lista.includes(true)
+  } catch {
+    return false
+  }
+}
+
+export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () => {} } = {}) {
+  let video = null
+  let duk = null
+  let dukCtx = null
+  let liten = null
+  let litenCtx = null
+  let maskDuk = null
+  let maskCtx = null
+  let maskBild = null
+  let sudd = null
+  let suddCtx = null
+  let urskiljning = null
+  let ström = null
+  let källspår = null
+  let löpande = false
+  let begäran = null
+  let läge = 'av'
+  let oskärpa = 'mellan'
+  let steg = 0
+  let plattform = false
+  let bilder = new Map()
+  let sagtOm = ''
+
+  const mätning = { rutor: 0, tid: 0, mask: 0, start: 0, fps: 0, maskMs: 0, rutMs: 0 }
+  let trögaRutor = 0
+  let mätperioder = 0
+  let letatLänge = 0
+
+  function duga() {
+    return typeof document !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' &&
+      typeof document.createElement('canvas').captureStream === 'function'
+  }
+
+  function hämtaBild(id) {
+    if (!BILDER[id]) return null
+    const fanns = bilder.get(id)
+    if (fanns) return fanns
+    const bild = new Image()
+    bild.decoding = 'async'
+    bild.src = BILDER[id]
+    bilder.set(id, bild)
+    return bild
+  }
+
+  function sättStorlek() {
+    const inst = källspår?.getSettings?.() ?? {}
+    const kallbredd = inst.width || 640
+    const kallhöjd = inst.height || 360
+    const mål = TRAPPA[Math.min(steg, TRAPPA.length - 1)]
+    const skala = Math.min(1, mål.utbredd / kallbredd)
+    duk.width = Math.max(2, Math.round(kallbredd * skala))
+    duk.height = Math.max(2, Math.round(kallhöjd * skala))
+    // Oskärpan ritas i kvartsstorlek och skalas upp. Resultatet är detsamma
+    // för ögat, men en fjärdedels yta att sudda i stället för hela.
+    sudd.width = Math.max(2, Math.round(duk.width / SUDDSKALA))
+    sudd.height = Math.max(2, Math.round(duk.height / SUDDSKALA))
+    const m = maskstorlek(duk.width, duk.height, mål.maskbredd)
+    if (!urskiljning || urskiljning.bredd !== m.bredd || urskiljning.höjd !== m.höjd) {
+      urskiljning = skapaUrskiljning(m)
+      liten.width = m.bredd
+      liten.height = m.höjd
+      maskDuk.width = m.bredd
+      maskDuk.height = m.höjd
+      maskBild = maskCtx.createImageData(m.bredd, m.höjd)
+    }
+  }
+
+  function ritaBakgrund() {
+    const b = duk.width
+    const h = duk.height
+    if (läge === 'oskarp') {
+      const radie = (OSKÄRPOR.find((o) => o.id === oskärpa) ?? OSKÄRPOR[1]).radie *
+        Math.max(0.5, b / 1280) / SUDDSKALA
+      suddCtx.save()
+      suddCtx.filter = `blur(${radie.toFixed(2)}px)`
+      // Rita lite större än duken, annars blir kanterna urblekta av suddningen.
+      const marg = radie * 2
+      suddCtx.drawImage(video, -marg, -marg, sudd.width + marg * 2, sudd.height + marg * 2)
+      suddCtx.restore()
+      dukCtx.imageSmoothingEnabled = true
+      dukCtx.imageSmoothingQuality = 'high'
+      dukCtx.drawImage(sudd, 0, 0, b, h)
+      return
+    }
+    const bild = hämtaBild(läge)
+    if (bild?.complete && bild.naturalWidth) {
+      const skala = Math.max(b / bild.naturalWidth, h / bild.naturalHeight)
+      const bb = bild.naturalWidth * skala
+      const bh = bild.naturalHeight * skala
+      dukCtx.drawImage(bild, (b - bb) / 2, (h - bh) / 2, bb, bh)
+      return
+    }
+    dukCtx.fillStyle = '#2b3138'
+    dukCtx.fillRect(0, 0, b, h)
+  }
+
+  function trappaNer(orsak) {
+    if (steg >= TRAPPA.length - 1) {
+      påBesked('Bakgrunden stängdes av: maskinen hinner inte med.')
+      sättLäge('av')
+      return
+    }
+    steg++
+    sättStorlek()
+    trögaRutor = 0
+    mätperioder = 0
+    mätning.rutor = 0
+    mätning.tid = 0
+    mätning.mask = 0
+    if (orsak) påBesked(orsak)
+  }
+
+  function rapportera() {
+    påTillstånd({
+      läge,
+      oskärpa,
+      plattform,
+      tillstånd: urskiljning?.tillstånd ?? 'startar',
+      rumLäst: Boolean(urskiljning?.rumLäst),
+      fps: mätning.fps,
+      maskMs: mätning.maskMs,
+      rutMs: mätning.rutMs,
+      steg,
+    })
+  }
+
+  function rita() {
+    if (!löpande) return
+    planera()
+    if (!video || video.readyState < 2 || !video.videoWidth) return
+    const t0 = performance.now()
+    let maskTid = 0
+    let säker = false
+    try {
+      litenCtx.drawImage(video, 0, 0, liten.width, liten.height)
+      const ruta = litenCtx.getImageData(0, 0, liten.width, liten.height)
+      const t1 = performance.now()
+      const mask = urskiljning.mata(ruta.data)
+      maskTid = performance.now() - t1
+      säker = urskiljning.tillstånd === 'igång'
+      if (säker) {
+        maskTillRGBA(mask, maskBild.data)
+        maskCtx.putImageData(maskBild, 0, 0)
+      }
+    } catch {
+      säker = false
+    }
+
+    if (!säker) {
+      // Vet vi inte var personen är ritas kameran som den är. Hellre ingen
+      // effekt alls än en sönderklippt bild.
+      dukCtx.globalCompositeOperation = 'source-over'
+      dukCtx.drawImage(video, 0, 0, duk.width, duk.height)
+      letatLänge++
+      if (letatLänge === MÅLRUTOR * 4) {
+        påBesked('Rör dig gärna lite, så hittar bakgrunden dig.')
+      }
+    } else {
+      letatLänge = 0
+      // Allt ritas på samma duk, i tre drag: kamerabilden, masken som klipper
+      // bort rummet, och bakgrunden som läggs in under. Det är ett drag
+      // mindre än att klippa ut personen på en egen duk först.
+      dukCtx.globalCompositeOperation = 'source-over'
+      dukCtx.clearRect(0, 0, duk.width, duk.height)
+      dukCtx.drawImage(video, 0, 0, duk.width, duk.height)
+      dukCtx.globalCompositeOperation = 'destination-in'
+      dukCtx.imageSmoothingEnabled = true
+      dukCtx.imageSmoothingQuality = 'high'
+      dukCtx.drawImage(maskDuk, 0, 0, duk.width, duk.height)
+      dukCtx.globalCompositeOperation = 'destination-over'
+      ritaBakgrund()
+      dukCtx.globalCompositeOperation = 'source-over'
+    }
+
+    const rutTid = performance.now() - t0
+    mätning.rutor++
+    mätning.tid += rutTid
+    mätning.mask += maskTid
+    if (mätning.rutor >= MÅLRUTOR) {
+      const nu = performance.now()
+      mätning.fps = mätning.start ? mätning.rutor * 1000 / (nu - mätning.start) : 0
+      mätning.maskMs = mätning.mask / mätning.rutor
+      mätning.rutMs = mätning.tid / mätning.rutor
+      mätning.start = nu
+      mätning.rutor = 0
+      mätning.tid = 0
+      mätning.mask = 0
+      mätperioder++
+      // Trappa bara ned när bildfrekvensen faktiskt är för låg och det är det
+      // egna ritandet som tar tiden. Tar ritandet 15 ms men kameran ändå ger
+      // 30 rutor i sekunden är allt som det ska.
+      const egenAndel = mätning.rutMs * mätning.fps / 1000
+      const försent = mätning.fps < MÅLRUTOR - 2 && egenAndel > 0.6
+      // Första mätperioden räknas inte: då ingår uppstart och bilduppslagning.
+      if (mätperioder > 1 && försent) trögaRutor++
+      else trögaRutor = 0
+      if (trögaRutor >= 2) trappaNer('Bakgrunden ritas i lägre upplösning för att hinna med.')
+      rapportera()
+    }
+  }
+
+  function planera() {
+    if (!löpande) return
+    if (video.requestVideoFrameCallback) {
+      begäran = { typ: 'video', id: video.requestVideoFrameCallback(() => rita()) }
+    } else {
+      begäran = { typ: 'ram', id: requestAnimationFrame(() => rita()) }
+    }
+  }
+
+  function avbryt() {
+    if (!begäran) return
+    if (begäran.typ === 'video') video?.cancelVideoFrameCallback?.(begäran.id)
+    else cancelAnimationFrame(begäran.id)
+    begäran = null
+  }
+
+  async function användPlattform(på) {
+    try {
+      await källspår.applyConstraints({ advanced: [{ backgroundBlur: på }] })
+      return källspår.getSettings?.().backgroundBlur === på
+    } catch {
+      return false
+    }
+  }
+
+  // Startar motorn på ett kamerasspår och svarar med spåret som ska skickas.
+  // Är läget 'av', eller går det inte att rita här, kommer kamerans eget spår
+  // tillbaka oförändrat.
+  async function starta(spår, val = {}) {
+    källspår = spår
+    if (val.läge !== undefined) läge = val.läge
+    if (val.oskärpa !== undefined) oskärpa = val.oskärpa
+    if (!spår || läge === 'av') {
+      await stoppa()
+      return spår ?? null
+    }
+    if (läge === 'oskarp' && plattformenKan(spår) && await användPlattform(true)) {
+      plattform = true
+      await stoppa({ behållSpår: true })
+      rapportera()
+      return spår
+    }
+    plattform = false
+    if (!duga()) {
+      if (sagtOm !== 'kan-inte') {
+        sagtOm = 'kan-inte'
+        påBesked('Webbläsaren klarar inte bakgrundseffekter. Kameran fungerar ändå.')
+      }
+      läge = 'av'
+      rapportera()
+      return spår
+    }
+    if (!video) {
+      video = document.createElement('video')
+      video.muted = true
+      video.playsInline = true
+      duk = document.createElement('canvas')
+      dukCtx = duk.getContext('2d')
+      liten = document.createElement('canvas')
+      litenCtx = liten.getContext('2d', { willReadFrequently: true })
+      maskDuk = document.createElement('canvas')
+      maskCtx = maskDuk.getContext('2d')
+      sudd = document.createElement('canvas')
+      suddCtx = sudd.getContext('2d')
+    }
+    hämtaBild(läge)
+    if (video.srcObject?.getVideoTracks?.()[0] !== spår) {
+      video.srcObject = new MediaStream([spår])
+      await video.play().catch(() => {})
+    }
+    sättStorlek()
+    if (!ström) {
+      löpande = true
+      mätperioder = 0
+      trögaRutor = 0
+      mätning.start = performance.now()
+      rita()
+      ström = duk.captureStream(MÅLRUTOR)
+    }
+    rapportera()
+    return ström.getVideoTracks()[0] ?? spår
+  }
+
+  async function stoppa({ behållSpår = false } = {}) {
+    löpande = false
+    avbryt()
+    if (ström) {
+      for (const spår of ström.getTracks()) spår.stop()
+      ström = null
+    }
+    if (video) {
+      video.pause?.()
+      video.srcObject = null
+    }
+    if (!behållSpår && plattform && källspår) {
+      await användPlattform(false)
+    }
+    plattform = false
+    letatLänge = 0
+  }
+
+  function sättLäge(nytt) {
+    läge = nytt
+    if (nytt !== 'av') hämtaBild(nytt)
+    rapportera()
+  }
+
+  function sättOskärpa(nytt) {
+    oskärpa = nytt
+    rapportera()
+  }
+
+  // Läser in rummet utan människor i det. Då blir urskiljningen betydligt
+  // säkrare, särskilt för den som sitter stilla.
+  function lärRum() {
+    if (!urskiljning || !video || video.readyState < 2) return false
+    try {
+      litenCtx.drawImage(video, 0, 0, liten.width, liten.height)
+      urskiljning.lärRum(litenCtx.getImageData(0, 0, liten.width, liten.height).data)
+      rapportera()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  function glömRum() {
+    urskiljning?.glömRum()
+    rapportera()
+  }
+
+  return {
+    starta,
+    stoppa,
+    sättLäge,
+    sättOskärpa,
+    lärRum,
+    glömRum,
+    get läge() { return läge },
+    get oskärpa() { return oskärpa },
+    get plattform() { return plattform },
+    get igång() { return löpande },
+    get spår() { return ström?.getVideoTracks()[0] ?? null },
+    get mätning() { return { ...mätning, steg, tillstånd: urskiljning?.tillstånd ?? 'startar' } },
+  }
+}
