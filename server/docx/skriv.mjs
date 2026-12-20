@@ -55,8 +55,11 @@ function jcVärde(justering) {
   return 'left'
 }
 
-function rPr(run) {
+function rPr(run, { länk = false } = {}) {
   const delar = []
+  // rStyle ska stå först i rPr. Utan den ser länken ut som vanlig text i
+  // Word och LibreOffice.
+  if (länk) delar.push(element('w:rStyle', { 'w:val': 'Hyperlink' }))
   if (run.fet) delar.push(sjalvstangande('w:b'))
   if (run.kursiv) delar.push(sjalvstangande('w:i'))
   if (run.understruken) delar.push(element('w:u', { 'w:val': 'single' }))
@@ -97,8 +100,9 @@ function skrivRun(run, ctx, { länkar = true } = {}) {
     }
   }
 
-  const runXml = element('w:r', null, rPr(run) + innehåll.join(''))
-  if (länkar && run.lank?.href) {
+  const ärLänk = Boolean(länkar && run.lank?.href)
+  const runXml = element('w:r', null, rPr(run, { länk: ärLänk }) + innehåll.join(''))
+  if (ärLänk) {
     const rId = ctx.länkId(run.lank.href)
     return element('w:hyperlink', { 'r:id': rId, 'w:history': '1' }, runXml)
   }
@@ -109,6 +113,11 @@ function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true } =
   const pPr = []
   if (block.typ === 'rubrik') {
     pPr.push(element('w:pStyle', { 'w:val': `Rubrik${block.niva}` }))
+  } else if (block.pStil) {
+    pPr.push(element('w:pStyle', { 'w:val': block.pStil }))
+  } else if (block.typ === 'stycke' && block.stil && block.stil !== 'Normal') {
+    const stilId = ctx.stilId?.(block.stil)
+    if (stilId) pPr.push(element('w:pStyle', { 'w:val': stilId }))
   }
   if (block.justering && block.justering !== 'vanster') {
     pPr.push(element('w:jc', { 'w:val': jcVärde(block.justering) }))
@@ -256,6 +265,48 @@ function skrivTabell(block, ctx) {
   return element('w:tbl', null, tblPr + grid + rader)
 }
 
+function fältRuns(instruktion, resultat) {
+  const tecken = (typ) => element('w:r', null, sjalvstangande('w:fldChar', { 'w:fldCharType': typ }))
+  return tecken('begin') +
+    element('w:r', null, element('w:instrText', { 'xml:space': 'preserve' }, escapaText(` ${instruktion} `))) +
+    tecken('separate') +
+    resultat +
+    tecken('end')
+}
+
+// Innehållsförteckningen skrivs som ett riktigt TOC-fält med rubrikerna som
+// förifyllt resultat. Word och LibreOffice kan uppdatera fältet och fylla i
+// sidnummer; en läsare utan fältstöd ser ändå rubrikerna.
+function skrivInnehållsförteckning(ctx) {
+  const rader = ctx.rubriker.length
+    ? ctx.rubriker
+    : [{ niva: 1, text: 'Inga rubriker än.' }]
+  const stycken = rader.map((rad, index) => {
+    const pPr = element('w:pPr', null,
+      element('w:pStyle', { 'w:val': `TOC${rad.niva}` }) +
+      (rad.niva > 1 ? sjalvstangande('w:ind', { 'w:left': String((rad.niva - 1) * 240) }) : ''))
+    const text = element('w:r', null, element('w:t', { 'xml:space': 'preserve' }, escapaText(rad.text)))
+    const start = index === 0
+      ? element('w:r', null, sjalvstangande('w:fldChar', { 'w:fldCharType': 'begin' })) +
+        element('w:r', null, element('w:instrText', { 'xml:space': 'preserve' }, ' TOC \\o "1-6" \\h \\z \\u ')) +
+        element('w:r', null, sjalvstangande('w:fldChar', { 'w:fldCharType': 'separate' }))
+      : ''
+    return element('w:p', null, pPr + start + text)
+  })
+  const slut = element('w:p', null,
+    element('w:r', null, sjalvstangande('w:fldChar', { 'w:fldCharType': 'end' })))
+  return element('w:sdt', null,
+    element('w:sdtPr', null,
+      element('w:docPartObj', null,
+        element('w:docPartGallery', { 'w:val': 'Table of Contents' }) +
+        sjalvstangande('w:docPartUnique'))) +
+    element('w:sdtContent', null,
+      element('w:p', null,
+        element('w:pPr', null, element('w:pStyle', { 'w:val': 'TOCHeading' })) +
+        element('w:r', null, element('w:t', null, 'Innehållsförteckning'))) +
+      stycken.join('') + slut))
+}
+
 function skrivBlock(block, ctx, options = {}) {
   if (!block) return ''
   if (block.typ === 'stycke' || block.typ === 'rubrik') {
@@ -293,6 +344,7 @@ function skrivBlock(block, ctx, options = {}) {
   if (block.typ === 'sidbrytning') {
     return element('w:p', null, element('w:r', null, sjalvstangande('w:br', { 'w:type': 'page' })))
   }
+  if (block.typ === 'innehallsforteckning') return skrivInnehållsförteckning(ctx)
   return ''
 }
 
@@ -328,16 +380,33 @@ function skrivSida(sida, ctx) {
   return element('w:sectPr', null, refs.join('') + pgSz + pgMar)
 }
 
-function skrivStilar() {
+function stilRPr(stil = {}, { standard = {} } = {}) {
+  const delar = []
+  const teckensnitt = stil.teckensnitt ?? standard.teckensnitt
+  if (teckensnitt) {
+    delar.push(element('w:rFonts', { 'w:ascii': teckensnitt, 'w:hAnsi': teckensnitt }))
+  }
+  if (stil.fet ?? standard.fet) delar.push(sjalvstangande('w:b'))
+  if (stil.kursiv) delar.push(sjalvstangande('w:i'))
+  if (stil.understruken) delar.push(element('w:u', { 'w:val': 'single' }))
+  if (/^#[0-9a-f]{6}$/i.test(stil.farg ?? '')) delar.push(element('w:color', { 'w:val': stil.farg.slice(1) }))
+  const storlek = Number(stil.storlek ?? standard.storlek)
+  if (Number.isFinite(storlek) && storlek > 0) {
+    delar.push(element('w:sz', { 'w:val': String(Math.round(storlek * 2)) }))
+  }
+  return delar.join('')
+}
+
+// Dokumentets egna stilar (typsnitt och storlek för brödtext och rubriker)
+// följer med i exporten. Annars blir ett dokument i Calibri 11 till
+// Liberation Serif 12 så fort det laddas ner.
+function skrivStilar(dokStilar = {}, egnaStilar = new Map()) {
   const stilar = []
+  const normal = dokStilar?.Normal ?? {}
   stilar.push(element('w:docDefaults', null,
     element('w:rPrDefault', null,
       element('w:rPr', null,
-        element('w:rFonts', {
-          'w:ascii': 'Liberation Serif',
-          'w:hAnsi': 'Liberation Serif',
-        }) + element('w:sz', { 'w:val': '24' }),
-      ),
+        stilRPr(normal, { standard: { teckensnitt: 'Liberation Serif', storlek: 12 } })),
     ),
   ))
 
@@ -348,6 +417,7 @@ function skrivStilar() {
   }, element('w:name', { 'w:val': 'Normal' })))
 
   for (const rubrik of RUBRIKER) {
+    const egen = dokStilar?.[`Rubrik${rubrik.niva}`] ?? {}
     stilar.push(element('w:style', {
       'w:type': 'paragraph',
       'w:styleId': `Rubrik${rubrik.niva}`,
@@ -357,8 +427,27 @@ function skrivStilar() {
       element('w:next', { 'w:val': 'Normal' }) +
       element('w:pPr', null, element('w:outlineLvl', { 'w:val': String(rubrik.niva - 1) })) +
       element('w:rPr', null,
-        sjalvstangande('w:b') + element('w:sz', { 'w:val': String(rubrik.storlek) }),
-      ),
+        stilRPr(egen, { standard: { fet: true, storlek: rubrik.storlek / 2 } })),
+    ))
+  }
+
+  for (const [namn, stilId] of egnaStilar) {
+    stilar.push(element('w:style', { 'w:type': 'paragraph', 'w:styleId': stilId },
+      element('w:name', { 'w:val': namn }) +
+      element('w:basedOn', { 'w:val': 'Normal' }) +
+      element('w:rPr', null, stilRPr(dokStilar?.[namn] ?? {})),
+    ))
+  }
+
+  stilar.push(element('w:style', { 'w:type': 'paragraph', 'w:styleId': 'TOCHeading' },
+    element('w:name', { 'w:val': 'TOC Heading' }) +
+    element('w:basedOn', { 'w:val': 'Normal' }) +
+    element('w:rPr', null, sjalvstangande('w:b') + element('w:sz', { 'w:val': '28' })),
+  ))
+  for (let niva = 1; niva <= 6; niva += 1) {
+    stilar.push(element('w:style', { 'w:type': 'paragraph', 'w:styleId': `TOC${niva}` },
+      element('w:name', { 'w:val': `toc ${niva}` }) +
+      element('w:basedOn', { 'w:val': 'Normal' }),
     ))
   }
 
@@ -407,17 +496,29 @@ function skrivNumrering(extraNum = []) {
     ) +
     element('w:num', { 'w:numId': '1' }, element('w:abstractNumId', { 'w:val': '1' })) +
     element('w:num', { 'w:numId': '2' }, element('w:abstractNumId', { 'w:val': '2' })) +
+    // Num-instanser som delar abstractNum fortsätter räkningen i Word och
+    // LibreOffice om de inte uttryckligen börjar om.
     extraNum.map((id) =>
-      element('w:num', { 'w:numId': String(id) }, element('w:abstractNumId', { 'w:val': '2' })),
+      element('w:num', { 'w:numId': String(id) },
+        element('w:abstractNumId', { 'w:val': '2' }) +
+        Array.from({ length: 9 }, (_, ilvl) =>
+          element('w:lvlOverride', { 'w:ilvl': String(ilvl) },
+            sjalvstangande('w:startOverride', { 'w:val': '1' }))).join('')),
     ).join(''),
   ))
 }
 
-function skrivHuvud(tag, blocks, ctx) {
+function skrivHuvud(tag, blocks, ctx, { sidnummer = false } = {}) {
   const rot = tag === 'hdr' ? 'w:hdr' : 'w:ftr'
+  const text = (värde) => element('w:r', null, element('w:t', { 'xml:space': 'preserve' }, värde))
   const innehåll = (blocks ?? [])
     .map((block) => skrivBlock(block, ctx, { länkar: false }))
-    .join('')
+    .join('') +
+    (sidnummer
+      ? element('w:p', null,
+        element('w:pPr', null, element('w:jc', { 'w:val': 'center' })) +
+        text('Sida ') + fältRuns('PAGE', text('1')) + text(' av ') + fältRuns('NUMPAGES', text('1')))
+      : '')
   return xmlDokument(element(rot, { 'xmlns:w': NS.w, 'xmlns:r': NS.r }, innehåll))
 }
 
@@ -532,7 +633,19 @@ export function skrivDocx(dok, bilder = new Map()) {
 
   const ctx = {
     harSidhuvud: Array.isArray(dok.sidhuvud) && dok.sidhuvud.length > 0,
-    harSidfot: Array.isArray(dok.sidfot) && dok.sidfot.length > 0,
+    harSidfot: (Array.isArray(dok.sidfot) && dok.sidfot.length > 0) || Boolean(dok.sida?.visaSidnummer),
+    rubriker: (dok.block ?? [])
+      .filter((block) => block?.typ === 'rubrik')
+      .map((block) => ({
+        niva: Math.min(6, Math.max(1, Math.round(Number(block.niva)) || 1)),
+        text: (block.runs ?? []).map((run) => run.text).join('') || '(tom rubrik)',
+      })),
+    egnaStilar: new Map(),
+    stilId(namn) {
+      if (!dok.stilar || !Object.hasOwn(dok.stilar, namn) || /^Rubrik[1-6]$/.test(namn)) return null
+      if (!this.egnaStilar.has(namn)) this.egnaStilar.set(namn, `Stil${this.egnaStilar.size + 1}`)
+      return this.egnaStilar.get(namn)
+    },
     extraNums: [],
     numRäknare: 2,
     media,
@@ -574,11 +687,16 @@ export function skrivDocx(dok, bilder = new Map()) {
   poster.set('_rels/.rels', skrivPaketRels())
   poster.set('docProps/core.xml', skrivCore(dok))
   poster.set('word/document.xml', documentXml)
-  poster.set('word/styles.xml', skrivStilar())
   poster.set('word/_rels/document.xml.rels', skrivDokumentRels(ctx))
 
   if (ctx.harSidhuvud) poster.set('word/header1.xml', skrivHuvud('hdr', dok.sidhuvud, ctx))
-  if (ctx.harSidfot) poster.set('word/footer1.xml', skrivHuvud('ftr', dok.sidfot, ctx))
+  if (ctx.harSidfot) {
+    poster.set('word/footer1.xml', skrivHuvud('ftr', dok.sidfot, ctx, {
+      sidnummer: Boolean(dok.sida?.visaSidnummer),
+    }))
+  }
+  // Stilarna skrivs sist: först då är det känt vilka egna styckestilar som används.
+  poster.set('word/styles.xml', skrivStilar(dok.stilar, ctx.egnaStilar))
   // Numreringen skrivs efter sidhuvud/sidfot så att deras listor också får
   // egna num-instanser.
   poster.set('word/numbering.xml', skrivNumrering(ctx.extraNums))

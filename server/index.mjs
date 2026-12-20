@@ -51,6 +51,7 @@ const server = skapaServer({
   auth,
   drive: {
     filTak: Number(process.env.TING_DRIVE_FILTAK ?? 64 * 1024 * 1024),
+    zipTak: Number(process.env.TING_DRIVE_ZIPTAK ?? 256 * 1024 * 1024),
     tak: Number(process.env.TING_DRIVE_TAK ?? 10 * 1024 * 1024 * 1024),
   },
 })

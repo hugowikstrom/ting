@@ -385,3 +385,138 @@ test('radhöjd och procentformat överlever export och import', () => {
   assert.equal(igen.blad[0].radhojder['1'], 24)
   assert.equal(igen.format[igen.blad[0].celler.A1.stil].nummerformat, '0%')
 })
+
+// --- Varv claude-2 ---------------------------------------------------
+
+function bokMedRegler() {
+  return {
+    titel: 'Regler',
+    blad: [
+      {
+        namn: 'Data & mer',
+        celler: {
+          A1: { v: 'Status', validering: { typ: 'lista', varden: ['Ja', 'Nej', 'Kanske "sen"'] } },
+          A2: { v: 'Ja', validering: { typ: 'lista', varden: ['Ja', 'Nej', 'Kanske "sen"'] } },
+          A3: { validering: { typ: 'lista', varden: ['Ja', 'Nej', 'Kanske "sen"'] } },
+          C5: { validering: { typ: 'lista', varden: ['Röd', 'Grön'] } },
+          D1: { validering: { typ: 'lista', varden: ['a,b', 'c'] } },
+          B1: { v: 5 },
+          B2: { v: 50 },
+          B3: { v: 500 },
+        },
+        rader: 50,
+        kolumner: 10,
+        kolumnbredder: { B: 140 },
+        radhojder: {},
+        fruset: { rader: 1, kolumner: 0 },
+        sammanfogade: [],
+        doldaRader: [3, 7],
+        doldaKolumner: [2, 5],
+        skyddat: true,
+        utskriftsomrade: { start: { rad: 1, kol: 1 }, slut: { rad: 20, kol: 4 } },
+        villkor: [
+          { id: 'a', omrade: 'B1:B3', typ: 'storre', varde: 100, bakgrund: '#ffcccc', farg: '#990000' },
+          { id: 'b', omrade: 'B1:B3', typ: 'mellan', varde: 1, varde2: 10, bakgrund: '#ccffcc' },
+          { id: 'c', omrade: 'A1:A3', typ: 'lika', varde: 'Ja', farg: '#006600' },
+          { id: 'd', omrade: 'A1:A3', typ: 'textInnehaller', varde: 'Ne"j', bakgrund: '#eeeeee' },
+          { id: 'e', omrade: 'C1:C9', typ: 'tom', bakgrund: '#ffffcc' },
+          { id: 'f', omrade: 'C1:C9', typ: 'inteTom', bakgrund: '#ccccff' },
+          { id: 'g', omrade: 'B1:B3', typ: 'fargskala', fargMin: '#ff0000', fargMax: '#00a933' },
+          { id: 'h', omrade: 'B1:B3', typ: 'storreLika', varde: 5, bakgrund: '#ffcccc', farg: '#990000' },
+          { id: 'i', omrade: 'B1:B3', typ: 'mindreLika', varde: 5.5, bakgrund: '#010203' },
+          { id: 'j', omrade: 'B1:B3', typ: 'inteLika', varde: 50, farg: '#040506' },
+        ],
+      },
+      { namn: 'Tomt', celler: {}, rader: 10, kolumner: 5, kolumnbredder: {}, radhojder: {}, fruset: { rader: 0, kolumner: 0 }, sammanfogade: [] },
+    ],
+    format: {},
+    namngivna: { Tal: "'Data & mer'!$B$1:$B$3" },
+  }
+}
+
+test('villkor, datavalidering, dolda rader och kolumner, skydd och utskriftsområde överlever export och import', () => {
+  const fore = bokMedRegler()
+  const efter = lasXlsx(skrivXlsx(fore))
+  const blad = efter.blad[0]
+
+  assert.deepEqual(
+    blad.villkor.map(({ id, ...regel }) => regel),
+    fore.blad[0].villkor.map(({ id, ...regel }) => regel),
+  )
+  assert.deepEqual(blad.doldaRader, [3, 7])
+  assert.deepEqual(blad.doldaKolumner, [2, 5])
+  assert.equal(blad.doldaBredder.B, 140, 'en dold kolumn behåller sin bredd')
+  assert.equal(blad.skyddat, true)
+  assert.equal(efter.blad[1].skyddat, false)
+  assert.deepEqual(blad.utskriftsomrade, { start: { rad: 1, kol: 1 }, slut: { rad: 20, kol: 4 } })
+  assert.deepEqual(efter.namngivna, { Tal: "'Data & mer'!$B$1:$B$3" }, 'inbyggda namn blir inte namngivna områden')
+
+  const lista = { typ: 'lista', varden: ['Ja', 'Nej', 'Kanske "sen"'] }
+  assert.deepEqual(blad.celler.A1.validering, lista)
+  assert.deepEqual(blad.celler.A2.validering, lista)
+  assert.deepEqual(blad.celler.A3.validering, lista, 'en tom cell behåller sin lista')
+  assert.deepEqual(blad.celler.C5.validering, { typ: 'lista', varden: ['Röd', 'Grön'] })
+  assert.equal(blad.celler.D1, undefined, 'en lista med kommatecken går inte att skriva i filen')
+  assert.equal(blad.valideringar, undefined)
+})
+
+test('exporten slår ihop celler med samma lista och följer filformatets ordning', () => {
+  const poster = lasZip(skrivXlsx(bokMedRegler()))
+  const blad = poster.get('xl/worksheets/sheet1.xml').toString('utf8')
+  assert.match(blad, /<dataValidation type="list"[^>]* sqref="A1:A3">/)
+  assert.match(blad, /<row r="3" hidden="1">/)
+  assert.match(blad, /<row r="7" hidden="1"\/>/)
+  assert.match(blad, /<col min="2" max="2" width="[0-9.]+" hidden="1" customWidth="1"\/>/)
+  assert.match(blad, /<col min="5" max="5" width="9.14" hidden="1"\/>/)
+  const ordning = ['<sheetData>', '<sheetProtection', '<conditionalFormatting', '<dataValidations', '</worksheet>']
+    .map((del) => blad.indexOf(del))
+  assert.deepEqual([...ordning].sort((a, b) => a - b), ordning)
+  assert.ok(ordning.every((i) => i >= 0))
+  const stilar = poster.get('xl/styles.xml').toString('utf8')
+  assert.match(stilar, /<dxfs count="8">/, 'lika format delas mellan regler')
+  const bok = poster.get('xl/workbook.xml').toString('utf8')
+  assert.match(bok, /<definedName name="_xlnm.Print_Area" localSheetId="0">&apos;Data &amp; mer&apos;!\$A\$1:\$D\$20<\/definedName>/)
+})
+
+test('en bok utan regler ger samma fil som förut: inga tomma element', () => {
+  const blad = lasZip(skrivXlsx(exempelarbetsbok())).get('xl/worksheets/sheet1.xml').toString('utf8')
+  assert.doesNotMatch(blad, /conditionalFormatting|dataValidations|sheetProtection/)
+  assert.match(lasZip(skrivXlsx(exempelarbetsbok())).get('xl/styles.xml').toString('utf8'), /<dxfs count="0"\/>/)
+})
+
+test('talformat med enhet skrivs så att andra kalkylprogram förstår dem och läses tillbaka lika', () => {
+  const bok = {
+    titel: 'Format',
+    blad: [{
+      namn: 'B',
+      celler: {
+        A1: { v: 1234.5, stil: 'kr' }, A2: { v: 12, stil: 'st' }, A3: { v: 0.25, stil: 'pr' },
+        A4: { v: 46376, stil: 'da' }, A5: { v: 5, stil: 'citerad' }, A6: { v: 7, stil: 'euro' },
+      },
+      rader: 10, kolumner: 3, kolumnbredder: {}, radhojder: {}, fruset: { rader: 0, kolumner: 0 }, sammanfogade: [],
+    }],
+    format: {
+      kr: { nummerformat: '#,##0.00 kr' }, st: { nummerformat: '0 st' }, pr: { nummerformat: '0.0%' },
+      da: { nummerformat: 'yyyy-mm-dd' }, citerad: { nummerformat: '0.0" m/s"' }, euro: { nummerformat: '#,##0 €' },
+    },
+    namngivna: {},
+  }
+  const fil = skrivXlsx(bok)
+  const stilar = lasZip(fil).get('xl/styles.xml').toString('utf8')
+  // Bokstäver utan citattecken är ogiltiga i en formatkod; LibreOffice
+  // släpper då hela formatet och Excel vill reparera filen.
+  assert.match(stilar, /formatCode="#,##0.00&quot; kr&quot;"/)
+  assert.match(stilar, /formatCode="0&quot; st&quot;"/)
+  assert.match(stilar, /formatCode="#,##0&quot; €&quot;"/)
+  assert.match(stilar, /formatCode="0.0&quot; m\/s&quot;"/)
+  assert.match(stilar, /formatCode="yyyy-mm-dd"/)
+
+  const tillbaka = lasXlsx(fil)
+  const format = (ref) => tillbaka.format[tillbaka.blad[0].celler[ref].stil].nummerformat
+  assert.equal(format('A1'), '#,##0.00 kr')
+  assert.equal(format('A2'), '0 st')
+  assert.equal(format('A3'), '0.0%')
+  assert.equal(format('A4'), 'datum')
+  assert.equal(format('A5'), '0.0" m/s"')
+  assert.equal(format('A6'), '#,##0 €')
+})

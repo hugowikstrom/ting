@@ -28,6 +28,7 @@ import {
   kopplaBortArkStrom,
   aviseraArkSparat,
   skrivArkHeartbeat,
+  MAX_KROPP_ARK_SPARA,
 } from './ark.mjs'
 import {
   listaDokument,
@@ -35,6 +36,10 @@ import {
   skapaDokument,
   sparaDokument,
   taBortDokument,
+  listaVersioner,
+  lasVersion,
+  sparaVersion,
+  aterstallVersion,
   anslutDokumentStrom,
   kopplaBortDokumentStrom,
   aviseraDokumentSparat,
@@ -198,7 +203,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       if (stig === '/api/dokument/import' && req.method === 'POST') {
         const buffer = await lasRakropp(req, MAX_KROPP_DOCX)
         if (buffer.length === 0) return svara(res, 400, { fel: 'Tom fil' })
-        const namn = url.searchParams.get('namn') ?? ''
+        // Titeln är filnamnet utan ändelse; annars heter nästa nedladdning
+        // "Rapport.docx.docx".
+        const namn = (url.searchParams.get('namn') ?? '').replace(/\.docx$/i, '')
 
         let importerad
         try {
@@ -291,16 +298,14 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           return svara(res, 400, { fel: `Kunde inte exportera: ${fel.message}` })
         }
 
-        const slug = (dok.titel || 'dokument')
-          .replace(/[^A-Za-z0-9._-]+/g, '-')
-          .replace(/^-+|-+$/g, '') || 'dokument'
-        const fil = `${slug}.docx`
+        // dispositionHuvud behåller å, ä och ö i filename* och ger äldre
+        // klienter en ASCII-variant. Tecken som bryter huvudet eller sökvägar tas bort.
+        const fil = `${(dok.titel || '').trim() || 'dokument'}.docx`
         res.writeHead(200, {
           ...SÄKERHETS_HUVUDEN,
           'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           'Content-Length': buffer.length,
-          'Content-Disposition':
-            `attachment; filename="${fil}"; filename*=UTF-8''${encodeURIComponent(fil)}`,
+          'Content-Disposition': dispositionHuvud('attachment', fil),
           'Cache-Control': 'no-store',
         })
         return res.end(req.method === 'HEAD' ? undefined : buffer)
@@ -342,6 +347,49 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return
       }
 
+      // Versionshistorik: lista, läsa, spara nuvarande läge och återställa.
+      const dokVersionTräff = stig.match(/^\/api\/dokument\/([^/]+)\/versioner(?:\/([^/]+)(\/aterstall)?)?$/)
+      if (dokVersionTräff) {
+        const [, id, versionId, återställ] = dokVersionTräff
+        const saknas = () => svara(res, 404, { fel: 'Versionen finns inte' })
+        if (!giltigtId(id) || !(await lasDokument(data, id))) {
+          return svara(res, 404, { fel: 'Dokumentet finns inte' })
+        }
+
+        if (!versionId) {
+          if (req.method === 'GET') {
+            return svara(res, 200, { versioner: await listaVersioner(data, id) })
+          }
+          if (req.method === 'POST') {
+            const kropp = tolkaJson(await lasKropp(req, 4096))
+            const version = await sparaVersion(data, id, {
+              namn: typeof kropp?.namn === 'string' ? kropp.namn : null,
+              författare: aktuell.namn,
+            })
+            return version ? svara(res, 201, version) : svara(res, 404, { fel: 'Dokumentet finns inte' })
+          }
+          return svara(res, 405, { fel: 'Metoden stöds inte' })
+        }
+
+        if (!återställ) {
+          if (req.method !== 'GET') return svara(res, 405, { fel: 'Metoden stöds inte' })
+          const version = await lasVersion(data, id, versionId)
+          return version ? svara(res, 200, version) : saknas()
+        }
+
+        if (req.method !== 'POST') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        await lasKropp(req, 4096)
+        const resultat = await aterstallVersion(data, id, versionId, { författare: aktuell.namn })
+        if (resultat.saknas) return saknas()
+        await synkaDrive()
+        aviseraDokumentSparat(id, {
+          version: resultat.dokument.version,
+          ändratAv: aktuell.namn,
+          klientId: url.searchParams.get('klient'),
+        })
+        return svara(res, 200, resultat.dokument)
+      }
+
       const dokTraff = stig.match(/^\/api\/dokument\/([^/]+)$/)
       if (dokTraff) {
         const id = dokTraff[1]
@@ -356,7 +404,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
             : svara(res, 404, { fel: 'Dokumentet finns inte' })
         }
 
-        if (req.method === 'PUT') {
+        // POST sparar på samma sätt som PUT. Webbläsarens sendBeacon, som
+        // används när sidan lämnas mitt i en ändring, kan bara skicka POST.
+        if (req.method === 'PUT' || req.method === 'POST') {
           const resultat = await sparaDokument(
             data,
             id,
@@ -505,7 +555,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           const resultat = await sparaArk(
             data,
             id,
-            tolkaJson(await lasKropp(req, MAX_KROPP_ARK)),
+            tolkaJson(await lasKropp(req, MAX_KROPP_ARK_SPARA)),
             { författare: aktuell.namn },
           )
           if (resultat.saknas) return svara(res, 404, { fel: 'Kalkylarket finns inte' })
@@ -1127,15 +1177,56 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       if (stig === '/api/drive/zip' && req.method === 'POST') {
         const kropp = tolkaJson(await lasKropp(req))
         const idn = Array.isArray(kropp?.idn) ? kropp.idn.filter((id) => typeof id === 'string') : []
-        const buffer = await driv.batchZip(idn)
+        const paket = await driv.batchZip(idn)
         res.writeHead(200, {
           ...SÄKERHETS_HUVUDEN,
           'Content-Type': 'application/zip',
-          'Content-Length': buffer.length,
+          'Content-Length': paket.data.length,
           'Content-Disposition': dispositionHuvud('attachment', 'drive.zip'),
           'Cache-Control': 'no-store',
+          // Klienten berättar för användaren om något inte kom med.
+          'X-Ting-Zip-Antal': String(paket.antal),
+          'X-Ting-Zip-Utelamnade': String(paket.utelamnade.length),
         })
-        return res.end(buffer)
+        return res.end(paket.data)
+      }
+
+      // Versioner av uppladdade filer: lista, ny version, äldre innehåll
+      // och återställning.
+      const driveVersioner = stig.match(/^\/api\/drive\/objekt\/([^/]+)\/versioner$/)
+      if (driveVersioner) {
+        if (req.method === 'GET') return svara(res, 200, await driv.versioner(driveVersioner[1]))
+        if (req.method === 'POST') {
+          const bytes = await lasRakropp(req, driv.filTak)
+          if (bytes.length === 0) return svara(res, 400, { fel: 'Tom fil' })
+          return svara(res, 201, await driv.nyVersion(driveVersioner[1], bytes))
+        }
+        return svara(res, 405, { fel: 'Metoden stöds inte' })
+      }
+
+      const driveVersionInnehall = stig.match(/^\/api\/drive\/objekt\/([^/]+)\/versioner\/(\d{1,9})\/innehall$/)
+      if (driveVersionInnehall) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          return svara(res, 405, { fel: 'Metoden stöds inte' })
+        }
+        await driv.init()
+        const { post, version, fil } = driv.versionInnehall(driveVersionInnehall[1], driveVersionInnehall[2])
+        const punkt = post.namn.lastIndexOf('.')
+        const filnamn = version
+          ? `${punkt > 0 ? post.namn.slice(0, punkt) : post.namn} (version ${version.nr})${punkt > 0 ? post.namn.slice(punkt) : ''}`
+          : post.namn
+        // Äldre versioner hämtas alltid som bilaga, aldrig för visning.
+        return tjanaFilström(res, req, fil, {
+          typ: (version ? version.mime : post.mime) || 'application/octet-stream',
+          filnamn,
+          disposition: 'attachment',
+        })
+      }
+
+      const driveVersionAterstall = stig.match(/^\/api\/drive\/objekt\/([^/]+)\/versioner\/(\d{1,9})\/aterstall$/)
+      if (driveVersionAterstall) {
+        if (req.method !== 'POST') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        return svara(res, 200, await driv.återställVersion(driveVersionAterstall[1], driveVersionAterstall[2]))
       }
 
       const driveAterstall = stig.match(/^\/api\/drive\/objekt\/([^/]+)\/aterstall$/)

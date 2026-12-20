@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { skapaModell } from '../../web/ark/modell.js'
+import { skapaModell, tolkaTsv, tolkaVisatTal } from '../../web/ark/modell.js'
 
 function tomBok() {
   return {
@@ -289,4 +289,152 @@ test('samlad ersättning meddelar vyn en gång med färdigräknade värden', () 
     modell.skriv('B1', '4')
   })
   assert.deepEqual(resultat, [7])
+})
+
+// --- Varv claude-2 ---------------------------------------------------
+
+test('ett fel mitt i en transaktion lämnar varken halv ändring eller ångringssteg', () => {
+  const modell = skapaModell(tomBok())
+  modell.skriv('A1', '1')
+  const steg = modell.antalAngringssteg()
+  let meddelanden = 0
+  modell.paAndring((handelse) => { if (handelse === 'andring') meddelanden += 1 })
+  assert.throws(() => modell.transaktion(() => {
+    modell.skriv('A2', '2')
+    throw new Error('pang')
+  }), /pang/)
+  assert.equal(modell.hamtaCell('A2'), null)
+  assert.equal(modell.antalAngringssteg(), steg)
+  modell.skriv('A3', '3')
+  assert.equal(modell.hamtaCell('A3').v, 3)
+  assert.ok(meddelanden >= 2, 'modellen fortsätter att meddela ändringar')
+  assert.equal(modell.angra(), true)
+  assert.equal(modell.hamtaCell('A3'), null)
+  assert.equal(modell.hamtaCell('A1').v, 1)
+})
+
+test('ångringshistoriken krymper för stora kalkylark', () => {
+  const bok = tomBok()
+  for (let rad = 1; rad <= 100; rad += 1) bok.blad[0].celler[`A${rad}`] = { v: rad }
+  // Taket gäller antalet celler som historiken får hålla kopior av: här
+  // 2 000 celler för ett ark med 101, alltså 19 steg i stället för 100.
+  const modell = skapaModell(bok, { historikCelltak: 2_000 })
+  for (let i = 0; i < 60; i += 1) modell.sattVarde('C1', i)
+  assert.equal(modell.antalAngringssteg(), 19)
+  assert.equal(modell.angra(), true)
+  assert.equal(modell.hamtaCell('C1').v, 58)
+
+  const stor = skapaModell(bok, { historikCelltak: 150 })
+  for (let i = 0; i < 20; i += 1) stor.sattVarde('C1', i)
+  assert.equal(stor.antalAngringssteg(), 5, 'aldrig färre än fem steg')
+
+  const liten = skapaModell(tomBok())
+  for (let i = 0; i < 120; i += 1) liten.sattVarde('A1', i)
+  assert.equal(liten.antalAngringssteg(), 100)
+})
+
+test('inklistring utanför bladets rader gör bladet större', () => {
+  const modell = skapaModell(tomBok())
+  assert.equal(modell.aktuelltBlad().rader, 100)
+  const matt = modell.klistraIn('A99', 'a\tb\tc\td\te\tf\tg\th\ti\tj\tk\nb\nc\nd')
+  assert.deepEqual(matt, { rader: 4, kolumner: 11 })
+  assert.equal(modell.aktuelltBlad().rader, 102)
+  assert.equal(modell.aktuelltBlad().kolumner, 11)
+  assert.equal(modell.hamtaCell('A102').v, 'd')
+  assert.equal(modell.hamtaCell('K99').v, 'k')
+})
+
+test('inklistring förstår citerade celler med radbrytning, tabb och citattecken', () => {
+  const modell = skapaModell(tomBok())
+  modell.klistraIn('A1', '"rad1\nrad2"\tx\r\n"säger ""hej"""\t"a\tb"\r\n3" rör\tsist\r\n')
+  assert.equal(modell.hamtaCell('A1').v, 'rad1\nrad2')
+  assert.equal(modell.hamtaCell('B1').v, 'x')
+  assert.equal(modell.hamtaCell('A2').v, 'säger "hej"')
+  assert.equal(modell.hamtaCell('B2').v, 'a\tb')
+  assert.equal(modell.hamtaCell('A3').v, '3" rör')
+  assert.equal(modell.hamtaCell('B3').v, 'sist')
+  assert.equal(modell.hamtaCell('A4'), null, 'avslutande radbrytning ger ingen extra rad')
+  assert.deepEqual(tolkaTsv('a\tb\n\nc'), [['a', 'b'], [''], ['c']])
+})
+
+test('tal med tusentalsavgränsare, valuta och klockslag blir tal vid inmatning och inklistring', () => {
+  const modell = skapaModell(tomBok())
+  modell.klistraIn('A1', '1\u00a0234,50\n1 234 567\n1\u00a0234,50 kr\n12,5 %\n13:30\n−5\n1 2 3\n2026-12-20\n12 äpplen')
+  assert.equal(modell.hamtaCell('A1').v, 1234.5)
+  assert.equal(modell.hamtaCell('A2').v, 1234567)
+  assert.equal(modell.hamtaCell('A3').v, 1234.5)
+  assert.equal(modell.data.format[modell.hamtaCell('A3').stil].nummerformat, '#,##0.00 kr')
+  assert.equal(modell.hamtaCell('A4').v, 0.125)
+  assert.equal(modell.hamtaCell('A5').v, 13.5 / 24)
+  assert.equal(modell.data.format[modell.hamtaCell('A5').stil].nummerformat, 'hh:mm')
+  assert.equal(modell.hamtaCell('A6').v, '−5', 'ett ensamt typografiskt minus förblir text')
+  assert.equal(modell.hamtaCell('A7').v, '1 2 3')
+  assert.equal(typeof modell.hamtaCell('A8').v, 'number')
+  assert.equal(modell.hamtaCell('A9').v, '12 äpplen')
+  modell.skriv('B1', '=SUM(A1:A3)')
+  assert.equal(modell.hamtaCell('B1').v, 1234.5 + 1234567 + 1234.5)
+
+  assert.deepEqual(tolkaVisatTal('−1\u00a0234,5'), { tal: -1234.5, procent: false, valuta: null, grupperat: true })
+  assert.equal(tolkaVisatTal('13 %').tal, 0.13)
+  assert.equal(tolkaVisatTal('12 34'), null)
+  assert.equal(tolkaVisatTal('abc'), null)
+})
+
+test('en cell med eget valutaformat behåller det när ett nytt belopp skrivs', () => {
+  const modell = skapaModell(tomBok())
+  modell.skriv('A1', '10')
+  modell.sattStil('A1', { nummerformat: '#,##0 kr' })
+  modell.skriv('A1', '1 250 kr')
+  assert.equal(modell.hamtaCell('A1').v, 1250)
+  assert.equal(modell.data.format[modell.hamtaCell('A1').stil].nummerformat, '#,##0 kr')
+})
+
+test('ett skyddat blad ändras inte av sortering, klistra special, validering, kommentar eller villkor', () => {
+  const modell = skapaModell(tomBok())
+  modell.skriv('A1', '3')
+  modell.skriv('A2', '1')
+  modell.sattSkydd(true)
+  const fore = JSON.stringify(modell.aktuelltBlad().celler)
+  modell.angeUrval('A1', 'A2')
+  assert.throws(() => modell.sortera({ stigande: true }), /skyddat/)
+  assert.equal(modell.klistraOmradeData('A1', { rader: [[{ v: 99 }]] }, 'varden'), false)
+  assert.equal(modell.sattValidering(['a']), false)
+  assert.equal(modell.sattCellkommentar('hej'), false)
+  assert.equal(modell.sattVillkor({ typ: 'tom', bakgrund: '#ff0000' }), false)
+  assert.equal(modell.sattVarde('A1', 5), false)
+  assert.equal(modell.klistraIn('A1', 'x'), null)
+  assert.equal(JSON.stringify(modell.aktuelltBlad().celler), fore)
+  assert.deepEqual(modell.aktuelltBlad().villkor, [])
+})
+
+test('borttagen validering lämnar inga tomma celler efter sig', () => {
+  const modell = skapaModell(tomBok())
+  modell.angeUrval('A1', 'A3')
+  modell.sattValidering(['ja', 'nej'])
+  assert.deepEqual(modell.hamtaCell('A2').validering.varden, ['ja', 'nej'])
+  modell.sattValidering([])
+  assert.deepEqual(Object.keys(modell.aktuelltBlad().celler), [])
+})
+
+test('ett formaterat tal som skrivs tillbaka som det visas förblir samma tal med samma format', async () => {
+  // Sök och ersätt arbetar på den visade texten. Utan detta blev
+  // "1 234 567,89" text så fort något ersattes i cellen.
+  const { formateraVarde } = await import('../../web/ark/motor/formatering.js')
+  const fall = [
+    [1234567.89, '#,##0.00'], [1234.5, '#,##0.00 kr'], [0.13, '0%'], [0.125, '0.0%'],
+    [46376, 'datum'], [-1234.5, '#,##0.00'], [1234.5, undefined], [0.5, 'hh:mm'],
+    [1234, '#,##0'], [-0.5, '0%'], [12.5, '0.00'],
+  ]
+  const modell = skapaModell(tomBok())
+  fall.forEach(([varde, format], index) => {
+    const ref = `A${index + 1}`
+    modell.sattVarde(ref, varde)
+    if (format) modell.sattStil(ref, { nummerformat: format })
+    const visat = formateraVarde(varde, format, {})
+    modell.skriv(ref, visat, { typ: 'auto' })
+    assert.equal(modell.hamtaCell(ref).v, varde, `${visat} (${format})`)
+    assert.equal(modell.data.format[modell.hamtaCell(ref).stil]?.nummerformat, format, visat)
+  })
+  modell.skriv('A1', '1\u00a0234\u00a0000,89', { typ: 'auto' })
+  assert.equal(modell.hamtaCell('A1').v, 1234000.89)
 })

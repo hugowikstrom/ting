@@ -45,6 +45,12 @@ const villkorfarg = document.querySelector('#villkorfarg')
 const filterdialog = document.querySelector('#filterdialog')
 const filterlista = document.querySelector('#filterlista')
 const valideringdialog = document.querySelector('#valideringdialog')
+const sammanstalldialog = document.querySelector('#sammanstalldialog')
+const sammanstallGrupp = document.querySelector('#sammanstall-grupp')
+const sammanstallVarde = document.querySelector('#sammanstall-varde')
+const sammanstallFunktion = document.querySelector('#sammanstall-funktion')
+const dubblettdialog = document.querySelector('#dubblettdialog')
+const sokAllaBlad = document.querySelector('#sok-alla-blad')
 const valideringvarden = document.querySelector('#valideringvarden')
 const namndialog = document.querySelector('#namndialog')
 const namnnamn = document.querySelector('#namnnamn')
@@ -553,8 +559,7 @@ function sokbarText(ref) {
   return visaCell(ref)
 }
 
-function sorteradeCeller() {
-  const ettBlad = modell.aktuelltBlad()
+function sorteradeCeller(ettBlad = modell.aktuelltBlad()) {
   return Object.keys(ettBlad.celler)
     .map((ref) => {
       const traff = /^([A-Z]{1,3})([0-9]+)$/.exec(ref)
@@ -589,25 +594,42 @@ function ersattText(text, monster) {
   return text.replace(monster, () => ersatttext.value)
 }
 
+// Bladen i sökordning: det aktiva först, sedan resten i flikordning.
+function sokblad() {
+  const alla = modell.data.blad
+  if (!sokAllaBlad?.checked) return [modell.aktuelltBlad()]
+  const start = Math.max(0, alla.findIndex((b) => b.namn === modell.data.aktivaBlad))
+  return alla.map((_, index) => alla[(start + index) % alla.length])
+}
+
 function hittaNasta() {
   const monster = sokmonster()
   if (!monster) return false
-  const celler = sorteradeCeller()
-  if (!celler.length) return false
+  const blad = sokblad()
+  const flera = blad.length > 1
 
-  let start = 0
-  if (sokPosition) {
-    start = celler.findIndex(
-      (c) => c.rad === sokPosition.rad && c.kol === sokPosition.kol,
-    ) + 1
-    if (start <= 0) start = 0
-  }
-
-  for (let i = 0; i < celler.length; i += 1) {
-    const post = celler[(start + i) % celler.length]
-    const ref = { blad: modell.data.aktivaBlad, rad: post.rad, kol: post.kol }
-    if (monster.test(sokbarText(ref))) {
-      sokresultat.value = `Träff i ${post.ref}`
+  // Ett varv: resten av det aktiva bladet, de andra bladen och till sist
+  // början av det aktiva bladet fram till utgångspunkten.
+  for (let steg = 0; steg <= blad.length; steg += 1) {
+    const ettBlad = blad[steg % blad.length]
+    let celler = sorteradeCeller(ettBlad)
+    if (steg === 0 || steg === blad.length) {
+      let index = -1
+      if (sokPosition) {
+        index = celler.findIndex((c) => c.rad === sokPosition.rad && c.kol === sokPosition.kol)
+        if (index === -1) {
+          index = celler.findIndex((c) =>
+            c.rad > sokPosition.rad || (c.rad === sokPosition.rad && c.kol > sokPosition.kol)) - 1
+          if (index === -2) index = celler.length - 1
+        }
+      }
+      celler = steg === 0 ? celler.slice(index + 1) : celler.slice(0, index + 1)
+    }
+    for (const post of celler) {
+      const ref = { blad: ettBlad.namn, rad: post.rad, kol: post.kol }
+      if (!monster.test(sokbarText(ref))) continue
+      if (ettBlad.namn !== modell.data.aktivaBlad) modell.bytBlad(ettBlad.namn)
+      sokresultat.value = flera ? `Träff i ${ettBlad.namn}, ${post.ref}` : `Träff i ${post.ref}`
       sokPosition = { rad: post.rad, kol: post.kol }
       modell.angeUrval(ref)
       interaktion.efterUrval()
@@ -622,47 +644,145 @@ function ersattEtt() {
   if (!monster) return false
   const u = modell.urval()
   const cell = modell.hamtaCell(u.aktiv)
-  if (!cell || cell.f) return hittaNasta()
-  const text = visaCell(u.aktiv)
-  if (!monster.test(text)) {
-    return hittaNasta()
+  if (cell && !cell.f && monster.test(visaCell(u.aktiv))) {
+    if (modell.aktuelltBlad()?.skyddat) {
+      sokresultat.value = 'Bladet är skyddat. Ta bort skyddet för att ersätta.'
+      return true
+    }
+    const text = visaCell(u.aktiv)
+    const ersattningsmonster = new RegExp(monster, monster.flags + 'g')
+    modell.skriv(u.aktiv, ersattText(text, ersattningsmonster), {
+      typ: typeof cell.v === 'string' ? 'text' : 'auto',
+    })
+    sokresultat.value = `Ersatte i ${namnruta.value}`
+    interaktion.efterUrval()
+    return true
   }
-  const ersattningsmonster = new RegExp(monster, monster.flags + 'g')
-  sokresultat.value = `Ersatte i ${namnruta.value}`
-  modell.skriv(u.aktiv, ersattText(text, ersattningsmonster), {
-    typ: typeof cell.v === 'string' ? 'text' : 'auto',
-  })
-  interaktion.efterUrval()
-  return true
+  const iFormel = Boolean(cell?.f) && monster.test(sokbarText(u.aktiv))
+  const hittade = hittaNasta()
+  if (iFormel && !hittade) {
+    sokresultat.value = 'Träffen står i en formel. Formler ersätts inte.'
+    return true
+  }
+  return hittade
 }
 
+// Ersätter i värdeceller. Formler lämnas alltid orörda, och skyddade blad
+// hoppas över; båda redovisas så att "Inga träffar" inte döljer något.
 function ersattAlla() {
   const monster = sokmonster()
-  if (!monster) return 0
+  const utfall = { ersatta: 0, formler: 0, skyddade: 0 }
+  if (!monster) return utfall
   const ersattningsmonster = new RegExp(monster, monster.flags + 'g')
-  const ettBlad = modell.aktuelltBlad()
   const traffar = []
-  for (const [ref, cell] of Object.entries(ettBlad.celler)) {
-    if (cell.f) continue
-    const stil = cell.stil ? modell.data.format[cell.stil] : null
-    const text = formateraVarde(cell.v ?? null, stil?.nummerformat, {
-      datum1904: modell.data.datum1904,
-    })
-    if (monster.test(text)) traffar.push({ ref, cell, text })
+  for (const ettBlad of sokblad()) {
+    for (const [ref, cell] of Object.entries(ettBlad.celler)) {
+      if (cell.f) {
+        if (monster.test(sokbarText({ blad: ettBlad.namn, ref })) ||
+            monster.test(visaCell({ blad: ettBlad.namn, ref }))) utfall.formler += 1
+        continue
+      }
+      const stil = cell.stil ? modell.data.format[cell.stil] : null
+      const text = formateraVarde(cell.v ?? null, stil?.nummerformat, {
+        datum1904: modell.data.datum1904,
+      })
+      if (!monster.test(text)) continue
+      if (ettBlad.skyddat) utfall.skyddade += 1
+      else traffar.push({ blad: ettBlad.namn, ref, cell, text })
+    }
   }
 
   // En tom transaktion skulle rensa Gör om trots att inget ändrades.
-  if (!traffar.length) return 0
+  if (!traffar.length) return utfall
+  const aktivt = modell.data.aktivaBlad
   modell.transaktion(() => {
-    for (const { ref, cell, text } of traffar) {
-      const punkt = { blad: ettBlad.namn, ref }
-      modell.skriv(punkt, ersattText(text, ersattningsmonster), {
-        typ: typeof cell.v === 'string' ? 'text' : 'auto',
-      })
+    try {
+      for (const { blad, ref, cell, text } of traffar) {
+        // skriv() gäller det aktiva bladets skydd; växla dit utan att rita om.
+        modell.data.aktivaBlad = blad
+        modell.skriv({ blad, ref }, ersattText(text, ersattningsmonster), {
+          typ: typeof cell.v === 'string' ? 'text' : 'auto',
+        })
+      }
+    } finally {
+      modell.data.aktivaBlad = aktivt
     }
   })
+  utfall.ersatta = traffar.length
   interaktion.efterUrval()
-  return traffar.length
+  return utfall
+}
+
+function ersattningsbesked(utfall) {
+  const delar = []
+  if (utfall.ersatta) delar.push(`Ersatta celler: ${utfall.ersatta}.`)
+  if (utfall.formler) {
+    delar.push(utfall.formler === 1
+      ? 'En träff i en formel lämnades orörd.'
+      : `${utfall.formler} träffar i formler lämnades orörda.`)
+  }
+  if (utfall.skyddade) {
+    delar.push(utfall.skyddade === 1
+      ? 'En träff på ett skyddat blad lämnades orörd.'
+      : `${utfall.skyddade} träffar på skyddade blad lämnades orörda.`)
+  }
+  return delar.length ? delar.join(' ') : 'Inga träffar.'
+}
+
+function omradestext(o) {
+  return `${kolTillText(o.start.kol)}${o.start.rad}:${kolTillText(o.slut.kol)}${o.slut.rad}`
+}
+
+function oppnaSammanstallning() {
+  const val = modell.sammanstallningsval()
+  if (!val) {
+    visaBesked('Markera en tabell med rubrikrad och minst en rad data.')
+    return
+  }
+  // Behåll det valda området även om markeringen flyttas medan dialogen är öppen.
+  modell.angeUrval(
+    { blad: val.omrade.blad, ...val.omrade.start },
+    { blad: val.omrade.blad, ...val.omrade.slut },
+  )
+  interaktion.efterUrval({ scroll: false })
+  const ettBlad = modell.aktuelltBlad()
+  const arTal = (kol) => typeof ettBlad.celler[`${kolTillText(kol)}${val.omrade.start.rad + 1}`]?.v === 'number'
+  for (const lista of [sammanstallGrupp, sammanstallVarde]) {
+    lista.replaceChildren(...val.kolumner.map((kolumn) => {
+      const alternativ = document.createElement('option')
+      alternativ.value = String(kolumn.kol)
+      alternativ.textContent = kolumn.rubrik
+      return alternativ
+    }))
+  }
+  // Rimligt förval: gruppera efter första textkolumnen, räkna på första talkolumnen.
+  const grupp = val.kolumner.find((k) => !arTal(k.kol)) ?? val.kolumner[0]
+  const varde = val.kolumner.find((k) => arTal(k.kol) && k.kol !== grupp.kol) ?? val.kolumner.at(-1)
+  sammanstallGrupp.value = String(grupp.kol)
+  sammanstallVarde.value = String(varde.kol)
+  sammanstallFunktion.value = 'summa'
+  document.querySelector('#sammanstall-varde-rad').hidden = false
+  document.querySelector('#sammanstall-omrade').textContent =
+    `Tabellen ${omradestext(val.omrade)} på ${val.omrade.blad}. Första raden är rubriker.`
+  sammanstalldialog.showModal()
+  sammanstallGrupp.focus()
+}
+
+function oppnaDubbletter() {
+  if (modell.aktuelltBlad()?.skyddat) {
+    visaBesked('Bladet är skyddat. Ta bort skyddet för att ta bort dubbletter.')
+    return
+  }
+  const o = modell.dataomrade()
+  if (!o || o.start.rad === o.slut.rad) {
+    visaBesked('Markera minst två rader att jämföra.')
+    return
+  }
+  modell.angeUrval({ blad: o.blad, ...o.start }, { blad: o.blad, ...o.slut })
+  interaktion.efterUrval({ scroll: false })
+  document.querySelector('#dubblett-omrade').textContent = `Området ${omradestext(o)} på ${o.blad}.`
+  dubblettdialog.showModal()
+  document.querySelector('#dubblett-rubrikrad').focus()
 }
 
 function tolkaVillkorsvarde(text) {
@@ -723,8 +843,42 @@ function kopplaDialoger() {
     if (!ersattEtt()) sokresultat.value = 'Inga träffar.'
   })
   document.querySelector('#ersatt-alla').addEventListener('click', () => {
-    const antal = ersattAlla()
-    sokresultat.value = antal ? `Ersatta celler: ${antal}` : 'Inga träffar.'
+    sokresultat.value = ersattningsbesked(ersattAlla())
+  })
+
+  sammanstallFunktion.addEventListener('change', () => {
+    document.querySelector('#sammanstall-varde-rad').hidden = sammanstallFunktion.value === 'antal'
+  })
+  document.querySelector('#sammanstall-skapa').addEventListener('click', () => {
+    try {
+      const resultat = modell.sammanstall({
+        gruppKol: Number(sammanstallGrupp.value),
+        vardeKol: Number(sammanstallVarde.value),
+        funktion: sammanstallFunktion.value,
+      })
+      sammanstalldialog.close()
+      efterArkkommando()
+      interaktion.fokusera()
+      visaBesked(`Sammanställningen har ${resultat.grupper} ${resultat.grupper === 1 ? 'grupp' : 'grupper'} och ligger på bladet ${resultat.blad}.`)
+    } catch (fel) {
+      sammanstalldialog.close()
+      visaBesked(fel.message)
+    }
+  })
+  document.querySelector('#dubblett-ta-bort').addEventListener('click', () => {
+    dubblettdialog.close()
+    try {
+      const resultat = modell.taBortDubbletter({
+        rubrikrad: document.querySelector('#dubblett-rubrikrad').checked,
+      })
+      efterArkkommando()
+      interaktion.fokusera()
+      visaBesked(resultat.borttagna
+        ? `Tog bort ${resultat.borttagna} ${resultat.borttagna === 1 ? 'dubblett' : 'dubbletter'}. ${resultat.kvar} rader är kvar. Ångra med Ctrl+Z.`
+        : 'Inga dubbletter hittades.')
+    } catch (fel) {
+      visaBesked(fel.message)
+    }
   })
 
   document.querySelector('#diagram-skapa').addEventListener('click', () => {
@@ -917,6 +1071,12 @@ async function startaKalkylark(id) {
           visaBesked('Lös konflikten innan du laddar ner kalkylarket.')
           return
         }
+        // Filen byggs av det som är sparat. Gick sparningen inte igenom
+        // skulle nedladdningen sakna de senaste ändringarna utan att det syns.
+        if (sparatFalt.classList.contains('fel')) {
+          visaBesked('Kalkylarket kunde inte sparas, så filen skulle sakna dina senaste ändringar. Försök igen.')
+          return
+        }
         const länk = document.createElement('a')
         länk.href = `/api/ark/${bok.id}/xlsx`
         länk.download = `${titelFalt.value.trim() || 'kalkylark'}.xlsx`
@@ -1028,6 +1188,8 @@ async function startaKalkylark(id) {
         }
       },
       sok: oppnaSokdialog,
+      sammanstall: oppnaSammanstallning,
+      'ta-bort-dubbletter': oppnaDubbletter,
       diagram: () => {
         diagramtitel.value = ''
         diagramdialog.showModal()

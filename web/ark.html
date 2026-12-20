@@ -114,6 +114,8 @@
             <button type="button" data-kommando="sok">Sök och ersätt…</button>
             <button type="button" data-kommando="autofilter">Autofilter (denna kolumn)…</button>
             <button type="button" data-kommando="rensa-filter">Rensa alla filter</button>
+            <button type="button" data-kommando="sammanstall">Sammanställning…</button>
+            <button type="button" data-kommando="ta-bort-dubbletter">Ta bort dubbletter…</button>
             <button type="button" data-kommando="datavalidering">Datavalidering (lista)…</button>
             <button type="button" id="svenskt-lage" data-kommando="svenskt-lage">
               Svenskt formelläge: av
@@ -305,9 +307,9 @@
 
     <div id="besked" class="besked" hidden></div>
 
-    <dialog id="sokdialog" class="dialog">
+    <dialog id="sokdialog" class="dialog" aria-labelledby="sokdialog-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Sök och ersätt</h3>
+        <h3 id="sokdialog-rubrik">Sök och ersätt</h3>
         <label class="dialog-falt">Sök
           <input id="soktext" type="text" autocomplete="off" />
         </label>
@@ -317,6 +319,7 @@
         <label class="dialog-radioval"><input id="sok-hel-cell" type="checkbox" /> Matcha hela cellen</label>
         <label class="dialog-radioval"><input id="sok-skiftlage" type="checkbox" /> Skilj på stora och små bokstäver</label>
         <label class="dialog-radioval"><input id="sok-i-formler" type="checkbox" /> Sök i formler</label>
+        <label class="dialog-radioval"><input id="sok-alla-blad" type="checkbox" /> Sök i alla blad</label>
         <output id="sokresultat" class="dialog-hjalp"></output>
         <div class="dialog-knappar">
           <button type="submit" id="sok-nasta" class="knapp knapp-lugn">Sök nästa</button>
@@ -327,9 +330,9 @@
       </form>
     </dialog>
 
-    <dialog id="diagramdialog" class="dialog">
+    <dialog id="diagramdialog" class="dialog" aria-labelledby="diagramdialog-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Infoga diagram</h3>
+        <h3 id="diagramdialog-rubrik">Infoga diagram</h3>
         <label class="dialog-falt">Typ
           <select id="diagramtyp">
             <option value="stapel">Staplar</option>
@@ -351,15 +354,18 @@
       </form>
     </dialog>
 
-    <dialog id="villkordialog" class="dialog">
+    <dialog id="villkordialog" class="dialog" aria-labelledby="villkordialog-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Villkorsstyrd formatering</h3>
+        <h3 id="villkordialog-rubrik">Villkorsstyrd formatering</h3>
         <p class="dialog-hjalp">Gäller det markerade området.</p>
         <label class="dialog-falt">Villkor
           <select id="villkortyp">
             <option value="storre">Större än</option>
             <option value="mindre">Mindre än</option>
+            <option value="storreLika">Större än eller lika med</option>
+            <option value="mindreLika">Mindre än eller lika med</option>
             <option value="lika">Lika med</option>
+            <option value="inteLika">Inte lika med</option>
             <option value="mellan">Mellan</option>
             <option value="textInnehaller">Text innehåller</option>
             <option value="tom">Tom cell</option>
@@ -389,9 +395,9 @@
       </form>
     </dialog>
 
-    <dialog id="filterdialog" class="dialog">
+    <dialog id="filterdialog" class="dialog" aria-labelledby="filterdialog-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Autofilter</h3>
+        <h3 id="filterdialog-rubrik">Autofilter</h3>
         <p class="dialog-hjalp">Visa bara rader där kolumnen har något av de markerade värdena.</p>
         <div id="filterlista" class="filterlista"></div>
         <div class="dialog-knappar">
@@ -403,9 +409,55 @@
       </form>
     </dialog>
 
-    <dialog id="valideringdialog" class="dialog">
+    <dialog id="sammanstalldialog" class="dialog" aria-labelledby="sammanstall-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Datavalidering</h3>
+        <h3 id="sammanstall-rubrik">Sammanställning</h3>
+        <p class="dialog-hjalp" id="sammanstall-omrade"></p>
+        <label class="dialog-falt">Gruppera efter
+          <select id="sammanstall-grupp"></select>
+        </label>
+        <label class="dialog-falt">Räkna ut
+          <select id="sammanstall-funktion">
+            <option value="summa">Summa</option>
+            <option value="antal">Antal rader</option>
+            <option value="medel">Medelvärde</option>
+            <option value="storst">Största värde</option>
+            <option value="minst">Minsta värde</option>
+          </select>
+        </label>
+        <label class="dialog-falt" id="sammanstall-varde-rad">Av kolumnen
+          <select id="sammanstall-varde"></select>
+        </label>
+        <p class="dialog-hjalp">
+          Resultatet hamnar på ett nytt blad och räknas om när tabellen ändras.
+          Gör en ny sammanställning om det tillkommer grupper.
+        </p>
+        <div class="dialog-knappar">
+          <button type="button" id="sammanstall-skapa" class="knapp">Skapa</button>
+          <button type="submit" value="stang" class="knapp knapp-lugn">Avbryt</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dubblettdialog" class="dialog" aria-labelledby="dubblett-rubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h3 id="dubblett-rubrik">Ta bort dubbletter</h3>
+        <p class="dialog-hjalp" id="dubblett-omrade"></p>
+        <label class="dialog-radioval"><input id="dubblett-rubrikrad" type="checkbox" checked /> Första raden är rubriker</label>
+        <p class="dialog-hjalp">
+          En rad tas bort när alla dess celler i området är lika en rad längre
+          upp. Stora och små bokstäver räknas som lika.
+        </p>
+        <div class="dialog-knappar">
+          <button type="button" id="dubblett-ta-bort" class="knapp">Ta bort</button>
+          <button type="submit" value="stang" class="knapp knapp-lugn">Avbryt</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="valideringdialog" class="dialog" aria-labelledby="valideringdialog-rubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h3 id="valideringdialog-rubrik">Datavalidering</h3>
         <p class="dialog-hjalp">Tillåtna värden för de markerade cellerna, ett per rad eller kommaseparerat. Visas som förslag vid inmatning.</p>
         <label class="dialog-falt">Värden
           <textarea id="valideringvarden" rows="6" autocomplete="off"></textarea>
@@ -418,9 +470,9 @@
       </form>
     </dialog>
 
-    <dialog id="namndialog" class="dialog">
+    <dialog id="namndialog" class="dialog" aria-labelledby="namndialog-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Namnge område</h3>
+        <h3 id="namndialog-rubrik">Namnge område</h3>
         <label class="dialog-falt">Namn
           <input id="namnnamn" type="text" autocomplete="off" placeholder="Budget_2027" />
         </label>
@@ -434,9 +486,9 @@
       </form>
     </dialog>
 
-    <dialog id="klistraspecialdialog" class="dialog">
+    <dialog id="klistraspecialdialog" class="dialog" aria-labelledby="klistraspecialdialog-rubrik">
       <form method="dialog" class="dialog-innehall">
-        <h3>Klistra in special</h3>
+        <h3 id="klistraspecialdialog-rubrik">Klistra in special</h3>
         <label class="dialog-radioval"><input type="radio" name="klistratyp" value="varden" checked /> Bara värden</label>
         <label class="dialog-radioval"><input type="radio" name="klistratyp" value="format" /> Bara format</label>
         <div class="dialog-knappar">

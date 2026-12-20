@@ -95,11 +95,12 @@ export function parsa(text, { sprak = 'en' } = {}) {
     return vanster
   }
 
+  // Vänsterassociativ som i Excel och LibreOffice: 2^3^2 är (2^3)^2 = 64.
   function potens() {
-    const vanster = unar()
-    if (arOp('^')) {
+    let vanster = unar()
+    while (arOp('^')) {
       nasta()
-      return { typ: 'op', op: '^', vanster, hoger: potens() }
+      vanster = { typ: 'op', op: '^', vanster, hoger: unar() }
     }
     return vanster
   }
@@ -171,13 +172,14 @@ export function parsa(text, { sprak = 'en' } = {}) {
       }
 
       const stort = namn.toUpperCase()
-      if (stort === 'SANT' || stort === 'TRUE') {
+      if (stort === 'SANT' || stort === 'TRUE' || stort === 'FALSKT' || stort === 'FALSE') {
         nasta()
-        return { typ: 'logisk', varde: true }
-      }
-      if (stort === 'FALSKT' || stort === 'FALSE') {
-        nasta()
-        return { typ: 'logisk', varde: false }
+        // Excel och LibreOffice skriver ofta TRUE() och FALSE() i filer.
+        if (arPunkt('(') && arPunkt(')', 1)) {
+          nasta()
+          nasta()
+        }
+        return { typ: 'logisk', varde: stort === 'SANT' || stort === 'TRUE' }
       }
 
       if (arPunkt('(', 1)) {

@@ -265,7 +265,9 @@ function läsStilar(zip, tema = {}) {
       rPr: läsRPr(forsta(stil, 'rPr'), tema),
       justering: direktJc ? läsJustering(stilPPr) : null,
       numId: stilNumId && stilNumId !== '0' ? stilNumId : null,
-      niva: stilNumId && stilNumId !== '0'
+      // Numreringens nivå (0-baserad) är inte rubrikens nivå (1–6). Håll isär
+      // dem: annars blir en numrerad Rubrik 2 en Rubrik 1.
+      numNiva: stilNumId && stilNumId !== '0'
         ? Math.round(tal(attribut(forsta(stilNumPr, 'ilvl'), 'val'), 0))
         : null,
     })
@@ -287,7 +289,7 @@ function läsStilar(zip, tema = {}) {
       info.namn = bas.namn
       info.rPr = { ...bas.rPr }
       info.justering = bas.justering
-      if (bas.numId) { info.numId = bas.numId; info.niva = bas.niva }
+      if (bas.numId) { info.numId = bas.numId; info.numNiva = bas.numNiva }
     }
 
     if (post.rubrikMatch) {
@@ -305,7 +307,7 @@ function läsStilar(zip, tema = {}) {
 
     info.rPr = { ...info.rPr, ...post.rPr }
     if (post.justering) info.justering = post.justering
-    if (post.numId) { info.numId = post.numId; info.niva = post.niva }
+    if (post.numId) { info.numId = post.numId; info.numNiva = post.numNiva }
 
     karta.set(styleId, info)
     return info
@@ -335,6 +337,7 @@ function läsStilar(zip, tema = {}) {
 function läsNumrering(zip) {
   const data = zip.get('word/numbering.xml')
   const ut = new Map()
+  ut.instanser = new Map()
   if (!data) return ut
 
   const rot = tolkaXml(avkodaXml(data))
@@ -353,6 +356,10 @@ function läsNumrering(zip) {
     const numId = attribut(num, 'numId')
     const abstractId = attribut(forsta(num, 'abstractNumId'), 'val')
     ut.set(numId, abstrakta.get(abstractId) ?? new Map())
+    ut.instanser.set(numId, {
+      abstrakt: abstractId,
+      omstart: Boolean(hitta(num, 'startOverride')),
+    })
   }
   return ut
 }
@@ -431,15 +438,33 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
   const runs = []
   const bilder = []
   let sidbrytning = false
+  let sidnummerfält = false
 
   function lägg(run, länk) {
     if (!run || !run.text) return
     runs.push(länk ? { ...run, lank: länk } : run)
   }
 
+  // Fält (w:fldChar begin/separate/end) kan spänna över flera stycken, så
+  // stacken bor i ctx. Resultatet av PAGE och NUMPAGES är en fryst siffra
+  // ("1" på varje sida): den hoppas över och sidnumreringen slås på i stället.
+  const fält = (ctx.fält ??= [])
+  const iSidnummerfält = () => fält.some((post) => post.resultat && post.sidnummer)
+
   function gå(elementNod, länk) {
     for (const del of elementNod.barn) {
       const namn = lokal(del.namn)
+
+      if (namn === 'fldSimple') {
+        if (/^\s*(PAGE|NUMPAGES)\b/i.test(attribut(del, 'instr') ?? '')) {
+          ctx.sidnummerfält = true
+          sidnummerfält = true
+        } else {
+          // Enkla fält (datum, författare, korsreferenser) bär sin text i vanliga runs.
+          gå(del, länk)
+        }
+        continue
+      }
 
       if (namn === 'hyperlink') {
         const rel = rels.get(attribut(del, 'id'))
@@ -462,7 +487,23 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
 
       for (const barnNod of del.barn) {
         const barnNamn = lokal(barnNod.namn)
-        if (barnNamn === 't') {
+        if (barnNamn === 'fldChar') {
+          const typ = attribut(barnNod, 'fldCharType')
+          if (typ === 'begin') fält.push({ instr: '', resultat: false, sidnummer: false })
+          else if (typ === 'separate' && fält.length) {
+            const post = fält[fält.length - 1]
+            post.resultat = true
+            post.sidnummer = /^\s*(PAGE|NUMPAGES)\b/i.test(post.instr)
+            if (post.sidnummer) {
+              ctx.sidnummerfält = true
+              sidnummerfält = true
+            }
+          } else if (typ === 'end') fält.pop()
+        } else if (barnNamn === 'instrText') {
+          if (fält.length) fält[fält.length - 1].instr += barnNod.text ?? ''
+        } else if (iSidnummerfält()) {
+          // Den frysta siffran.
+        } else if (barnNamn === 't') {
           const text = barnNod.text ?? ''
           if (text) lägg({ ...format, text }, länk)
         } else if (barnNamn === 'tab') {
@@ -498,7 +539,7 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
   }
 
   gå(nod, ärvdLänk)
-  return { runs, bilder, sidbrytning }
+  return { runs, bilder, sidbrytning, sidnummerfält }
 }
 
 function läsParagraph(p, ctx) {
@@ -510,10 +551,10 @@ function läsParagraph(p, ctx) {
   let niva = Math.round(tal(attribut(forsta(numPr, 'ilvl'), 'val'), 0))
   if (!numId && stilInfo?.numId) {
     numId = stilInfo.numId
-    niva = stilInfo.niva ?? 0
+    niva = stilInfo.numNiva ?? 0
   }
 
-  const { runs, bilder, sidbrytning } = läsRuns(p, ctx)
+  const { runs, bilder, sidbrytning, sidnummerfält } = läsRuns(p, ctx)
   const direktJustering = attribut(forsta(pPr, 'jc'), 'val')
   const justering = direktJustering ? läsJustering(pPr) : (stilInfo?.justering ?? 'vanster')
 
@@ -527,8 +568,12 @@ function läsParagraph(p, ctx) {
   // dokumentstrukturen (Navigator-panelen, TOC). Beräkna istället ett
   // enkelt flernivånummer ("1.2.") som ett textprefix på rubriken.
   if (stilInfo?.rubrik && numId && numId !== '0') {
-    block.nummer = beräknaRubriknummer(ctx, numId, niva)
-    return { block, runs, bilder, sidbrytning, numInfo: null }
+    // LibreOffice kopplar alla rubriker till en dispositionsnumrering med
+    // formatet "none". Den syns inte i dokumentet och får inget nummer här.
+    if (ctx.numrering.get(numId)?.get(niva) !== 'none') {
+      block.nummer = beräknaRubriknummer(ctx, numId, niva)
+    }
+    return { block, runs, bilder, sidbrytning, sidnummerfält, numInfo: null }
   }
 
   const indrag = Number(attribut(forsta(pPr, 'ind'), 'left'))
@@ -550,7 +595,44 @@ function läsParagraph(p, ctx) {
     }
     : null
 
-  return { block, runs, bilder, sidbrytning, numInfo }
+  return { block, runs, bilder, sidbrytning, sidnummerfält, numInfo }
+}
+
+const OMSLAG = new Set(['sdtContent', 'customXml', 'smartTag', 'ins', 'moveTo'])
+
+function ärFörteckningskontroll(sdt) {
+  const galleri = hitta(forsta(sdt, 'sdtPr'), 'docPartGallery')
+  return /table of contents/i.test(attribut(galleri, 'val') ?? '')
+}
+
+// Stycken och tabeller kan ligga inuti innehållskontroller (w:sdt) och andra
+// omslag på blocknivå. Words egna innehållsförteckningar, försättsblad och
+// många mallar gör så; utan uppackningen försvinner deras text vid import.
+function* blocknoder(förälder, djup = 0) {
+  for (const nod of förälder?.barn ?? []) {
+    const namn = lokal(nod.namn)
+    if (namn === 'p' || namn === 'tbl') {
+      yield nod
+    } else if (namn === 'sdt' && djup < 50) {
+      if (ärFörteckningskontroll(nod)) yield { förteckning: true }
+      else yield* blocknoder(forsta(nod, 'sdtContent'), djup + 1)
+    } else if (OMSLAG.has(namn) && djup < 50) {
+      yield* blocknoder(nod, djup + 1)
+    }
+  }
+}
+
+// Fälttecken och instruktioner i dokumentordning, för att hitta var ett
+// TOC-fält börjar och slutar utan att läsa dess rader som brödtext.
+function fälthändelser(nod, ut = [], djup = 0) {
+  if (djup > 200) return ut
+  for (const del of nod.barn ?? []) {
+    const namn = lokal(del.namn)
+    if (namn === 'fldChar') ut.push({ typ: attribut(del, 'fldCharType') })
+    else if (namn === 'instrText') ut.push({ instr: del.text ?? '' })
+    else if (del.barn?.length) fälthändelser(del, ut, djup + 1)
+  }
+  return ut
 }
 
 function läsTabell(tbl, ctx, djup = 0) {
@@ -563,7 +645,8 @@ function läsTabell(tbl, ctx, djup = 0) {
     const rad = []
     for (const tc of barn(tr, 'tc')) {
       const cell = []
-      for (const del of tc.barn) {
+      for (const del of blocknoder(tc)) {
+        if (del.förteckning) continue
         const namn = lokal(del.namn)
         if (namn === 'p') {
           const info = läsParagraph(del, ctx)
@@ -651,11 +734,41 @@ function läsHuvud(sect, tagg, ctx) {
 
   const rot = tolkaXml(avkodaXml(data))
   const blocks = []
+  ctx.fält = []
   for (const p of hittaAlla(rot, 'p')) {
     const info = läsParagraph(p, ctx)
+    // Ett stycke som bara bar sidnumret ("Sida 1 av 3") ersätts av tings
+    // egen sidnumrering och ska inte bli kvar som en ensam etikett.
+    if (info.sidnummerfält &&
+      /^\s*(sida|sid\.?|s\.|page|p\.)?\s*(av|of|\/|\(|\)|-|–)?\s*$/i.test(info.runs.map((run) => run.text).join(''))) {
+      continue
+    }
     if (info.runs.length) blocks.push(info.block)
   }
+  ctx.fält = []
   return blocks.slice(0, 20)
+}
+
+// ting exporterar en checklista som stycken som börjar med ☑ eller ☐. Vid
+// import blir en följd av sådana stycken en checklista igen.
+function samlaChecklistor(blocks) {
+  const ruta = (block) => block?.typ === 'stycke' ? /^([☑☒☐])\s/.exec(block.runs?.[0]?.text ?? '') : null
+  for (let i = 0; i < blocks.length; i += 1) {
+    if (!ruta(blocks[i])) continue
+    let slut = i
+    while (ruta(blocks[slut + 1])) slut += 1
+    const punkter = blocks.slice(i, slut + 1).map((block) => {
+      const tecken = ruta(block)[1]
+      const runs = block.runs.map((run) => ({ ...run }))
+      runs[0].text = runs[0].text.slice(2)
+      return {
+        niva: 0,
+        ...(tecken === '☐' ? {} : { bockad: true }),
+        runs: runs.filter((run) => run.text),
+      }
+    })
+    blocks.splice(i, slut - i + 1, { typ: 'lista', ordnad: false, checklista: true, punkter })
+  }
 }
 
 export function lasDocx(buffer, { titel = '' } = {}) {
@@ -688,19 +801,53 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   const blocks = []
   let lista = null
 
-  for (const nod of body.barn) {
+  // Ett TOC-fält spänner över ett stycke per rad i förteckningen. Raderna är
+  // en fryst kopia av rubrikerna; i ting blir de ett förteckningsblock som
+  // följer rubrikerna.
+  let förteckningsdjup = 0
+  for (const nod of blocknoder(body)) {
+    if (nod.förteckning) {
+      lista = stängLista(blocks, lista)
+      blocks.push({ typ: 'innehallsforteckning' })
+      continue
+    }
     const namn = lokal(nod.namn)
 
     if (namn === 'p') {
+      const händelser = fälthändelser(nod)
+      if (förteckningsdjup > 0 || händelser.some((post) => /^\s*TOC\b/i.test(post.instr ?? ''))) {
+        let djup = förteckningsdjup
+        let iFörteckning = förteckningsdjup > 0
+        for (const post of händelser) {
+          if (post.typ === 'begin') djup += 1
+          else if (post.typ === 'end') djup = Math.max(0, djup - 1)
+          else if (!iFörteckning && /^\s*TOC\b/i.test(post.instr ?? '')) {
+            iFörteckning = true
+            // Räkna bara förteckningens eget fält och det som ligger i det.
+            djup = 1
+            lista = stängLista(blocks, lista)
+            blocks.push({ typ: 'innehallsforteckning' })
+          }
+        }
+        förteckningsdjup = djup
+        continue
+      }
       const info = läsParagraph(nod, ctx)
 
       if (info.numInfo) {
-        if (!lista || lista.numId !== info.numInfo.numId || lista.ordnad !== info.numInfo.ordnad) {
+        // Samma lista fortsätter också när punkten delar listdefinition med
+        // den öppna listan och inte börjar om räkningen (se LibreOffice).
+        const instans = ctx.numrering.instanser?.get(info.numInfo.numId)
+        const fortsätter = lista && lista.ordnad === info.numInfo.ordnad && (
+          lista.numId === info.numInfo.numId ||
+          (instans && instans.abstrakt === lista.abstrakt && !instans.omstart))
+        if (!fortsätter) {
           lista = stängLista(blocks, lista)
           lista = {
             typ: 'lista',
             ordnad: info.numInfo.ordnad,
             numId: info.numInfo.numId,
+            abstrakt: instans?.abstrakt ?? null,
             ...(info.block.indrag ? { indrag: info.block.indrag } : {}),
             ...(info.block.radavstand ? { radavstand: info.block.radavstand } : {}),
             punkter: [],
@@ -748,11 +895,15 @@ export function lasDocx(buffer, { titel = '' } = {}) {
     }
   }
 
+  samlaChecklistor(blocks)
+
   const allaSect = hittaAlla(body, 'sectPr')
   const sect = allaSect.length ? allaSect[allaSect.length - 1] : null
   const sida = läsSida(sect)
+  ctx.sidnummerfält = false
   const sidhuvud = läsHuvud(sect, 'headerReference', ctx)
   const sidfot = läsHuvud(sect, 'footerReference', ctx)
+  if (ctx.sidnummerfält) sida.visaSidnummer = true
 
   let dokumentTitel = titel
   if (!dokumentTitel) {

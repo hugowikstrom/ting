@@ -14,6 +14,13 @@ const FORMAT_NYCKLAR = [
   'teckensnitt',
 ]
 
+// Ord per minut vid tyst läsning av löpande text på svenska.
+const LÄSHASTIGHET = 230
+
+const TECKENDELARE = typeof Intl?.Segmenter === 'function'
+  ? new Intl.Segmenter('sv', { granularity: 'grapheme' })
+  : { segment: (text) => [...text].map((segment) => ({ segment })) }
+
 function kopia(varde) {
   return structuredClone(varde)
 }
@@ -173,6 +180,9 @@ export function skapaModell(dokument) {
       block: data.block,
       sidhuvud: data.sidhuvud,
       sidfot: data.sidfot,
+      // Kommentarer hör till det som ångras. Annars förbrukar Ångra ett
+      // steg utan att något syns hända.
+      kommentarer: data.kommentarer ?? [],
     })
   }
 
@@ -554,8 +564,11 @@ export function skapaModell(dokument) {
     }, { grupp: 'radera' })
   }
 
-  function infogaText(blockIndex, punktIndex, offset, text) {
+  // Infogar text vid offset. Med slut > offset ersätts tecknen däremellan;
+  // formatering och länkar utanför det ersatta området rörs inte.
+  function infogaText(blockIndex, punktIndex, offset, text, slut = offset) {
     const rader = String(text ?? '').replace(/\r\n?/g, '\n').split('\n')
+    const tillOffset = Math.max(offset, Number(slut) || 0)
     return ändra((d) => {
       const block = d.block[blockIndex]
       if (!block) return null
@@ -563,7 +576,8 @@ export function skapaModell(dokument) {
       if (block.typ === 'lista') {
         const punkt = block.punkter[punktIndex]
         if (!punkt) return null
-        const [vänster, höger] = delaRuns(punkt.runs ?? [], offset)
+        const vänster = delaRuns(punkt.runs ?? [], offset)[0]
+        const höger = delaRuns(punkt.runs ?? [], tillOffset)[1]
         punkt.runs = normaliseraRuns([...vänster, { text: rader[0] }])
         let sistaIndex = punktIndex
         for (let i = 1; i < rader.length; i += 1) {
@@ -579,7 +593,9 @@ export function skapaModell(dokument) {
         }
       }
 
-      const [vänster, höger] = delaRuns(block.runs ?? [], offset)
+      if (block.typ !== 'stycke' && block.typ !== 'rubrik') return null
+      const vänster = delaRuns(block.runs ?? [], offset)[0]
+      const höger = delaRuns(block.runs ?? [], tillOffset)[1]
       if (rader.length === 1) {
         block.runs = normaliseraRuns([...vänster, { text: rader[0] }, ...höger])
         return { blockIndex, punktIndex: null, offset: offset + rader[0].length }
@@ -790,11 +806,15 @@ export function skapaModell(dokument) {
   function* sökträffar(term, skiftläge = true) {
     if (!term) return
     const mönster = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), skiftläge ? 'gu' : 'giu')
+    // delnr är textdelens ordningsnummer i dokumentet, för att kunna
+    // fortsätta en sökning efter en viss plats.
+    let delnr = 0
     for (const block of [data.sidhuvud, data.block, data.sidfot]) {
       for (const del of textdelar(block)) {
+        delnr += 1
         const text = (del.runs ?? []).map(run => run.text).join('')
         for (const träff of text.matchAll(mönster)) {
-          yield { del, text, start: träff.index, slut: träff.index + träff[0].length }
+          yield { del, delnr, text, start: träff.index, slut: träff.index + träff[0].length }
         }
       }
     }
@@ -835,6 +855,40 @@ export function skapaModell(dokument) {
       }
     }, { grupp: 'ersatt' })
     return antal
+  }
+
+  function antalTräffar(term, skiftläge = true) {
+    let antal = 0
+    for (const _ of sökträffar(term, skiftläge)) antal += 1
+    return antal
+  }
+
+  function finnsKvar(del) {
+    for (const block of [data.sidhuvud, data.block, data.sidfot]) {
+      for (const kandidat of textdelar(block)) if (kandidat === del) return true
+    }
+    return false
+  }
+
+  // Ersätter en enda träff från sökträffar(). Träffen måste fortfarande
+  // stämma med texten: efter en annan ändring eller Ångra gäller den inte.
+  function ersättTräff(träff, ersättning) {
+    const del = träff?.del
+    if (!del || !finnsKvar(del)) return false
+    const text = (del.runs ?? []).map((run) => run.text).join('')
+    if (text !== träff.text) return false
+    const före = delaRuns(del.runs, träff.start)[0]
+    const efter = delaRuns(del.runs, träff.slut)[1]
+    // Ersättningen får formatet hos träffens första tecken, som Ersätt alla.
+    const [mitt] = delaRuns(delaRuns(del.runs, träff.start)[1], 1)[0]
+    ändra(() => {
+      del.runs = normaliseraRuns([
+        ...före,
+        ...(ersättning ? [{ ...(mitt ?? {}), text: String(ersättning) }] : []),
+        ...efter,
+      ])
+    }, { grupp: 'ersatt' })
+    return true
   }
 
   function sättHuvudBlock(fält, blocks) {
@@ -904,13 +958,47 @@ export function skapaModell(dokument) {
     })
   }
 
+  // Ord, tecken, stycken och lästid för hela dokumentet eller för en
+  // markering (delar från redigerarens urval()). Ett tecken är det läsaren
+  // ser som ett tecken: en emoji eller ett é med lös accent räknas som ett.
+  function statistik(delar = null) {
+    const texter = []
+    if (Array.isArray(delar) && delar.length) {
+      for (const del of delar) {
+        const runs = hämtaRuns(data.block[del.blockIndex], del.punktIndex, del.cell) ?? []
+        texter.push(runs.map((run) => run.text).join('').slice(del.start, del.slut))
+      }
+    } else {
+      for (const del of textdelar(data.block)) texter.push((del.runs ?? []).map((run) => run.text).join(''))
+    }
+
+    let ord = 0
+    let tecken = 0
+    let teckenUtanBlanksteg = 0
+    let stycken = 0
+    for (const text of texter) {
+      if (text.trim()) stycken += 1
+      ord += (text.match(/\S+/g) ?? []).length
+      for (const { segment } of TECKENDELARE.segment(text)) {
+        tecken += 1
+        if (/\S/u.test(segment)) teckenUtanBlanksteg += 1
+      }
+    }
+    return {
+      ord,
+      tecken,
+      teckenUtanBlanksteg,
+      stycken,
+      lästidMinuter: ord ? Math.max(1, Math.ceil(ord / LÄSHASTIGHET)) : 0,
+    }
+  }
+
   function ordräkning() {
-    const text = data.block.map(textAvBlock).join('\n')
-    return (text.match(/\S+/g) ?? []).length
+    return statistik().ord
   }
 
   function teckenräkning() {
-    return data.block.reduce((summa, block) => summa + textAvBlock(block).length, 0)
+    return statistik().tecken
   }
 
   return {
@@ -948,7 +1036,10 @@ export function skapaModell(dokument) {
     ändraPunktNivå,
     sättSida,
     sökträffar,
+    antalTräffar,
+    ersättTräff,
     ersättAlla,
+    statistik,
     sättHuvud,
     sättHuvudBlock,
     läggTillKommentar,

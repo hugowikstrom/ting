@@ -89,6 +89,7 @@
       <div id="bulk" class="bulk" hidden>
         <span id="bulk-antal"></span>
         <button id="bulk-zip" type="button" class="knapp-liten">Ladda ner som zip</button>
+        <button id="bulk-flytta" type="button" class="knapp-liten">Flytta…</button>
         <button id="bulk-ta-bort" type="button" class="knapp-liten">Ta bort</button>
         <button id="bulk-rensa" type="button" class="knapp-liten">Avmarkera</button>
       </div>
@@ -110,6 +111,11 @@
     <dialog id="forhandsvisning" class="dialog forhandsvisning">
       <div class="forhands-topp">
         <h2 id="forhands-titel"></h2>
+        <div class="forhands-bladdra">
+          <button id="forhands-fore" type="button" class="knapp-liten" aria-label="Föregående fil" title="Föregående fil (vänsterpil)">‹</button>
+          <span id="forhands-plats" class="forhands-plats" aria-live="polite"></span>
+          <button id="forhands-nasta" type="button" class="knapp-liten" aria-label="Nästa fil" title="Nästa fil (högerpil)">›</button>
+        </div>
         <form method="dialog"><button class="dialog-stang" aria-label="Stäng">×</button></form>
       </div>
       <div id="forhands-innehall" class="forhands-innehall"></div>
@@ -187,7 +193,7 @@
 
     <dialog id="flyttadialog" class="dialog">
       <form id="flytta-form" method="dialog" class="dialog-innehall">
-        <h2>Flytta</h2>
+        <h2 id="flytta-rubrik">Flytta</h2>
         <label class="dialog-falt">
           <span>Mapp</span>
           <select id="flytta-mal"></select>
@@ -198,6 +204,21 @@
         </div>
       </form>
     </dialog>
+
+    <dialog id="versionsdialog" class="dialog versions-dialog" aria-labelledby="versioner-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="versioner-rubrik">Versioner av <span id="versioner-namn"></span></h2>
+        <p class="versioner-hjalp">Ladda upp nytt innehåll utan att byta namn, plats eller delningslänk. De tio senaste äldre versionerna sparas.</p>
+        <p id="versioner-fel" class="versioner-fel" role="alert" hidden></p>
+        <ul id="versioner-lista" class="versioner-lista"></ul>
+        <p id="versioner-status" class="versioner-status" role="status"></p>
+        <div class="dialog-knappar">
+          <button id="versioner-ny" type="button">Ladda upp ny version…</button>
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+    <input id="versionsfil" type="file" hidden aria-label="Fil för ny version" />
 
     <dialog id="papperskorgdialog" class="dialog papperskorg-dialog">
       <div class="dialog-innehall">

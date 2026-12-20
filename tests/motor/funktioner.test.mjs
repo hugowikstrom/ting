@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { skapaBok } from '../../web/ark/motor/bok.js'
+import { kanonisera } from '../../web/ark/motor/oversatt.js'
 import {
   allaFunktioner,
   arKandFunktion,
@@ -414,4 +415,101 @@ test('fel fortplantas och domängränser hålls', () => {
 test('deterministisk klocka påverkar inte de nya funktionerna', () => {
   const klocka = new Date(Date.UTC(2026, 10, 4, 12, 0, 0))
   assert.equal(tal('NETWORKDAYS(DATE(2026,11,2),TODAY())', { klocka }), 3)
+})
+
+test('äldre funktionsnamn från Excel- och LibreOffice-filer räknas', () => {
+  const celler = { A1: { v: 2 }, A2: { v: 4 }, A3: { v: 4 }, A4: { v: 9 } }
+  const b = skapaBok([{ namn: 'B', celler: {
+    ...celler,
+    B1: { f: '=STDEV(A1:A4)' },
+    B2: { f: '=STDEV.S(A1:A4)' },
+    B3: { f: '=VAR(A1:A4)-VAR.S(A1:A4)' },
+    B4: { f: '=MODE(A1:A4)' },
+    B5: { f: '=RANK(9,A1:A4)' },
+    B6: { f: '=PERCENTILE(A1:A4,0.5)-QUARTILE(A1:A4,2)' },
+    B7: { f: '=STDEVP(A1:A4)-STDEV.P(A1:A4)' },
+  }, rader: 10, kolumner: 3 }])
+  const resultat = b.omrakna()
+  assert.deepEqual(resultat.okandaFunktioner, [])
+  assert.equal(b.varde('B', 'B1'), b.varde('B', 'B2'))
+  assert.equal(b.varde('B', 'B3'), 0)
+  assert.equal(b.varde('B', 'B4'), 4)
+  assert.equal(b.varde('B', 'B5'), 1)
+  assert.equal(b.varde('B', 'B6'), 0)
+  assert.equal(b.varde('B', 'B7'), 0)
+})
+
+test('AVRUNDA finns på svenska', () => {
+  assert.equal(kanonisera('=AVRUNDA(1,5;0)', { sprak: 'sv' }), 'ROUND(1.5,0)')
+  assert.equal(kanonisera('=DELSUMMA(9;A1:A3)', { sprak: 'sv' }), 'SUBTOTAL(9,A1:A3)')
+})
+
+test('EVEN, ODD, CEILING.MATH, FLOOR.MATH, DATEDIF och COUNTUNIQUE', () => {
+  const f = (formel) => skapaBok([{ namn: 'B', celler: {
+    A1: { f: formel }, C1: { v: 'a' }, C2: { v: 'A' }, C3: { v: 'b' }, C4: { v: 1 }, C5: { v: 1 },
+  }, rader: 10, kolumner: 5 }]).varde('B', 'A1')
+  assert.equal(f('=EVEN(3)+ODD(2)'), 7)
+  assert.equal(f('=EVEN(-1)'), -2)
+  assert.equal(f('=ODD(-2)'), -3)
+  assert.equal(f('=ODD(0)'), 1)
+  assert.equal(f('=EVEN(2)+ODD(3)'), 5)
+  assert.equal(f('=CEILING.MATH(2.1,1)+FLOOR.MATH(2.9,1)'), 5)
+  assert.equal(f('=CEILING.MATH(-2.5)'), -2)
+  assert.equal(f('=CEILING.MATH(-2.5,1,1)'), -3)
+  assert.equal(f('=FLOOR.MATH(-2.5)'), -3)
+  assert.equal(f('=CEILING.MATH(12,5)'), 15)
+  assert.equal(f('=DATEDIF(DATE(2020,1,15),DATE(2026,12,20),"y")'), 6)
+  assert.equal(f('=DATEDIF(DATE(2020,1,15),DATE(2026,12,20),"m")'), 83)
+  assert.equal(f('=DATEDIF(DATE(2020,1,15),DATE(2026,12,20),"d")'), 2531)
+  assert.equal(f('=DATEDIF(DATE(2020,1,15),DATE(2026,12,20),"ym")'), 11)
+  assert.equal(f('=DATEDIF(DATE(2020,1,15),DATE(2026,12,20),"md")'), 5)
+  assert.equal(f('=DATEDIF(DATE(2026,1,31),DATE(2026,3,1),"m")'), 1)
+  assert.equal(f('=DATEDIF(DATE(2026,2,1),DATE(2026,1,1),"d")').e, '#NUM!')
+  assert.equal(f('=COUNTUNIQUE(C1:C6)'), 3)
+  assert.equal(f('=AVERAGEA(C1:C5)'), 0.4)
+  assert.equal(f('=MAXA(C1:C5)-MINA(C1:C5)'), 1)
+})
+
+test('SUBTOTAL hoppar över filtrerade rader och andra delsummor', () => {
+  const blad = {
+    namn: 'B',
+    celler: {
+      A1: { v: 10 }, A2: { v: 20 }, A3: { v: 30 }, A4: { v: 40 },
+      A5: { f: '=SUBTOTAL(9,A1:A4)' },
+      B1: { f: '=SUBTOTAL(9,A1:A5)' },
+      B2: { f: '=SUBTOTAL(109,A1:A4)' },
+      B3: { f: '=SUBTOTAL(1,A1:A4)' },
+      B4: { f: '=SUBTOTAL(3,A1:A4)' },
+      B5: { f: '=SUBTOTAL(4,A1:A4)-SUBTOTAL(5,A1:A4)' },
+      B6: { f: '=SUBTOTAL(99,A1:A4)' },
+    },
+    rader: 10,
+    kolumner: 3,
+  }
+  let b = skapaBok([blad])
+  assert.equal(b.varde('B', 'A5'), 100)
+  assert.equal(b.varde('B', 'B1'), 100)
+  assert.equal(b.varde('B', 'B6').e, '#VALUE!')
+
+  b = skapaBok([{ ...blad, autofilter: { 1: [2] }, doldaRader: [2, 4] }])
+  assert.equal(b.varde('B', 'A5'), 80, 'filtrerad rad räknas inte, handdold räknas')
+  assert.equal(b.varde('B', 'B2'), 40, '109 hoppar även över handdolda rader')
+  assert.equal(b.varde('B', 'B3'), 80 / 3)
+  assert.equal(b.varde('B', 'B4'), 3)
+  assert.equal(b.varde('B', 'B5'), 30)
+})
+
+test('namn som finns på alla objekt blir okända namn, inte kast', () => {
+  for (const formel of ['=constructor+1', '=__proto__', '=toString', '=CONSTRUCTOR(1)', '=HASOWNPROPERTY(1)']) {
+    const b = skapaBok([{ namn: 'B', celler: { A1: { f: formel } }, rader: 5, kolumner: 2 }])
+    b.omrakna()
+    assert.equal(b.varde('B', 'A1').e, '#NAME?', formel)
+  }
+})
+
+test('procent med mellanrum visas som procent, även när mellanrummet är skyddat med bakstreck', async () => {
+  const { formateraVarde } = await import('../../web/ark/motor/formatering.js')
+  assert.equal(formateraVarde(0.125, '0.00 %', {}).replace(/\s/g, ' '), '12,50 %')
+  assert.equal(formateraVarde(0.125, '0.00\\ %', {}).replace(/\s/g, ' '), '12,50 %')
+  assert.equal(formateraVarde(1234.5, '#,##0.00 [$kr-41D]', {}).replace(/\s/g, ' '), '1 234,50 kr')
 })

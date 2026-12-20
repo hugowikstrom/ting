@@ -35,6 +35,7 @@
             <button type="button" data-kommando="importera">Importera .docx…</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner .docx</button>
             <button type="button" data-kommando="skriv-ut">Skriv ut / PDF</button>
+            <button type="button" data-kommando="versioner">Versionshistorik…</button>
             <button type="button" data-kommando="ta-bort">Ta bort dokumentet</button>
             <button type="button" data-film="dokument">Se jämförelsefilmen</button>
             <button type="button" data-kommando="stang">Till skrivbordet</button>
@@ -99,6 +100,7 @@
         <details class="meny">
           <summary>Verktyg</summary>
           <div class="meny-lista">
+            <button type="button" data-kommando="ordrakning">Ordräkning…</button>
             <button type="button" data-kommando="kortkommandon">Kortkommandon…</button>
           </div>
         </details>
@@ -224,6 +226,7 @@
       <section id="redigerare" class="redigerare" hidden>
         <div id="konflikt" class="konflikt" hidden>
           <span id="konflikt-text">Dokumentet har ändrats i en annan flik.</span>
+          <button id="spara-kopia" class="knapp-liten" type="button">Spara min version som kopia</button>
           <button id="ladda-om" class="knapp-liten" type="button">Ladda om</button>
         </div>
 
@@ -241,7 +244,7 @@
         </div>
 
         <footer class="dok-status">
-          <span id="ord">0 ord</span>
+          <button id="ord" type="button" class="status-knapp" data-kommando="ordrakning" title="Ordräkning (Ctrl+Shift+C)">0 ord</button>
           <span id="tecken">0 tecken</span>
           <span id="sidor-räknare">1 sida</span>
           <span class="status-hoger">
@@ -350,15 +353,48 @@
       <form id="ersatt-form" method="dialog" class="dialog-innehall">
         <h2>Sök och ersätt</h2>
         <label class="dialog-falt"><span>Sök</span><input id="ersatt-sok" type="text" autocomplete="off" /></label>
-        <label><input id="ersatt-skiftlage" type="checkbox" checked /> Skilj på stora och små bokstäver</label>
+        <label class="kryssrad"><input id="ersatt-skiftlage" type="checkbox" checked /> <span>Skilj på stora och små bokstäver</span></label>
         <output id="ersatt-resultat" aria-live="polite"></output>
         <label class="dialog-falt"><span>Ersätt med</span><input id="ersatt-med" type="text" autocomplete="off" /></label>
         <div class="dialog-knappar">
           <button id="ersatt-nasta" type="button">Sök nästa</button>
+          <button id="ersatt-en" type="button">Ersätt</button>
           <button id="ersatt-alla" type="button">Ersätt alla</button>
           <button value="stang" type="submit">Stäng</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="ordrakningdialog" class="dialog" aria-labelledby="ordrakning-rubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="ordrakning-rubrik">Ordräkning</h2>
+        <table class="ordrakning-tabell">
+          <thead>
+            <tr><td></td><th scope="col">Dokumentet</th><th scope="col" id="ordrakning-kol-markering">Markeringen</th></tr>
+          </thead>
+          <tbody id="ordrakning-rader"></tbody>
+        </table>
+        <p id="ordrakning-not" class="dialog-not"></p>
+        <div class="dialog-knappar">
+          <button value="stang" type="submit">Stäng</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="versionsdialog" class="dialog versionsdialog" aria-labelledby="versioner-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="versioner-rubrik">Versionshistorik</h2>
+        <p id="versioner-besked" class="dialog-not" role="status"></p>
+        <div class="versioner-ytor">
+          <ul id="versioner-lista" class="versioner-lista" aria-label="Sparade versioner"></ul>
+          <div id="versioner-visning" class="versioner-visning" tabindex="0" aria-label="Förhandsvisning av vald version"></div>
+        </div>
+        <div class="dialog-knappar">
+          <button id="versioner-spara" type="button">Spara version nu</button>
+          <button id="versioner-aterstall" type="button" disabled>Återställ vald version</button>
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
     </dialog>
 
     <dialog id="kortkommandodialog" class="dialog">
@@ -373,6 +409,8 @@
           <li><span>Ångra</span><kbd>Ctrl+Z</kbd></li>
           <li><span>Gör om</span><kbd>Ctrl+Y</kbd></li>
           <li><span>Spara</span><kbd>Ctrl+S</kbd></li>
+          <li><span>Sök och ersätt</span><kbd>Ctrl+H</kbd></li>
+          <li><span>Ordräkning</span><kbd>Ctrl+Shift+C</kbd></li>
         </ul>
         <div class="dialog-knappar">
           <button value="stang" type="submit">Stäng</button>

@@ -2,13 +2,63 @@
 // aldrig kör inbäddad script), video, ljud, PDF och text visas direkt;
 // OOXML visas aldrig inline, utan laddas ner eller öppnas i respektive app.
 
-export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna }) {
+export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna, hämtaLista = () => [] }) {
   const titel = dialog.querySelector('#forhands-titel')
   const innehåll = dialog.querySelector('#forhands-innehall')
   const nerKnapp = dialog.querySelector('#forhands-ladda-ner')
   const oppnaKnapp = dialog.querySelector('#forhands-oppna')
+  const föreKnapp = dialog.querySelector('#forhands-fore')
+  const nästaKnapp = dialog.querySelector('#forhands-nasta')
+  const plats = dialog.querySelector('#forhands-plats')
   let aktuell = null
   let begäran = 0
+
+  // Bläddring mellan filerna i den vy som visas, utan att stänga dialogen.
+  function granne(steg) {
+    const lista = hämtaLista()
+    const index = lista.findIndex((post) => post.id === aktuell?.id)
+    if (index === -1) return null
+    return lista[index + steg] ?? null
+  }
+
+  function uppdateraBläddring() {
+    const lista = hämtaLista()
+    const index = lista.findIndex((post) => post.id === aktuell?.id)
+    const flera = index !== -1 && lista.length > 1
+    föreKnapp.hidden = !flera
+    nästaKnapp.hidden = !flera
+    plats.hidden = !flera
+    if (!flera) return
+    // aria-disabled i stället för disabled: en avstängd knapp med fokus
+    // sväljer tangenttryckningar, och då går det inte att bläddra tillbaka.
+    föreKnapp.setAttribute('aria-disabled', String(index === 0))
+    nästaKnapp.setAttribute('aria-disabled', String(index === lista.length - 1))
+    plats.textContent = `${index + 1} av ${lista.length}`
+  }
+
+  function bläddra(steg) {
+    const post = granne(steg)
+    if (post) öppna(post)
+  }
+
+  föreKnapp.addEventListener('click', () => bläddra(-1))
+  nästaKnapp.addEventListener('click', () => bläddra(1))
+  dialog.addEventListener('keydown', (händelse) => {
+    if (händelse.key !== 'ArrowLeft' && händelse.key !== 'ArrowRight') return
+    if (händelse.altKey || händelse.ctrlKey || händelse.metaKey || händelse.shiftKey) return
+    // Piltangenterna spolar i en spelare som har fokus.
+    if (händelse.target.closest?.('video, audio, input, textarea, select')) return
+    händelse.preventDefault()
+    bläddra(händelse.key === 'ArrowLeft' ? -1 : 1)
+  })
+
+  // En stängd dialog ska vara tyst: utan det här spelar ljud och video
+  // vidare bakom sidan, hur dialogen än stängdes.
+  dialog.addEventListener('close', () => {
+    begäran += 1
+    aktuell = null
+    innehåll.replaceChildren()
+  })
 
   function meddelande(text) {
     const p = document.createElement('p')
@@ -29,6 +79,7 @@ export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna }) {
     aktuell = post
     titel.textContent = post.namn
     innehåll.replaceChildren()
+    uppdateraBläddring()
 
     const url = `/api/drive/objekt/${post.id}/innehall`
     const mime = post.mime ?? ''
@@ -104,6 +155,7 @@ export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna }) {
 
   return {
     öppna,
+    ärÖppen: () => dialog.open,
     stäng: () => {
       begäran += 1
       if (dialog.open) dialog.close()

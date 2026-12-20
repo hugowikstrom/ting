@@ -13,6 +13,9 @@ const KOL_BREDD = 100
 const MAX_RADER = 1_048_576
 
 export function skapaRutnat(rot, { modell }) {
+  // Färgskalornas gränser per blad och område, tömd vid varje ändring.
+  const skalcache = new Map()
+  modell.paAndring?.(() => skalcache.clear())
   rot.innerHTML = ''
 
   const horn = document.createElement('div')
@@ -214,20 +217,51 @@ export function skapaRutnat(rot, { modell }) {
 
     for (const regel of villkor) {
       if (regel.typ !== 'fargskala') continue
-      let min = Infinity
-      let max = -Infinity
-      for (let r = regel.start.rad; r <= regel.slut.rad; r += 1) {
-        for (let k = regel.start.kol; k <= regel.slut.kol; k += 1) {
-          const ref = referensText({ kol: k, rad: r, absKol: false, absRad: false })
-          const v = Number(ettBlad.celler[ref]?.v)
-          if (Number.isFinite(v)) {
-            if (v < min) min = v
-            if (v > max) max = v
+      // Lägsta och högsta värdet räknas en gång per ändring, inte vid varje
+      // omritning, och över bladets celler i stället för över området: en
+      // regel för en hel kolumn är en miljon rader men kanske tjugo celler.
+      const nyckel = `${ettBlad.namn}|${regel.omrade}`
+      let granser = skalcache.get(nyckel)
+      if (!granser) {
+        let min = Infinity
+        let max = -Infinity
+        const notera = (cell) => {
+          const v = cell?.v
+          if (typeof v !== 'number' || !Number.isFinite(v)) return
+          if (v < min) min = v
+          if (v > max) max = v
+        }
+        const yta = (regel.slut.rad - regel.start.rad + 1) * (regel.slut.kol - regel.start.kol + 1)
+        if (yta <= 2000) {
+          for (let r = regel.start.rad; r <= regel.slut.rad; r += 1) {
+            for (let k = regel.start.kol; k <= regel.slut.kol; k += 1) {
+              notera(ettBlad.celler[referensText({ kol: k, rad: r, absKol: false, absRad: false })])
+            }
+          }
+        } else {
+          for (const [ref, cell] of Object.entries(ettBlad.celler)) {
+            if (typeof cell?.v !== 'number') continue
+            const p = tolkaReferens(ref)
+            if (!p || p.rad < regel.start.rad || p.rad > regel.slut.rad ||
+                p.kol < regel.start.kol || p.kol > regel.slut.kol) continue
+            notera(cell)
           }
         }
+        granser = { min, max }
+        skalcache.set(nyckel, granser)
       }
-      regel._min = min
-      regel._max = max
+      regel._min = granser.min
+      regel._max = granser.max
+    }
+
+    function lasbarTextfarg(rgb) {
+      const kanaler = rgb.match(/\d+/g).slice(0, 3).map((v) => {
+        const x = Number(v) / 255
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+      })
+      const ljushet = 0.2126 * kanaler[0] + 0.7152 * kanaler[1] + 0.0722 * kanaler[2]
+      // Vit text ger bäst kontrast under ljusheten 0,179, mörk text över.
+      return ljushet < 0.179 ? '#ffffff' : '#202124'
     }
 
     function blandaFärger(hex1, hex2, t) {
@@ -346,14 +380,18 @@ export function skapaRutnat(rot, { modell }) {
           matcharVillkor(cell?.v, v),
         )
         if (regel?.typ === 'fargskala') {
-          const v = Number(cell?.v)
+          const v = typeof cell?.v === 'number' ? cell.v : Number.NaN
           if (Number.isFinite(v) && regel._max > regel._min) {
             const t = (v - regel._min) / (regel._max - regel._min)
-            element.style.backgroundColor = blandaFärger(
+            const skalfarg = blandaFärger(
               regel.fargMin || '#f8696b',
               regel.fargMax || '#63be7b',
               t,
             )
+            element.style.backgroundColor = skalfarg
+            // Skalan väljer bakgrunden; då väljer den också en textfärg som
+            // går att läsa mot den, om användaren inte har valt en egen.
+            if (!stil?.farg) element.style.color = lasbarTextfarg(skalfarg)
           }
         } else {
           if (regel?.bakgrund) element.style.backgroundColor = regel.bakgrund
@@ -416,8 +454,18 @@ export function skapaRutnat(rot, { modell }) {
         const v = Number(varde)
         return Number.isFinite(v) && v < Number(regel.varde)
       }
+      case 'storreLika': {
+        const v = Number(varde)
+        return varde !== '' && varde !== null && Number.isFinite(v) && v >= Number(regel.varde)
+      }
+      case 'mindreLika': {
+        const v = Number(varde)
+        return varde !== '' && varde !== null && Number.isFinite(v) && v <= Number(regel.varde)
+      }
       case 'lika':
         return text === jämför
+      case 'inteLika':
+        return text !== jämför
       case 'mellan': {
         const v = Number(varde)
         return Number.isFinite(v) && v >= Number(regel.varde) && v <= Number(regel.varde2)

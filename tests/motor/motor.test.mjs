@@ -72,7 +72,13 @@ test('referensflytt respekterar absoluta referenser', () => {
 test('aritmetik, operatorprioritet och felvärden', () => {
   assert.equal(varde({ A1: { f: '=1+2*3' } }, 'A1'), 7)
   assert.equal(varde({ A1: { f: '=(1+2)*3' } }, 'A1'), 9)
-  assert.equal(varde({ A1: { f: '=2^3^2' } }, 'A1'), 512)
+  // Excel och LibreOffice räknar potenser från vänster: (2^3)^2. LibreOffice
+  // gav 64 för samma cell i jämförelsen i varv claude-2.
+  assert.equal(varde({ A1: { f: '=2^3^2' } }, 'A1'), 64)
+  assert.equal(varde({ A1: { f: '=2^(3^2)' } }, 'A1'), 512)
+  assert.equal(kanonisera('=2^3^2'), '2^3^2')
+  assert.equal(kanonisera('=2^(3^2)'), '2^(3^2)')
+  assert.equal(varde({ A1: { f: '=-2^2' } }, 'A1'), 4)
   assert.equal(varde({ A1: { f: '=1/0' } }, 'A1').e, '#DIV/0!')
   assert.equal(varde({ A1: { f: '="a"&"b"' } }, 'A1'), 'ab')
   assert.equal(varde({ A1: { f: '=2>1' } }, 'A1'), true)
@@ -363,4 +369,84 @@ test('omrakning rapporterar ändrade celler', () => {
   b.satt('Blad1', 'A1', { v: 3 })
   resultat = b.omrakna()
   assert.equal(resultat.andrade.find((c) => c.a1 === 'B1').v, 30)
+})
+
+test('TRUE() och FALSE() med parenteser tolkas som logiska värden', () => {
+  assert.equal(varde({ A1: { f: '=AND(1=1,OR(FALSE(),TRUE()))' } }, 'A1'), true)
+  assert.equal(varde({ A1: { f: '=IF(FALSE(),1,2)' } }, 'A1'), 2)
+  assert.equal(kanonisera('=SANT()', { sprak: 'sv' }), 'TRUE')
+})
+
+test('en lång beroendekedja räknas utan att stacken tar slut', () => {
+  // Varje cell beror på raden under: första cellen når botten först efter
+  // 20 000 steg. Tidigare gav 3 000 steg #NAME? och 50 000 ett kast.
+  const celler = {}
+  const n = 20_000
+  for (let i = 1; i < n; i += 1) celler[`A${i}`] = { f: `=A${i + 1}+1` }
+  celler[`A${n}`] = { v: 1 }
+  const b = skapaBok([{ namn: 'Blad1', celler, rader: n, kolumner: 3 }])
+  const resultat = b.omrakna()
+  assert.equal(b.varde('Blad1', 'A1'), n)
+  assert.equal(resultat.cirklar.length, 0)
+  assert.deepEqual(resultat.okandaFunktioner, [])
+})
+
+test('en kedja över två blad räknas även när sammanfattningen står först', () => {
+  const data = {}
+  const n = 5_000
+  data.B1 = { v: 1 }
+  for (let i = 2; i <= n; i += 1) data[`B${i}`] = { f: `=B${i - 1}+1` }
+  // Sorterad baklänges: omräkningen börjar längst ned i kedjan.
+  const baklanges = Object.fromEntries(Object.entries(data).reverse())
+  const b = skapaBok([
+    { namn: 'Summa', celler: { A1: { f: `=Data!B${n}` } }, rader: 10, kolumner: 3 },
+    { namn: 'Data', celler: baklanges, rader: n, kolumner: 3 },
+  ])
+  b.omrakna()
+  assert.equal(b.varde('Summa', 'A1'), n)
+})
+
+test('en cirkel som är längre än stackgränsen ger felvärde i stället för oändlig slinga', () => {
+  const celler = {}
+  const n = 2_000
+  for (let i = 1; i < n; i += 1) celler[`A${i}`] = { f: `=A${i + 1}+1` }
+  celler[`A${n}`] = { f: '=A1+1' }
+  const b = skapaBok([{ namn: 'Blad1', celler, rader: n, kolumner: 3 }])
+  const resultat = b.omrakna()
+  assert.equal(b.varde('Blad1', 'A1').e, '#REF!')
+  assert.ok(resultat.cirklar.length > 0)
+})
+
+test('ett område som resultat blir ett felvärde, inte ett objekt i cellen', () => {
+  const celler = { A1: { v: 1 }, A2: { v: 2 }, B5: { f: '=A1:A2' }, B2: { f: '=A1:A1' }, C2: { f: '=A1:B2' } }
+  assert.equal(varde(celler, 'B5').e, '#VALUE!')
+  assert.equal(varde(celler, 'C2').e, '#VALUE!')
+  assert.equal(varde(celler, 'B2'), 1)
+  assert.equal(varde({ ...celler, C1: { f: '=SUM(A1:A2)' } }, 'C1'), 3)
+})
+
+test('ett område där ett värde väntas ger värdet på formelns rad eller i dess kolumn', () => {
+  const bok = skapaBok([{
+      namn: 'B',
+      celler: {
+        A1: { v: 10 }, A2: { v: 20 }, A3: { v: 30 },
+        B2: { f: '=A1:A3*2' }, C3: { f: '=Kolumn+1' }, D2: { f: '=A1:A3' }, D3: { f: '=-A1:A3' },
+        E9: { f: '=A1:A3*2' }, F2: { f: '=A1:B3' }, G2: { f: '=IF(A1:A3>15,"stor","liten")' },
+        A5: { v: 1 }, B5: { v: 2 }, C5: { v: 3 }, B6: { f: '=A5:C5&"x"' }, H6: { f: '=A5:C5+1' },
+        B7: { f: '=SUM(A1:A3)' },
+      },
+      rader: 20,
+      kolumner: 10,
+    }], { namngivna: { Kolumn: 'B!$A$1:$A$3' } })
+  const v = (ref) => bok.varde('B', ref)
+  assert.equal(v('B2'), 40)
+  assert.equal(v('C3'), 31)
+  assert.equal(v('D2'), 20)
+  assert.equal(v('D3'), -30)
+  assert.equal(v('G2'), 'stor')
+  assert.equal(v('B6'), '2x')
+  assert.equal(v('B7'), 60, 'funktioner får fortfarande hela området')
+  assert.deepEqual(v('E9'), { e: '#VALUE!' }, 'utanför områdets rader finns inget att välja')
+  assert.deepEqual(v('F2'), { e: '#VALUE!' }, 'ett område med flera rader och kolumner har inget enskilt värde')
+  assert.deepEqual(v('H6'), { e: '#VALUE!' })
 })

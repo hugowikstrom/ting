@@ -13,6 +13,7 @@ import { skapaRedigerare } from './redigerare.js'
 import { kopplaVerktyg } from './verktygsrad.js'
 import { paginera, skrivUt } from './utskrift.js'
 import { bekräfta, fråga } from '../kontor/bekraftelse.js'
+import { initieraVersioner } from './versioner.js'
 
 initieraAI({ app: 'dokument' })
 
@@ -42,6 +43,7 @@ let zoom = 1
 const konflikt = document.querySelector('#konflikt')
 const konfliktText = document.querySelector('#konflikt-text')
 const laddaOm = document.querySelector('#ladda-om')
+const sparaKopia = document.querySelector('#spara-kopia')
 const dokVisare = document.querySelector('#dok-visare')
 const KLIENT = globalThis.crypto?.randomUUID?.() ??
   `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
@@ -103,6 +105,10 @@ const ersattSok = document.querySelector('#ersatt-sok')
 const ersattMed = document.querySelector('#ersatt-med')
 const ersattNasta = document.querySelector('#ersatt-nasta')
 const ersattAlla = document.querySelector('#ersatt-alla')
+const ersattEn = document.querySelector('#ersatt-en')
+const ordrakningdialog = document.querySelector('#ordrakningdialog')
+const ordrakningRader = document.querySelector('#ordrakning-rader')
+const ordrakningNot = document.querySelector('#ordrakning-not')
 
 const textDialog = document.querySelector('#textdialog')
 const textForm = document.querySelector('#textdialog-form')
@@ -186,9 +192,19 @@ function setStatus(text, fel = false) {
 
 const SIDSTORLEKSNAMN = { a4: 'A4', letter: 'Letter', a5: 'A5' }
 
+const TAL = new Intl.NumberFormat('sv-SE')
+
+// Senaste markeringen i dokumenttexten. Den finns kvar när fokus går till en
+// meny eller dialog, så att Ordräkning kan redovisa den.
+let markeradeDelar = []
+
 function uppdateraOrd() {
-  ordFalt.textContent = `${modell?.ordräkning() ?? 0} ord`
-  if (teckenFalt) teckenFalt.textContent = `${modell?.teckenräkning() ?? 0} tecken`
+  const allt = modell?.statistik() ?? { ord: 0, tecken: 0 }
+  const del = markeradeDelar.length ? modell?.statistik(markeradeDelar) : null
+  ordFalt.textContent = del && del.tecken
+    ? `${TAL.format(del.ord)} av ${TAL.format(allt.ord)} ord`
+    : `${TAL.format(allt.ord)} ord`
+  if (teckenFalt) teckenFalt.textContent = `${TAL.format(allt.tecken)} tecken`
   if (sidstorlekStatus && modell) {
     const { storlek, orientering } = gissaSidstorlek(modell.data().sida)
     const namn = SIDSTORLEKSNAMN[storlek] ?? 'A4'
@@ -304,6 +320,9 @@ function kopplaLinjal() {
 kopplaLinjal()
 
 function påÄndring(typ = 'text') {
+  // Förteckningen följer rubrikerna medan man skriver. Sidnumren räknas om
+  // först när en rad faktiskt ändrats.
+  if (typ !== 'struktur' && redigerare?.uppdateraFörteckningar()) schemaläggPaginering()
   uppdateraOrd()
   uppdateraLinjal()
   autosparning?.schemalägg()
@@ -437,7 +456,7 @@ function öppnaDokumentStröm(id) {
       // för att vänta tills nästa egna sparningsförsök upptäcker den.
       konflikt.hidden = false
       konfliktText.textContent =
-        `Dokumentet har ändrats av ${nyData.ändratAv || 'någon annan'} i en annan flik. Ladda om för att fortsätta därifrån.`
+        `Dokumentet har ändrats av ${nyData.ändratAv || 'någon annan'} i en annan flik. Ladda om för att fortsätta därifrån, eller spara din version som en kopia.`
       setStatus('Konflikt', true)
       return
     }
@@ -445,6 +464,37 @@ function öppnaDokumentStröm(id) {
     // bara automatiskt.
     window.location.reload()
   })
+}
+
+// När sidan lämnas avbryter webbläsaren vanliga anrop, och med
+// tjänstearbetaren aktiv även fetch med keepalive. sendBeacon lämnas däremot
+// över till webbläsaren och går fram ändå. Den kan bara skicka POST och ger
+// inget svar, så sparningen antas ha gått bra; kommer sidan tillbaka ur
+// webbläsarens minne läses dokumentet om (se pageshow). Lyssnaren
+// registreras före autosparningens, som sparar vid samma händelse.
+const BEACON_TAK = 60_000
+let lämnarSidan = false
+window.addEventListener('pagehide', () => {
+  lämnarSidan = true
+})
+window.addEventListener('pageshow', (händelse) => {
+  lämnarSidan = false
+  if (händelse.persisted && dok) window.location.reload()
+})
+
+function skickaSparning(json) {
+  const adress = `/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`
+  const kropp = jsonKropp(json)
+  if (lämnarSidan && kropp.body.length < BEACON_TAK && navigator.sendBeacon?.(
+    adress,
+    new Blob([kropp.body], { type: 'application/json' }),
+  )) {
+    return Promise.resolve({
+      svar: { ok: true, status: 200 },
+      data: { version: json.version + 1, andrad: new Date().toISOString() },
+    })
+  }
+  return api(adress, kropp)
 }
 
 window.addEventListener('pagehide', () => dokStröm?.close())
@@ -511,7 +561,7 @@ async function öppna(id) {
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false
         konfliktText.textContent =
-          'Dokumentet har ändrats i en annan flik. Ladda om för att fortsätta därifrån.'
+          'Dokumentet har ändrats i en annan flik. Ladda om för att fortsätta därifrån, eller spara din version som en kopia.'
         setStatus('Konflikt', true)
       } else if (status.typ === 'fel') {
         setStatus(`Kunde inte spara: ${status.fel.message}`, true)
@@ -986,7 +1036,110 @@ kopplaMeny(document)
 nyttKnapp.addEventListener('click', nyttDokument)
 angraKnapp.addEventListener('click', ångra)
 gorOmKnapp.addEventListener('click', görOm)
-laddaOm.addEventListener('click', () => window.location.reload())
+laddaOm.addEventListener('click', () => {
+  // Varningen för osparat gäller inte här: knappen finns för att släppa
+  // den egna versionen och hämta den som ligger på servern.
+  window.removeEventListener('beforeunload', varnaFörOsparat)
+  autosparning?.stäng()
+  window.location.reload()
+})
+
+// Vid konflikt går den egna texten annars bara att rädda genom att kopiera
+// den för hand. Kopian blir ett eget dokument; originalet rörs inte.
+sparaKopia.addEventListener('click', async () => {
+  if (!modell) return
+  sparaKopia.disabled = true
+  const json = modell.tillJson()
+  delete json.version
+  delete json.kommentarer
+  json.titel = `${titelFalt.value.trim() || 'Namnlös'} (min version)`.slice(0, 200)
+  const { svar, data } = await api('/api/dokument', jsonKropp(json, 'POST'))
+  if (!svar.ok) {
+    sparaKopia.disabled = false
+    besked.visa(data?.fel ?? 'Kunde inte spara kopian.')
+    return
+  }
+  window.removeEventListener('beforeunload', varnaFörOsparat)
+  autosparning?.stäng()
+  window.location.href = `/dokument?id=${encodeURIComponent(data.id)}`
+})
+
+// --- Ordräkning -----------------------------------------------------
+
+document.addEventListener('selectionchange', () => {
+  if (!redigerare || !modell) return
+  const aktiv = document.activeElement
+  // En dialog eller meny som tar fokus ska inte nollställa markeringen.
+  if (aktiv && aktiv !== document.body && !aktiv.closest('#dok-innehall, #sidhuvud, #sidfot')) return
+  const delar = redigerare.urval().filter((del) => del.blockIndex !== undefined && del.blockIndex !== null)
+  const ändrad = JSON.stringify(delar) !== JSON.stringify(markeradeDelar)
+  markeradeDelar = delar
+  if (ändrad) uppdateraOrd()
+})
+
+function öppnaOrdräkning() {
+  if (!modell) return
+  const allt = modell.statistik()
+  const del = markeradeDelar.length ? modell.statistik(markeradeDelar) : null
+  const lästid = (minuter) => (minuter ? `${TAL.format(minuter)} min` : '–')
+  const rader = [
+    ['Ord', 'ord', TAL.format],
+    ['Tecken med blanksteg', 'tecken', TAL.format],
+    ['Tecken utan blanksteg', 'teckenUtanBlanksteg', TAL.format],
+    ['Stycken', 'stycken', TAL.format],
+    ['Lästid', 'lästidMinuter', lästid],
+  ]
+  ordrakningRader.replaceChildren(...rader.map(([namn, fält, format]) => {
+    const rad = document.createElement('tr')
+    rad.dataset.falt = fält
+    const rubrik = document.createElement('th')
+    rubrik.scope = 'row'
+    rubrik.textContent = namn
+    const hela = document.createElement('td')
+    hela.textContent = format(allt[fält])
+    const vald = document.createElement('td')
+    vald.textContent = del ? format(del[fält]) : '–'
+    rad.append(rubrik, hela, vald)
+    return rad
+  }))
+  ordrakningNot.textContent = del
+    ? 'Lästiden räknas på 230 ord i minuten. Sidhuvud och sidfot räknas inte.'
+    : 'Markera text i dokumentet för att räkna bara den. Lästiden räknas på 230 ord i minuten.'
+  if (!ordrakningdialog.open) ordrakningdialog.showModal()
+}
+
+// --- Versionshistorik -----------------------------------------------
+
+const versioner = initieraVersioner({
+  dialog: document.querySelector('#versionsdialog'),
+  lista: document.querySelector('#versioner-lista'),
+  visning: document.querySelector('#versioner-visning'),
+  besked: document.querySelector('#versioner-besked'),
+  sparaKnapp: document.querySelector('#versioner-spara'),
+  återställKnapp: document.querySelector('#versioner-aterstall'),
+  dokumentId: () => dok.id,
+  klientId: KLIENT,
+  // Det som står i fönstret ska vara sparat innan en version tas eller
+  // återställs; annars hamnar de senaste ändringarna utanför historiken.
+  sparaFörst: async () => {
+    await autosparning?.vänta()
+    await autosparning?.inväntaKö()
+    return !autosparning?.ärKonflikt() && !autosparning?.harVäntande()
+  },
+  påÅterställd: () => {
+    window.removeEventListener('beforeunload', varnaFörOsparat)
+    autosparning?.stäng()
+    window.location.reload()
+  },
+})
+
+function öppnaVersioner() {
+  if (autosparning?.ärKonflikt()) {
+    besked.visa('Lös konflikten innan du öppnar versionshistoriken.')
+    return
+  }
+  versioner.öppna()
+}
 sokKnapp.addEventListener('click', sök)
 sokFalt.addEventListener('keydown', (händelse) => {
   if (händelse.key === 'Enter') {
@@ -1039,38 +1192,76 @@ bildsok.addEventListener('input', () => {
 
 // En modal dialog gör dokumentet inaktivt för window.find. Visa därför
 // träffen i sitt sammanhang i dialogen, med samma sökning som Ersätt alla.
-let träffar
-let träffnummer
+// Platsen för den visade träffen: textdelens ordningsnummer och teckenläge.
+let träffplats = null
+let visadTräff = null
+
 function nollställSökning() {
-  träffar = null
-  träffnummer = 0
+  träffplats = null
+  visadTräff = null
   ersattResultat.replaceChildren()
 }
-ersattdialog.addEventListener('close', nollställSökning)
-ersattSok.addEventListener('input', nollställSökning)
-ersattSkiftlage.addEventListener('change', nollställSökning)
-ersattNasta.addEventListener('click', () => {
-  const term = ersattSok.value
-  if (!term) return
-  let träff = träffar?.next().value
-  if (!träff) {
-    träffar = modell.sökträffar(term, ersattSkiftlage.checked)
-    träffnummer = 0
-    träff = träffar.next().value
+
+function efter(träff, plats) {
+  return träff.delnr > plats.delnr || (träff.delnr === plats.delnr && träff.start >= plats.start)
+}
+
+// Visar första träffen på eller efter platsen och börjar om från början
+// när dokumentet är slut. Träffarna räknas om varje gång, så att numret
+// stämmer även efter en ersättning eller Ångra.
+function visaTräff(plats, inledning = '') {
+  const alla = [...modell.sökträffar(ersattSok.value, ersattSkiftlage.checked)]
+  if (!alla.length) {
+    nollställSökning()
+    ersattResultat.textContent = `${inledning}${inledning ? 'Inga fler träffar.' : 'Inga träffar.'}`
+    return null
   }
-  if (!träff) {
-    ersattResultat.textContent = 'Inga träffar.'
-    return
-  }
+  let index = plats ? alla.findIndex((träff) => efter(träff, plats)) : 0
+  if (index < 0) index = 0
+  const träff = alla[index]
+  visadTräff = träff
+  träffplats = { delnr: träff.delnr, start: träff.start }
   const { text, start, slut } = träff
   const markering = document.createElement('mark')
   markering.textContent = text.slice(start, slut)
   ersattResultat.replaceChildren(
-    `Träff ${++träffnummer} · `,
+    `${inledning}Träff ${index + 1} av ${alla.length} · `,
     (start > 30 ? '…' : '') + text.slice(Math.max(0, start - 30), start),
     markering,
     text.slice(slut, slut + 30) + (slut + 30 < text.length ? '…' : ''),
   )
+  return träff
+}
+
+ersattdialog.addEventListener('close', nollställSökning)
+ersattSok.addEventListener('input', nollställSökning)
+ersattSkiftlage.addEventListener('change', nollställSökning)
+ersattNasta.addEventListener('click', () => {
+  if (!ersattSok.value) return
+  visaTräff(träffplats ? { delnr: träffplats.delnr, start: träffplats.start + 1 } : null)
+})
+
+// Ersätter bara den visade träffen och går vidare till nästa. Första
+// trycket visar träffen, så att inget ersätts osett.
+ersattEn.addEventListener('click', () => {
+  if (!ersattSok.value) {
+    ersattResultat.textContent = 'Ange vad som ska ersättas.'
+    return
+  }
+  if (!visadTräff) {
+    visaTräff(null)
+    return
+  }
+  const träff = visadTräff
+  if (!modell.ersättTräff(träff, ersattMed.value)) {
+    visaTräff(träffplats)
+    return
+  }
+  ritaOm()
+  påÄndring('struktur')
+  // Fortsätt efter den insatta texten: en ersättning som själv innehåller
+  // sökordet ska inte hittas igen.
+  visaTräff({ delnr: träff.delnr, start: träff.start + ersattMed.value.length }, 'Ersatt. ')
 })
 
 // Dialogen stänger annars direkt om man trycker Enter i fälten, eftersom
@@ -1181,6 +1372,23 @@ document.addEventListener('keydown', (händelse) => {
 
   if (!ctrl) return
   const tangent = händelse.key.toLowerCase()
+  if (händelse.shiftKey && tangent === 'c') {
+    händelse.preventDefault()
+    öppnaOrdräkning()
+    return
+  }
+  if (!händelse.shiftKey && tangent === 'h') {
+    händelse.preventDefault()
+    öppnaErsätt()
+    return
+  }
+  // I vanliga textfält (dialoger, sökrutan, titeln, kommentarer) hör Ångra
+  // och Gör om till fältet. Annars ångras dokumentet bakom en öppen dialog.
+  const mål = händelse.target
+  const iFält = !iDokument && (mål instanceof HTMLInputElement ||
+    mål instanceof HTMLTextAreaElement || mål instanceof HTMLSelectElement ||
+    mål?.isContentEditable)
+  if (iFält && (tangent === 'z' || tangent === 'y')) return
   if (!händelse.shiftKey && tangent === 'z') {
     händelse.preventDefault()
     ångra()
@@ -1200,7 +1408,7 @@ document.addEventListener('click', (händelse) => {
   const kräverDokument = [
     'ladda-ner', 'skriv-ut', 'tabell', 'bild', 'lank', 'sidbrytning', 'ersatt', 'marginaler',
     'klipp-ut', 'kopiera', 'klistra-in', 'specialtecken', 'visa-rubriknumrering', 'datum-tid',
-    'visa-radnumrering', 'innehallsforteckning',
+    'visa-radnumrering', 'innehallsforteckning', 'ordrakning', 'versioner',
   ]
   if (kräverDokument.includes(kommando) && !modell) {
     besked.visa('Öppna ett dokument först.')
@@ -1228,6 +1436,8 @@ document.addEventListener('click', (händelse) => {
   else if (kommando === 'zoom-in') justeraZoom(25)
   else if (kommando === 'zoom-ut') justeraZoom(-25)
   else if (kommando === 'kortkommandon') kortkommandodialog.showModal()
+  else if (kommando === 'ordrakning') öppnaOrdräkning()
+  else if (kommando === 'versioner') öppnaVersioner()
   else if (kommando === 'specialtecken') öppnaSpecialtecken()
   else if (kommando === 'datum-tid') infogaSpecialtecken(formateraDatumTid())
   else if (kommando === 'visa-radnumrering') växlaRadnumrering()

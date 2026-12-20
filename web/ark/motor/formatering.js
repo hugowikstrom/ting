@@ -275,6 +275,12 @@ export function formateraVarde(varde, format = '', { datum1904 = false } = {}) {
     return svensktTal(avrundat, 0, 10, false)
   }
 
+  // Excel skriver valuta och språk som [$kr-41D] eller [$-41D]: symbolen
+  // ska visas, språkkoden inte.
+  if (format.includes('[$')) {
+    format = format.replace(/\[\$([^\]-]*)(?:-[0-9A-Fa-f]+)?\]/g, (_, symbol) => (symbol ? `"${symbol}"` : ''))
+  }
+
   const { sektion, egenNegativSektion } = valjFormatSektion(format, varde)
 
   // En sektion utan någon värdereferens struntar helt i värdet och visar
