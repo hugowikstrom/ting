@@ -122,10 +122,15 @@ async function provaMail(browser, bas) {
     assert.equal(await fokus.getAttribute('data-trad'), tradar[49].trad)
     await sida.keyboard.press('Enter')
     await sida.waitForSelector('.mail-rad.vald:not(.olast)')
+    const vald = `.mail-rad[data-trad="${tradar[49].trad}"]`
+    await sida.click(vald + ' .mail-stjarna')
+    await sida.waitForSelector(vald + ' .mail-stjarna.aktiv')
+    await sida.locator('#mail-lasare').getByRole('button', { name: 'Markera som oläst' }).click()
+    await sida.waitForSelector(vald + '.olast .mail-stjarna.aktiv')
     await sida.fill('#mail-sok', 'Projektstart')
     await sida.waitForFunction(() => document.querySelectorAll('.mail-rad').length === 1)
     assert.match(await sida.innerText('.mail-rad.olast'), /Projektstart/)
-    console.log('Mail, J/K över sidgränsen, Enter, lästmarkering och sökning godkända')
+    console.log('Mail, J/K över sidgränsen, Enter, läst/oläst, stjärna och sökning godkända')
   } finally {
     await sida.close()
   }
