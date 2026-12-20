@@ -42,12 +42,17 @@ function visaFormulär() {
   rubrik.textContent = RUBRIK
 }
 
+// Interna adresser stoppas bara när servern sagt att sådana konton inte finns
+// (demo- och testkopior har påhittade konton med interna adresser).
+let stoppaInterna = false
+
 async function redanInloggad() {
   try {
     const svar = await fetch('/api/autentisering/status', { headers: { accept: 'application/json' } })
     if (!svar.ok) return
     const data = await svar.json()
     if (data.inloggad) window.location.replace(nastaSida())
+    stoppaInterna = !data.demo && !data.interna
     if (data.demo) {
       demokonton.hidden = false
       demokonton.textContent = 'Demokonton: hugo@ting.local, anna@ting.local, erik@ting.local, maria@ting.local — lösenord demo1234.'
@@ -155,7 +160,7 @@ function försökMedLösenord() {
     epost.focus()
     return
   }
-  if (/\.(local|localhost|test|invalid)$/i.test(epost.value.trim())) {
+  if (stoppaInterna && /\.(local|localhost|test|invalid)$/i.test(epost.value.trim())) {
     visaFel(`${epost.value.trim()} är ingen riktig e-postadress. Skriv din riktiga adress och försök igen.`)
     epost.select()
     return
@@ -167,6 +172,19 @@ function försökMedLösenord() {
   }
   loggaInMedLösenord()
 }
+
+// Webbläsare som sparat en gammal intern adress fyller gärna i den själva.
+// Sådana adresser finns inte längre, så fältet töms direkt.
+function rensaInternAdress() {
+  if (!stoppaInterna) return
+  if (!/\.(local|localhost|test|invalid)$/i.test(epost.value.trim())) return
+  epost.value = ''
+  losenord.value = ''
+  visaFel('Den adressen finns inte längre. Skriv din riktiga e-postadress.')
+}
+epost.addEventListener('input', rensaInternAdress)
+epost.addEventListener('change', rensaInternAdress)
+setTimeout(rensaInternAdress, 1200)
 
 form.addEventListener('submit', (händelse) => {
   händelse.preventDefault()

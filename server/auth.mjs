@@ -426,6 +426,8 @@ export function skapaAuth({
           inloggad: Boolean(anvandare),
           ...(anvandare ? { anvandare: publikAnvandare(anvandare) } : {}),
           demo,
+          // Demo- och testkopior har påhittade konton med interna adresser.
+          ...(demo || process.env.TING_TEST_LAGE === '1' || process.env.TING_SEEDA ? { interna: true } : {}),
           ...(klientLösenHash ? { klientlosen: true } : {}),
         }),
       }
