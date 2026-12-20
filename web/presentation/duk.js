@@ -2,9 +2,13 @@
 // renderare används av redigeraren, miniatyrerna och presentationsläget.
 
 import { normaliseraRuns } from '../dokument/modell.js'
+import { stilaStycke } from './stycke.js'
 import { teckensnittStil } from './teckensnitt.js'
 
-function stila(el, run) {
+function stila(el, run, skala) {
+  if (run.versaler === 'all') el.style.textTransform = 'uppercase'
+  if (run.versaler === 'small') el.style.fontVariantCaps = 'small-caps'
+  if (run.versaler) el.dataset.versaler = run.versaler
   if (run.fet) {
     el.style.fontWeight = '700'
     el.dataset.fet = '1'
@@ -26,7 +30,7 @@ function stila(el, run) {
     el.dataset.farg = run.farg
   }
   if (run.storlek) {
-    el.style.fontSize = `${run.storlek}pt`
+    el.style.fontSize = `${run.storlek * skala}pt`
     el.dataset.storlek = String(run.storlek)
   }
   if (run.teckensnitt) {
@@ -47,11 +51,11 @@ function stila(el, run) {
   }
   if (run.upphöjd) {
     el.style.verticalAlign = 'super'
-    el.style.fontSize = run.storlek ? `${Math.round(run.storlek * 0.62 * 10) / 10}pt` : '0.62em'
+    el.style.fontSize = run.storlek ? `${Math.round(run.storlek * skala * 0.62 * 10) / 10}pt` : '0.62em'
     el.dataset.upphöjd = '1'
   } else if (run.nedsänkt) {
     el.style.verticalAlign = 'sub'
-    el.style.fontSize = run.storlek ? `${Math.round(run.storlek * 0.62 * 10) / 10}pt` : '0.62em'
+    el.style.fontSize = run.storlek ? `${Math.round(run.storlek * skala * 0.62 * 10) / 10}pt` : '0.62em'
     el.dataset.nedsänkt = '1'
   }
   if (run.markering) {
@@ -78,27 +82,22 @@ function delaIStycken(runs) {
   return stycken
 }
 
-function stilaStycke(el, stil) {
-  if (!stil) return
-  if (stil.justering) el.style.textAlign = justeringCss(stil.justering)
-  const marL = Number(stil.marL) || 0
-  const indent = Number(stil.indent) || 0
-  // marL är styckets vänstermarginal, indent förskjutningen för första raden
-  // (negativ = hängande indrag, där numret står ensamt i vänsterkolumnen och
-  // resten av raderna löper i linje med texten).
-  if (marL) el.style.paddingLeft = `${marL}px`
-  if (indent) el.style.textIndent = `${indent}px`
-}
-
-function läggRuns(element, runs, stycken = null) {
+function läggRuns(element, runs, stycken, krympning) {
+  const räknare = []
+  const skala = krympning?.skala ?? 1
+  if (skala !== 1) element.style.fontSize = `${skala}em`
   for (const [index, styckeRuns] of delaIStycken(runs).entries()) {
     const rad = document.createElement('div')
     rad.className = 'p-stycke'
-    stilaStycke(rad, stycken?.[index])
+    const stil = stycken?.[index]
+    stilaStycke(rad, stil, räknare, krympning)
+    if (styckeRuns[0]?.storlek && (rad.dataset.punkt || stil?.fore || stil?.efter || stil?.radavstand)) {
+      rad.style.fontSize = `${styckeRuns[0].storlek * skala}pt`
+    }
     for (const run of styckeRuns) {
       const span = document.createElement('span')
       span.textContent = run.text
-      stila(span, run)
+      stila(span, run, skala)
       rad.append(span)
     }
     // Ett tomt stycke har ingen höjd utan något att rada upp.
@@ -132,6 +131,7 @@ export function läsRuns(element) {
     if (nod.dataset.kursiv === '1') format.kursiv = true
     if (nod.dataset.understruken === '1') format.understruken = true
     if (nod.dataset.genomstruken === '1') format.genomstruken = true
+    if (nod.dataset.versaler) format.versaler = nod.dataset.versaler
     if (nod.dataset.farg) format.farg = nod.dataset.farg
     if (nod.dataset.storlek) format.storlek = Number(nod.dataset.storlek)
     if (nod.dataset.teckensnitt) format.teckensnitt = nod.dataset.teckensnitt
@@ -155,7 +155,7 @@ export function läsRuns(element) {
   } else {
     for (const barn of element.childNodes) läsa(barn, {})
   }
-  return normaliseraRuns(ut)
+  return ut.some(run => run.versaler) ? ut : normaliseraRuns(ut)
 }
 
 function linjeCssStil(stil) {
@@ -306,6 +306,19 @@ export function läggHandtag(el) {
   el.append(rotera)
 }
 
+const BILDFORMER = new Map([
+  ['ellipse', 'ellipse(50% 50% at center)'],
+  ['roundRect', 'inset(0 round 16.67%)'],
+  ['diamond', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)'],
+  ['triangle', 'polygon(50% 0, 100% 100%, 0 100%)'],
+  ['rtTriangle', 'polygon(0 0, 100% 100%, 0 100%)'],
+  ['hexagon', 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'],
+  ['pentagon', 'polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%)'],
+  ['star5', 'polygon(50% 0, 62% 38%, 100% 38%, 69% 62%, 81% 100%, 50% 76%, 19% 100%, 31% 62%, 0 38%, 38% 38%)'],
+  ['parallelogram', 'polygon(25% 0, 100% 0, 75% 100%, 0 100%)'],
+  ['trapezoid', 'polygon(25% 0, 75% 0, 100% 100%, 0 100%)'],
+])
+
 export function ritaSlide(
   stage,
   slide,
@@ -354,7 +367,7 @@ export function ritaSlide(
       text.style.textAlign = justeringCss(element.justering)
       text.style.color = tema?.farger?.text ?? '#202124'
       sättInsats(text, element.insats)
-      läggRuns(text, element.runs, element.stycken)
+      läggRuns(text, element.runs, element.stycken, element.krympning)
       el.append(text)
 
       if (interaktiv) {
@@ -445,7 +458,7 @@ export function ritaSlide(
           text.style.padding = '0'
           sättInsats(text, element.insats)
         }
-        läggRuns(text, element.runs, element.stycken)
+        läggRuns(text, element.runs, element.stycken, element.krympning)
         form.append(text)
       }
       el.append(form)
@@ -455,18 +468,27 @@ export function ritaSlide(
       bild.src = `/api/drive/objekt/${element.fil}/innehall`
       bild.alt = element.text || ''
       bild.draggable = false
+      let ram = el
+      if (element.bildform && element.bildform !== 'rect' || element.beskarning) {
+        // Klipp själva bilden. Markeringsramen och handtagen ska alltid synas.
+        ram = document.createElement('div')
+        ram.style.position = 'absolute'
+        ram.style.inset = '0'
+        ram.style.overflow = 'hidden'
+        ram.style.clipPath = BILDFORMER.get(element.bildform) ?? 'none'
+        el.append(ram)
+      }
       if (element.beskarning) {
         const b = element.beskarning
         const breddKvar = Math.max(0.01, 1 - b.vanster - b.hoger)
         const höjdKvar = Math.max(0.01, 1 - b.topp - b.botten)
-        el.style.overflow = 'hidden'
         bild.style.position = 'absolute'
         bild.style.width = `${100 / breddKvar}%`
         bild.style.height = `${100 / höjdKvar}%`
         bild.style.left = `${(-b.vanster / breddKvar) * 100}%`
         bild.style.top = `${(-b.topp / höjdKvar) * 100}%`
       }
-      el.append(bild)
+      ram.append(bild)
     } else if (element.typ === 'tabell') {
       const tabell = document.createElement('table')
       tabell.className = 'p-tabell'

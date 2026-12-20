@@ -621,6 +621,21 @@ async function main() {
               runs: [{ text: '01 Första punkten\n02 Andra punkten', storlek: 14 }],
             },
             {
+              typ: 'text', x: 40, y: 380, bredd: 600, hojd: 310,
+              krympning: { skala: 0.75, minskning: 0.1 },
+              stycken: [
+                { punkt: '•', radavstand: { andel: 1.1 }, fore: { pt: 6 } },
+                { numrering: 'alphaUcPeriod', start: 3 },
+                { numrering: 'alphaUcPeriod' }, { punkt: false },
+              ],
+              runs: [{ text: 'å', versaler: 'all', storlek: 18 },
+                { text: 'äö\ntre\nfyra\nslut', versaler: 'small', storlek: 18 }],
+            },
+            {
+              typ: 'bild', fil: (await bildupp.json()).id, bildform: 'ellipse',
+              x: 700, y: 380, bredd: 120, hojd: 120,
+            },
+            {
               typ: 'form', form: 'linje', x: 700, y: 200, bredd: 240, hojd: 160,
               fyllning: 'transparent',
               linje: {
@@ -669,6 +684,29 @@ async function main() {
     e2e.kolla('sned kopplingslinje ritas med pilspets',
       mätt.pilspets && mätt.linjePunkter?.join() === '0,160,240,0', JSON.stringify(mätt.linjePunkter))
 
+    for (const width of [1280, 390]) for (const colorScheme of ['light', 'dark']) {
+      await trohet.setViewportSize({ width, height: 900 })
+      await trohet.emulateMedia({ colorScheme })
+      for (const tema of ['ting', 'candy', 'svartvit']) {
+        await trohet.evaluate(t => window.valjTema(t), tema)
+        const resultat = await trohet.evaluate(async () => {
+          const { läsRuns } = await import('/presentation/duk.js')
+          const ruta = document.querySelectorAll('#duk .p-text')[2]
+          const rader = [...ruta.children]
+          const [a, b] = [...rader[0].children].map(el => getComputedStyle(el))
+          return [
+            rader.map(r => r.dataset.punkt).join('|'),
+            getComputedStyle(rader[0], '::before').content,
+            a.textTransform, b.fontVariantCaps, a.fontSize, a.lineHeight,
+            getComputedStyle(rader[0]).marginTop,
+            läsRuns(ruta).map(r => r.text).join(''),
+            getComputedStyle(document.querySelector('#duk .p-bild').parentElement).clipPath.startsWith('ellipse'),
+          ]
+        })
+        e2e.kolla(`listor, bildmask och textpassning ${width} ${colorScheme} ${tema}`,
+          resultat.join('/') === '•|C.|D.|/"•"/uppercase/small-caps/18px/18px/8px/åäö\ntre\nfyra\nslut/true', JSON.stringify(resultat))
+      }
+    }
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {

@@ -5,6 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { saneraSlide } from '../../server/presentation.mjs'
 import { skrivZip } from '../../server/ooxml/zip-skriv.mjs'
 import { lasPptx } from '../../server/pptx/las.mjs'
 import { skrivPptx } from '../../server/pptx/skriv.mjs'
@@ -35,7 +36,7 @@ function tema(brodtext = 'Urbanist') {
 </a:theme>`
 }
 
-function byggPptx(spTree, { brodtext = 'Urbanist' } = {}) {
+function byggPptx(spTree, { brodtext = 'Urbanist', delar = {} } = {}) {
   const poster = [
     {
       namn: 'ppt/presentation.xml',
@@ -69,6 +70,11 @@ function byggPptx(spTree, { brodtext = 'Urbanist' } = {}) {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`),
     },
   ]
+  for (const [namn, xml] of Object.entries(delar)) {
+    const post = poster.find((p) => p.namn === namn)
+    if (post) post.data = Buffer.from(xml)
+    else poster.push({ namn, data: Buffer.from(xml) })
+  }
   return skrivZip(poster)
 }
 
@@ -232,4 +238,70 @@ test('sneda kopplingslinjer med pilspets får rätt riktning och överlever expo
   assert.equal(sned2.linje.pilSlut, true)
   assert.deepEqual(sned2.linje.fran, { x: 0, y: 1 })
   assert.equal(böjd2.linje.pilStart, true)
+})
+
+test('layout och bildbakgrund ärvs per nivå och kan skrivas över, även efter sparning och export', () => {
+  const delar = {
+    'ppt/slides/_rels/slide1.xml.rels': '<Relationships><Relationship Id="l" Type="p/slideLayout" Target="../slideLayouts/l.xml"/><Relationship Id="b" Type="p/image" Target="../media/b.png"/></Relationships>',
+    'ppt/media/b.png': 'provbild',
+    'ppt/slideLayouts/l.xml': `<p:sldLayout ${NS}><p:sp><p:ph idx="4" type="obj"/>
+      <p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle><a:lvl2pPr marL="381000">
+      <a:buChar char="•"/><a:defRPr i="1"/></a:lvl2pPr></a:lstStyle></p:txBody></p:sp></p:sldLayout>`,
+    'ppt/slideLayouts/_rels/l.xml.rels': '<Relationships><Relationship Id="m" Type="p/slideMaster" Target="../slideMasters/m.xml"/></Relationships>',
+    'ppt/slideMasters/m.xml': `<p:sldMaster ${NS}><p:sp><p:ph type="body" idx="1"/>
+      <p:spPr><a:xfrm><a:off x="95250" y="0"/><a:ext cx="3810000" cy="952500"/></a:xfrm></p:spPr></p:sp>
+      <p:txStyles><p:bodyStyle><a:lvl2pPr indent="-190500"><a:lnSpc><a:spcPct val="125000"/></a:lnSpc>
+      <a:defRPr sz="2100" b="1" cap="all"><a:latin typeface="+mj-lt"/></a:defRPr>
+      </a:lvl2pPr></p:bodyStyle></p:txStyles></p:sldMaster>`,
+  }
+  const p = lasPptx(byggPptx(`<p:sp><p:ph idx="4"/><p:spPr/><p:txBody>
+    <a:bodyPr><a:normAutofit fontScale="85000" lnSpcReduction="12000"/></a:bodyPr>
+    <a:p><a:pPr lvl="1"><a:spcBef><a:spcPts val="625"/></a:spcBef></a:pPr>
+    <a:r><a:t>Å</a:t></a:r><a:r><a:rPr cap="small"/><a:t>äö</a:t></a:r></a:p>
+    <a:p><a:pPr lvl="1"><a:spcAft><a:spcPct val="50000"/></a:spcAft><a:buAutoNum type="alphaUcPeriod" startAt="3"/></a:pPr>
+    <a:r><a:rPr cap="none" b="0"/><a:t>tre</a:t></a:r></a:p>
+    <a:p><a:pPr lvl="1"><a:lnSpc><a:spcPts val="1800"/></a:lnSpc><a:buNone/></a:pPr><a:r><a:t>Slut</a:t></a:r></a:p>
+    </p:txBody></p:sp><p:pic><a:blip r:embed="b"/><p:spPr><a:prstGeom prst="ellipse"/></p:spPr></p:pic>`, { delar }))
+  p.slides = p.slides.map(saneraSlide)
+  const igen = lasPptx(skrivPptx(p, new Map(p.bilder.map(b => [b.id, b]))))
+  for (const pres of [p, igen]) {
+    const [ruta, bild] = pres.slides[0].element
+    assert.equal(ruta.x, 10)
+    assert.equal(ruta.lodratt, 'mitten')
+    assert.deepEqual(ruta.krympning, { skala: 0.85, minskning: 0.12 })
+    const [a, b, c] = ruta.stycken
+    assert.deepEqual([a.marL, a.indent, a.niva, a.punkt], [40, -20, 1, '•'])
+    assert.deepEqual(a.fore, { pt: 6.25 })
+    assert.deepEqual(a.radavstand, { andel: 1.25 })
+    assert.deepEqual(b.efter, { andel: 0.5 })
+    assert.deepEqual([b.numrering, b.start, b.punkt], ['alphaUcPeriod', 3, undefined])
+    assert.equal(c.punkt, false)
+    assert.deepEqual(c.radavstand, { pt: 18 })
+    const [x, y, z] = ruta.runs.filter(r => r.text.trim())
+    assert.deepEqual([x.fet, x.kursiv, x.storlek, x.teckensnitt], [true, true, 21, 'Rubrikssnitt'])
+    assert.deepEqual([x.versaler, y.versaler, z.versaler, z.fet], ['all', 'small', undefined, undefined])
+    assert.equal(bild.bildform, 'ellipse')
+  }
+})
+
+test('procent med procenttecken, nollmarginaler och mjuka brytningar i en numrerad punkt', () => {
+  const p = lasPptx(byggPptx(`<p:sp><p:txBody>
+    <a:bodyPr lIns="0" rIns="0" tIns="0" bIns="0"><a:normAutofit fontScale="80%" lnSpcReduction="10%"/></a:bodyPr>
+    <a:lstStyle><a:lvl1pPr><a:lnSpc><a:spcPct val="110%"/></a:lnSpc>
+      <a:spcBef><a:spcPts val="300"/></a:spcBef><a:spcAft><a:spcPts val="500"/></a:spcAft>
+      <a:buAutoNum type="arabicPeriod"/></a:lvl1pPr></a:lstStyle>
+    <a:p><a:r><a:t>A</a:t></a:r><a:br/><a:r><a:t>B</a:t></a:r></a:p>
+    <a:p><a:r><a:t>C</a:t></a:r></a:p></p:txBody></p:sp>`))
+  p.slides = p.slides.map(saneraSlide)
+  for (const pres of [p, lasPptx(skrivPptx(p))]) {
+    const [ruta] = pres.slides[0].element
+    assert.deepEqual(ruta.krympning, { skala: 0.8, minskning: 0.1 })
+    assert.deepEqual(ruta.insats, { vanster: 0, topp: 0, hoger: 0, botten: 0 })
+    const [a, b, c] = ruta.stycken
+    assert.equal(a.radavstand.andel, 1.1)
+    assert.deepEqual([a.fore.pt, a.efter, b.fore, b.efter.pt], [3, undefined, undefined, 5])
+    assert.equal(b.fortsättning, true)
+    assert.equal(c.fortsättning, undefined)
+    assert.equal(c.numrering, 'arabicPeriod')
+  }
 })

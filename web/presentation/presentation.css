@@ -1242,3 +1242,13 @@
   background: var(--accent-mjuk);
   border-color: var(--accent);
 }
+
+.p-stycke[data-punkt]::before {
+  content: attr(data-punkt);
+  display: inline-block;
+  text-indent: 0;
+  text-align: left;
+  min-width: var(--punktbredd, 1em);
+  padding-right: 0.25em;
+  box-sizing: border-box;
+}

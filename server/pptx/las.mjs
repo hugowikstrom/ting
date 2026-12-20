@@ -153,6 +153,8 @@ function läsRPr(rPr, tema) {
   if (u && u !== 'none') ut.understruken = true
   const strike = attribut(rPr, 'strike')
   if (strike && strike !== 'noStrike') ut.genomstruken = true
+  const cap = attribut(rPr, 'cap')
+  if (cap === 'all' || cap === 'small') ut.versaler = cap
   const sz = attribut(rPr, 'sz')
   if (sz) ut.storlek = Math.round(tal(sz) / 100 * 10) / 10
   // spc är utökat (eller minskat) teckenavstånd i hundradels punkter. Det är
@@ -174,7 +176,8 @@ function läsRPr(rPr, tema) {
   if (färg) ut.farg = färg
   const latin = forsta(rPr, 'latin')
   const teckensnitt = attribut(latin, 'typeface')
-  if (teckensnitt) ut.teckensnitt = teckensnitt
+  if (teckensnitt === '+mj-lt') ut.teckensnitt = tema.rubriksnitt ?? tema.typsnitt
+  else if (teckensnitt && teckensnitt !== '+mn-lt') ut.teckensnitt = teckensnitt
   else if (tema?.typsnitt) ut.teckensnitt = tema.typsnitt
   return ut
 }
@@ -195,14 +198,64 @@ function justeringAv(algn) {
   return null
 }
 
-function läsaTextBody(txBody, tema) {
+// Sätt ihop XML-egenskaper innan de tolkas. Då kan även ett uttryckligt
+// b="0", cap="none" eller buNone upphäva ett ärvt värde.
+function ärv(noder) {
+  const attribut = Object.create(null)
+  const barn = new Map()
+  for (const nod of noder) {
+    if (!nod) continue
+    Object.assign(attribut, nod.attribut)
+    for (const del of nod.barn) {
+      let namn = lokal(del.namn)
+      if (['buChar', 'buAutoNum', 'buNone'].includes(namn)) namn = 'punkt'
+      if (['normAutofit', 'noAutofit', 'spAutoFit'].includes(namn)) namn = 'passning'
+      barn.set(namn, del)
+    }
+  }
+  return { attribut, barn: [...barn.values()] }
+}
+
+function andel(värde, standard = 0) {
+  return värde?.endsWith('%')
+    ? tal(värde.slice(0, -1), standard * 100) / 100
+    : tal(värde, standard * 100000) / 100000
+}
+
+function styckeformat(nod, nivå) {
+  const stil = {}
+  if (nivå) stil.niva = nivå
+  const nummer = forsta(nod, 'buAutoNum')
+  if (nummer) {
+    stil.numrering = attribut(nummer, 'type') || 'arabicPeriod'
+    if (attribut(nummer, 'startAt')) stil.start = tal(attribut(nummer, 'startAt'))
+  } else if (forsta(nod, 'buNone')) stil.punkt = false
+  else if (forsta(nod, 'buChar')) stil.punkt = attribut(forsta(nod, 'buChar'), 'char')
+  for (const [namn, fält] of [['lnSpc', 'radavstand'], ['spcBef', 'fore'], ['spcAft', 'efter']]) {
+    const avstånd = forsta(nod, namn)
+    const pt = forsta(avstånd, 'spcPts')
+    const pct = forsta(avstånd, 'spcPct')
+    if (pt) stil[fält] = { pt: tal(attribut(pt, 'val')) / 100 }
+    if (pct) stil[fält] = { andel: andel(attribut(pct, 'val')) }
+  }
+  return stil
+}
+
+function läsaTextBody(txBody, tema, arv = {}) {
   const runs = []
   const styckestilar = []
   let justering = 'vanster'
   let justeringSatt = false
   let lodratt = 'topp'
 
-  const bodyPr = forsta(txBody, 'bodyPr')
+  const kroppar = [...(arv.kroppar ?? []), txBody]
+  const bodyPr = ärv(kroppar.map(k => forsta(k, 'bodyPr')))
+  const listor = [arv.standard, arv.bakgrund, ...kroppar.map(k => forsta(k, 'lstStyle'))]
+  const passning = forsta(bodyPr, 'normAutofit')
+  const krympning = passning && {
+    skala: andel(attribut(passning, 'fontScale'), 1),
+    minskning: andel(attribut(passning, 'lnSpcReduction')),
+  }
   const anchor = attribut(bodyPr, 'anchor')
   if (anchor === 'ctr') lodratt = 'mitten'
   else if (anchor === 'b') lodratt = 'botten'
@@ -222,14 +275,18 @@ function läsaTextBody(txBody, tema) {
   const stycken = barn(txBody, 'p')
   for (const [index, p] of stycken.entries()) {
     if (index) runs.push({ text: '\n' })
-    const pPr = forsta(p, 'pPr')
+    const eget = forsta(p, 'pPr')
+    const nivå = Math.max(0, Math.min(8, Math.round(tal(attribut(eget, 'lvl')))))
+    const lager = [...listor.flatMap(l => [forsta(l, 'defPPr'), forsta(l, `lvl${nivå + 1}pPr`)]), eget]
+    const pPr = ärv(lager)
+    const standard = ärv(lager.map(l => forsta(l, 'defRPr')))
     const algn = justeringAv(attribut(pPr, 'algn'))
     if (!justeringSatt && algn) {
       justering = algn
       justeringSatt = true
     }
-    const nivå = Math.max(0, Math.min(8, Math.round(tal(attribut(pPr, 'lvl')))))
     const stil = {
+      ...styckeformat(pPr, nivå),
       ...(algn ? { justering: algn } : {}),
       // Varje nivå utan eget marL dras in en halv tum, som i PowerPoint.
       marL: pPr && attribut(pPr, 'marL') !== undefined
@@ -247,18 +304,16 @@ function läsaTextBody(txBody, tema) {
         runs.push({ text: '\n' })
         // Raden efter en mjuk radbrytning hör till samma stycke och ska
         // ritas med samma indrag.
-        styckestilar.push({ ...stil, indent: 0 })
+        const föregående = styckestilar.at(-1)
+        styckestilar.push({ ...stil, indent: 0, fortsättning: true })
+        delete föregående.efter
+        delete styckestilar.at(-1).fore
         continue
       }
-      if (namn === 'r') {
-        const ut = läsRPr(forsta(del, 'rPr'), tema)
+      if (namn === 'r' || namn === 'fld') {
+        const ut = läsRPr(ärv([standard, forsta(del, 'rPr')]), tema)
         const text = barn(del, 't').map((t) => t.text ?? '').join('')
         if (text) runs.push({ ...ut, text })
-        continue
-      }
-      if (namn === 'fld') {
-        const text = barn(del, 't').map((t) => t.text ?? '').join('')
-        if (text) runs.push({ ...läsRPr(forsta(del, 'rPr'), tema), text })
       }
     }
   }
@@ -269,13 +324,14 @@ function läsaTextBody(txBody, tema) {
     if (stil.justering === justering) delete stil.justering
   }
   const harStyckestil = styckestilar.some((stil) =>
-    stil.justering !== undefined || stil.marL || stil.indent)
+    Object.keys(stil).length > 2 || stil.marL || stil.indent)
 
   return {
     runs,
     justering,
     lodratt,
     insats,
+    ...(krympning ? { krympning } : {}),
     ...(harStyckestil ? { stycken: styckestilar } : {}),
   }
 }
@@ -308,6 +364,7 @@ function läsTema(zip) {
   // standardsnitt i stället för filens eget.
   const font = hitta(rot, 'minorFont') ?? hitta(rot, 'majorFont')
   return {
+    rubriksnitt: attribut(forsta(hitta(rot, 'majorFont'), 'latin'), 'typeface'),
     typsnitt: attribut(forsta(font, 'latin'), 'typeface') || standard.typsnitt,
     farger,
   }
@@ -349,6 +406,7 @@ function läsBild(pic, ctx, rels, transform = IDENTITET) {
   return transformera({
     typ: 'bild',
     fil: bild.id,
+    bildform: attribut(hitta(pic, 'prstGeom'), 'prst') ?? 'rect',
     x: px(attribut(off, 'x')),
     y: px(attribut(off, 'y')),
     bredd: Math.max(1, px(attribut(ext, 'cx'))),
@@ -401,10 +459,8 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
   const off = forsta(xfrm, 'off')
   const ext = forsta(xfrm, 'ext')
   const ph = hitta(sp, 'ph')
-  const layoutGeo = ph && platshållare
-    ? platshållare.efterIdx.get(String(attribut(ph, 'idx') ?? '')) ??
-      platshållare.efterTyp.get(attribut(ph, 'type') ?? '')
-    : null
+  const arv = textarv(ph, platshållare)
+  const layoutGeo = arv.geometri
   const x = off ? px(attribut(off, 'x')) : layoutGeo?.x ?? 0
   const y = off ? px(attribut(off, 'y')) : layoutGeo?.y ?? 0
   const bredd = ext
@@ -433,9 +489,9 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
   const pilSlut = harPil(forsta(ln, 'tailEnd'))
 
   const txBody = forsta(sp, 'txBody')
-  const { runs, justering, lodratt, insats, stycken } = läsaTextBody(txBody, tema)
+  const { runs, justering, lodratt, ...format } = läsaTextBody(txBody, tema, arv)
   const harText = runs.length > 0
-  const textStil = harText ? { insats, ...(stycken ? { stycken } : {}) } : {}
+  const textStil = harText ? format : {}
 
   let form = 'rektangel'
   if (geom === 'roundRect') form = 'rundad-rektangel'
@@ -507,7 +563,7 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
   }, transform)
 }
 
-function läsGrupp(grp, ctx, rels, parent) {
+function läsGrupp(grp, ctx, rels, parent, platshållare) {
   const grpPr = forsta(grp, 'grpSpPr')
   const xfrm = forsta(grpPr, 'xfrm')
   const off = forsta(xfrm, 'off')
@@ -539,7 +595,7 @@ function läsGrupp(grp, ctx, rels, parent) {
   for (const nod of grp.barn) {
     const namn = lokal(nod.namn)
     if (namn === 'sp' || namn === 'cxnSp') {
-      ut.push(läsShape(nod, ctx, rels, ctx.tema, transform))
+      ut.push(läsShape(nod, ctx, rels, ctx.tema, transform, platshållare))
     } else if (namn === 'pic') {
       const bild = läsBild(nod, ctx, rels, transform)
       if (bild) ut.push(bild)
@@ -547,7 +603,7 @@ function läsGrupp(grp, ctx, rels, parent) {
       const tabell = läsTabell(nod, ctx.tema, transform)
       if (tabell) ut.push(tabell)
     } else if (namn === 'grpSp') {
-      ut.push(...läsGrupp(nod, ctx, rels, transform))
+      ut.push(...läsGrupp(nod, ctx, rels, transform, platshållare))
     }
   }
 
@@ -576,35 +632,52 @@ function läsGrupp(grp, ctx, rels, parent) {
   return ut
 }
 
-function läsPlatshållargeometri(zip, rels) {
-  for (const rel of rels.values()) {
-    if (!rel.typ.endsWith('/slideLayout')) continue
-    const data = zip.get(rel.target)
-    if (!data) return null
-    const rot = tolkaXml(avkodaXml(data))
-    const efterIdx = new Map()
-    const efterTyp = new Map()
-    for (const sp of hittaAlla(rot, 'sp')) {
-      const ph = hitta(sp, 'ph')
-      if (!ph) continue
-      const xfrm = hitta(sp, 'xfrm')
-      const off = forsta(xfrm, 'off')
-      const ext = forsta(xfrm, 'ext')
-      if (!off || !ext) continue
-      const geo = {
-        x: px(attribut(off, 'x')),
-        y: px(attribut(off, 'y')),
-        bredd: Math.max(1, px(attribut(ext, 'cx')) || 240),
-        hojd: Math.max(1, px(attribut(ext, 'cy')) || 100),
-      }
-      const idx = attribut(ph, 'idx')
-      if (idx !== undefined) efterIdx.set(String(idx), geo)
-      const typ = attribut(ph, 'type')
-      if (typ) efterTyp.set(typ, geo)
+function läsMall(zip, rels, typ) {
+  const rel = [...rels.values()].find(r => !r.extern && r.typ.endsWith('/' + typ))
+  const data = rel && zip.get(rel.target)
+  if (!data) return null
+  const rot = tolkaXml(avkodaXml(data))
+  const delar = rel.target.split('/')
+  const fil = delar.pop()
+  const bas = delar.join('/')
+  const länkar = läsRels(zip, `${bas}/_rels/${fil}.rels`)
+  for (const r of länkar.values()) r.target = normaliseraMål(bas, r.target)
+  const efterIdx = new Map()
+  const efterTyp = new Map()
+  for (const sp of hittaAlla(rot, 'sp')) {
+    const ph = hitta(sp, 'ph')
+    if (!ph) continue
+    const plats = { typ: attribut(ph, 'type'), kropp: forsta(sp, 'txBody') }
+    const xfrm = hitta(sp, 'xfrm')
+    const off = forsta(xfrm, 'off')
+    const ext = forsta(xfrm, 'ext')
+    if (off && ext) plats.geometri = {
+      x: px(attribut(off, 'x')), y: px(attribut(off, 'y')),
+      bredd: px(attribut(ext, 'cx')) || 240, hojd: px(attribut(ext, 'cy')) || 100,
     }
-    return { efterIdx, efterTyp }
+    efterIdx.set(attribut(ph, 'idx') ?? '0', plats)
+    efterTyp.set(plats.typ, plats)
   }
-  return null
+  return { efterIdx, efterTyp, länkar, stilar: hitta(rot, 'txStyles') }
+}
+
+// Bild → layout matchas på index, layout → bakgrund på platshållarens roll.
+function textarv(ph, mallar) {
+  if (!mallar) return {}
+  const { layout, master, standard } = mallar
+  const idx = attribut(ph, 'idx') ?? '0'
+  const plats = ph && (layout?.efterIdx.get(idx) ?? layout?.efterTyp.get(attribut(ph, 'type')))
+  const typ = attribut(ph, 'type') ?? plats?.typ ?? 'obj'
+  const roll = ['ctrTitle', 'title'].includes(typ) ? 'title'
+    : ['body', 'obj', 'subTitle'].includes(typ) ? 'body' : typ
+  const grund = ph && (master?.efterTyp.get(typ) ?? master?.efterTyp.get(roll) ?? master?.efterIdx.get(idx))
+  const stil = ph && ['title', 'body'].includes(roll) ? roll : 'other'
+  return {
+    standard,
+    geometri: plats?.geometri ?? grund?.geometri,
+    bakgrund: forsta(master?.stilar, stil + 'Style'),
+    kroppar: [grund?.kropp, plats?.kropp],
+  }
 }
 
 function läsSlide(zip, stig, ctx) {
@@ -627,7 +700,9 @@ function läsSlide(zip, stig, ctx) {
   const bgFärg = färgFrånNod(hitta(bg, 'solidFill'), ctx.tema)
   const spTree = forsta(cSld, 'spTree')
   const element = []
-  const platshållare = läsPlatshållargeometri(zip, rels)
+  const layout = läsMall(zip, rels, 'slideLayout')
+  const master = layout && läsMall(zip, layout.länkar, 'slideMaster')
+  const platshållare = { layout, master, standard: ctx.standard }
 
   for (const nod of spTree?.barn ?? []) {
     const namn = lokal(nod.namn)
@@ -641,7 +716,7 @@ function läsSlide(zip, stig, ctx) {
       const tabell = läsTabell(nod, ctx.tema, IDENTITET)
       if (tabell) element.push(tabell)
     } else if (namn === 'grpSp') {
-      element.push(...läsGrupp(nod, ctx, rels, IDENTITET))
+      element.push(...läsGrupp(nod, ctx, rels, IDENTITET, platshållare))
     }
   }
 
@@ -708,6 +783,7 @@ export function lasPptx(buffer, { titel = '' } = {}) {
   const tema = läsTema(zip)
   const ctx = { zip, tema, bilder: [], bildCache: new Map() }
   const rot = tolkaXml(avkodaXml(presentationData))
+  ctx.standard = hitta(rot, 'defaultTextStyle')
   const sldSz = hitta(rot, 'sldSz')
   const storlek = {
     bredd: px(attribut(sldSz, 'cx')) || 960,

@@ -104,6 +104,7 @@ function xfrmBlock(elementData, { förTavla = false } = {}) {
 function skrivRPr(run, tema) {
   const attr = { lang: 'sv-SE' }
   if (run.storlek) attr.sz = String(Math.round(Number(run.storlek) * 100))
+  if (run.versaler) attr.cap = run.versaler
   if (run.fet) attr.b = '1'
   if (run.kursiv) attr.i = '1'
   if (run.understruken) attr.u = 'sng'
@@ -126,6 +127,8 @@ function skrivRPr(run, tema) {
 function skrivRuns(runs, tema, justering = 'vanster', styckestilar = null) {
   const stycken = []
   let aktuell = []
+  let rad = 0
+  let första = 0
 
   // Varje stycke kan ha egen justering och eget indrag; saknas en egen stil
   // gäller formens justering.
@@ -138,13 +141,24 @@ function skrivRuns(runs, tema, justering = 'vanster', styckestilar = null) {
     const attr = { algn: algn(egen) }
     if (stil?.marL) attr.marL = emu(stil.marL)
     if (stil?.indent) attr.indent = emu(stil.indent)
-    return Object.keys(attr).length ? element('a:pPr', attr) : ''
+    if (stil?.niva) attr.lvl = String(stil.niva)
+    const avstånd = (namn, mått) => mått ? element(namn, null, mått.pt !== undefined
+      ? sjalvstangande('a:spcPts', { val: Math.round(mått.pt * 100) })
+      : sjalvstangande('a:spcPct', { val: Math.round(mått.andel * 100000) })) : ''
+    let punkt = ''
+    if (stil?.punkt === false) punkt = sjalvstangande('a:buNone')
+    else if (stil?.punkt) punkt = sjalvstangande('a:buChar', { char: stil.punkt })
+    else if (stil?.numrering) punkt = sjalvstangande('a:buAutoNum', {
+      type: stil.numrering, ...(stil.start ? { startAt: stil.start } : {}),
+    })
+    return element('a:pPr', attr, avstånd('a:lnSpc', stil?.radavstand) +
+      avstånd('a:spcBef', stil?.fore) + avstånd('a:spcAft', styckestilar?.[rad]?.efter) + punkt)
   }
 
   const avsluta = () => {
     const innehåll = aktuell.join('')
     stycken.push(element('a:p', null,
-      pPr(stycken.length) +
+      pPr(första) +
       (innehåll || sjalvstangande('a:endParaRPr', { lang: 'sv-SE' })),
     ))
     aktuell = []
@@ -153,7 +167,14 @@ function skrivRuns(runs, tema, justering = 'vanster', styckestilar = null) {
   for (const run of runs ?? []) {
     const delar = String(run.text ?? '').split('\n')
     for (const [index, del] of delar.entries()) {
-      if (index) avsluta()
+      if (index) {
+        if (styckestilar?.[rad + 1]?.fortsättning) aktuell.push(sjalvstangande('a:br'))
+        else {
+          avsluta()
+          första = rad + 1
+        }
+        rad++
+      }
       if (del) {
         aktuell.push(element('a:r', null,
           skrivRPr(run, tema) +
@@ -171,6 +192,7 @@ function skrivTxBody(elementData, tema, { text = false } = {}) {
   const runs = elementData.runs ?? []
   const stycken = skrivRuns(runs, tema, elementData.justering, elementData.stycken)
   const insats = elementData.insats
+  const krympning = elementData.krympning
   const body = element('a:bodyPr', {
     wrap: 'square',
     anchor: anchor(elementData.lodratt),
@@ -184,7 +206,10 @@ function skrivTxBody(elementData, tema, { text = false } = {}) {
         bIns: emu(insats.botten ?? 0),
       }
       : text ? { lIns: '45720', tIns: '27432', rIns: '45720', bIns: '27432' } : {}),
-  })
+  }, krympning ? sjalvstangande('a:normAutofit', {
+    fontScale: Math.round(krympning.skala * 100000),
+    lnSpcReduction: Math.round(krympning.minskning * 100000),
+  }) : '')
   return element('p:txBody', null, body + sjalvstangande('a:lstStyle') + stycken.join(''))
 }
 
@@ -270,7 +295,7 @@ function skrivBild(elementData, ctx, id, rId) {
     ) +
     element('p:spPr', null,
       xfrmBlock(elementData) +
-      element('a:prstGeom', { prst: 'rect' }, sjalvstangande('a:avLst')),
+      element('a:prstGeom', { prst: elementData.bildform ?? 'rect' }, sjalvstangande('a:avLst')),
     ),
   )
 }

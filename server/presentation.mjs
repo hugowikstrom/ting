@@ -101,7 +101,7 @@ function saneraPunkt(punkt) {
   return { x: tal(punkt.x, 0, 1, 0, 1e6), y: tal(punkt.y, 0, 1, 0, 1e6) }
 }
 
-function saneraLinje(linje) {
+export function saneraLinje(linje) {
   const fran = saneraPunkt(linje?.fran)
   const till = saneraPunkt(linje?.till)
   return {
@@ -115,7 +115,7 @@ function saneraLinje(linje) {
 }
 
 // Textrutans inre marginal (PPTX <a:bodyPr lIns/tIns/rIns/bIns>) i bildpunkter.
-function saneraInsats(insats) {
+export function saneraInsats(insats) {
   if (!insats || typeof insats !== 'object') return null
   const ut = {
     vanster: tal(insats.vanster, 0, 400, 0, 100),
@@ -123,7 +123,8 @@ function saneraInsats(insats) {
     hoger: tal(insats.hoger, 0, 400, 0, 100),
     botten: tal(insats.botten, 0, 400, 0, 100),
   }
-  return Object.values(ut).some((varde) => varde > 0) ? ut : null
+  // Noll är också en explicit marginal, annars används standardvärdet igen.
+  return ut
 }
 
 const MAX_STYCKEN = 400
@@ -131,7 +132,7 @@ const MAX_STYCKEN = 400
 // Stil per stycke: egen justering och indrag (PPTX <a:pPr algn/marL/indent>).
 // Ett negativt indent är ett hängande indrag — numret står kvar i
 // vänsterkolumnen medan resten av raderna löper i linje med texten.
-function saneraStycken(stycken) {
+export function saneraStycken(stycken) {
   if (!Array.isArray(stycken)) return null
   const ut = stycken.slice(0, MAX_STYCKEN).map((stil) => {
     const ren = {
@@ -141,9 +142,40 @@ function saneraStycken(stycken) {
     if (['vanster', 'center', 'hoger', 'justera'].includes(stil?.justering)) {
       ren.justering = stil.justering
     }
+    if (stil?.niva) ren.niva = tal(stil.niva, 0, 8, 0, 1)
+    if (stil?.fortsättning) ren.fortsättning = true
+    if (typeof stil?.numrering === 'string' && /^[a-zA-Z0-9]{1,40}$/.test(stil.numrering)) {
+      ren.numrering = stil.numrering
+      if (stil.start) ren.start = tal(stil.start, 1, 32767, 1, 1)
+    } else if (stil?.punkt === false) ren.punkt = false
+    else if (typeof stil?.punkt === 'string') ren.punkt = saneraText(stil.punkt, 12)
+    for (const fält of ['radavstand', 'fore', 'efter']) {
+      const mått = stil?.[fält]
+      if (Number.isFinite(mått?.andel)) ren[fält] = { andel: tal(mått.andel, 0, 100, 1, 1e5) }
+      if (Number.isFinite(mått?.pt)) ren[fält] = { pt: tal(mått.pt, 0, 4000, 0, 100) }
+    }
     return ren
   })
-  return ut.some((stil) => stil.marL || stil.indent || stil.justering) ? ut : null
+  return ut.some((stil) => Object.keys(stil).length > 2 || stil.marL || stil.indent) ? ut : null
+}
+
+// Den delade dokumentsaneraren slår ihop likadana textdelar. Låt
+// den arbeta på en versalstil åt gången så att gränserna bevaras.
+export function saneraPresentationsRuns(runs) {
+  if (!Array.isArray(runs) || runs.length > 10000) return saneraRuns(runs)
+  const ut = []
+  const stil = run => ['all', 'small'].includes(run?.versaler) ? run.versaler : null
+  for (let i = 0; i < runs.length;) {
+    const versaler = stil(runs[i])
+    let slut = i + 1
+    while (slut < runs.length && stil(runs[slut]) === versaler) slut++
+    for (const ren of saneraRuns(runs.slice(i, slut))) {
+      if (versaler) ren.versaler = versaler
+      ut.push(ren)
+    }
+    i = slut
+  }
+  return ut
 }
 
 function saneraElement(element, budget, djup = 0) {
@@ -165,6 +197,10 @@ function saneraElement(element, budget, djup = 0) {
   const insats = saneraInsats(element.insats)
   const stycken = saneraStycken(element.stycken)
   const textStil = {
+    ...(element.krympning ? { krympning: {
+      skala: tal(element.krympning.skala, 0.01, 1, 1, 1e5),
+      minskning: tal(element.krympning.minskning, 0, 1, 0, 1e5),
+    } } : {}),
     ...(insats ? { insats } : {}),
     ...(stycken ? { stycken } : {}),
   }
@@ -174,7 +210,7 @@ function saneraElement(element, budget, djup = 0) {
       ...grund,
       justering: saneraJustering(element.justering),
       lodratt: saneraLodratt(element.lodratt),
-      runs: saneraRuns(element.runs),
+      runs: saneraPresentationsRuns(element.runs),
       ...textStil,
     }
   }
@@ -188,7 +224,7 @@ function saneraElement(element, budget, djup = 0) {
       skugga: Boolean(element.skugga),
       justering: saneraJustering(element.justering),
       lodratt: saneraLodratt(element.lodratt),
-      runs: saneraRuns(element.runs),
+      runs: saneraPresentationsRuns(element.runs),
       ...textStil,
     }
   }
@@ -251,6 +287,8 @@ function saneraElement(element, budget, djup = 0) {
   return {
     ...grund,
     fil: element.fil,
+    ...(typeof element.bildform === 'string' && /^[a-zA-Z0-9]{1,48}$/.test(element.bildform)
+      ? { bildform: element.bildform } : {}),
     text: saneraText(element.text, 500),
     ...(beskarning && Object.values(beskarning).some((varde) => varde > 0)
       ? { beskarning }
