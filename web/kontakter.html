@@ -124,6 +124,18 @@
       </form>
     </dialog>
 
+    <dialog id="import-dialog" class="dialog" aria-labelledby="import-rubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="import-rubrik">Granska import</h2>
+        <p id="import-antal"></p>
+        <div id="import-lista" tabindex="0"></div>
+        <div class="dialog-knappar">
+          <button type="submit" class="knapp-liten" value="avbryt" autofocus>Avbryt</button>
+          <button type="submit" class="knapp" id="import-bekrafta" value="ok">Importera</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="besked" class="besked" hidden></div>
     <script type="module" src="/kontakter/app.js"></script>
     <script type="module" src="/kontor/skal.js"></script>

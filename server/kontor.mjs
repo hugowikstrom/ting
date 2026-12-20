@@ -192,7 +192,8 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       return true
     }
 
-    if (stig === '/api/personer/importera' && req.method === 'POST') {
+    const förhandsgranska = stig === '/api/personer/forhandsgranska'
+    if ((förhandsgranska || stig === '/api/personer/importera') && req.method === 'POST') {
       const buffer = await lasRakropp(req, MAX_KROPP)
       const filnamn = url.searchParams.get('namn') ?? ''
       const poster = tolkaImportfil(buffer.toString('utf8'), filnamn)
@@ -200,7 +201,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 400, { fel: 'Hittade inga kontakter att importera i filen.' })
         return true
       }
-      svara(res, 200, await importeraPersoner(dataDir, poster))
+      svara(res, 200, await importeraPersoner(dataDir, poster, { förhandsgranska }))
       return true
     }
 

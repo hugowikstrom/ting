@@ -74,6 +74,26 @@ async function genomgång(browser, server) {
       bokstäver.includes('#') && bokstäver.at(-1) === '#'
   })
 
+  await prova('granska CSV, avbryt utan ändring och importera endast nya kontakter', async () => {
+    const fil = {
+      name: 'kontakter.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('namn,epost\nNy Ö,ny@example.com\nRäv,asa@example.com\nSaknad,'),
+    }
+    await page.setInputFiles('#importfil', fil)
+    await page.waitForSelector('#import-dialog[open]')
+    const lista = await page.textContent('#import-lista')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#importera-knapp:not(:disabled)')
+    await page.setInputFiles('#importfil', fil)
+    await page.waitForSelector('#import-dialog[open]')
+    const antal = await page.textContent('#import-antal')
+    await page.click('#import-bekrafta')
+    await page.waitForSelector('.katalog-rad:has-text("Ny Ö")')
+    return antal === '1 ny, 2 hoppas över.' && lista.includes('finns redan') &&
+      lista.includes('saknar namn') && lista.includes('ny@example.com')
+  })
+
   await prova('en ny kontakt får en egen färg när ingen är vald', async () => {
     await page.click('#ny-kontakt')
     await page.fill('#person-namn', 'Färg Lös')

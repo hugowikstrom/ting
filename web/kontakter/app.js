@@ -780,6 +780,23 @@ sok.addEventListener('input', () => {
   sokTimer = setTimeout(ladda, 200)
 })
 
+async function granskaImport({ nya, hoppade }) {
+  const ruta = document.querySelector('#import-dialog')
+  document.querySelector('#import-antal').textContent = `${nya.length} ${nya.length === 1 ? 'ny' : 'nya'}, ${hoppade.length} hoppas över.`
+  const lista = document.querySelector('#import-lista')
+  lista.textContent = [
+    ...hoppade.map((post) => `Hoppar över ${post.namn} – ${post.orsak}`),
+    ...nya.map((post) => `${post.namn} · ${post.epost}`),
+  ].join('\n')
+  document.querySelector('#import-bekrafta').disabled = nya.length === 0
+  ruta.returnValue = ''
+  ruta.showModal()
+  lista.scrollTop = 0
+  await new Promise((klar) => ruta.addEventListener('close', klar, { once: true }))
+  lista.textContent = ''
+  return ruta.returnValue === 'ok'
+}
+
 importeraKnapp.addEventListener('click', () => importFil.click())
 importFil.addEventListener('change', async () => {
   const fil = importFil.files?.[0]
@@ -788,10 +805,18 @@ importFil.addEventListener('change', async () => {
   importeraKnapp.disabled = true
   try {
     const text = await fil.text()
-    const { svar, data } = await api(
-      `/api/personer/importera?namn=${encodeURIComponent(fil.name)}`,
+    const skicka = (steg) => api(
+      `/api/personer/${steg}?namn=${encodeURIComponent(fil.name)}`,
       { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: text },
     )
+    const kontroll = await skicka('forhandsgranska')
+    if (!kontroll.svar.ok) {
+      besked.visa(felmeddelande(kontroll.svar, kontroll.data))
+      return
+    }
+    if (!await granskaImport(kontroll.data)) return
+    // Kontrollera dubbletter igen vid import om katalogen hunnit ändras.
+    const { svar, data } = await skicka('importera')
     if (!svar.ok) {
       besked.visa(felmeddelande(svar, data))
       return

@@ -600,3 +600,11 @@ a.detalj-varde {
 .katalog-rad-text {
   flex: 1;
 }
+
+#import-lista {
+  max-height: 45dvh;
+  overflow: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
