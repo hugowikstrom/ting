@@ -2,6 +2,125 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Etiketter, klockslag och egna vyer i Uppgifter",
+    "text": "En uppgift kan nu få fria etiketter, till exempel hemma eller väntar på svar. Filterraden ovanför listan visar alla etiketter i arbetsytan, och flera valda etiketter smalnar av urvalet. Förfallodagen kan kompletteras med ett klockslag, som styr ordningen samma dag och när en påminnelse blir aktuell. Ett urval av vy, etiketter, prioritet och sökord kan sparas som en egen vy i sidopanelen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Snabbtillägget förstår klockslag",
+    "text": "Skriv \"Tandläkaren på fredag kl 14\" i rutan för nya uppgifter, så sätts både dagen och tiden. Både kl, kl. och klockan fungerar, med punkt eller kolon mellan timme och minut. Ett tal utan kl tolkas inte som en tid, så \"Köp 14 kuvert\" blir kvar som den står."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "rubrik": "Månadsuppgifter stannar kvar på sin dag",
+    "text": "En uppgift som upprepades den 31:e varje månad sjönk tidigare till den 28:e för alltid så snart den passerade en februari. Detsamma gällde årliga uppgifter den 29 februari. Nu räknas varje förekomst från seriens ursprungsdag, så den 31 januari följs av den 28 februari och sedan den 31 mars igen. Byter du datum eller intervall flyttas hela serien dit."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Marginal visar hur sent en uppgift får bli",
+    "text": "Uppgiftslistan har en ny kolumn: marginal. Den säger hur många dagar uppgiften kan dra över sitt slutdatum innan projektets sista dag flyttar sig. Noll dagar skrivs som ingen marginal och märks ut, för det är den uppgiften som styr slutdatumet. Marginalen räknas på planens verkliga datum och ser därför luckorna i tidsplanen, till skillnad från den kritiska linjen som mäter arbetslängd."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Filtrera uppgifterna i ett stort projekt",
+    "text": "Ovanför listan och schemat finns nu en filterrad: fritext, fas, läge, bara dina egna uppgifter och de som saknar marginal. Både listan och gnattschemat följer urvalet, och antalet visas som till exempel 12 av 300 uppgifter. Faser utan träffar faller bort ur urvalet så att inga tomma rubriker står kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "En tavla som komplement till gnattschemat",
+    "text": "Projekt kan nu visas som en tavla med kolumnerna Ej påbörjad, Pågår och Klar. Korten visar fas, datum, ansvariga och om uppgiften saknar marginal eller är försenad. Ett kort flyttas genom att dras med musen eller med menyn på kortet, som också fungerar på pekskärm och med tangentbord. På telefon ligger kolumnerna under varandra."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Klardatum sätts när uppgiften blir klar",
+    "text": "En uppgift som markerades som klar fick tidigare inget klardatum, och en klar uppgift öppnades med tomt datumfält. Nu stämplar servern dagens datum när uppgiften går över till klar, och dialogen visar det datum som faktiskt är sparat. Uppföljningen mot baslinjen har därmed ett riktigt slutdatum att räkna på."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Företagsvy samlar katalogen per arbetsplats",
+    "text": "Den nya vyn Företag listar arbetsplatserna i katalogen med antal personer på varje, flest först. Välj ett företag så visas alla som arbetar där. Olika stavningar av samma företagsnamn räknas som ett och samma, och den vanligaste stavningen får representera det."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Markera flera kontakter och gör samma sak med alla",
+    "text": "Knappen Markera flera sätter kryssrutor på raderna. Med ett urval kan du exportera just de kontakterna som vCard, sätta samma grupp på allihop eller flytta dem till papperskorgen i ett svep. Markera alla gäller de rader som är inlästa, och urvalet nollställs när listan läses om."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Tidslinje med brev och möten hos personen",
+    "text": "Under Aktivitet visas nu en tidslinje med de senaste breven och mötena mellan dig och personen, senast först. Varje rad säger om brevet är skickat eller mottaget, och leder till tråden i Mail eller till dagen i Kalendern."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Utskrift från Födelsedagar fungerar igen",
+    "text": "I vyn Födelsedagar gick det inte att skriva ut vare sig ett kort eller hela listan: utskriften avbröts utan besked. Nu fungerar båda. Utskriften av hela katalogen hämtar dessutom 200 poster åt gången i stället för 50, vilket gör den märkbart snabbare i en stor katalog."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Veckoöversikt på skrivbordet",
+    "text": "Startsidan visar nu vad som väntar de närmaste sju dagarna: möten ur kalendern, uppgifter som förfaller och födelsedagar i katalogen, dag för dag med I dag och I morgon överst. Varje rad leder in i rätt app. Slaget står i ord, så att raden går att läsa också i det svartvita temat."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Genvägar går att plocka bort en och en",
+    "text": "Listorna över fästa och senast öppnade filer har fått ett kryss per rad, och senast öppnade kan rensas i sin helhet. Tidigare gick en fil som öppnats en gång inte att få bort ur listan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "uppgifter",
+    "rubrik": "Uppgifter saknar underuppgifter i flera nivåer",
+    "text": "En uppgift kan ha delmoment, men bara i en nivå och bara som text med en bock. Det går inte att ge ett delmoment eget datum, egen ansvarig eller egna delmoment. Program som Things och Asana låter en uppgift vara förälder till riktiga uppgifter. Det vore nästa steg för den som planerar större arbeten i Uppgifter i stället för i Projekt."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "kontakter",
+    "rubrik": "En kontakt måste fortfarande ha en e-postadress",
+    "text": "Katalogen kräver en e-postadress på varje kontakt. En granne med bara ett telefonnummer, eller en leverantör man ringer, går därför inte att lägga in. Google Contacts, Outlook och Nextcloud Contacts klarar sig utan adress. Att lätta på kravet berör Mail, Kalender och personväljaren och behöver göras samlat."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "projekt",
+    "rubrik": "Jämförelse med MS Project, GanttProject, Jira, Asana och Linear",
+    "text": "Projekt har gnattschema, faser, beroenden, baslinje, kritisk linje och nu marginal, filter och tavla. Det som skiljer mest är resurser och kalender: andra program räknar arbetstid, helger och semester, och visar överbelastning per person. Ting räknar i kalenderdagar. Ting saknar också tidsrapportering, egna fält och automatisk omplanering när en uppgift drar över."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "kontakter",
+    "rubrik": "Jämförelse med Google Contacts, Outlook och Nextcloud Contacts",
+    "text": "Ting har import och export av vCard och CSV, dubblettsammanslagning, grupper, etiketter, favoriter, papperskorg och nu företagsvy och flerval. Det som saknas mest är CardDAV, så att katalogen kan synkas mot telefonen, och flera adresser och telefonnummer per kontakt med egna etiketter. Andra program har också fält för webbplats, sociala konton och en relation mellan kontakter, till exempel chef eller assistent."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "ting",
     "rubrik": "Hitta kommentarer som är kvar att lösa",
     "text": "I Skrivaren, Kalkylark och Presentationer kan du visa öppna eller lösta kommentarer. Sök på ord, namn eller en celladress för att hitta rätt."
