@@ -32,7 +32,8 @@ body {
   border-bottom: 1px solid var(--linje);
 }
 
-.topp h1 {
+/* Loggan har egen storlek i granssnitt.css och ska inte träffas här. */
+.topp h1:not(.logga) {
   margin: 0;
   font-size: 1.6rem;
 }
@@ -291,11 +292,11 @@ textarea::placeholder {
   }
 }
 
-/* Skrivbord */
+/* Skrivbord. Toppraden håller samma höjd och samma indrag som apparnas,
+   så att loggan står på exakt samma ställe när man går mellan dem. */
 .start .topp {
   align-items: center;
-  min-height: calc(var(--g-topbar-h) + 16px);
-  padding-inline: 4vw;
+  min-height: var(--g-topbar-h);
 }
 
 .start .ram {

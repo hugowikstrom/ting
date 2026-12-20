@@ -31,7 +31,10 @@
   background: var(--himmel);
 }
 
+/* Kortets eget ordmärke. Samma del som i toppraden — bara större, för att
+   det är sidans mittpunkt. Typsnitt, färg och prick kommer från .logga. */
 .inloggning-loga {
+  --logga-band: 1.2em;
   margin: 0 0 8px;
   font-size: 30px;
 }

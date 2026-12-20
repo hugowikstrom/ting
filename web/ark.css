@@ -47,23 +47,14 @@ select {
 
 /* Topprad ------------------------------------------------------------ */
 
+/* Höjd, indrag och loggan kommer från granssnitt.css. */
 .topprad {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 10px;
   border-bottom: 1px solid var(--rad);
   background: var(--bakgrund);
   flex: 0 0 auto;
-}
-
-.logga {
-  padding: 2px 6px;
-  border-radius: var(--g-radius-sm);
-}
-
-.logga:hover {
-  background: var(--panel);
 }
 
 .menyrad {

@@ -769,7 +769,7 @@
 .kalender-period { font: 600 20px var(--tecken); }
 
 @media (max-width: 1080px) {
-  .kalender-app .topprad { flex-wrap: wrap; height: auto; padding: 8px; }
+  .kalender-app .topprad { flex-wrap: wrap; height: auto; padding: 0 var(--logga-indrag) 8px; }
   .kalender-verktyg { order: 2; margin: 0; width: 100%; }
   .kalender-app .sokfalt { order: 3; margin: 0; max-width: none; }
 }
