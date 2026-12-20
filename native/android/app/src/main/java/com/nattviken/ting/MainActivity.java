@@ -10,7 +10,17 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.view.KeyEvent;
+import android.app.AlertDialog;
+import android.view.View;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
+import java.net.URI;
+import java.util.ArrayList;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
@@ -26,7 +36,8 @@ import android.widget.Toast;
 /** En tunn native-wrapper runt tings installerade webbapp. */
 public class MainActivity extends Activity {
     private static final String START_URL = "https://ting.nattviken.com/";
-    private static final String HOST = "ting.nattviken.com";
+    private Uri server;
+    private LinearLayout felsida;
     private static final int FILVALJARE = 1001;
     private static final int BEHORIGHETER = 1002;
 
@@ -37,9 +48,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        server = Uri.parse(getPreferences(MODE_PRIVATE).getString("server", START_URL));
         web = new WebView(this);
         setContentView(web, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        skapaFelsida();
+        if (Build.VERSION.SDK_INT >= 35) {
+            View innehåll = findViewById(android.R.id.content);
+            innehåll.setOnApplyWindowInsetsListener((vy, kanter) -> {
+                android.graphics.Insets mått = kanter.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                vy.setPadding(mått.left, mått.top, mått.right, mått.bottom);
+                return android.view.WindowInsets.CONSUMED;
+            });
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::bakåt);
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -57,35 +84,70 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView vy, WebResourceRequest begäran) {
                 Uri uri = begäran.getUrl();
                 String scheme = uri.getScheme();
-                String host = uri.getHost();
-                if ("mailto".equals(scheme) || "tel".equals(scheme)) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    return true;
+                if (!begäran.isForMainFrame() || egenServer(uri)) return false;
+                if ("https".equals(scheme) || "http".equals(scheme)
+                        || "mailto".equals(scheme) || "tel".equals(scheme)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (ActivityNotFoundException fel) {
+                        Toast.makeText(MainActivity.this, "Kan inte öppna länken", Toast.LENGTH_SHORT).show();
+                    }
                 }
-                if (host != null && (host.equals(HOST) || host.endsWith(".nattviken.com"))) {
-                    return false;
-                }
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView vy, String url, android.graphics.Bitmap ikon) {
+                felsida.setVisibility(View.GONE);
+                vy.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onReceivedError(WebView vy, WebResourceRequest fråga, WebResourceError fel) {
+                if (fråga.isForMainFrame()) visaFel();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView vy, WebResourceRequest fråga, WebResourceResponse svar) {
+                if (fråga.isForMainFrame() && svar.getStatusCode() >= 500) visaFel();
             }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public void onPermissionRequest(final PermissionRequest begäran) {
-                String host = begäran.getOrigin().getHost();
-                if (host == null || !(host.equals(HOST) || host.endsWith(".nattviken.com"))) {
-                    begäran.deny();
+            public void onPermissionRequest(PermissionRequest fråga) {
+                if (!egenServer(fråga.getOrigin()) || väntandeBehörighet != null) {
+                    fråga.deny();
                     return;
                 }
-                runOnUiThread(() -> {
-                    if (harBehörighet()) {
-                        begäran.grant(begäran.getResources());
-                    } else {
-                        väntandeBehörighet = begäran;
-                        begärBehörighet();
+                ArrayList<String> saknas = new ArrayList<>();
+                for (String resurs : fråga.getResources()) {
+                    String rättighet;
+                    switch (resurs) {
+                        case PermissionRequest.RESOURCE_AUDIO_CAPTURE:
+                            rättighet = Manifest.permission.RECORD_AUDIO;
+                            break;
+                        case PermissionRequest.RESOURCE_VIDEO_CAPTURE:
+                            rättighet = Manifest.permission.CAMERA;
+                            break;
+                        default:
+                            fråga.deny();
+                            return;
                     }
-                });
+                    if (checkSelfPermission(rättighet) != PackageManager.PERMISSION_GRANTED) {
+                        saknas.add(rättighet);
+                    }
+                }
+                if (saknas.isEmpty()) fråga.grant(fråga.getResources());
+                else {
+                    väntandeBehörighet = fråga;
+                    requestPermissions(saknas.toArray(new String[0]), BEHORIGHETER);
+                }
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest fråga) {
+                if (väntandeBehörighet == fråga) väntandeBehörighet = null;
             }
 
             @Override
@@ -118,29 +180,75 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.loadUrl(START_URL);
+        web.loadUrl(server.toString());
     }
 
-    private boolean harBehörighet() {
-        if (Build.VERSION.SDK_INT < 23) return true;
-        return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    private boolean egenServer(Uri adress) {
+        return "https".equals(adress.getScheme()) && server.getHost().equalsIgnoreCase(adress.getHost())
+                && port(server) == port(adress);
     }
 
-    private void begärBehörighet() {
-        if (Build.VERSION.SDK_INT >= 23) {
-            requestPermissions(new String[]{
-                    Manifest.permission.CAMERA,
-                    Manifest.permission.RECORD_AUDIO,
-            }, BEHORIGHETER);
-        }
+    private static int port(Uri adress) {
+        return adress.getPort() < 0 ? 443 : adress.getPort();
+    }
+
+    private void väljServer() {
+        EditText adress = new EditText(this);
+        adress.setSingleLine();
+        adress.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        adress.setText(server.toString());
+        AlertDialog val = new AlertDialog.Builder(this).setTitle("Välj ting-server")
+                .setMessage("Använd bara en betrodd server. Den kan få tillgång till kamera och mikrofon.")
+                .setView(adress).setNegativeButton("Avbryt", null)
+                .setPositiveButton("Öppna", null).show();
+        val.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(vy -> {
+            try {
+                URI mål = URI.create(adress.getText().toString().trim());
+                if (!"https".equals(mål.getScheme()) || mål.getHost() == null || mål.getUserInfo() != null
+                        || mål.getQuery() != null || mål.getFragment() != null || mål.getPort() > 65535) {
+                    throw new IllegalArgumentException();
+                }
+                getPreferences(MODE_PRIVATE).edit().putString("server", mål.toString()).apply();
+                val.dismiss();
+                recreate();
+            } catch (IllegalArgumentException fel) {
+                adress.setError("Ange en HTTPS-adress utan kontouppgifter, frågetecken eller fragment");
+            }
+        });
+    }
+
+    private void skapaFelsida() {
+        felsida = new LinearLayout(this);
+        felsida.setGravity(Gravity.CENTER);
+        felsida.setOrientation(LinearLayout.VERTICAL);
+        felsida.setVisibility(View.GONE);
+        TextView text = new TextView(this);
+        text.setGravity(Gravity.CENTER);
+        text.setTextSize(18);
+        text.setText("Kan inte nå " + server.getHost() + "\nKontrollera anslutningen och adressen.");
+        felsida.addView(text);
+        Button igen = new Button(this);
+        igen.setText("Försök igen");
+        igen.setOnClickListener(vy -> web.reload());
+        felsida.addView(igen);
+        Button välj = new Button(this);
+        välj.setText("Byt server");
+        välj.setOnClickListener(vy -> väljServer());
+        felsida.addView(välj);
+        addContentView(felsida, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void visaFel() {
+        web.setVisibility(View.GONE);
+        felsida.setVisibility(View.VISIBLE);
     }
 
     @Override
     public void onRequestPermissionsResult(int kod, String[] behörigheter, int[] resultat) {
         super.onRequestPermissionsResult(kod, behörigheter, resultat);
         if (kod != BEHORIGHETER || väntandeBehörighet == null) return;
-        boolean alla = true;
+        boolean alla = resultat.length > 0;
         for (int värde : resultat) {
             if (värde != PackageManager.PERMISSION_GRANTED) alla = false;
         }
@@ -153,17 +261,39 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int kod, int resultat, Intent data) {
         super.onActivityResult(kod, resultat, data);
         if (kod != FILVALJARE || filCallback == null) return;
-        filCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultat, data));
+        Uri[] filer = WebChromeClient.FileChooserParams.parseResult(resultat, data);
+        if (resultat == RESULT_OK && data != null && data.getClipData() != null) {
+            android.content.ClipData val = data.getClipData();
+            filer = new Uri[val.getItemCount()];
+            for (int i = 0; i < filer.length; i++) filer[i] = val.getItemAt(i).getUri();
+        }
+        if (filer != null) {
+            for (Uri fil : filer) {
+                if (fil == null || !"content".equals(fil.getScheme())) {
+                    filer = null;
+                    break;
+                }
+            }
+        }
+        filCallback.onReceiveValue(filer);
         filCallback = null;
     }
 
     @Override
-    public boolean onKeyDown(int kod, KeyEvent händelse) {
-        if (kod == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) {
+    public void onBackPressed() {
+        bakåt();
+    }
+
+    private void bakåt() {
+        if (web.canGoBack()) {
             web.goBack();
-            return true;
+            return;
         }
-        return super.onKeyDown(kod, händelse);
+        new AlertDialog.Builder(this).setTitle("Lämna ting?")
+                .setMessage(server.getHost())
+                .setNegativeButton("Avbryt", null)
+                .setNeutralButton("Byt server", (dialog, knapp) -> väljServer())
+                .setPositiveButton("Stäng", (dialog, knapp) -> finish()).show();
     }
 
     @Override
