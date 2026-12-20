@@ -8,7 +8,7 @@
   font-size: 0.9rem;
   padding: 0.4rem 0.7rem;
   border: 1px solid var(--linje-stark);
-  border-radius: 999px;
+  border-radius: var(--radie);
   background: var(--papper);
   color: var(--bleck);
 }
@@ -79,7 +79,7 @@
   margin-bottom: 0.9rem;
   padding: 0.65rem 1.1rem;
   border: 1px solid var(--linje-stark);
-  border-radius: 999px;
+  border-radius: var(--radie);
   background: var(--ark);
   color: var(--bleck);
   font: inherit;
@@ -92,7 +92,7 @@
 .ny-knapp span {
   font-size: 1.2rem;
   line-height: 1;
-  color: var(--accent);
+  color: inherit;
 }
 
 .ny-knapp:hover {
@@ -105,7 +105,7 @@
   text-align: left;
   padding: 0.5rem 0.8rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radie);
   background: transparent;
   color: var(--bleck);
   cursor: pointer;
@@ -180,7 +180,7 @@
 .lagring-matare {
   width: 8rem;
   height: 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radie);
   background: var(--accent-mjuk);
   overflow: hidden;
 }
@@ -718,4 +718,20 @@
   color: var(--g-error, #d93025);
   cursor: pointer;
   font-size: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .drive-ram { display: flex; flex-direction: column; }
+  .drive-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    flex: none;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--linje);
+  }
+  .ny-knapp { margin: 0; }
+  .drive-huvud { padding: 12px; overflow: auto; }
+  .drive-verktyg { flex-wrap: wrap; gap: 8px; }
+  .lagring { order: 1; }
+  .drive-app .sokfalt { min-width: 0; max-width: none; }
 }

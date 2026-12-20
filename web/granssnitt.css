@@ -317,3 +317,85 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Apparnas ingångar */
+body .startvy {
+  max-width: 46rem;
+  margin: 6vh auto 0;
+  padding: clamp(20px, 4vw, 44px);
+  background: var(--ark);
+  border: 1px solid var(--linje);
+  border-radius: 16px;
+  box-shadow: var(--g-shadow-1);
+}
+
+.startvy svg,
+.kontor-tom svg,
+.tillstand-tomt svg {
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--accent-mjuk);
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+
+body .startvy :is(h1, h2) {
+  font: 600 clamp(26px, 4vw, 36px) var(--tecken);
+  color: var(--bleck);
+  margin: 0 0 8px;
+}
+
+body .startvy > p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--damp);
+  margin: 0 0 22px;
+}
+
+body .startvy .knapp:first-of-type,
+body .ny-knapp,
+body .skriv-knapp {
+  background: var(--accent);
+  border: none;
+  color: var(--ark);
+  border-radius: var(--g-radius-sm);
+  min-height: 38px;
+  padding: 0 16px;
+  font-weight: 600;
+}
+
+body .startvy .knapp:first-of-type:hover,
+body .ny-knapp:hover,
+body .skriv-knapp:hover {
+  background: var(--g-primary-hover);
+}
+
+@media screen and (max-width: 900px) {
+  body .topprad {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .topprad .menyrad {
+    order: 2;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .topprad .meny summary { padding: 6px; }
+  .topprad .meny-lista {
+    position: fixed;
+    top: 96px;
+    left: 4vw;
+    max-height: 65dvh;
+    overflow: auto;
+  }
+
+  .topprad :is(.titel-falt, .topprad-hoger) { min-width: 0; flex: 1; }
+  .topprad .titel { min-width: 0; width: 100%; }
+  body .startvy { margin: 16px auto; }
+}
