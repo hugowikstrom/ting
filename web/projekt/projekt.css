@@ -313,7 +313,14 @@
   display: flex;
 }
 
-.uppgiftsrad-avatar {
+.projekt-app .projekt-markering {
+  margin-left: 0;
+  margin-right: 4px;
+  text-decoration: none;
+}
+
+.uppgiftsrad-avatar,
+.projekt-markering {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -675,6 +682,8 @@ body.gantt-drar {
 /* --- Delade dialog-/skal-stilar (kopia av kalender.css-mönstret) ----- */
 
 .konflikt {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   position: sticky;
   top: 0;
   z-index: 30;

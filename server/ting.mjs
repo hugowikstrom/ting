@@ -78,6 +78,7 @@ import {
   sparaProjekt,
   taBortProjekt,
   anslutProjektStrom,
+  markeraProjekt,
   kopplaBortProjektStrom,
   aviseraProjektSparat,
   skrivProjektHeartbeat,
@@ -981,6 +982,15 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return res.end(fil)
       }
 
+      const projektMarkering = stig.match(/^\/api\/projekt\/([^/]+)\/markering$/)
+      if (projektMarkering && req.method === 'POST') {
+        const val = tolkaJson(await lasKropp(req, 1024))
+        if (!val || !markeraProjekt(projektMarkering[1], aktuell.id, val)) {
+          return svara(res, 403, { fel: 'Anslut till projektet först' })
+        }
+        return svara(res, 204, '')
+      }
+
       const projektStrömTräff = stig.match(/^\/api\/projekt\/([^/]+)\/strom$/)
       if (projektStrömTräff) {
         const id = projektStrömTräff[1]
@@ -1009,7 +1019,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           if (stängd) return
           stängd = true
           clearInterval(heartbeat)
-          kopplaBortProjektStrom(id, klientId)
+          kopplaBortProjektStrom(id, klientId, res)
         }
         req.on('close', påStäng)
         res.on('close', påStäng)

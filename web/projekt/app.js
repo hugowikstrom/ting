@@ -7,6 +7,7 @@ import { kopplaMeny } from '../kontor/meny.js'
 import { bekräfta, fråga } from '../kontor/bekraftelse.js'
 import { initieraKommentarer } from '../kontor/kommentarer.js'
 import { skapaPersonvaljare } from '../kontor/personvaljare.js'
+import { lika, skillnad, tillämpa } from './samarbete.js'
 import { skapaModell } from './modell.js'
 import { skapaGantt, MAX_DAGAR } from './gantt.js'
 import { byggCsv } from './csv.js'
@@ -338,6 +339,7 @@ function ritaUppgiftslista() {
     const knapp = document.createElement('button')
     knapp.type = 'button'
     const sen = ärFörsenad(u, idag)
+    knapp.dataset.id = u.id
     knapp.className = `uppgiftsrad status-${u.status}${sen ? ' forsenad' : ''}`
 
     const titel = document.createElement('span')
@@ -445,8 +447,11 @@ const tavla = skapaTavla({
   påFlytta: (id, status) => {
     const u = modell?.data().uppgifter.find((post) => post.id === id)
     if (!u || u.status === status) return
-    // Klardatumet stämplas av servern vid övergången, precis som i dialogen.
-    modell.uppdateraUppgift(id, { status, ...(status === 'klar' ? { framsteg: 100 } : {}) })
+    modell.uppdateraUppgift(id, {
+      status,
+      framsteg: status === 'klar' ? 100 : status === 'ej-paborjad' ? 0 : Math.min(u.framsteg, 95),
+      klardatum: status === 'klar' ? idagIso() : null,
+    })
     påÄndring()
   },
 })
@@ -498,9 +503,61 @@ function ritaAllt() {
   }
   ritaLäge()
   ritaUppföljning()
+  ritaMarkeringar()
+}
+
+let föregåendePlan
+const ångra = []
+const görOm = []
+
+function historikKnapp(id, text, från, till) {
+  const knapp = document.createElement('button')
+  knapp.id = id
+  knapp.type = 'button'
+  knapp.className = 'knapp-liten'
+  knapp.textContent = text
+  knapp.disabled = true
+  knapp.addEventListener('click', () => {
+    if (!från.length || autosparning.ärKonflikt()) return
+    const steg = från.at(-1)
+    const { plan, fel } = tillämpa(modell.data(), steg, från === ångra)
+    if (fel) return besked.visa(fel + ' Planen behålls.')
+    till.push(från.pop())
+    modell = skapaModell(plan)
+    visaHistorik()
+    ritaAllt()
+    autosparning.schemalägg()
+  })
+  return knapp
+}
+
+const ångraKnapp = historikKnapp('projekt-angra', 'Ångra', ångra, görOm)
+const görOmKnapp = historikKnapp('projekt-gor-om', 'Gör om', görOm, ångra)
+verktygsrad.querySelector('.verktygsgrupp').append(ångraKnapp, görOmKnapp)
+document.addEventListener('keydown', e => {
+  if (!modell || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]') ||
+      e.target.closest('input,textarea,select,[contenteditable]')) return
+  const tangent = e.key.toLowerCase()
+  if (tangent !== 'z' && tangent !== 'y') return
+  e.preventDefault()
+  const knapp = e.shiftKey || tangent === 'y' ? görOmKnapp : ångraKnapp
+  knapp.click()
+})
+
+function visaHistorik() {
+  föregåendePlan = structuredClone(modell.data())
+  ångraKnapp.disabled = !ångra.length
+  görOmKnapp.disabled = !görOm.length
 }
 
 function påÄndring() {
+  const steg = skillnad(föregåendePlan, modell.data(), true)
+  if (steg.length) {
+    ångra.push(steg)
+    if (ångra.length > 50) ångra.shift()
+    görOm.length = 0
+    visaHistorik()
+  }
   ritaAllt()
   autosparning?.schemalägg()
 }
@@ -537,10 +594,36 @@ window.addEventListener('pageshow', (händelse) => {
   if (händelse.persisted && projekt) window.location.reload()
 })
 
-function sparaProjektet(json, slutspara) {
-  pågåendeSparning = api(`/api/projekt/${projekt.id}`, {
-    ...jsonKropp({ ...json, version: projekt.version }), slutspara,
-  })
+function visaPlan(data) {
+  modell = skapaModell(data)
+  if (titelFalt.value !== data.titel) titelFalt.value = data.titel
+  document.title = `${data.titel || 'Namnlöst'} · Projekt · ting`
+  visaHistorik()
+  ritaAllt()
+  kommentarer.rita()
+}
+
+// Varje försök kontrolleras mot serverns versionsnummer. Om två flikar
+// hann ändra olika kort lägger vi om även de ändringar som tillkommit
+// under anropet innan vi försöker igen. Behåll utkastet vid krock.
+async function skickaPlan(slutspara) {
+  for (let försök = 0; försök < 5; försök++) {
+    const json = modell.tillJson()
+    json.titel = titelFalt.value.trim()
+    const { svar, data } = await api(`/api/projekt/${projekt.id}`, {
+      ...jsonKropp({ ...json, version: projekt.version }), slutspara,
+    })
+    if (svar.status !== 409 || !data?.aktuell) return { svar, data }
+    const { plan, fel } = tillämpa(data.aktuell, skillnad(projekt, modell.data()))
+    if (fel) return { svar, data: { ...data, fel } }
+    projekt = data.aktuell
+    visaPlan(plan)
+  }
+  throw new Error('Flera andra sparar just nu. Försök igen.')
+}
+
+function sparaProjektet(_, slutspara) {
+  pågåendeSparning = skickaPlan(slutspara)
   return pågåendeSparning
 }
 
@@ -556,24 +639,25 @@ async function öppna(id) {
 
   projekt = data
   modell = skapaModell(data)
+  visaHistorik()
 
   autosparning = skapaAutosparning({
-    data: () => {
-      const json = modell.tillJson()
-      json.titel = titelFalt.value.trim()
-      return json
-    },
+    // Läs vid sändning så att en köad sparning utgår från en eventuell
+    // sammanslagning i föregående sparning.
+    data: () => null,
+    fördröjning: 350,
     spara: sparaProjektet,
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         setStatus('Sparar…')
       } else if (status.typ === 'sparat') {
         modell.sättVersion(status.data.version)
-        projekt.version = status.data.version
+        projekt = status.data
+        if (!autosparning.harVäntande() && skillnad(modell.data(), projekt).length) visaPlan(projekt)
         setStatus(`Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false
-        konfliktText.textContent = 'Projektet har ändrats i en annan flik. Ladda om för att fortsätta därifrån.'
+        konfliktText.textContent = (status.data?.fel || 'Samtidig ändring.') + ' Din version är inte sparad. Hämta en kopia före omladdning.'
         setStatus('Konflikt', true)
       } else if (status.typ === 'fel') {
         setStatus(`Kunde inte spara: ${status.fel.message}`, true)
@@ -600,9 +684,44 @@ skrollaSynk(ganttRotEl, uppgiftslistaEl)
 
 // --- Live-närvaro och autouppdatering ---------------------------------
 
+const markeringar = new Map()
+let deltagare = []
+let ansluten = false
+let markerad = null
+let markeringKö = Promise.resolve()
+
+function markera(uppgift) {
+  markerad = uppgift
+  if (!ansluten) return
+  markeringKö = markeringKö.then(() => api(`/api/projekt/${projekt.id}/markering`,
+    jsonKropp({ klientId: KLIENT, uppgift }, 'POST'))).catch(() => {})
+}
+
+function ritaMarkeringar() {
+  for (const nod of redigerareEl.querySelectorAll('.projekt-markering')) nod.remove()
+  for (const person of deltagare) {
+    const id = markeringar.get(person.klientId)
+    if (!id) continue
+    const nod = (vyläge === 'tavla' ? tavlaEl : uppgiftslistaEl)
+      .querySelector(`[data-id="${CSS.escape(id)}"] :is(.tavlakort-titel,.uppgiftsrad-titel)`)
+    if (!nod) continue
+    const märke = document.createElement('span')
+    märke.className = 'projekt-markering'
+    märke.title = person.namn
+    märke.textContent = person.initialer
+    märke.style.setProperty('--avatar-farg', person.farg)
+    nod.prepend(märke)
+  }
+}
+
 function ritaVisare(visare) {
   if (!presVisare) return
   const övriga = visare.filter((person) => person.klientId !== KLIENT)
+  deltagare = övriga
+  for (const id of markeringar.keys()) {
+    if (!övriga.some(person => person.klientId === id)) markeringar.delete(id)
+  }
+  ritaMarkeringar()
   presVisare.replaceChildren(
     ...övriga.map((person) => {
       const el = document.createElement('span')
@@ -623,7 +742,18 @@ function anslutLiveStrom(id) {
   } catch {
     return
   }
+  källa.addEventListener('error', () => {
+    ansluten = false
+    ritaVisare([])
+  })
+  källa.addEventListener('markering', e => {
+    const { klientId, uppgift } = JSON.parse(e.data)
+    markeringar.set(klientId, uppgift)
+    ritaMarkeringar()
+  })
   källa.addEventListener('valkommen', (e) => {
+    ansluten = true
+    if (markerad) markera(markerad)
     try {
       ritaVisare(JSON.parse(e.data).visare ?? [])
     } catch {
@@ -649,17 +779,17 @@ function anslutLiveStrom(id) {
   })
 }
 
-function visaFjärrkonflikt() {
-  konflikt.hidden = false
-  konfliktText.textContent = 'Projektet har ändrats av någon annan. Ladda om för att fortsätta därifrån.'
-  setStatus('Konflikt', true)
-}
-
 // Någon annan har sparat. Finns inget osparat här hämtas den nya versionen
 // in i den öppna sidan. Sidan laddas inte om: en öppen dialog med halvskriven
 // text, rullningsläget och zoomen ska finnas kvar.
 let hämtarFjärr = false
 let nästaFjärrversion = 0
+
+// Chrome kan behålla strömmen genom ett kort avbrott trots att GET för
+// senaste ändringen misslyckades. Då kommer inget nytt välkomstbesked.
+window.addEventListener('online', () => {
+  if (projekt) hanteraFjärrSparat({ version: Number.MAX_SAFE_INTEGER })
+})
 
 async function hanteraFjärrSparat(payload) {
   // Beskedet om den egna sparningen kan komma före svaret på den. Vänta in
@@ -670,7 +800,8 @@ async function hanteraFjärrSparat(payload) {
     nästaFjärrversion = Math.max(nästaFjärrversion, payload.version)
     return
   }
-  if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return visaFjärrkonflikt()
+  if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return
+  if (redigerareEl.querySelector('.dras')) return setTimeout(() => hanteraFjärrSparat(payload), 250)
 
   hämtarFjärr = true
   try {
@@ -683,14 +814,11 @@ async function hanteraFjärrSparat(payload) {
     if (!svar.ok || !data) return
     if (data.version <= projekt.version) return
     // En ändring kan ha gjorts här medan svaret var på väg.
-    if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return visaFjärrkonflikt()
+    if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return
+    if (redigerareEl.querySelector('.dras')) return setTimeout(() => hanteraFjärrSparat(payload), 250)
 
     projekt = data
-    modell = skapaModell(data)
-    if (titelFalt.value !== data.titel) titelFalt.value = data.titel ?? ''
-    document.title = `${data.titel || 'Namnlöst'} · Projekt · ting`
-    ritaAllt()
-    kommentarer?.rita()
+    visaPlan(data)
     setStatus(`Uppdaterat ${klockslag(data.andrad)}`)
   } catch {
     // Nästa sparning får i stället en vanlig versionskonflikt.
@@ -820,7 +948,7 @@ let öppnadUppgift
 function uppgiftOförändrad() {
   if (!uf.id.value) return true
   const nu = modell.data().uppgifter.find((u) => u.id === uf.id.value)
-  if (JSON.stringify(nu) === öppnadUppgift) return true
+  if (lika(nu, öppnadUppgift)) return true
   uf.fel.textContent = 'Uppgiften har ändrats eller tagits bort i en annan flik. Kopiera din text och öppna uppgiften på nytt.'
   uf.fel.hidden = false
   return false
@@ -843,7 +971,7 @@ function öppnaUppgiftDialog(id) {
   if (!modell) return
   const befintlig = id ? modell.data().uppgifter.find((u) => u.id === id) : null
   uppgiftRubrik.textContent = befintlig ? 'Redigera uppgift' : 'Ny uppgift'
-  öppnadUppgift = JSON.stringify(befintlig)
+  öppnadUppgift = structuredClone(befintlig)
   uf.id.value = befintlig?.id ?? ''
   uf.titel.value = befintlig?.titel ?? ''
   uf.milstolpe.checked = befintlig?.typ === 'milstolpe'
@@ -881,7 +1009,12 @@ function öppnaUppgiftDialog(id) {
   personValjare.sätt(befintlig?.tilldelad ?? [])
 
   uppgiftDialog.showModal()
+  if (befintlig) markera(befintlig.id)
 }
+
+uppgiftDialog.addEventListener('close', () => {
+  if (markerad) markera(null)
+})
 
 const visaFältfel = fältfel(uppgiftForm, uf.fel)
 
@@ -960,6 +1093,11 @@ async function taBortProjekt() {
 
 // --- Export ----------------------------------------------------------
 
+function exporteraJson() {
+  const data = { ...modell.tillJson(), titel: titelFalt.value.trim() }
+  laddaNer(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'json')
+}
+
 function exporteraCsv() {
   if (!modell) return
   laddaNer(new Blob([byggCsv(modell.data())], { type: 'text/csv;charset=utf-8' }), 'csv')
@@ -999,6 +1137,13 @@ function laddaNer(blob, filtyp) {
 kopplaMeny(document)
 
 nyKnapp.addEventListener('click', nyttProjekt)
+const kopia = document.createElement('button')
+kopia.type = 'button'
+kopia.className = 'knapp-liten'
+kopia.id = 'konflikt-kopia'
+kopia.addEventListener('click', exporteraJson)
+kopia.textContent = 'Hämta kopia'
+laddaOm.before(kopia)
 laddaOm.addEventListener('click', () => window.location.reload())
 
 titelFalt.addEventListener('input', () => {
@@ -1034,10 +1179,7 @@ document.addEventListener('click', (händelse) => {
   else if (kommando === 'ny-uppgift') öppnaUppgiftDialog(null)
   else if (kommando === 'ny-fas') nyFas()
   else if (kommando === 'ta-bort') taBortProjekt()
-  else if (kommando === 'exportera-json' && modell) {
-    const data = { ...modell.tillJson(), titel: titelFalt.value.trim() }
-    laddaNer(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'json')
-  }
+  else if (kommando === 'exportera-json') exporteraJson()
   else if (kommando === 'exportera-csv') exporteraCsv()
   else if (kommando === 'exportera-xlsx') exporteraXlsx(knapp)
   else if (kommando === 'stang') window.location.href = '/'

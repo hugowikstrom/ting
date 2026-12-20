@@ -1,7 +1,5 @@
 // Enkel datamodell för ett projekt: äger uppgifts- och faslistan i minnet
-// och levererar en JSON-ögonblicksbild till skapaAutosparning (se
-// web/kontor/autosparning.js). Ingen egen ångra-stack — projektets historik
-// är inte kritisk nog för att motivera komplexiteten just nu.
+// och levererar en JSON-ögonblicksbild för sparning.
 
 function nyId() {
   return globalThis.crypto?.randomUUID?.() ??

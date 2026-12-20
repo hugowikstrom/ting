@@ -247,6 +247,9 @@ async function varvKontroller(browser, server, page) {
       await page.waitForFunction(() =>
         document.querySelector('.tavlakolumn[data-status="pagar"]').querySelectorAll('.tavlakort').length === 1)
       await sparat(page)
+      const omstartad = (await läs(plan.id)).uppgifter.find(u => u.id === sen.id)
+      e2e.kolla('återöppnat kort lämnar 100 procent och rensar klardatum',
+        omstartad.status === 'pagar' && omstartad.framsteg < 100 && !omstartad.klardatum)
 
       await page.fill('#filter-sok', 'Mål')
       await page.waitForFunction(() => document.querySelectorAll('.tavlakort').length === 1)
@@ -460,6 +463,59 @@ async function varvKontroller(browser, server, page) {
       `${disk.titel} · ${disk.uppgifter.map((u) => u.titel)}`,
     )
     await annan.context().close()
+  })
+
+  await prova('två samtidiga flyttar och egen historik', async () => {
+    const plan = await skapa({ titel: 'Tillsammans', uppgifter: [
+      { titel: 'Åsa 🗓', start: isoPlus(0) }, { titel: 'Örjan', start: isoPlus(1) },
+    ] })
+    const mobil = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+    try {
+      await Promise.all([öppna(page, plan.id), öppna(mobil, plan.id)])
+      await mobil.evaluate(() => window.valjTema('candy'))
+      await mobil.click('#visa-tavla')
+      await page.waitForSelector('.dok-visare-person', { state: 'attached', timeout: 3000 })
+      const stapel = page.locator('.gantt-stapel').first()
+      const kort = mobil.locator('.tavlakort').last()
+      await Promise.all([stapel.press('ArrowRight'), kort.locator('select').selectOption('klar')])
+      const kontroll = async (dag, status) => {
+        await Promise.all([page, mobil].map(sida => sida.waitForFunction(([dag, status]) =>
+          document.querySelector('#tavla').hidden ?
+            document.querySelectorAll('.uppgiftsrad')[1].classList.contains('status-' + status) :
+            document.querySelector('.tavlakort-datum')?.textContent.startsWith(dag),
+        [isoPlus(dag), status], { timeout: 4000 })))
+        const [a, b] = (await läs(plan.id)).uppgifter
+        return a.start === isoPlus(dag) && b.status === status
+      }
+      e2e.kolla('schema och tavla behåller varandras samtidiga flyttar', await kontroll(1, 'klar'))
+      await page.keyboard.press('Control+z')
+      e2e.kolla('ångra i schemat behåller den andras kort', await kontroll(0, 'klar'))
+      await page.keyboard.press('Control+Shift+z')
+      e2e.kolla('gör om i schemat behåller kortet', await kontroll(1, 'klar'))
+      await mobil.click('#projekt-angra', { timeout: 3000 })
+      e2e.kolla('ångra på mobilen behåller datumet', await kontroll(1, 'ej-paborjad'))
+      await mobil.click('#projekt-gor-om')
+      e2e.kolla('gör om på mobilen behåller datumet', await kontroll(1, 'klar'))
+      await page.locator('.uppgiftsrad').first().click()
+      await mobil.waitForSelector('.tavlakort .projekt-markering', { timeout: 3000 })
+      e2e.kolla('öppen uppgift visas med personnamn på tavlan',
+        Boolean(await mobil.locator('.projekt-markering').first().getAttribute('title')))
+      await page.keyboard.press('Escape')
+      await mobil.waitForSelector('.projekt-markering', { state: 'detached', timeout: 3000 })
+
+      await mobil.context().setOffline(true)
+      await page.fill('#titel', 'Ändrat under avbrottet')
+      await sparat(page)
+      await mobil.waitForTimeout(600)
+      e2e.kolla('läsaren saknar uppdatering under nätavbrott',
+        await mobil.inputValue('#titel') === 'Tillsammans')
+      await mobil.context().setOffline(false)
+      await mobil.waitForFunction(() => document.querySelector('#titel').value === 'Ändrat under avbrottet',
+        null, { timeout: 6000 })
+      e2e.kolla('läsaren får missad ändring vid återanslutningen', true)
+    } finally {
+      await mobil.close()
+    }
   })
 
   await prova('ändring mellan hämtning och liveanslutning visas', async () => {
@@ -803,6 +859,15 @@ async function main() {
     await page.waitForTimeout(1600)
 
     e2e.kolla('den andra fliken får konflikt', await page2.locator('#konflikt').isVisible())
+
+    await prova('lokal konfliktkopia', async () => {
+      const [kopia] = await Promise.all([
+        page2.waitForEvent('download', { timeout: 3000 }),
+        page2.click('#konflikt-kopia', { timeout: 3000 }),
+      ])
+      const lokal = JSON.parse(await readFile(await kopia.path(), 'utf8'))
+      e2e.kolla('konfliktkopian innehåller det egna utkastet', lokal.titel === 'Webblanseringen 2.0 — flik B')
+    })
 
     await varvKontroller(browser, server, page)
 

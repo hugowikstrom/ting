@@ -29,8 +29,44 @@ import {
 
 // Strömfunktionerna är generiska (nyckel = valfritt id) — se kommentaren i
 // presentation.mjs/rita.mjs där samma återanvändning görs.
-export const anslutProjektStrom = anslutDokumentStrom
-export const kopplaBortProjektStrom = kopplaBortDokumentStrom
+// Urvalet finns bara medan den autentiserade fliken är ansluten.
+// Namn och färger kommer från den befintliga visare-händelsen.
+const strömmar = new Map()
+
+function skrivMarkering(svar, klientId, uppgift) {
+  svar.write(`event: markering\ndata: ${JSON.stringify({ klientId, uppgift })}\n\n`)
+}
+
+export function anslutProjektStrom(id, { klientId, anvandare, svar }) {
+  const flikar = strömmar.get(id) ?? new Map()
+  strömmar.set(id, flikar)
+  flikar.set(klientId, { svar, ägare: anvandare.id, uppgift: null })
+  anslutDokumentStrom(id, { klientId, anvandare, svar })
+  for (const [annan, flik] of flikar) {
+    if (flik.uppgift) skrivMarkering(svar, annan, flik.uppgift)
+  }
+}
+
+export function markeraProjekt(id, ägare, { klientId, uppgift }) {
+  const flikar = strömmar.get(id)
+  const flik = flikar?.get(klientId)
+  if (!flik || flik.ägare !== ägare) return false
+  if (uppgift !== null && !giltigtId(uppgift)) throw fel(400, 'Ogiltig uppgift')
+  if (uppgift === flik.uppgift) return true
+  flik.uppgift = uppgift
+  for (const annan of flikar.values()) {
+    if (annan !== flik) skrivMarkering(annan.svar, klientId, uppgift)
+  }
+  return true
+}
+
+export function kopplaBortProjektStrom(id, klientId, svar) {
+  const flikar = strömmar.get(id)
+  if (flikar?.get(klientId)?.svar !== svar) return
+  flikar.delete(klientId)
+  if (!flikar.size) strömmar.delete(id)
+  kopplaBortDokumentStrom(id, klientId)
+}
 export const aviseraProjektSparat = aviseraDokumentSparat
 export const skrivProjektHeartbeat = skrivDokumentHeartbeat
 
