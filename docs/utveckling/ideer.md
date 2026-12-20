@@ -3,6 +3,36 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 20 · Presentationer, Rita, Mail och Skrivaren
+
+### Mail
+
+- [x] P1 Knyt importerade svar till brevets identitet även vid ändrat ämne. [Gmail](https://support.google.com/mail/answer/5900?hl=en) delar normalt vid ämnesbyte. Behåll kopior, bilagor och möjlighet att hämta ett brev som eml. Visa importgränsen innan användaren sparar.
+- [x] P2 Kombinera avsändare och ämne med etikett och stjärna. Kontrollera befintligt autosparande, svar till alla, vidarebefordran och signaturer. Jämför [Nextcloud Mail](https://docs.nextcloud.com/server/stable/user_manual/en/groupware/mail.html).
+- [ ] P1 Hantera inbäddade bilder, formaterade brev, fler än tio bilagor och ofullständiga svarskedjor. Prova postlådor från flera program och behåll alltid originalet.
+- [ ] P2 Redigera, prioritera och pausa regler. Kör på befintlig mapp med förhandsgranskning och gemensam ångra. Jämför [Thunderbird](https://support.mozilla.org/en-US/kb/organize-your-messages-using-filters), [Outlook](https://support.microsoft.com/en-us/office/manage-email-messages-by-using-rules-in-outlook-c24f5dea-9465-4df4-ad17-a50704d66c59) och [Gmail](https://support.google.com/mail/answer/6579?hl=en).
+- [ ] P3 Visa en karta över vilka regler som tillsammans flyttade eller märkte ett brev och vad en föreslagen ändring hade gjort.
+
+### Presentationer
+
+- [x] P1 Skriv ut samtliga bilder med anteckningar. Behåll redigerbara grupper vid PPTX-import från Drive.
+- [x] P2 Visa urval i bildsorteraren, övergången Svep och klickstyrda objekt. Jämför [Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/arrange_slides.html) och [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/presentation-editor/operations-on-objects/adding-animations).
+- [ ] P1 Visa varning för diagram som saknar stöd. Bevara datakällor, SmartArt och tidslinjer även efter extern omsparning. Testa roterade grupper och kopplingar i PowerPoint och Impress.
+- [ ] P2 Egen ordning och tidslinje för effekter, talarvy med redigerbara anteckningar bredvid bilden. Föreslå kortversioner för olika tidsramar utifrån övningstiden per bild.
+
+### Rita
+
+- [x] P1 Rätta roterade linjer i ODG. Prova i Draw och läs tillbaka lager och kopplingar.
+- [x] P2 Fem lager och nio fästen per objekt även i Presentationer. Jämför [Draws egna fästpunkter](https://help.libreoffice.org/latest/en-GB/text/simpress/guide/gluepoints.html).
+- [ ] P1 Testa omsparning av romber, kurvor, text och grupper i Draw och Inkscape. Behåll en exakt fästpunkt på formens kontur och varna när dolda objekt utelämnas.
+- [ ] P2 Namnge lager, lägg fästen fritt och erbjud automatisk linjedragning runt hinder med en förhandsvisning av vilka linjer som korsas.
+
+### Skrivaren
+
+- [x] P1 Mät Tahoma, exponenter, listor och delning när noten står sist. 26 av 51 träffar.
+- [ ] P1 Mät bildhöjd inklusive radluft och notutrymme på sidan 27, därefter höjd och spaltbredd i tabellerna på 28–29. Undersök noter inuti stycken, förteckningens nivåer och första rubriken i utskriften.
+- [ ] P2 Beräkna radmått från installerat snitt och visa vilka typsnitt som ersatts.
+
 ## Varv 19 · Dokument och filutbyte
 
 ### Skrivaren

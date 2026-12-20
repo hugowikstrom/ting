@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 20. Inga nya frågor. Delning, registrering, CardDAV, TURN, extern e-post och modellfil i Meet är oförändrade.
+
 Varv 19. Inga nya frågor. Delningsmodell, registreringspolicy, CardDAV, TURN och modellfilen i Meet är oförändrade.
 
 Varv 18. Inga nya frågor. Underlaget för sidmätningen är nu tillgängligt. De fem öppna ägarfrågorna är oförändrade.
@@ -25,6 +27,33 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 20 · Presentationer, Rita, Mail och Skrivaren
+
+**Nästa trio är Meet, Kalender och Uppgifter.** Börja med flerpartssamtal när nätet bryts, återkommande möten över tidsomställning och samtidiga ändringar i uppgiftslistor. Ägarfrågorna ligger kvar. Vid nästa pass med Skrivaren, börja med 27–28.
+
+Målet var att kunna fortsätta arbeta med importerade filer, brev och utskrifter i ting. Tre parallella appgenomgångar, en oberoende kontroll av Mail och Rita och gemensam slutkörning. Backlog default för ting hade åtta öppna uppgifter, inga pågående, minnen eller dokument. Varvets uppgifter, källor och prioriteringar finns i [idélistan](ideer.md). Bara designträdet. Inga ändrade ägarbeslut.
+
+### Affärsplanen
+
+- **11 → 26 av 51** med samma antal förekomster av varje bokstavsord per sida som i PDF. Fullträff på 5–26, 30, 46, 47 och 51. Behöll samtliga elva. Oförändrat mått från varv 19, utan ordning, siffror och skiljetecken. Detta mäter inte identisk grafik eller rätt belopp. Ägarens `node var/matsidor.mjs` gav 50 mellanrum och 51 sidor.
+- Kör från roten med `TMPDIR="$PWD/var/v20/tmp" node var/v20/mat.mjs nyttprov`. Jämför privata var/v19/slutlig-rapport och var/v20/slut-rapport. Underlag, Chrome-bilder, mellanprov och skript ligger utanför Git. Varje rad i rapporten anger saknade och extra ord samt flyttade fraser.
+- Vid 11–12 var de direktformaterade Tahoma-raderna för korta på höjden. PDF visade ungefär 15,25 punkter för 11 punkter med 115 % radavstånd. Korrigerad radfaktor och uppskattad bredd för ersättningssnittet. Detta rättade även 14 och 17–22. Exponenter ökade radhöjden vid 15–16. Listor fick för stor grundgrad och överflödig luft vid 23–24. Nu 24 träffar i mellanprovet ett.
+- Vid 26 flyttades ett helt stycke med fotnot. Nu kan det delas om enda hänvisningen står sist. Noten följer sista delen. Delning ensam gav 23 träffar, flera senare sidor försköts. Arial närmare förlagans radmått (ca 14,5 punkter vid samma grad och avstånd) gav 26. Nya Chrome-kontroller för radmått, exponent, lista och not föll före rättning och passerade efter. Måtten är uppskattningar och kan skilja sig på andra datorer.
+- Kvar i ordning. Sida 1 saknar jämförbar PDF-text. På 2–4 stämmer inte förteckningens rubriker och radmått. Vid 27–29 hamnar mer text före bytet än i förlagan runt två bilder, noter och en tabell. På 31–32 hamnar inledningen till en personpresentation för sent. Från 33 till 42 går text och tabellrader över allt tidigare, vid 43–45 går delar över senare. På 48–50 ryms några rader för mycket. För dessa återstår att isolera orsakerna. Ingen särskild regel för filen eller ett sidnummer har införts.
+
+### Genomgång och funktioner
+
+- Mail fick ämnesvillkor och stjärnor i regler, brevexport som eml och genvägar till import och mbox i zip. Import följer svarshuvuden även med ändrat ämne, tar med mottagare, kopia och bilagor. Avbruten uppladdning kunde lämna lösa bilagor. De flyttas till papperskorgen. En oberoende kontroll med elva bilagor visade att gränsen tio var osynlig. Nu varnar förhandsgranskningen. Signaturer, automatiska utkast, svar till alla och vidarebefordran med bilagor fanns och provades. Ovanliga MIME-varianter, full HTML och ofullständiga svarskedjor återstår. Ingen extern e-post.
+- Presentationer fick stegvis objektanimering, övergången Svep utöver de tre befintliga och Visa urval i bildsorteraren. Utskrift med anteckningar kunde stanna på första sidan. Felet reproducerades och flersidig PDF verifierades i Chrome. Grupper läses tillbaka redigerbart via Drive. Lager, kopplingar och animeringar använder tillägg som andra program kan kasta. Avancerade diagram, SmartArt och externa tidslinjer är inte förlustfria. Dolda lager utelämnas i PPTX.
+- Rita och Presentationer har tre nya mellanlager och hörnfästen. ODG fick rättade roterade linjer, kopplingar och bättre formatering. Verklig omsparning i Draw bevarade bland annat lager, lås, toning och koppling i provet. Draw kan välja annan fästpunkt på en romb. SVG tar bara med synliga objekt.
+- Båda gamla Drive-proven gäller SVG. Servern identifierar filtypen men visar den inte direkt. Felet var redan rättat, inga ändrade testkrav. Svartvits färgprov redan rättade och verifierade i båda lägena.
+
+### Kontroller
+
+- Egen demo på port 8297 startad och stoppad. Chrome i 390 och 1280 px, ljust och mörkt, ting, Candy och Svartvit. Bland annat långa namn, åäö och emoji, dubbelklick, ångra/gör om, två flikar, bakåt, tangentbord och omladdning. Även separata testservrar för nya funktioner. Demoobjekt kan ligga kvar. Ingen fysisk telefon och ingen heltäckande kombination av varje funktion och kantfall.
+- Alla 21 webbläsarkommandon gick igenom inklusive Wasm. Första gemensamma körningen av Mail gav ett kontrastfel på schemamärket i mörkt ting. Kunde inte bekräfta det i omprovet, samma kontrastkrav passerade. Bevaka vid temabyte. Slutresultat Mail 103/103 inklusive 5 MiB och elva bilagor i förhandsgranskning, Presentationer 132/132, Rita 99/99, Skrivaren 136/136, Nytt 74/74 och Meet 198/198 på första försöket. Se var/v20/svit tillsammans med var/v20/sluttest. Sist npm test 710/710 inklusive de båda MIME-proven. Cachen v52. Inga ändringar i skarpa data, ingen push eller driftsättning.
+- Ordinarie index är skrivskyddat. Kontrollera med `GIT_INDEX_FILE="$PWD/var/v20/index" git status`. När ordinarie index är skrivbart igen, kontrollera först andra eventuella ändringar och synka med `git reset HEAD -- .`. Inget under var är incheckat i varvet.
 
 ## 2026-12-20 · Varv 19 · Drive, Skrivaren, Kalkylark samt Rita och Presentationer
 
