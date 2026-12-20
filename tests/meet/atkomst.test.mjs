@@ -14,6 +14,12 @@ import {
   nekaTillträde,
   publiktRum,
   skapaRum,
+  sparaRum,
+  signalera,
+  uppdateraMedia,
+  skapaOmröstning,
+  avslutaOmröstning,
+  rösta,
   skickaChatt,
   släppIn,
   sättVärdfrist,
@@ -198,3 +204,56 @@ test('en gäst som kommer medan värden laddar om får vänta', async (t) => {
   const tillbaka = await anslut('hugo-2', 'hugo')
   assert.equal(tillbaka.av('valkommen')[0].data.vantande.length, 1)
 })
+
+test('ett uttryckligt avsked återkallar insläppet även om strömmen stängdes först', async (t) => {
+  const { id, anslut } = await rumMed(t)
+  const anna = await anslut('anna-1', 'anna')
+  await anslut('hugo-1', 'hugo')
+  kopplaBort(id, 'anna-1', anna)
+  lämnaRum(id, 'anna-1', { anvandareId: 'anna' })
+  assert.equal((await anslut('anna-2', 'anna')).av('vantar').length, 1)
+})
+
+test('en gästs återanslutningsfrist löper ut', async (t) => {
+  sättVärdfrist(10)
+  t.after(() => sättVärdfrist())
+  const { id, anslut } = await rumMed(t)
+  const anna = await anslut('anna-1', 'anna')
+  await anslut('hugo-1', 'hugo')
+  kopplaBort(id, 'anna-1', anna)
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal((await anslut('anna-2', 'anna')).av('vantar').length, 1)
+})
+
+test('sparaRum ändrar enbart sanerat namn och versionsuppgifter', async (t) => {
+  const { mapp, id } = await rumMed(t)
+  const sparat = await sparaRum(mapp, {
+    id, namn: 'å'.repeat(200), skapadAv: 'anna', chatt: [{}], omrostningar: [{}], okänd: true,
+  })
+  assert.equal(sparat.skapadAv, 'hugo')
+  assert.deepEqual(sparat.chatt, [])
+  assert.deepEqual(sparat.omrostningar, [])
+  assert.equal(sparat.namn, 'å'.repeat(160))
+  assert.equal('okänd' in sparat, false)
+})
+
+for (const [typ, tak] of Object.entries({ media: 20, signal: 80, rosta: 15, omrostning: 6 })) {
+  test(typ + ' begränsas per konto även mellan flikar före nästa utskick', async (t) => {
+    const { mapp, id, anslut } = await rumMed(t)
+    const mottagare = await anslut('ett', 'hugo')
+    await anslut('tva', 'hugo')
+    const skapa = fran => skapaOmröstning(mapp, id, { fran, fraga: 'Fika?', alternativ: ['Ja', 'Nej'] })
+    const val = typ === 'rosta' && await skapa('ett')
+    async function gör(fran) {
+      if (typ === 'media') return uppdateraMedia(id, { fran, kamera: true })
+      if (typ === 'signal') return signalera(mapp, id, { fran, till: 'ett', typ: 'kandidat', data: {} })
+      if (typ === 'rosta') return rösta(mapp, id, { fran, omrostning: val.id, val: val.alternativ[0].id })
+      const ny = await skapa(fran)
+      await avslutaOmröstning(mapp, id, { fran, omrostning: ny.id })
+    }
+    for (let i = 0; i < tak; i++) await gör('tva')
+    const antal = mottagare.händelser.length
+    await assert.rejects(gör('ett'), { status: 429 })
+    assert.equal(mottagare.händelser.length, antal)
+  })
+}

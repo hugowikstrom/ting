@@ -836,7 +836,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 200, { omrostning })
         return true
       }
-      lämnaRum(mötesÅtgärd[1], kropp?.fran, { sidbyte: kropp?.sidbyte === true })
+      lämnaRum(mötesÅtgärd[1], kropp?.fran, { sidbyte: kropp?.sidbyte === true, anvandareId: anvandare?.id })
       svara(res, 204, null)
       return true
     }
