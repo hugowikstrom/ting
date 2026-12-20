@@ -57,7 +57,19 @@ async function main() {
     // En fil att öppna, så att genvägslistan har något att visa.
     await anrop.post(`${server.bas}/api/dokument`, { data: { titel: 'Veckoanteckningar' } })
 
+    let släppLista
+    const vänta = new Promise(klar => { släppLista = klar })
+    await page.route('**/api/dokument', async rutt => {
+      await vänta
+      await rutt.continue()
+    }, { times: 1 })
     await page.goto(`${server.bas}/`, { waitUntil: 'domcontentloaded' })
+    e2e.kolla('apparna går att öppna medan listorna läses',
+      await page.isVisible('.kontor-lankar a[href="/drive"]') &&
+      await page.isVisible('#filladdning'))
+    släppLista()
+    await page.waitForSelector('#lista .dokument')
+    await page.waitForSelector('#filladdning', { state: 'hidden' })
     await page.waitForSelector('#vecka:not([hidden])')
 
     const poster = await page.$$eval('.vecka-post', (rader) => rader.map((rad) => [
@@ -117,6 +129,26 @@ async function main() {
       JSON.stringify(former))
     await page.evaluate(() => window.valjTema('ting'))
 
+    for (const [funktion, id, ja, nej] of [
+      ['bekräfta', '#bekraftelsedialog', true, false],
+      ['fråga', '#fragadialog', 'Åäö 🚀', null],
+    ]) {
+      for (const avbryt of [false, true]) {
+        const svar = page.evaluate(async namn => {
+          const dialoger = await import('/kontor/bekraftelse.js')
+          return dialoger[namn]({ standardvärde: 'Åäö 🚀', titel: 'Testfråga' })
+        }, funktion)
+        await page.waitForSelector(id + '[open]')
+        e2e.kolla(funktion + ' har uppläst rubrik och namngivna knappar',
+          await page.getByRole('dialog', { name: 'Testfråga' }).count() === 1 &&
+          !await page.locator(id).getByRole('button', { name: '', exact: true }).count())
+        if (avbryt) await page.keyboard.press('Escape')
+        else await page.click(id + ' button[type=submit]')
+        e2e.kolla(funktion + (avbryt ? ' avbryts med Escape även efter OK' : ' ger rätt värde'),
+          await svar === (avbryt ? nej : ja))
+      }
+    }
+
     // --- Genvägar ----------------------------------------------------
     await page.waitForSelector('#genvagar:not([hidden])')
     await page.click('.lista .dokument')
@@ -127,6 +159,10 @@ async function main() {
     e2e.kolla('en öppnad fil hamnar bland senast öppnade',
       (await page.locator('#senaste .genvagsrad').count()) === 1)
 
+    await page.focus('#senaste .genvag-bort')
+    await page.evaluate(() => document.dispatchEvent(new Event('filval')))
+    e2e.kolla('uppdaterad lista bevarar fokus på borttagningsknappen',
+      await page.locator('#senaste .genvag-bort:focus').count())
     await page.click('#senaste .genvag-bort')
     await page.waitForFunction(() => document.querySelectorAll('#senaste .genvagsrad').length === 0)
     e2e.kolla('en enskild genväg kan plockas bort',
@@ -155,6 +191,20 @@ async function main() {
       e2e.kolla('mobil: veckan ligger under apprutorna, inte bredvid', mått.under,
         JSON.stringify(mått))
       await e2e.taSkarmbild(mobil, 'e2e-start-vecka-mobil')
+      await mobil.route('**/api/kalender?*', rutt => rutt.fulfill({ json: {
+        handelser: Array.from({ length: 31 }, (_, i) =>
+          ({ titel: 'Pass ' + (i + 1), startDatum: isoDag(0), helaDagen: true })),
+      } }))
+      await mobil.route('**/api/personer/fodelsedagar?*', rutt => rutt.fulfill({ body: 'Ogiltigt svar' }))
+      await mobil.reload()
+      await mobil.waitForSelector('.vecka-post')
+      e2e.kolla('veckan berättar om bortfall', (await mobil.innerText('#vecka')).includes('Kunde inte läsa födelsedagar'))
+      e2e.kolla('även den sista uppgiften i en full vecka går att nå', await mobil.isVisible('#vecka-mer'))
+      if (await mobil.isVisible('#vecka-mer')) {
+        await mobil.click('#vecka-mer')
+        e2e.kolla('hela veckan syns', await mobil.locator('.vecka-post').count() === 32 &&
+          await mobil.isVisible('.vecka-uppgift'))
+      }
       await mobil.click('#flytta')
       await mobil.waitForSelector('#app')
       const fil = {

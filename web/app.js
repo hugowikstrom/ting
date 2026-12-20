@@ -51,9 +51,12 @@ function visaGenvägar() {
   }
   glömAllaKnapp.hidden = !val.senaste.length
   if (fokusLista) {
-    const ny = [...fokusLista.querySelectorAll('a')].find(länk => länk.href === aktiv.href)
-    if (ny) ny.focus({ preventScroll: true })
-    else sök.focus()
+    // Ett filval i en annan flik kan uppdatera listan mitt i tabbordningen.
+    const bort = aktiv.matches('.genvag-bort')
+    const adress = bort ? aktiv.previousElementSibling.href : aktiv.href
+    const ny = [...fokusLista.querySelectorAll('a')].find(länk => länk.href === adress)
+    if (!ny) sök.focus()
+    else (bort ? ny.nextElementSibling : ny).focus({ preventScroll: true })
   }
   for (const [väg, fil] of filer) {
     fil.knapp.hidden = false
@@ -213,12 +216,13 @@ async function förbered(knappId, listaId, typ, tomText, väg) {
   }
 }
 
-förbered('nytt', 'lista', 'dokument', 'Inga dokument än.', '/dokument')
-förbered('nytt-ark', 'ark-lista', 'ark', 'Inga kalkylark än.', '/ark')
-förbered('ny-presentation', 'presentationslista', 'presentationer', 'Inga presentationer än.', '/presentation')
-
-förbered('ny-ritning', 'ritlista', 'ritningar', 'Inga ritningar än.', '/rita')
-förbered('nytt-projekt', 'projektlista', 'projekt', 'Inga projekt än.', '/projekt')
+Promise.all([
+  förbered('nytt', 'lista', 'dokument', 'Inga dokument än.', '/dokument'),
+  förbered('nytt-ark', 'ark-lista', 'ark', 'Inga kalkylark än.', '/ark'),
+  förbered('ny-presentation', 'presentationslista', 'presentationer', 'Inga presentationer än.', '/presentation'),
+  förbered('ny-ritning', 'ritlista', 'ritningar', 'Inga ritningar än.', '/rita'),
+  förbered('nytt-projekt', 'projektlista', 'projekt', 'Inga projekt än.', '/projekt'),
+]).then(() => { document.querySelector('#filladdning').hidden = true })
 
 // --- Veckoöversikt ------------------------------------------------------
 // Vad som väntar de närmaste sju dagarna, hämtat från kalendern, uppgifterna
@@ -275,7 +279,15 @@ async function visaVeckan() {
     tystFetch(`/api/uppgifter?status=oppna&fran=${från}&till=${till}`),
     tystFetch(`/api/personer/fodelsedagar?idag=${från}&dagar=${VECKA_DAGAR - 1}`),
   ])
-  if (!kalender && !uppgifter && !födelsedagar) return
+  const saknas = []
+  if (!kalender) saknas.push('möten')
+  if (!uppgifter) saknas.push('uppgifter')
+  if (!födelsedagar) saknas.push('födelsedagar')
+  if (saknas.length) {
+    const fel = document.querySelector('#vecka-fel')
+    fel.textContent = 'Kunde inte läsa ' + saknas.join(', ') + '.'
+    fel.hidden = veckaEl.hidden = false
+  }
 
   const poster = []
   for (const h of kalender?.handelser ?? []) {
@@ -314,21 +326,35 @@ async function visaVeckan() {
   poster.sort((a, b) => a.dag.localeCompare(b.dag) || a.sortering.localeCompare(b.sortering) ||
     a.titel.localeCompare(b.titel, 'sv'))
 
-  veckaLista.replaceChildren()
-  let senasteDag = ''
-  for (const post of poster.slice(0, 30)) {
-    if (post.dag !== senasteDag) {
-      senasteDag = post.dag
-      const rubrik = document.createElement('li')
-      rubrik.className = 'vecka-dag'
-      const text = post.dag === från
-        ? 'I dag'
-        : post.dag === isoDag(1) ? 'I morgon' : VECKODAG.format(new Date(`${post.dag}T00:00:00`))
-      rubrik.textContent = text
-      veckaLista.append(rubrik)
+  const gräns = 30
+  const mer = document.querySelector('#vecka-mer')
+  function visaPoster(alla) {
+    veckaLista.replaceChildren()
+    let senasteDag = ''
+    for (const post of alla ? poster : poster.slice(0, gräns)) {
+      if (post.dag !== senasteDag) {
+        senasteDag = post.dag
+        const rubrik = document.createElement('li')
+        rubrik.className = 'vecka-dag'
+        const text = post.dag === från
+          ? 'I dag'
+          : post.dag === isoDag(1) ? 'I morgon' : VECKODAG.format(new Date(`${post.dag}T00:00:00`))
+        rubrik.textContent = text
+        veckaLista.append(rubrik)
+      }
+      veckaLista.append(veckaRad(post))
     }
-    veckaLista.append(veckaRad(post))
+    mer.hidden = poster.length <= gräns
+    mer.textContent = alla ? 'Visa färre' : `Visa alla ${poster.length}`
+    mer.setAttribute('aria-expanded', alla)
   }
+  visaPoster(false)
+  mer.addEventListener('click', () => {
+    const öppna = mer.getAttribute('aria-expanded') === 'false'
+    visaPoster(öppna)
+    if (öppna) veckaLista.querySelectorAll('a')[gräns].focus()
+    else mer.focus()
+  })
   const antal = (slag) => poster.filter((post) => post.slag === slag).length
   const delar = []
   if (antal('mote')) delar.push(`${antal('mote')} ${antal('mote') === 1 ? 'möte' : 'möten'}`)

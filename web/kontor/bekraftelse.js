@@ -12,9 +12,10 @@ function byggBekräftaDialog() {
   const dialog = document.createElement('dialog')
   dialog.id = 'bekraftelsedialog'
   dialog.className = 'dialog'
+  dialog.setAttribute('aria-labelledby', dialog.id + '-titel')
   dialog.innerHTML = `
     <form method="dialog" class="dialog-innehall">
-      <h2 class="bekraftelse-titel"></h2>
+      <h2 id="${dialog.id}-titel" class="bekraftelse-titel"></h2>
       <p class="bekraftelse-text"></p>
       <div class="dialog-knappar">
         <button type="button" class="knapp-liten bekraftelse-avbryt"></button>
@@ -46,6 +47,7 @@ export function bekräfta({
       resolve(dialog.returnValue === 'ok')
     }
     dialog.addEventListener('close', påStäng)
+    dialog.returnValue = ''
     dialog.showModal()
   })
 }
@@ -54,9 +56,10 @@ function byggFrågaDialog() {
   const dialog = document.createElement('dialog')
   dialog.id = 'fragadialog'
   dialog.className = 'dialog'
+  dialog.setAttribute('aria-labelledby', dialog.id + '-titel')
   dialog.innerHTML = `
     <form method="dialog" class="dialog-innehall">
-      <h2 class="fraga-titel"></h2>
+      <h2 id="${dialog.id}-titel" class="fraga-titel"></h2>
       <div class="faltrad">
         <label class="fraga-etikett" for="fraga-falt">Namn</label>
         <input id="fraga-falt" class="fraga-falt" type="text" maxlength="120" required autocomplete="off" />
@@ -96,6 +99,7 @@ export function fråga({
       resolve(dialog.returnValue === 'ok' ? fält.value.trim() : null)
     }
     dialog.addEventListener('close', påStäng)
+    dialog.returnValue = ''
     dialog.showModal()
     fält.focus()
     fält.select()

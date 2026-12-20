@@ -11,6 +11,13 @@ const server = await startaServer(dataDir, { inloggning: 'riktig' })
 try {
   const { page } = await e2e.nySida(browser)
   await page.goto(server.bas + '/inloggning')
+  async function kontrolleraNamn(vy) {
+    for (const roll of ['button', 'menuitem', 'menuitemradio', 'menu', 'dialog']) {
+      const utanNamn = page.getByRole(roll, { name: '', exact: true })
+      e2e.kolla(vy + ' har inga namnlösa ' + roll, !await utanNamn.count())
+    }
+  }
+  await kontrolleraNamn('Inloggning')
   const aktivt = () => page.getAttribute('html', 'data-tema')
   e2e.kolla('ting är förvalt', await aktivt() === 'ting')
   await page.evaluate(() => localStorage.setItem('ting-tema', 'okänt'))
@@ -101,7 +108,33 @@ try {
     await page.press('.skal-avatar', 'Enter')
     await page.press('.skal-ut', 'Tab')
     e2e.kolla('Kontot stängs när fokus lämnar menyn ' + width, await page.isHidden('.skal-konto'))
+    await page.press('.skal-avatar', 'ArrowDown')
+    e2e.kolla('Pil ned öppnar kontot på första länken ' + width,
+      await page.locator('.skal-konto a:first-of-type:focus').count())
+    await kontrolleraNamn('Konto ' + width)
+    await page.keyboard.press('End')
+    e2e.kolla('End går till logga ut ' + width, await page.locator('.skal-ut:focus').count())
+    await page.keyboard.press('Escape')
     await testaVäxlare(page)
+    for (const [knapp, tangent, mål] of [
+      [width === 390 ? '.mobilrad button' : '.skal-appar', 'p', '.skal-presentation'],
+      ['#temaknapp', 'c', '[data-temaval="candy"]'],
+    ]) {
+      await page.press(knapp, 'ArrowDown')
+      await kontrolleraNamn(knapp + ' ' + width)
+      await page.keyboard.press(tangent)
+      e2e.kolla('Bokstav går till ' + mål + ' ' + width, await page.locator(mål + ':focus').count())
+      await page.keyboard.press('Escape')
+    }
+    for (const [knapp, panel] of [
+      ['.skal-sok', '.kontorssok'], ['.skal-film', '.filmdialog'], ['.ai-orb', '.ai-panel'],
+    ]) {
+      await page.press(knapp, 'Enter')
+      await page.waitForSelector(panel)
+      await kontrolleraNamn(panel + ' ' + width)
+      await page.keyboard.press('Escape')
+      await page.waitForSelector(panel, { state: 'hidden' })
+    }
     await testaFilsök(page)
   }
   await testaTillgänglighet(page, teman, e2e.kolla, 'start')

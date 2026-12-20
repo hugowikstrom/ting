@@ -40,11 +40,11 @@
         <label for="epost">Din e-post</label>
         <input id="epost" name="epost" type="email" autocomplete="email" placeholder="namn@exempel.se" required autofocus />
 
-        <button id="lankKnapp" type="submit" class="knapp inloggningsknapp">
+        <button id="lankKnapp" aria-describedby="lankhjalp" type="submit" class="knapp inloggningsknapp">
           <span aria-hidden="true">✉</span> Mejla mig en inloggningslänk
         </button>
-        <p class="lank-forklaring">
-          Öppna länken i mejlet för att logga in. Enheten du öppnar den på kommer ihåg dig.
+        <p class="lank-forklaring" id="lankhjalp">
+          Öppna länken på enheten du vill logga in på. Den kommer ihåg dig.
         </p>
 
         <p id="inloggningsfel" class="inloggningsfel" role="alert" hidden></p>
@@ -53,8 +53,8 @@
 
         <label for="losenord">Kontorets lösenord</label>
         <input id="losenord" name="losenord" type="password" autocomplete="off" />
-        <button id="inloggningsknapp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
-        <p class="lank-forklaring">Använd e-postadressen ovan och det gemensamma lösenordet för att logga in utan mejl.</p>
+        <button id="inloggningsknapp" aria-describedby="losenhjalp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
+        <p class="lank-forklaring" id="losenhjalp">Använd din e-postadress ovan och kontorets gemensamma lösenord. Inget mejl skickas.</p>
       </form>
 
       <section id="lankSkickad" class="lank-skickad" aria-live="polite" hidden>

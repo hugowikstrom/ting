@@ -41,6 +41,34 @@ function växla(knapp, panel) {
   }
 }
 
+// Även kontopanelens val kan tillkomma i efterhand när arbetet utan nät är redo.
+function menyval(panel) {
+  return [...panel.querySelectorAll('a, button:enabled')].filter(nod => nod.getClientRects().length)
+}
+
+function kopplaPanel(knapp, panel) {
+  knapp.setAttribute('aria-controls', panel.id)
+  knapp.addEventListener('keydown', händelse => {
+    if (!['ArrowDown', 'ArrowUp'].includes(händelse.key)) return
+    händelse.preventDefault()
+    händelse.stopPropagation()
+    if (panel.hidden) knapp.click()
+    menyval(panel).at(händelse.key === 'ArrowUp' ? -1 : 0)?.focus()
+  })
+}
+
+function bokstavsval(panel) {
+  panel.addEventListener('keydown', händelse => {
+    if (händelse.ctrlKey || händelse.metaKey || händelse.altKey || !/^\p{L}$/u.test(händelse.key)) return
+    const val = menyval(panel)
+    const start = val.indexOf(document.activeElement) + 1
+    const ordning = [...val.slice(start), ...val.slice(0, start)]
+    ordning.find(nod => nod.textContent.trim().toLowerCase().startsWith(händelse.key.toLowerCase()))?.focus()
+    händelse.preventDefault()
+    händelse.stopPropagation()
+  })
+}
+
 function temaväljare(skal) {
   if (!window.tingTeman) return []
 
@@ -58,6 +86,9 @@ function temaväljare(skal) {
       <circle cx="16" cy="9" r="1.5"/></g></svg>`
 
   const meny = el('div', 'skal-teman')
+  meny.id = 'skal-teman'
+  kopplaPanel(knapp, meny)
+  bokstavsval(meny)
   meny.hidden = true
   meny.setAttribute('role', 'menu')
   meny.setAttribute('aria-label', 'Tema')
@@ -324,9 +355,12 @@ async function start() {
   skal.addEventListener('keydown', händelse => {
     if (['Enter', ' '].includes(händelse.key)) händelse.stopPropagation()
   })
+  appPanel.id = 'skal-appar'
+  bokstavsval(appPanel)
   appPanel.setAttribute('aria-label', 'Appar')
   const val = [...appPanel.children]
   for (const knapp of [apparKnapp, mer]) {
+    kopplaPanel(knapp, appPanel)
     knapp.setAttribute('aria-haspopup', 'menu')
     knapp.addEventListener('click', () => {
       växla(knapp, appPanel)
@@ -362,12 +396,25 @@ async function start() {
     if (!appPanel.hidden && !appPanel.contains(händelse.target) &&
         händelse.target !== mer && händelse.target !== apparKnapp) stängAlla(skal)
   })
+  kontoPanel.id = 'skal-konto'
+  kontoPanel.setAttribute('role', 'group')
+  kontoPanel.setAttribute('aria-label', 'Konto')
+  kopplaPanel(kontoKnapp, kontoPanel)
+  bokstavsval(kontoPanel)
   kontoKnapp.addEventListener('click', () => växla(kontoKnapp, kontoPanel))
   kontoPanel.addEventListener('keydown', händelse => {
-    if (händelse.key !== 'Escape') return
     händelse.stopPropagation()
-    stängAlla(skal)
-    kontoKnapp.focus()
+    const val = menyval(kontoPanel)
+    const index = val.indexOf(document.activeElement)
+    switch (händelse.key) {
+      case 'Home': val[0].focus(); break
+      case 'End': val.at(-1).focus(); break
+      case 'ArrowDown': val[(index + 1) % val.length].focus(); break
+      case 'ArrowUp': val.at(index - 1).focus(); break
+      case 'Escape': stängAlla(skal); kontoKnapp.focus(); break
+      default: return
+    }
+    händelse.preventDefault()
   })
   document.addEventListener('focusin', händelse => {
     if (!kontoPanel.hidden && !kontoPanel.contains(händelse.target) &&

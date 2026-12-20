@@ -2,6 +2,9 @@
 <html lang="sv">
   <head>
     <meta charset="utf-8" />
+    <link rel="modulepreload" href="/kontor/sok.js" />
+    <link rel="modulepreload" href="/kontor/filval.js" />
+    <link rel="modulepreload" href="/nytt/marke.js" />
     <script src="/teman.js"></script>
     <link rel="stylesheet" href="/teman.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -56,11 +59,14 @@
             <h2 id="vecka-rubrik">Den här veckan</h2>
             <p id="vecka-sammanfattning" role="status"></p>
           </div>
+          <p id="vecka-fel" role="status" hidden></p>
           <ol id="vecka-lista" class="vecka-lista"></ol>
+          <button type="button" class="knapp-liten" id="vecka-mer" aria-controls="vecka-lista" aria-expanded="false" hidden></button>
         </section>
       </section>
       <aside class="sidopanel">
         <h2>Gemensamma filer</h2>
+        <p id="filladdning" role="status">Hämtar filer…</p>
         <div id="genvagar" hidden>
           <p>Stjärnan fäster en genväg för ditt konto i den här webbläsaren.</p>
           <nav id="fasta" aria-label="Fästa filer"></nav>

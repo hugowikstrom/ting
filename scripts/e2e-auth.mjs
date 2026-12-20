@@ -29,6 +29,13 @@ async function main() {
     )
 
     await page.setViewportSize({ width: 390, height: 844 })
+    e2e.kolla('telefonens båda inloggningsval har egna förklaringar',
+      await page.evaluate(() => ['lankKnapp', 'inloggningsknapp'].every(id => {
+        const knapp = document.getElementById(id)
+        const hjälp = document.getElementById(knapp.getAttribute('aria-describedby'))
+        return hjälp?.innerText.includes(id === 'lankKnapp' ? 'länken' : 'lösenord') &&
+          knapp.getBoundingClientRect().height >= 44
+      })))
     await page.fill('#epost', 'åäö🙂')
     await page.press('#epost', 'Enter')
     e2e.kolla('adressfelet hör till e-postfältet och visar rätt format',
