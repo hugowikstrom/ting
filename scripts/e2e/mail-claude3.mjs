@@ -258,12 +258,15 @@ async function sanering({ e2e, browser, bas }) {
     const sanerat = await page.evaluate(async () => {
       const { saneraHtml } = await import('/kontor/html-sanitering.js')
       return {
+        relativa: saneraHtml('<a href="../kalender/../drive">Drive</a><a>Utan</a><a href="">Tom</a>'),
         block: saneraHtml('<div>ett</div><div>två</div><h2>Rubrik</h2><table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table><blockquote>citat</blockquote>slut'),
         svg: saneraHtml('före<svg><script>alert(1)</script><style>p{color:red}</style></svg><STYLE>x{}</STYLE>efter'),
         kördes: (saneraHtml('<img src=x onerror="window.kördes=1"><svg onload="window.kördes=1"></svg><details open ontoggle="window.kördes=1">x</details>'), await new Promise((klar) => setTimeout(klar, 200)), window.kördes),
         länkar: saneraHtml('<a href="javascript:alert(1)">a</a><a href=" JaVaScRiPt:alert(1)">b</a><a href="data:text/html,x">c</a><a href="https://example.com/" onclick="x()" style="x">d</a><form action="/x"><input name="a"><button>Skicka</button></form><iframe src="https://example.com"></iframe>'),
       }
     })
+    e2e.kolla('relativa länkar får den kontrollerade adressen och tomma länkar förblir tomma',
+      sanerat.relativa === `<a href="${bas}/drive" rel="noopener noreferrer" target="_blank">Drive</a><a>Utan</a><a>Tom</a>`, sanerat.relativa)
     e2e.kolla('blockelement i ett brev blir egna rader',
       sanerat.block === 'ett<br>två<br>Rubrik<br>a b<br>c<br>citat<br>slut', sanerat.block)
     e2e.kolla('skript och stil inuti svg visas inte som text', sanerat.svg === 'föreefter', sanerat.svg)

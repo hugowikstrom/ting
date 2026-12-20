@@ -42,6 +42,9 @@ test('webhooken kräver nyckel och samlar en chatt i en tråd', async () => {
     const inst = await s.json('/api/mail/inkorg/installningar', { headers })
     const nyckel = inst.data.installningar.nyckel
     assert.ok(nyckel.length >= 32)
+    const frågesträng = await s.json('/api/kanaler/inkommande?nyckel=' + encodeURIComponent(nyckel),
+      jsonInit({ kanal: 'whatsapp', fran: { namn: 'Lisa' }, text: 'Hej' }, 'POST'))
+    assert.equal(frågesträng.svar.status, 401)
     const medNyckel = { 'content-type': 'application/json', authorization: `Bearer ${nyckel}` }
 
     const första = await s.json('/api/kanaler/inkommande', {

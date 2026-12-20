@@ -334,7 +334,9 @@ i samma tråd.
   `Authorization: Bearer <kanalnyckel>` och JSON
   `{"kanal","fran":{"namn","handtag","epost"},"text","externTrad","externId"}`.
   `externId` gör omsändningar ofarliga. Nyckeln visas för admin under
-  *Kanaler och AI*.
+  *Kanaler och AI*. Äldre bryggor som anger nyckeln i adressen måste
+  flytta den till HTTP-huvudet före uppdatering. Anrop med `?nyckel=`
+  avvisas även om de också skickar ett giltigt huvud.
 - **Ut ur ting** — admin kan ange en adress per kanal; då POST:as varje svar
   dit som JSON och meddelandet märks `skickad` eller `misslyckad`. Utan adress
   stannar svaret i ting (`lokal`).

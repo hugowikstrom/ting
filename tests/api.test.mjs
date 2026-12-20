@@ -88,6 +88,16 @@ test('statiska filer serveras med säkerhetshuvuden', async () => {
   assert.match(await svar.text(), /ting/)
 })
 
+for (const stig of ['/', '/lokalt']) {
+  test(`samma skydd för sida och omdirigering ${stig}`, async () => {
+    const svar = await fetch(bas + stig, { redirect: 'manual' })
+    assert.equal(svar.headers.get('referrer-policy'), 'same-origin')
+    assert.equal(svar.headers.get('cross-origin-opener-policy'), 'same-origin')
+    assert.equal(svar.headers.get('cross-origin-resource-policy'), 'same-origin')
+    assert.equal(svar.headers.get('content-security-policy-report-only'), "require-trusted-types-for 'script'")
+  })
+}
+
 test('statiska filer utanför web/ nås inte', async () => {
   const svar = await fetch(`${bas}/..%2Fserver%2Findex.mjs`)
   assert.equal(svar.status, 404)

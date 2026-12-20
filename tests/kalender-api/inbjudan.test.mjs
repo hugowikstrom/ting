@@ -2,6 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startaAuth } from '../auth-api/hjalp.mjs'
 
+test('ogiltigt händelse-id avvisas innan svarskroppen läses', async t => {
+  const s = await startaAuth()
+  t.after(() => s.stäng())
+  const { cookie } = await s.loggaIn()
+  const svar = await fetch(s.bas + '/api/kalender/fel.id/svar', {
+    headers: { cookie, 'content-type': 'application/json' }, method: 'POST', body: '{',
+  })
+  assert.equal(svar.status, 404)
+})
+
 test('inbjudan och svar mellan två kalendrar, även utan rubrik och tid i svaret', async t => {
   const s = await startaAuth()
   t.after(() => s.stäng())

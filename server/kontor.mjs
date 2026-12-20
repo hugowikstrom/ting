@@ -569,6 +569,10 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
 
     const kalenderSvarTräff = stig.match(/^\/api\/kalender\/([^/]+)\/svar$/)
     if (kalenderSvarTräff) {
+      if (!giltigtId(kalenderSvarTräff[1])) {
+        svara(res, 404, { fel: 'Hittades inte' })
+        return true
+      }
       if (req.method !== 'POST') {
         svara(res, 405, { fel: 'Metoden stöds inte' })
         return true

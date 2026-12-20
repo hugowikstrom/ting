@@ -164,7 +164,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       // Egen statisk rot före autentisering. Fall aldrig vidare till serverns API.
       if (stig === '/lokalt' || stig.startsWith('/lokalt/')) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return svara(res, 405, { fel: 'Metoden stöds inte' })
-        if (stig === '/lokalt') return res.writeHead(308, { Location: '/lokalt/' + url.search }).end()
+        if (stig === '/lokalt') return res.writeHead(308, { ...SÄKERHETS_HUVUDEN, Location: '/lokalt/' + url.search }).end()
         const lokal = stig.slice('/lokalt'.length).replace(/\/$/, '') || '/'
         if (/^\/+(api|data)(\/|$)/.test(lokal) || lokal.includes('\0')) return svara(res, 404, { fel: 'Hittades inte' })
         return await tjanaStatisk(res, req, resolve(webb, '../dist/lokalt'), lokal, true)
@@ -172,13 +172,12 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       // Webhook för chattflöden och sociala medier. Ingen session: en brygga
       // utanför ting lämnar meddelanden med kanalnyckeln (se Mail →
-      // Kanaler och AI). Nyckeln tas helst i huvudet; ?nyckel= finns för
-      // tjänster som bara kan anropa en fast adress.
+      // Kanaler och AI). Bara i huvudet eftersom adresser kan loggas.
       if (stig === '/api/kanaler/inkommande') {
         if (req.method !== 'POST') return svara(res, 405, { fel: 'Metoden stöds inte' })
         const given = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1] ??
-          req.headers['x-ting-nyckel'] ?? url.searchParams.get('nyckel')
-        if (!(await nyckelStämmer(data, given))) return svara(res, 401, { fel: 'Fel eller saknad kanalnyckel' })
+          req.headers['x-ting-nyckel']
+        if (url.searchParams.has('nyckel') || !(await nyckelStämmer(data, given))) return svara(res, 401, { fel: 'Fel eller saknad kanalnyckel' })
         // Taket räknar bara anrop med rätt nyckel. Annars kan vem som helst
         // stänga ute bryggan genom att skicka skräp utan nyckel.
         const nu = Date.now()

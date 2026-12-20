@@ -106,7 +106,8 @@ async function provaWebbapp(page, bas) {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await page.context().setOffline(true)
   try {
-    await page.goto(bas + '/drive')
+    const svar = await page.goto(bas + '/drive')
+    e2e.kolla('felsidan behåller hänvisningsskyddet utan nät', svar.headers()['referrer-policy'] === 'same-origin')
     await page.getByRole('heading', { name: 'Ingen anslutning' }).waitFor()
   } finally {
     await page.context().setOffline(false)

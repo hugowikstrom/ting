@@ -22,9 +22,10 @@ const RADBLOCK = new Set([
 const CELLER = new Set(['TD', 'TH'])
 
 function säkerUrl(href) {
+  if (!href.trim()) return null
   try {
-    const url = new URL(href, 'http://ting.invalid')
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? href : null
+    const url = new URL(href, document.baseURI)
+    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null
   } catch {
     return null
   }

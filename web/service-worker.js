@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Statisk cache och valbart lokalt arbete.
 // Bara uttryckligen valda appar och anrop får använda lokala kopior.
-const CACHE = 'ting-skal-v53'
+const CACHE = 'ting-skal-v54'
 const SKAL = [
   '/teman.js',
   '/teman.css',
@@ -87,6 +87,9 @@ async function offline(visaFiler = false) {
     status: 503,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
+      'Referrer-Policy': 'same-origin',
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Resource-Policy': 'same-origin',
       'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'self'",
     },
   })

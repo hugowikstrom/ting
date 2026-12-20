@@ -23,6 +23,10 @@ export const TYPER = {
 export const SÄKERHETS_HUVUDEN = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  // Inventera tilldelningar i webbläsaren utan att blockera befintliga redigerare.
+  'Content-Security-Policy-Report-Only': "require-trusted-types-for 'script'",
   'Content-Security-Policy':
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; manifest-src 'self'; worker-src 'self'",
 }
