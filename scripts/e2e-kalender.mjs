@@ -59,6 +59,7 @@ async function main() {
       'Meet-länken finns i dialogen',
       await page.locator('#handelse-meetlank a').isVisible(),
     )
+    const möte = await page.getAttribute('#handelse-meetlank a', 'href')
     await page.fill('#handelse-titel', 'Projektmöte 2')
     await page.click('#handelse-spara')
     await page.waitForFunction((datum) =>
@@ -112,12 +113,69 @@ async function main() {
     await page.waitForSelector('.dag-cell')
     await page.click(`.dag-cell[data-datum="${dag}"] .kalender-chip:not(.uppgift-chip)`)
     await page.waitForSelector('#handelse-dialog[open]')
+    e2e.kolla('redigering behåller Meet-rummet', await page.getAttribute('#handelse-meetlank a', 'href') === möte)
     await page.click('#handelse-ta-bort')
     await page.waitForSelector('#bekraftelsedialog[open]')
     await page.click('#bekraftelsedialog button[value="ok"]')
     await page.waitForFunction((datum) =>
       !document.querySelector(`.dag-cell[data-datum="${datum}"] .kalender-chip:not(.uppgift-chip)`), dag)
     e2e.kolla('händelsen kan tas bort', true)
+
+    await page.goto(`${server.bas}/kalender?datum=2026-03-29&vy=vecka`)
+    const söndag = page.locator('.vecka-kolumn[data-datum="2026-03-29"]')
+    await söndag.click({ position: { x: 8, y: 1128 } })
+    e2e.kolla('23.30 ger slut nästa dag', await page.inputValue('#handelse-slutdatum') === '2026-03-30')
+    await page.keyboard.press('Escape')
+
+    await page.evaluate(async () => {
+      const jag = await (await fetch('/api/autentisering/jag')).json()
+      await fetch('/api/kalender', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          titel: 'Vårmöte', startDatum: '2026-03-15', startTid: '09:00', slutTid: '10:00',
+          deltagare: [jag.anvandare.id], upprepning: { typ: 'vecka', intervall: 2 },
+        }),
+      })
+    })
+    await page.reload()
+    await söndag.locator('.vecka-handelse').click()
+    e2e.kolla('redigering av senare tillfälle visar seriens start', await page.inputValue('#handelse-startdatum') === '2026-03-15')
+    await page.click('[data-svar="ja"]')
+    await page.waitForSelector('[data-svar="ja"][aria-pressed="true"]')
+    e2e.kolla('svar behåller aktuell förekomst och uppdaterar versionen',
+      await söndag.locator('.vecka-handelse').count() === 1 && await page.inputValue('#handelse-version') === '2')
+
+    e2e.kolla('seriens intervall visas', await page.inputValue('#handelse-intervall') === '2')
+    await page.fill('#handelse-intervall', '1')
+    let släpp
+    const vänta = new Promise(klar => { släpp = klar })
+    await page.route('**/api/kalender/*', async route => {
+      await vänta
+      await route.continue()
+    }, { times: 1 })
+    await page.click('#handelse-spara')
+    e2e.kolla('en pågående sparning skyddar mot att påbörja en kopia',
+      await page.isDisabled('#handelse-kopiera'))
+    släpp()
+    await page.waitForSelector('#handelse-dialog', { state: 'hidden' })
+    await söndag.locator('.vecka-handelse').waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.selectOption('#vyval', 'agenda')
+    const tillfällen = page.locator('.agenda-rad').filter({ hasText: 'Vårmöte' })
+    await tillfällen.nth(2).waitFor()
+    e2e.kolla('byte till varje vecka behåller starten och visar tre söndagar i mars',
+      await tillfällen.count() === 3)
+    await tillfällen.last().click()
+    await page.click('#handelse-kopiera')
+    e2e.kolla('kopian utgår från det valda tillfället utan upprepning eller svar',
+      await page.inputValue('#handelse-startdatum') === '2026-03-29' &&
+      await page.inputValue('#handelse-upprepning') === '' &&
+      await page.isHidden('#handelse-svar-rad') &&
+      await page.locator('#handelse-deltagare .personchip').count() === 1)
+    await page.fill('#handelse-titel', 'Kopia åäö 🦉')
+    await page.click('#handelse-spara')
+    await page.locator('.agenda-rad').filter({ hasText: 'Kopia åäö 🦉' }).waitFor()
+    e2e.kolla('kopian sparas separat och originalserien finns kvar', await tillfällen.count() === 3)
 
     e2e.kolla(
       'inga sidfel i kalendern',

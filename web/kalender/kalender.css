@@ -778,3 +778,7 @@
   .dag-cell { min-width: 0; padding: 2px; }
   .kalender-period { min-width: 0; font-size: 17px; }
 }
+
+#handelse-form .dialog-knappar {
+  flex-wrap: wrap;
+}

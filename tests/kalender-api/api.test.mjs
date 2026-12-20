@@ -160,3 +160,66 @@ test('ogiltiga tider avvisas och Meet-rum skapas på begäran', async () => {
     await s.stäng()
   }
 })
+
+test('flerdagarsserie över sommartidsbytet syns även när veckan börjar under händelsen', async () => {
+  const s = await startaAuth()
+  try {
+    const hugo = await medKonto(s)
+    await s.json('/api/kalender', {
+      ...jsonInit({
+        titel: 'Jour', startDatum: '2026-03-22', startTid: '09:00',
+        slutDatum: '2026-03-23', slutTid: '12:00',
+        upprepning: { typ: 'vecka', slutDatum: '2026-03-29' },
+      }, 'POST'),
+      headers: { 'content-type': 'application/json', ...hugo.headers },
+    })
+    const lista = await s.json('/api/kalender?fran=2026-03-30&till=2026-04-05', { headers: hugo.headers })
+    const jour = lista.data.handelser.find(h => h.titel === 'Jour')
+    assert.equal(jour?.startDatum, '2026-03-29')
+    assert.equal(jour.startTid, '09:00')
+    assert.equal(jour.slutDatum, '2026-03-30')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('inbjudningssvar kan endast ändras via den egna svarsfunktionen', async () => {
+  const s = await startaAuth()
+  try {
+    const hugo = await medKonto(s)
+    const headers = { 'content-type': 'application/json', ...hugo.headers }
+    const id = hugo.data.anvandare.id
+    const skapad = await s.json('/api/kalender', {
+      ...jsonInit({
+        titel: 'Möte', startDatum: '2026-10-25', deltagare: [id], svar: { [id]: 'ja' },
+      }, 'POST'), headers,
+    })
+    const stig = '/api/kalender/' + skapad.data.handelse.id
+    const eget = await s.json(stig + '/svar', { ...jsonInit({ svar: 'kanske' }, 'POST'), headers })
+    const ändrad = await s.json(stig, {
+      ...jsonInit({ version: eget.data.handelse.version, svar: { [id]: 'nej' } }), headers,
+    })
+    assert.deepEqual(skapad.data.handelse.svar, {})
+    assert.deepEqual(ändrad.data.handelse.svar, { [id]: 'kanske' })
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('ICS-import räknar även händelser efter gränsen och bara skapade förenklingar', async () => {
+  const s = await startaAuth()
+  try {
+    const hugo = await medKonto(s)
+    const möte = 'BEGIN:VEVENT\r\nSUMMARY:Jour\r\nDTSTART:20260329\r\nEND:VEVENT\r\n'
+    const ogiltig = möte.replace('DTSTART:', 'RRULE:FREQ=DAILY\r\nDTSTART:').replace('Jour', ' ')
+    const resultat = await s.json('/api/kalender/importera', {
+      method: 'POST', headers: { ...hugo.headers, 'content-type': 'text/calendar' },
+      body: 'BEGIN:VCALENDAR\r\n' + ogiltig + möte.repeat(200) + 'END:VCALENDAR\r\n',
+    })
+    assert.equal(resultat.data.totalt, 201)
+    assert.equal(resultat.data.skapade, 199)
+    assert.equal(resultat.data.förenklade, 0)
+  } finally {
+    await s.stäng()
+  }
+})

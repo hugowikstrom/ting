@@ -180,8 +180,11 @@ export function upprepningsinstanser(startDatum, upprepning, periodStart, period
   let varv = 0
   while (datum && datum <= effektivSlut && varv < max) {
     if (datum >= periodStart) ut.push(datum)
-    datum = nastaUpprepning(datum, upprepning)
     varv += 1
+    // Utgå från seriestarten så att en kort månad bara påverkar sitt eget tillfälle.
+    datum = dagarPerSteg
+      ? nastaUpprepning(datum, upprepning)
+      : nastaUpprepning(startDatum, { typ: upprepning.typ, intervall: varv * intervall })
   }
   return ut
 }

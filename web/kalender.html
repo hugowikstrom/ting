@@ -169,6 +169,10 @@
             <input id="handelse-upprepning-slut" type="date" />
           </div>
         </div>
+        <div class="faltrad" id="intervall-rad" hidden>
+          <label for="handelse-intervall">Intervall</label>
+          <input id="handelse-intervall" type="number" min="1" max="365" value="1" required disabled />
+        </div>
         <p id="handelse-upprepning-info" class="upprepning-info" hidden>
           Redigering, borttagning och ditt svar (RSVP) gäller hela serien, inte bara denna förekomst.
         </p>
@@ -183,6 +187,7 @@
 
         <div class="dialog-knappar">
           <button id="handelse-ta-bort" type="button" class="knapp-liten knapp-fara" hidden>Ta bort</button>
+          <button id="handelse-kopiera" type="button" class="knapp-liten" hidden>Duplicera</button>
           <a id="handelse-ics" class="knapp-liten" download hidden>Exportera .ics</a>
           <button type="button" class="knapp-liten" data-dialog-stang>Avbryt</button>
           <button id="handelse-spara" type="submit" class="knapp">Spara</button>

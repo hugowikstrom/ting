@@ -12,6 +12,7 @@ import {
   idag,
   läggTillDagar,
   minuterFrånMidnatt,
+  skillnadDagar,
   månadsnamn,
   månadsrutnät,
   tidFrånMinuter,
@@ -61,6 +62,8 @@ const fält = {
 const fargLista = document.querySelector('#handelse-farger')
 const upprepningSlutRad = document.querySelector('#handelse-upprepning-slut-rad')
 const upprepningInfo = document.querySelector('#handelse-upprepning-info')
+const intervall = document.querySelector('#handelse-intervall')
+const kopiera = document.querySelector('#handelse-kopiera')
 const icsLänk = document.querySelector('#handelse-ics')
 const svarRad = document.querySelector('#handelse-svar-rad')
 const svarGrupp = document.querySelector('#handelse-svar')
@@ -71,6 +74,10 @@ function växlaUpprepningFält() {
   const har = Boolean(fält.upprepning.value)
   upprepningSlutRad.hidden = !har
   upprepningInfo.hidden = !har
+  intervall.disabled = !har
+  intervall.parentElement.hidden = !har
+  const enhet = { dag: 'dagar', vecka: 'veckor', manad: 'månader', ar: 'år' }
+  if (har) intervall.labels[0].textContent = `Intervall i ${enhet[fält.upprepning.value]}`
 }
 
 fält.upprepning?.addEventListener('change', växlaUpprepningFält)
@@ -89,7 +96,8 @@ let uppgifter = []
 let jag = null
 let personVäljare = null
 let laddSerie = 0
-let ritar = false
+let förekomst = null
+let dialogSerie = 0
 let sökTerm = ''
 let dragPost = null
 let dragGrabbMinuter = 0
@@ -314,9 +322,10 @@ function varaktighetMinuter(post, dag) {
 }
 
 async function flyttaHändelse(post, nyttDatum, nyStartTid) {
+  if (post.serieStart) nyttDatum = läggTillDagar(post.serieStart, skillnadDagar(post.startDatum, nyttDatum))
   const startMin = minuterFrånMidnatt(post.startTid) ?? 0
   const slutMin = minuterFrånMidnatt(post.slutTid) ?? (startMin + 60)
-  const varaktighet = Math.max(15, slutMin - startMin)
+  const varaktighet = Math.max(15, skillnadDagar(post.startDatum, post.slutDatum) * 1440 + slutMin - startMin)
   const nyStartMin = minuterFrånMidnatt(nyStartTid) ?? 0
   const slutTotalMin = nyStartMin + varaktighet
   const slutDatum = läggTillDagar(nyttDatum, Math.floor(slutTotalMin / (24 * 60)))
@@ -348,9 +357,9 @@ async function ändraLängd(post, nySlutTid) {
   const payload = {
     titel: post.titel,
     helaDagen: false,
-    startDatum: post.startDatum,
+    startDatum: post.serieStart ?? post.startDatum,
     startTid: post.startTid,
-    slutDatum: post.slutDatum,
+    slutDatum: post.serieSlut ?? post.slutDatum,
     slutTid: nySlutTid,
     plats: post.plats ?? '',
     beskrivning: post.beskrivning ?? '',
@@ -656,15 +665,18 @@ function fyllDeltagare(personer = []) {
 }
 
 function öppnaNy(datum, tid = '09:00') {
-  ritar = true
+  förekomst = null
+  kopiera.hidden = true
+  intervall.value = 1
   fält.id.value = ''
   fält.version.value = ''
   fält.titel.value = ''
   fält.heldag.checked = false
   fält.startdatum.value = datum
   fält.starttid.value = tid
-  fält.slutdatum.value = datum
-  fält.sluttid.value = tidFrånMinuter((minuterFrånMidnatt(tid) ?? 540) + 60)
+  const slut = (minuterFrånMidnatt(tid) ?? 540) + 60
+  fält.slutdatum.value = slut >= 1440 ? läggTillDagar(datum, 1) : datum
+  fält.sluttid.value = tidFrånMinuter(slut)
   fält.plats.value = ''
   fält.beskrivning.value = ''
   fält.meet.checked = false
@@ -681,7 +693,7 @@ function öppnaNy(datum, tid = '09:00') {
   svarRad.hidden = true
   fyllDeltagare([])
   växlaTider()
-  ritar = false
+  dialogSerie += 1
   dialog.showModal()
   fält.titel.focus()
 }
@@ -701,28 +713,44 @@ svarGrupp?.addEventListener('click', async (händelse) => {
   const id = fält.id.value
   if (!id) return
   const nuvarande = knapp.getAttribute('aria-pressed') === 'true'
-  const { svar, data } = await api(`/api/kalender/${id}/svar`, jsonKropp({
-    svar: nuvarande ? null : knapp.dataset.svar,
-  }, 'POST'))
-  if (!svar.ok) {
-    besked.visa(data?.fel ?? 'Kunde inte spara svaret.')
-    return
+  const ursprung = förekomst
+  try {
+    const { svar, data } = await api(`/api/kalender/${id}/svar`, jsonKropp({
+      svar: nuvarande ? null : knapp.dataset.svar,
+    }, 'POST'))
+    if (!svar.ok) throw new Error(felmeddelande(svar, data))
+    const post = data.handelse
+    // Behåll de beräknade datumen för varje tillfälle och skydda mot
+    // att en annan flik har hunnit ändra mer än bara svaret.
+    if (förekomst === ursprung) {
+      uppdateraSvarKnappar(post)
+      if (post.version === Number(fält.version.value) + 1) fält.version.value = post.version
+    }
+    for (const h of handelser) {
+      if (h.id === id && h.version + 1 === post.version) {
+        h.svar = post.svar
+        h.version = post.version
+      }
+    }
+  } catch {
+    if (förekomst !== ursprung) return
+    fält.fel.textContent = 'Kunde inte spara svaret.'
+    fält.fel.hidden = false
   }
-  uppdateraSvarKnappar(data.handelse)
-  const i = handelser.findIndex((h) => h.id === id)
-  if (i >= 0) handelser[i] = data.handelse
-  rita()
 })
 
 function öppnaBefintlig(post) {
-  ritar = true
+  förekomst = post
+  kopiera.hidden = false
+  kopiera.textContent = post.upprepning ? 'Duplicera tillfället' : 'Duplicera'
+  intervall.value = post.upprepning?.intervall ?? 1
   fält.id.value = post.id
   fält.version.value = post.version
   fält.titel.value = post.titel
   fält.heldag.checked = post.helaDagen === true
-  fält.startdatum.value = post.startDatum
+  fält.startdatum.value = post.serieStart ?? post.startDatum
   fält.starttid.value = post.startTid ?? '09:00'
-  fält.slutdatum.value = post.slutDatum
+  fält.slutdatum.value = post.serieSlut ?? post.slutDatum
   fält.sluttid.value = post.slutTid ?? '10:00'
   fält.plats.value = post.plats ?? ''
   fält.beskrivning.value = post.beskrivning ?? ''
@@ -749,10 +777,29 @@ function öppnaBefintlig(post) {
   fyllDeltagare(post.deltagare ?? [])
   uppdateraSvarKnappar(post)
   växlaTider()
-  ritar = false
+  dialogSerie += 1
   dialog.showModal()
   fält.titel.focus()
 }
+
+kopiera.addEventListener('click', () => {
+  if (!förekomst) return
+  if (förekomst.virtuellInstans) {
+    fält.startdatum.value = förekomst.startDatum
+    fält.slutdatum.value = förekomst.slutDatum
+  }
+  förekomst = null
+  fält.id.value = ''
+  fält.version.value = ''
+  fält.upprepning.value = ''
+  fält.upprepningSlut.value = ''
+  intervall.value = 1
+  växlaUpprepningFält()
+  for (const del of [fält.taBort, kopiera, icsLänk, fält.meetlank, svarRad, fält.fel]) del.hidden = true
+  rubrik.textContent = 'Kopia av händelse'
+  fält.titel.select()
+  dialog.scrollTop = 0
+})
 
 fält.heldag.addEventListener('change', växlaTider)
 
@@ -798,18 +845,25 @@ form.addEventListener('submit', async (händelse) => {
     skapaMeet: fält.meet.checked,
     farg: fält.farg.value || null,
     upprepning: fält.upprepning.value
-      ? { typ: fält.upprepning.value, slutDatum: fält.upprepningSlut.value || null }
+      ? { typ: fält.upprepning.value, intervall: Number(intervall.value), slutDatum: fält.upprepningSlut.value || null }
       : null,
     paminnelseMinuter: fält.paminnelse.value ? Number(fält.paminnelse.value) : null,
   }
   if (id) payload.version = Number(fält.version.value)
 
+  const aktuellDialog = dialogSerie
+  kopiera.disabled = true
   fält.spara.disabled = true
   try {
     const { svar, data } = await api(
       id ? `/api/kalender/${id}` : '/api/kalender',
       jsonKropp(payload, id ? 'PUT' : 'POST'),
     )
+    if (aktuellDialog !== dialogSerie) {
+      if (svar.ok) await ladda()
+      else besked.visa(felmeddelande(svar, data))
+      return
+    }
     if (!svar.ok) {
       fält.fel.textContent = felmeddelande(svar, data)
       fält.fel.hidden = false
@@ -819,9 +873,11 @@ form.addEventListener('submit', async (händelse) => {
     besked.visa(id ? 'Händelsen sparades' : 'Händelsen skapades')
     await ladda()
   } catch {
+    if (aktuellDialog !== dialogSerie) return besked.visa('Kunde inte spara händelsen.')
     fält.fel.textContent = 'Kunde inte spara händelsen.'
     fält.fel.hidden = false
   } finally {
+    kopiera.disabled = false
     fält.spara.disabled = false
   }
 })
@@ -927,6 +983,7 @@ importeraFält?.addEventListener('change', async () => {
     return
   }
   const delar = [`${data.skapade} av ${data.totalt} händelser importerade.`]
+  if (data.totalt > 200) delar.push('Bara de första 200 händelserna behandlades.')
   if (data.förenklade) delar.push(`${data.förenklade} återkommande händelse(r) importerades som engångstillfällen.`)
   besked.visa(delar.join(' '))
   await ladda()

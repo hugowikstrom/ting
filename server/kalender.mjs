@@ -1,4 +1,4 @@
-// Kalender: händelser i lokal tid utan tidszoner eller upprepning. Deltagare
+// Kalender: händelser i lokal tid utan tidszoner. Deltagare
 // löses mot den gemensamma katalogen och sparas som en läsbar ögonblicksbild.
 
 import { join } from 'node:path'
@@ -79,6 +79,7 @@ function saneraHändelse(indata, {
   andrad,
   skapadAv = null,
   deltagare = [],
+  svar = {},
 }) {
   const titel = saneraEnkelText(indata?.titel, 300)
   if (!titel) fel(400, 'Händelsen behöver en titel')
@@ -117,7 +118,7 @@ function saneraHändelse(indata, {
     paminnelseMinuter: SVAR_PAMINNELSEVAL.has(Number(indata?.paminnelseMinuter))
       ? Number(indata.paminnelseMinuter)
       : null,
-    svar: saneraSvar(indata?.svar),
+    svar: saneraSvar(svar),
     skapadAv: skapadAv ?? null,
     version,
     skapad,
@@ -149,10 +150,14 @@ export async function listaHändelser(dataDir, {
       return [post]
     }
     const spannDagar = skillnadDagar(post.startDatum, post.slutDatum) ?? 0
-    return upprepningsinstanser(post.startDatum, post.upprepning, fran, till).map((start) => ({
+    // Ta med förekomster som redan pågår när vyn börjar.
+    const frånStart = läggTillDagar(fran, -spannDagar)
+    return upprepningsinstanser(post.startDatum, post.upprepning, frånStart, till).map((start) => ({
       ...post,
       startDatum: start,
       slutDatum: spannDagar > 0 ? läggTillDagar(start, spannDagar) : start,
+      serieStart: post.startDatum,
+      serieSlut: post.slutDatum,
       virtuellInstans: start !== post.startDatum,
     }))
   })
@@ -177,6 +182,7 @@ async function rumFörHändelse(dataDir, indata, befintlig, skapadAv) {
     return rum.id
   }
   if (indata?.skapaMeet === true) {
+    if (befintlig?.moteRum) return befintlig.moteRum
     const rum = await skapaRum(dataDir, {
       namn: saneraEnkelText(indata?.titel, 160) || befintlig?.titel || 'Möte',
       skapadAv,
@@ -227,6 +233,7 @@ export async function sparaHändelse(dataDir, id, indata) {
         id,
         version: befintlig.version + 1,
         skapad: befintlig.skapad,
+        svar: befintlig.svar,
         andrad: nuIso(),
         skapadAv: befintlig.skapadAv,
         deltagare,
@@ -361,11 +368,10 @@ function icsDatumMinusEnDag(datumStr) {
 }
 
 export async function importeraICS(dataDir, text, { skapadAv = null } = {}) {
-  const tolkade = tolkaICS(text).slice(0, 200)
+  const tolkade = tolkaICS(text)
   let skapade = 0
   let förenklade = 0
-  for (const h of tolkade) {
-    if (h.förenklad) förenklade += 1
+  for (const h of tolkade.slice(0, 200)) {
     try {
       await skapaHändelse(dataDir, {
         titel: h.titel,
@@ -378,6 +384,7 @@ export async function importeraICS(dataDir, text, { skapadAv = null } = {}) {
         beskrivning: h.beskrivning,
       }, { skapadAv })
       skapade += 1
+      if (h.förenklad) förenklade += 1
     } catch {
       // Hoppa över rader som inte går att skapa (t.ex. ogiltigt datum).
     }
