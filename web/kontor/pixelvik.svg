@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 50" shape-rendering="crispEdges">
+  <defs>
+    <path id="gran" d="M0 0h2v3h2v3h2v2H4v2h2v2h2v2H2v3H0v-3h-6v-2h2v-2h2V8h-2V6h2V3h2Z"/>
+    <path id="stjarna" d="M0 0h1v2h2v1H1v2H0V3h-2V2h2Z"/>
+  </defs>
+  <g fill="#fff9cd">
+    <use href="#stjarna" x="30" y="12"/><use href="#stjarna" x="75" y="8"/>
+    <use href="#stjarna" x="136" y="10"/>
+    <path d="M50 7h1v1h-1zM64 17h1v1h-1zM9 10h1v1H9zM123 16h1v1h-1zM86 14h1v1h-1z"/>
+  </g>
+  <path fill="#ffca59" d="M97 9h10v2h4v3h2v4h2v9H89v-9h2v-4h2v-3h4Z"/>
+  <path fill="#ff7066" d="M89 21h26v2H89zM89 25h26v4H89z"/>
+  <path fill="#6d62bb" d="M0 23h21v-3h8v3h11v-4h5v-4h8v4h5v4h5v3h9v-3h9v3h8v3h26v-5h7v-4h9v-3h9v4h20v15H0Z"/>
+  <path fill="#388fbc" d="M0 30h160v20H0z"/>
+  <path fill="#ffca59" d="M89 30h27v1H89zM94 33h16v1H94zM90 36h17v1H90zM100 39h12v1h-12zM95 42h10v1H95z"/>
+  <path fill="#76f4da" d="M63 32h12v1H63zM44 38h19v1H44zM70 43h10v1H70zM117 35h9v1h-9z"/>
+  <g fill="#212348">
+    <path d="M0 26h26v3h11v3h12v3H26v4h9v3h17v3h15v3h9v2H0ZM160 29h-19v4h-9v4h-10v2h21v3h-16v3h-11v3h-6v2h50Z"/>
+    <use href="#gran" x="9" y="10"/><use href="#gran" x="20" y="13"/>
+    <use href="#gran" x="33" y="18"/><use href="#gran" x="144" y="15"/><use href="#gran" x="154" y="12"/>
+  </g>
+</svg>

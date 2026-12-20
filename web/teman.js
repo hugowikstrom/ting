@@ -7,6 +7,8 @@ window.tingTeman = Object.freeze({
   google: 'Google',
   microsoft: 'Microsoft',
   libreoffice: 'LibreOffice',
+  'flower-power': 'Flower Power',
+  '8-bit': '8-bit',
 })
 
 function visaTema(id) {

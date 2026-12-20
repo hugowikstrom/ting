@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200">
+  <defs>
+    <g id="blomma">
+      <g fill="currentColor">
+        <ellipse cy="-23" rx="13" ry="22"/>
+        <ellipse cy="23" rx="13" ry="22"/>
+        <ellipse cx="23" rx="22" ry="13"/>
+        <ellipse cx="-23" rx="22" ry="13"/>
+        <g transform="rotate(45)">
+          <ellipse cy="-23" rx="13" ry="22"/>
+          <ellipse cy="23" rx="13" ry="22"/>
+          <ellipse cx="23" rx="22" ry="13"/>
+          <ellipse cx="-23" rx="22" ry="13"/>
+        </g>
+      </g>
+      <circle r="16"/>
+    </g>
+    <path id="vag" d="M-20 89Q72 24 174 96T374 94T550 79T700 60V250H-20Z"/>
+  </defs>
+  <circle cx="343" cy="93" r="71" fill="#ffb02b"/>
+  <circle cx="343" cy="93" r="56" fill="#ffdf32"/>
+  <use href="#vag" fill="#ff7433"/>
+  <use href="#vag" y="18" fill="#e52a70"/>
+  <use href="#vag" y="36" fill="#8f399e"/>
+  <use href="#vag" y="54" fill="#ffbd36"/>
+  <path fill="#79ac34" d="M0 164Q90 116 192 147T385 140T640 143V200H0Z"/>
+  <path fill="#276e43" d="M0 157Q73 116 202 174T418 168T640 153V200H0Z"/>
+  <use href="#blomma" transform="translate(52 110) rotate(15) scale(1.7)" color="#f54176" fill="#ffda38"/>
+  <use href="#blomma" transform="translate(136 70) rotate(-12) scale(.92)" color="#fff4cc" fill="#ff8223"/>
+  <use href="#blomma" transform="translate(204 106) rotate(16) scale(.56)" color="#ffc826" fill="#9e346b"/>
+  <use href="#blomma" transform="translate(248 51) scale(.23)" color="#fa7128" fill="#ffdb3a"/>
+  <use href="#blomma" transform="translate(531 109) rotate(-15) scale(1.48)" color="#ff7525" fill="#772877"/>
+  <use href="#blomma" transform="translate(604 68) rotate(10) scale(.92)" color="#ffdc39" fill="#ce1760"/>
+  <use href="#blomma" transform="translate(444 135) rotate(12) scale(.78)" color="#fff0bc" fill="#e52a70"/>
+  <use href="#blomma" transform="translate(440 51) scale(.34)" color="#ee3979" fill="#ffce21"/>
+</svg>

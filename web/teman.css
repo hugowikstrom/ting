@@ -324,3 +324,122 @@
     --accent-mjuk: #25452e;
   }
 }
+
+[data-tema="flower-power"] {
+  --papper: #fff1d2;
+  --ark: #fffaf0;
+  --bleck: #451635;
+  --damp: #734051;
+  --linje: #eab9a0;
+  --linje-stark: #ac634f;
+  --accent: #a00b50;
+  --accent-mork: #ffadd1;
+  --accent-mjuk: #ffd9ca;
+  --kort-farg: #ffbd80;
+  --kort-tva: #ffd951;
+  --kort-tre: #bede88;
+  --granssnitt: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --rubrikvikt: 800;
+  --radie: 32px;
+  --g-radius-sm: 18px;
+  --knappradie: 40px;
+  --g-control-h: 36px;
+  --g-topbar-h: 54px;
+  --g-shadow-1: 0 4px 0 #a00b5026;
+  --g-shadow-2: 0 12px 32px #6c164329;
+  --kort-skugga: var(--g-shadow-1);
+  --himmel: #ffe192 url("/kontor/blommor.svg") center / cover;
+}
+
+[data-tema="8-bit"] {
+  --papper: #dce8ff;
+  --ark: #f9fbff;
+  --bleck: #151737;
+  --damp: #3a4167;
+  --linje: #505983;
+  --linje-stark: #212348;
+  --accent: #3630a1;
+  --accent-mork: #76f4da;
+  --accent-mjuk: #c3f5ed;
+  --granssnitt: ui-monospace, "Cascadia Mono", Menlo, "Liberation Mono", monospace;
+  --rubrikvikt: 700;
+  --radie: 0px;
+  --g-radius-sm: 0px;
+  --linjebredd: 2px;
+  --prydnadsram: 2px solid var(--linje-stark);
+  --g-shadow-1: 2px 2px var(--linje-stark), 4px 4px var(--linje-stark);
+  --g-shadow-2: 4px 4px var(--linje-stark), 8px 8px var(--linje-stark);
+  --kort-skugga: var(--g-shadow-1);
+  --knapp-skugga: var(--g-shadow-1);
+  --himmel: #77c8f4 url("/kontor/pixelvik.svg") center / cover;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-tema="flower-power"] {
+    --papper: #28132a;
+    --ark: #391e32;
+    --bleck: #fff4d9;
+    --damp: #eec3bb;
+    --linje: #79465b;
+    --linje-stark: #cb8595;
+    --accent: var(--accent-mork);
+    --accent-mjuk: #5c2142;
+    --kort-farg: #773424;
+    --kort-tva: #604419;
+    --kort-tre: #354d28;
+    --himmel: #532762 url("/kontor/blommor.svg") center / cover;
+  }
+
+  [data-tema="8-bit"] {
+    --papper: #10112b;
+    --ark: #212348;
+    --bleck: #f9fbff;
+    --damp: #c0c9fa;
+    --linje: #616a9a;
+    --linje-stark: #959fff;
+    --accent: var(--accent-mork);
+    --accent-mjuk: #25395a;
+    --himmel: #352c79 url("/kontor/pixelvik.svg") center / cover;
+  }
+}
+
+/* I dessa teman ersätter bakgrundsbilden det vanliga vikmotivet. */
+html:is([data-tema="flower-power"], [data-tema="8-bit"]) :is(.vik, .inloggning-topp > svg) > * {
+  display: none;
+}
+
+html[data-tema="flower-power"] :is(.start, .inloggning-sida) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='104' fill='%23ff7840' opacity='.08'%3E%3Cpath d='M21 18a5 8 0 1 1 10 0a8 5 30 1 1 5 8a8 5 150 1 1-5 8a5 8 0 1 1-10 0a8 5 30 1 1-5-8a8 5 150 1 1 5-8Z'/%3E%3Ccircle cx='78' cy='78' r='4'/%3E%3C/svg%3E");
+}
+
+html[data-tema="flower-power"] .kontor-kort a.knapp {
+  color: var(--bleck);
+  border-color: transparent;
+}
+
+html[data-tema="flower-power"] .kontor-kort a:nth-child(4n) {
+  --kort-farg: light-dark(#e2baff, #593170);
+}
+
+html[data-tema="flower-power"] .kontor-kort a:nth-child(5n) {
+  --kort-farg: light-dark(#ffabca, #792454);
+}
+
+html[data-tema="8-bit"] :is(.skal-knapp, .skal-avatar, .skal-spela, .dokument, .ai-orb,
+  .skal-rutnät span, .mail-avatar, .etikett-prick, .minikalender-dag, .dag-nummer,
+  .vecka-dagnummer, .handelse-farg, button, .knapp) {
+  border-radius: 0;
+}
+
+html[data-tema="8-bit"] :is(.kontor-kort, .skal-app, .verktygsrad) svg {
+  shape-rendering: crispEdges;
+}
+
+html[data-tema="8-bit"] .kontor-kort a.knapp {
+  border: var(--prydnadsram);
+}
+
+html[data-tema="8-bit"] .kontor-kort a.knapp:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
