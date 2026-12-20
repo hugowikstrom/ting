@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 14. Inga nya beslut behövs. Tidigare frågor om delning, registrering, CardDAV och TURN kvarstår.
+
 Varv 13. Inga nya beslut behövs. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren.
 
 Varv 12. Inga nya beslut behövs. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren.
@@ -13,6 +15,35 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 14 · Ta med kontoret och arbeta utan nät
+
+**Nästa trio är Drive, Skrivaren och Kalkylark.** Börja med stora flyttar, bilder och formatering samt lokala kopior vid platsbrist. Se [idélistan](ideer.md). Backlog-profilen ting pekade på huvudträdet och saknade minnesposter och dokument. Plan, beslut och resultat för design-lyft finns här.
+
+### Vad som ändrats
+
+Projekt, Kontakter och startsidan stod på tur. Målet var att kontorets medlemmar ska kunna byta tjänst och fortsätta redigera vid avbrott. Tre parallella arbeten med gemensam integration och korsgranskning. Konton, delningsmodell, registrering, CardDAV och TURN är oförändrade. Inga ändringar i de undantagna webbmodulerna. Tio poster på /nytt. Skalcache v41.
+
+- **Startsidan** länkar till /flytta. En app i taget eller hela kontoret med Innehåll.md. Drives kö och arbetstråd bygger zip. Läs [export och återläsning](../export.md) om ODT/DOCX, ODS/XLSX, ODP/PPTX, SVG, vCard, ICS, mbox och JSON. En administratör får också original för återläsning med `node scripts/aterlas-kontor.mjs ting-alla.zip var/aterlast` till en ny katalog. Återläsning sker avsiktligt utanför webbappen. Det undviker att ett uppladdat arkiv kan ersätta en levande arbetsyta.
+- **Import** av uppackade mappar och enstaka filer. Granskningen är skrivfri. Servern jämför innehåll och dubblettbeslut igen innan den sparar. Originalbrev med bilagor och kontorspaket finns i Drive. Mail visar läskopior med datum, avsändare och ämne. Prover med egna exempel enligt formatbeskrivningar, inga verkliga kontoarkiv från externa leverantörer.
+- **Projekt** hämtar öppet projekt med beroenden, baslinje och kommentarer som JSON. **Kontakter** hämtar markerade rader som CSV med samma fältskydd som projektets CSV. Efter gruppbyte förblev Markera alla avstängd. Vid läsfel gick det att behandla dolda rader från förra urvalet. Båda felen reproducerades och rättades.
+- **Skrivaren, Kalkylark, Uppgifter och Kalender** kan förberedas via Arbeta utan nät på egen enhet. Öppna först önskade filer och vyer med nät. Startsidan erbjuder genvägar till lokala kopior vid avbrott. Kontoavgränsad kö med versionskontroll. Dokument och ark kan räddas via den vanliga konfliktknappen. Vid andra krockar kan lokal JSON hämtas och ändringarna behöver föras in för hand. Se [README](../../README.md).
+
+### Granskning och kontroll
+
+- Rött följt av grönt för bland annat kalenderlistan, osynliga Drive-filer, namn som kolliderar efter förkortning, läsbar brevtext, stora och borttagna bilagor, oönskad Drive-synkning vid granskning och radstatus vid delvis genomförd import. Första Wasm-provet föll när den lokala startsidan bytte ut ingressen och webbappen försökte visa länken som då saknades. Länken aktiveras nu bara i webbvarianten. Hela Wasm-omprovet grönt.
+- Chrome med egen demo på 8297. Skrivbord 1280 och mobil 390, ljust och mörkt i ting, Candy och Svartvit med bland annat sökning, långa namn, åäö, emoji, tangentbord, bakåt och omladdning. Projekt-JSON, kontakt-CSV, apphämtning och granskning provade i alla tio teman i båda lägen och bredder. Ett första försök på skrivbord fick timeout efter de 20 mobilfallen. Omprov av samtliga 20 skrivbordsfall grönt.
+- Slutlig hämtning av elva appar och hela demokontoret via Chrome. Återläst i tom katalog. 347 JSON- och binärfiler lika, 15 mötesrum lika i alla offentliga fält. Nio listanrop mot återläst server gav 200. Tidigare körning på annan demostart hade 348 respektive 14. Konton, möteschattar, omröstningar, delningslänkar, kanalnycklar och genererade index är avsiktligt undantagna. Separat enhetstest med seedad demo plus alla inbyggda filtyper. LibreOffice öppnade ODT, ODP och ODS och räknade 12 gånger 2 till 24.
+- Frånkopplad Chrome på skrivbord och 390 px i mörkt Svartvit. Köade dokumenttext, cellvärde, titlar, uppgift och händelse. Stängde fliken, öppnade från startsidan utan nät och kontrollerade serverresultatet efter återanslutning. Ändrade samma uppgift efter nytt avbrott utan dubblett. Samtidig ändring i Skrivaren gav två bevarade versioner. Skriptet ingår i e2e:funktioner.
+- Alla 20 webbläsarskript gröna inklusive omprov. Mail fick timeout vid omladdning under parallell körning, sedan 95/95 enskilt. Projekt 119/119, Kontakter 53/53, Start 18/18, Nytt 74/74, teman 564/564 inklusive färgproven i Svartvit. Sist npm test 593/593, inget överhoppat. Båda äldre Drive-proven gröna. SVG identifieras av innehållet och levereras som bilaga vid direktöppning sedan varv 1. Ingen ändring av de proven.
+
+### Återstår
+
+Ingen garanti för helt förlustfri flytt av en installation. Arkivet är en innehållskopia utan gemensam låsning under samtidig redigering. Användar-id:n behöver motsvarande konton i mottagande miljö. Utbytesformaten förenklar särskilt ODF och SVG. Importen har 32 MiB per omgång, 500 filer och 2 000 poster. Exporten har normalt 256 MiB arbetsdata. Större kontor behöver uppdelning. Ingen automatisk ångra för ett helt importparti.
+
+Lokalt arbete kräver lagringsutrymme och en öppen flik vid synkning. Nya dokument och ark, serier, Meet och borttagning kräver nät. Återstår att prova full enhetslagring, utgången session med kö, verkliga arkiv från flera leverantörer och långvarig samtidig redigering. Inte varje befintligt kommando eller varje kombination av kantfall i alla teman har gåtts igenom manuellt i demokopian.
+
+Egen demo stoppad. Ingen driftsättning eller push. Loggar och separat index i `var/design-kontroll/v14`. Ordinarie Git-index är monterat skrivskyddat. Även `git reset HEAD -- .` nekades vid index.lock. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v14/index" git status`. När ordinarie index är skrivbart igen, kontrollera först om andra ändringar tillkommit och synka sedan indexet med `git reset HEAD -- .`.
 
 ## 2026-12-20 · Varv 13 · Hitta saker
 
