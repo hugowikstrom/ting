@@ -11,6 +11,11 @@ function px(v, standard = 0) {
   return Number.isFinite(n) ? n : standard
 }
 
+function gradientvinkel(värde = '0') {
+  const grader = värde.endsWith('deg') ? parseFloat(värde) : Number(värde)/10
+  return (540 - grader % 360) % 360
+}
+
 function avstånd(v) {
   if (!v) return
   return v.endsWith('%') ? { andel: parseFloat(v)/100 } : { pt: px(v)*0.75 }
@@ -215,6 +220,15 @@ function figur(nod, ctx, djup = 0) {
     return
   }
   const ruta = mått(nod)
+  const fästen = barn(nod,'glue-point')
+  if (ctx.ritning && fästen.length === 1 && a(fästen[0],'align') === 'center') {
+    // Matcha Ritas hörn och kantmittpunkter. Draw avrundar till 0,01 mm.
+    const x = px(a(fästen[0],'x')), y = px(a(fästen[0],'y'))
+    const nära = (d, mått) => d === 0 || Math.abs(Math.abs(d) - mått/2) < 0.05
+    if ((x || y) && nära(x, ruta.bredd) && nära(y, ruta.hojd)) {
+      ruta.fastpunkt = [y && (y < 0 ? 'topp' : 'botten'), x && (x < 0 ? 'vanster' : 'hoger')].filter(Boolean).join('-')
+    }
+  }
   const bild = forsta(nod,'image')
   if (bild) {
     const namn = a(bild,'href')?.replace(/^\.\//,'')
@@ -240,7 +254,7 @@ function figur(nod, ctx, djup = 0) {
   const linje = {
     farg:s['stroke-color'] ?? '#000000',
     bredd:s.stroke === 'none' ? 0 : px(s['stroke-width']) || (s.stroke ? 1 : 0),
-    stil:s.stroke === 'dash' ? 'streckad' : 'heldragen',
+    stil:s.stroke === 'dash' ? (s['stroke-dash'] === 'punktad' ? 'punktad' : 'streckad') : 'heldragen',
     pilStart:!!s['marker-start'], pilSlut:!!s['marker-end'],
   }
   if (slag === 'line' || slag === 'connector') {
@@ -267,7 +281,7 @@ function figur(nod, ctx, djup = 0) {
   let fyllning = s.fill === 'none' ? 'transparent' : s['fill-color'] ?? 'transparent'
   const gradient = ctx.noder.get('gradient:'+s['fill-gradient-name'])
   if (s.fill === 'gradient' && gradient) fyllning = {
-    typ:'gradient', from:a(gradient,'start-color'), to:a(gradient,'end-color'), vinkel:180-Number(a(gradient,'angle') ?? 0)/10,
+    typ:'gradient', from:a(gradient,'start-color'), to:a(gradient,'end-color'), vinkel:gradientvinkel(a(gradient,'angle')),
   }
   if (rutaText && fyllning === 'transparent' && !linje.bredd) return { ...ruta, typ:'text', ...text }
   const typ = a(forsta(nod,'enhanced-geometry'),'type') ?? slag
@@ -295,6 +309,7 @@ export function läsGrafik(filer, rot, grafik, titel) {
     ...register(rötter), filer, ritning, bilder:new Map(),
     budget:{ tecken:8000000, delar:200000, objekt:50000, punkter:500000 },
   }
+  const lagerstilar = new Map(barn(ctx.noder.get('layer-set:'),'layer').map(nod => [a(nod,'name'),nod]))
   const blad = barn(grafik,'page')
   if (!blad.length || blad.length > 200) throw new Error('Filen ska ha 1–200 sidor')
   let storlek
@@ -313,6 +328,7 @@ export function läsGrafik(filer, rot, grafik, titel) {
       }
     }
     // Draw kan skriva kopplingen före båda formerna. Lös id:n sist.
+    const lagerlägen = {}
     const former = new Map()
     const linjer = []
     const kopplingar = []
@@ -322,7 +338,15 @@ export function läsGrafik(filer, rot, grafik, titel) {
       if (ritning) {
         const id = a(del,'id')
         if (id) former.set(id, objekt.id = randomUUID())
-        if (a(del,'layer') === 'Underlag') objekt.underlag = true
+        const lager = /^(Underlag|Lager ([123]))(?: \((låst|dolt)\))?$/.exec(a(del,'layer'))
+        if (lager) {
+          const namn = lager[2] ? 'mellan'+lager[2] : 'underlag'
+          if (lager[2]) objekt.lager = namn
+          else objekt.underlag = true
+          const stil = lagerstilar.get(a(del,'layer'))
+          if (a(stil,'display') === 'none') lagerlägen[namn] = 'dolt'
+          else if (a(stil,'protected') === 'true') lagerlägen[namn] = 'last'
+        }
         if (lokal(del.namn) === 'connector' && a(del,'type') === 'line') {
           linjer.push({ del, objekt })
           continue
@@ -338,7 +362,7 @@ export function läsGrafik(filer, rot, grafik, titel) {
     }
     const anteckningar = barn(forsta(sida,'notes'),'frame').filter(f => a(f,'class') === 'notes')
       .map(f => textfält(forsta(f,'text-box') ?? f,{},ctx).runs.map(r=>r.text).join('')).join('\n')
-    return { element, ...(kopplingar.length ? { kopplingar } : {}), bakgrund, bakgrundAnpassad:!!bakgrund, anteckningar }
+    return { element, ...lagerlägen, ...(kopplingar.length ? { kopplingar } : {}), bakgrund, bakgrundAnpassad:!!bakgrund, anteckningar }
   })
   const grund = { titel, storlek, bilder:[...ctx.bilder.values()] }
   return ritning ? { ...grund, typ:'ritning', sidor } : { ...grund, typ:'presentation', slides:sidor }

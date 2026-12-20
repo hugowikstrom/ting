@@ -1,3 +1,4 @@
+import { dold } from '../rita/lager.js'
 // Musinteraktion på duken: markera, flytta, ändra storlek och rotera.
 // Modellen uppdateras under dragningen med en gruppnyckel, så en dragning
 // blir ett enda ångra-steg.
@@ -79,7 +80,7 @@ export function kopplaInteraktion({ stage, modell, duk, index, påÄndra, rutnä
     }
     const sida = data.slides[index()]
     for (const element of sida?.element ?? []) {
-      if (egna.includes(element.id) || (element.underlag && sida.underlag === 'dolt')) continue
+      if (egna.includes(element.id) || dold(sida, element)) continue
       xs.push([element.x, element.bredd])
       ys.push([element.y, element.hojd])
     }

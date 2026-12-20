@@ -1,3 +1,4 @@
+import { MELLANLAGER, FÄSTPUNKTER } from '../web/rita/lager.js'
 import { saneraInsats, saneraLinje, saneraPresentationsRuns, saneraStycken } from './presentation.mjs'
 import { filÄndrad } from './soksignal.mjs'
 // Ritningar: en vektorbaserad ritapp (som LibreOffice Draw) med flera sidor,
@@ -111,7 +112,8 @@ function saneraElement(element, räknare, djup = 0) {
   const grund = {
     id: idEllerNy(element.id),
     typ: element.typ,
-    ...(['topp','botten','vanster','hoger'].includes(element.fastpunkt) ? { fastpunkt:element.fastpunkt } : {}),
+    ...(FÄSTPUNKTER.includes(element.fastpunkt) ? { fastpunkt:element.fastpunkt } : {}),
+    ...(element.underlag !== true && MELLANLAGER.includes(element.lager) ? { lager:element.lager } : {}),
     ...(element.underlag === true ? { underlag: true } : {}),
     x: tal(element.x, -10000, 10000, 0),
     y: tal(element.y, -10000, 10000, 0),
@@ -205,7 +207,7 @@ export function saneraSida(sida) {
     bakgrund: saneraFärg(källa.bakgrund) ?? '#ffffff',
     element: rena,
     ...(kopplingar.length ? { kopplingar } : {}),
-    ...(['last', 'dolt'].includes(källa.underlag) ? { underlag: källa.underlag } : {}),
+    ...Object.fromEntries(['underlag', ...MELLANLAGER].filter(id => ['last','dolt'].includes(källa[id])).map(id => [id, källa[id]])),
   }
 }
 

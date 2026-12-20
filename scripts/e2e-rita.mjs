@@ -136,6 +136,46 @@ async function kontrolleraMått(page) {
   await page.keyboard.press('Control+z')
 }
 
+async function provaFlerLager(page) {
+  const storlek = page.viewportSize()
+  for (const [bredd, tema, läge, lager, hörn] of [
+    [storlek.width,'ting','light','mellan1','topp-vanster'],
+    [390,'svartvit','dark','mellan2','botten-hoger'],
+    [390,'candy','light','mellan3','topp-hoger'],
+  ]) {
+    await page.setViewportSize({ width:bredd, height:840 })
+    await page.emulateMedia({ colorScheme:läge })
+    await page.evaluate(id => valjTema(id), tema)
+    const form = page.locator('#duk > .p-el-form').first()
+    await form.click()
+    await meny(page, 'matt')
+    await page.selectOption('#fastpunkt', hörn)
+    await page.click('#matt button[type=submit]')
+    await meny(page, 'lager')
+    await page.selectOption('#placering', lager)
+    await page.selectOption('#'+lager, 'dolt')
+    await page.click('#lager button[value=ok]')
+    e2e.kolla(tema + ' döljer bara markerad form i ' + lager, !await form.isVisible() && await page.locator('#duk > .p-el-text').first().isVisible())
+    await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent))
+    await page.reload()
+    await page.waitForSelector('#duk > .p-el-text')
+    await meny(page, 'lager')
+    e2e.kolla(tema + ' minns lagerläget', await page.inputValue('#'+lager) === 'dolt')
+    await page.selectOption('#'+lager, '')
+    await page.click('#lager button[value=ok]')
+    await form.click()
+    await meny(page, 'matt')
+    e2e.kolla(tema + ' minns fästpunkten', await page.inputValue('#fastpunkt') === hörn)
+    await page.click('#matt-avbryt')
+    await meny(page, 'lager')
+    await page.selectOption('#placering', 'forgrund')
+    await page.click('#lager button[value=ok]')
+  }
+  await page.evaluate(() => valjTema('ting'))
+  await page.emulateMedia({ colorScheme:'light' })
+  await page.setViewportSize(storlek)
+}
+
 async function kontrolleraRam(page) {
   const yta = await page.locator('#duk').boundingBox()
   const valda = page.locator('#duk > .vald')
@@ -384,6 +424,15 @@ async function main() {
     await kontrolleraRutnat(page)
     await kontrolleraSvg(page)
     await kontrolleraMått(page)
+    const lagerkopia = await fetch(`${server.bas}/api/ritningar`, {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify({ sidor:[{ element:[{ typ:'text', runs:[{ text:'Åäö 🎨' }] }, { typ:'form', x:420 }] }] }),
+    }).then(svar => svar.json())
+    const { page: lagersida } = await e2e.nySida(browser)
+    await lagersida.goto(`${server.bas}/rita?id=${lagerkopia.id}`)
+    await lagersida.waitForSelector('#duk .p-el-form')
+    await provaFlerLager(lagersida)
+    await lagersida.close()
     // Frihandspenna: aktivera verktyget och dra ett stråk över duken.
     await page.click('#penna-knapp')
     e2e.kolla('pennverktyget aktiveras', (await page.getAttribute('#penna-knapp', 'aria-pressed')) === 'true')

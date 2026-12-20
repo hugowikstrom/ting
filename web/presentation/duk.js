@@ -582,7 +582,7 @@ export function ritaSlide(
     }
   }
 
-  if (slide.kopplingar?.length || slide.element?.some(el => el.underlag)) ritaLager(stage, slide)
+  if (slide.kopplingar?.length || slide.element?.some(el => el.underlag || el.lager)) ritaLager(stage, slide)
   return stage
 }
 

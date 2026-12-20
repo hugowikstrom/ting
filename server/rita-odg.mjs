@@ -1,3 +1,4 @@
+import { lagernamn, lagerordning, fästpunkt, fästförskjutning, dold, roteraPunkt, LAGER } from '../web/rita/lager.js'
 import { POLYGONER } from '../web/rita/polygoner.js'
 import { skrivZip } from './ooxml/zip-skriv.mjs'
 import { kontrollsumma } from './rita-format.mjs'
@@ -14,6 +15,19 @@ export async function skrivOdg({ storlek, sidor }, läsBild) {
   const typer = new Map([['/',ODG_MIME], ['content.xml','text/xml'], ['styles.xml','text/xml'], ['Rita.json','application/json']])
   const bilder = new Map()
   const stilar = []
+  const gradienter = []
+  const lagernamnOdg = { underlag:'Underlag', mellan1:'Lager 1', mellan2:'Lager 2', mellan3:'Lager 3', forgrund:'Förgrund' }
+  const lagerstilar = new Map()
+  // I Draw är lagrens läge gemensamt för alla sidor. Skilj på låst och
+  // öppet även om två sidor använder samma lagernummer.
+  function lagerstil(sida, id) {
+    const läge = sida[id]
+    const namn = lagernamnOdg[id] + (läge === 'dolt' ? ' (dolt)' : läge === 'last' ? ' (låst)' : '')
+    const attribut = läge === 'dolt' ? ' draw:display="none"' : läge === 'last' ? ' draw:protected="true"' : ''
+    lagerstilar.set(namn, `<draw:layer draw:name="${namn}"${attribut}/>`)
+    return namn
+  }
+  for (const id of LAGER) for (const sida of sidor) lagerstil(sida, id)
   let storlekBilder = 0
 
   function stil(familj, attribut) {
@@ -38,9 +52,20 @@ export async function skrivOdg({ storlek, sidor }, läsBild) {
       }
       return `<draw:g ${id}>${barn}</draw:g>`
     }
-    const streck = linje?.bredd ? `draw:stroke="solid" svg:stroke-color="${linje.farg}" svg:stroke-width="${cm(linje.bredd)}"` : 'draw:stroke="none"'
-    const färg = fyllning?.from ?? fyllning
-    const fyll = färg && färg !== 'transparent' ? `draw:fill="solid" draw:fill-color="${färg}"` : 'draw:fill="none"'
+    const linjetyp = linje?.stil === 'heldragen' ? 'solid' : 'dash'
+    let streck = linje?.bredd ? `draw:stroke="${linjetyp}" svg:stroke-color="${linje.farg}" svg:stroke-width="${cm(linje.bredd)}"` : 'draw:stroke="none"'
+    if (linje?.bredd && linjetyp === 'dash') streck += ` draw:stroke-dash="${linje.stil}"`
+    if (linje?.pilStart) streck += ' draw:marker-start="Pil" draw:marker-start-width="0.35cm"'
+    if (linje?.pilSlut) streck += ' draw:marker-end="Pil" draw:marker-end-width="0.35cm"'
+    let fyll = 'draw:fill="none"'
+    if (fyllning?.typ === 'gradient') {
+      const namn = 'G' + gradienter.length
+      const vinkel = Math.round(((540 - fyllning.vinkel) % 360)*10)
+      gradienter.push(`<draw:gradient draw:name="${namn}" draw:style="linear" draw:angle="${vinkel/10}deg" draw:start-color="${fyllning.from}" draw:end-color="${fyllning.to}"/>`)
+      fyll = `draw:fill="gradient" draw:fill-gradient-name="${namn}"`
+    } else if (fyllning && fyllning !== 'transparent') fyll = `draw:fill="solid" draw:fill-color="${fyllning}"`
+    if (el.skugga) fyll += ' draw:shadow="visible" draw:shadow-offset-x="0.08cm" draw:shadow-offset-y="0.08cm"'
+    if (el.lodratt) fyll += ` draw:textarea-vertical-align="${{ mitten:'middle', botten:'bottom' }[el.lodratt] ?? 'top'}"`
     const grund = `${id} draw:style-name="${stil('graphic', streck+' '+fyll)}"`
     const v = rotation*Math.PI/180
     const vänster = x+((1-Math.cos(v))*b+Math.sin(v)*h)/2
@@ -66,23 +91,40 @@ export async function skrivOdg({ storlek, sidor }, läsBild) {
     }
     if (el.form === 'linje') {
       const a = linje?.fran ?? { x:0, y:0.5 }, z = linje?.till ?? { x:1, y:0.5 }
-      return `<draw:line ${grund} svg:x1="${cm(x+a.x*b)}" svg:y1="${cm(y+a.y*h)}" svg:x2="${cm(x+z.x*b)}" svg:y2="${cm(y+z.y*h)}"/>`
+      const punkt = p => roteraPunkt(el, (p.x-0.5)*b, (p.y-0.5)*h)
+      const start = punkt(a), slut = punkt(z)
+      return `<draw:line ${grund} svg:x1="${cm(start.x)}" svg:y1="${cm(start.y)}" svg:x2="${cm(slut.x)}" svg:y2="${cm(slut.y)}"/>`
     }
     const text = el.runs.map(r => {
-      const namn = stil('text', `fo:font-size="${r.storlek ?? 16}pt" fo:font-weight="${r.fet?'bold':'normal'}" fo:font-style="${r.kursiv?'italic':'normal'}" fo:color="${r.farg ?? '#202124'}"`)
-      return `<text:span text:style-name="${namn}">${xml(r.text).replaceAll('\n','<text:line-break/>')}</text:span>`
+      const egenskaper = [
+        `fo:font-size="${r.storlek ?? 16}pt"`, `fo:color="${r.farg ?? '#202124'}"`,
+        r.fet && 'fo:font-weight="bold"', r.kursiv && 'fo:font-style="italic"',
+        r.understruken && 'style:text-underline-style="solid"',
+        r.genomstruken && 'style:text-line-through-style="solid"',
+        r.teckensnitt && `fo:font-family="${xml(r.teckensnitt)}"`,
+        r.markering && `fo:background-color="${r.markering}"`,
+        r.teckenavstand && `fo:letter-spacing="${r.teckenavstand}pt"`,
+        r.upphöjd && 'style:text-position="super 58%"', r.nedsänkt && !r.upphöjd && 'style:text-position="sub 58%"',
+      ]
+      const namn = stil('text', egenskaper.filter(Boolean).join(' '))
+      const innehåll = xml(r.text).replaceAll('\n','<text:line-break/>').replaceAll('\t','<text:tab/>')
+        .replace(/ {2,32767}/g, s => `<text:s text:c="${s.length}"/>`)
+      return `<text:span text:style-name="${namn}">${innehåll}</text:span>`
     }).join('')
-    const stycke = text ? '<text:p>'+text+'</text:p>' : ''
-    if (el.typ === 'text') return `<draw:frame ${ruta}><draw:text-box>${stycke}</draw:text-box></draw:frame>`
+    const justering = { center:'center', hoger:'right', justera:'justify' }[el.justering] ?? 'left'
+    const { dx, dy } = fästförskjutning(el)
+    const fäste = `<draw:glue-point draw:id="4" draw:align="center" svg:x="${cm(dx)}" svg:y="${cm(dy)}"/>`
+    const stycke = text ? `<text:p text:style-name="${stil('paragraph', 'fo:text-align="'+justering+'"')}">${text}</text:p>` : ''
+    if (el.typ === 'text') return `<draw:frame ${ruta}><draw:text-box>${stycke}</draw:text-box>${fäste}</draw:frame>`
     if (POLYGONER[el.form]) {
       const typ = { romb:'diamond', triangel:'isosceles-triangle', stjärna:'star5', pil:'right-arrow',
         dubbelpil:'left-right-arrow', plus:'cross', hexagon:'hexagon', parallellogram:'parallelogram', chevron:'chevron' }[el.form]
       const bana = POLYGONER[el.form].map(([x,y],i) => (i ? 'L' : 'M') + x+' '+y).join(' ')
-      return `<draw:custom-shape ${ruta}>${stycke}<draw:enhanced-geometry svg:viewBox="0 0 100 100" draw:type="${typ}" draw:enhanced-path="${bana} Z N"/></draw:custom-shape>`
+      return `<draw:custom-shape ${ruta}>${fäste}${stycke}<draw:enhanced-geometry svg:viewBox="0 0 100 100" draw:type="${typ}" draw:enhanced-path="${bana} Z N"/></draw:custom-shape>`
     }
     const typ = el.form === 'ellips' ? 'ellipse' : 'rect'
     const radie = el.form === 'rundad-rektangel' ? ' draw:corner-radius="0.4cm"' : ''
-    return `<draw:${typ} ${ruta}${radie}>${stycke}</draw:${typ}>`
+    return `<draw:${typ} ${ruta}${radie}>${fäste}${stycke}</draw:${typ}>`
   }
 
   let blad = ''
@@ -91,16 +133,30 @@ export async function skrivOdg({ storlek, sidor }, läsBild) {
     blad += `<draw:page draw:name="Sida ${i+1}" draw:master-page-name="M" draw:style-name="${bakgrund}">`
     const objekt = new Map(sida.element.map(el => [el.id, el]))
     for (const [a,b] of sida.kopplingar ?? []) {
-      const koordinat = (el,i) => `svg:x${i}="${cm(el.x+el.bredd/2)}" svg:y${i}="${cm(el.y+el.hojd/2)}"`
-      blad += `<draw:connector draw:type="line" draw:start-shape="r${a}" draw:end-shape="r${b}" ${koordinat(objekt.get(a),1)} ${koordinat(objekt.get(b),2)}/>`
+      const koordinat = (el,i) => {
+        const { x, y } = fästpunkt(el)
+        return `svg:x${i}="${cm(x)}" svg:y${i}="${cm(y)}"`
+      }
+      // Draw har egna fördefinierade punkter på specialformer.
+      const fäste = (el, ände) => (el.typ === 'text' || el.typ === 'form' && el.form !== 'linje' && !POLYGONER[el.form])
+        ? ` draw:${ände}-glue-point="4"` : ''
+      const gömd = [objekt.get(a), objekt.get(b)].find(el => dold(sida, el))
+      const lager = gömd ? lagerstil(sida, lagernamn(gömd)) : 'Förgrund'
+      blad += `<draw:connector draw:layer="${lager}" draw:type="line" draw:start-shape="r${a}" draw:end-shape="r${b}"${fäste(objekt.get(a),'start')}${fäste(objekt.get(b),'end')} ${koordinat(objekt.get(a),1)} ${koordinat(objekt.get(b),2)}/>`
     }
-    for (const el of sida.element.toSorted((a,b) => +!!b.underlag - +!!a.underlag)) blad += await figur(el, el.underlag ? 'Underlag' : 'Förgrund')
+    for (const el of sida.element.toSorted(lagerordning)) blad += await figur(el, lagerstil(sida, lagernamn(el)))
     blad += '</draw:page>'
   }
   const innehåll = `<office:document-content ${ns}><office:automatic-styles>${stilar.join('')}</office:automatic-styles><office:body><office:drawing>${blad}</office:drawing></office:body></office:document-content>`
   const mall = `<office:document-styles ${ns}>
+  <office:styles>
+    <draw:marker draw:name="Pil" svg:viewBox="0 0 20 30" svg:d="M0 30L10 0 20 30Z"/>
+    <draw:stroke-dash draw:name="streckad" draw:style="rect" draw:dots1="1" draw:dots1-length="300%" draw:distance="150%"/>
+    <draw:stroke-dash draw:name="punktad" draw:style="round" draw:dots1="1" draw:distance="150%"/>
+    ${gradienter.join('')}
+  </office:styles>
   <office:automatic-styles><style:page-layout style:name="S"><style:page-layout-properties fo:page-width="${cm(storlek.bredd)}" fo:page-height="${cm(storlek.hojd)}" style:print-orientation="${storlek.bredd > storlek.hojd ? 'landscape' : 'portrait'}"/></style:page-layout></office:automatic-styles>
-  <office:master-styles><draw:layer-set><draw:layer draw:name="Underlag"/><draw:layer draw:name="Förgrund"/></draw:layer-set><style:master-page style:name="M" style:page-layout-name="S"/></office:master-styles></office:document-styles>`
+  <office:master-styles><draw:layer-set>${[...lagerstilar.values()].join('')}</draw:layer-set><style:master-page style:name="M" style:page-layout-name="S"/></office:master-styles></office:document-styles>`
   filer.set('content.xml', innehåll)
   filer.set('styles.xml', mall)
   filer.set('Rita.json', JSON.stringify({ storlek, sidor, bilder:Object.fromEntries(bilder), summa:kontrollsumma(innehåll,mall) }))

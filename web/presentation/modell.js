@@ -244,7 +244,7 @@ export function skapaModell(presentation) {
     }, { grupp: 'tema' })
   }
 
-  const ÖVERGÅNGAR = ['toning', 'glid', 'zoom', 'ingen']
+  const ÖVERGÅNGAR = ['toning', 'glid', 'zoom', 'svep', 'ingen']
 
   function sättÖvergångar(val, typ) {
     if (!ÖVERGÅNGAR.includes(typ)) return false
@@ -333,6 +333,7 @@ export function skapaModell(presentation) {
         hojdPct: e.hojd / hojd,
       }))
       const grupp = {
+        ...(valda[0].lager && valda.every(el => el.lager === valda[0].lager) ? { lager: valda[0].lager } : {}),
         ...(valda.every(el => el.underlag) ? { underlag: true } : {}),
         id: nyttId(), typ: 'grupp', x: minX, y: minY, bredd, hojd, rotation: 0, barn,
       }
@@ -358,6 +359,7 @@ export function skapaModell(presentation) {
         const dy = (yPct - 0.5) * grupp.hojd + hojd / 2
         return {
           ...rest,
+          ...(grupp.lager || barn.lager ? { lager: grupp.lager } : {}),
           ...(grupp.underlag || barn.underlag ? { underlag: Boolean(grupp.underlag) } : {}),
           id: nyttId(),
           x: grupp.x + (grupp.bredd - bredd) / 2 + dx * cos - dy * sin,

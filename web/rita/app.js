@@ -1,5 +1,5 @@
 import '../film.js'
-import { redigerbar, ritaKopplingar } from './lager.js'
+import { redigerbar, ritaKopplingar, MELLANLAGER } from './lager.js'
 import { kopplaMarkering } from './markering.js'
 import { ritningTillSvg } from './svg.js'
 import { api, jsonKropp } from '../kontor/api.js'
@@ -816,12 +816,20 @@ function flyttaValda(dx, dy, grupp) {
 
 const lager = document.querySelector('#lager')
 const placering = document.querySelector('#placering')
-const underlag = document.querySelector('#underlag')
+const underlagsval = document.querySelector('#underlagsval')
+for (const id of MELLANLAGER.toReversed()) {
+  const rad = underlagsval.cloneNode(true)
+  rad.removeAttribute('id')
+  rad.firstChild.textContent = 'Lager ' + id.at(-1)
+  rad.querySelector('select').id = id
+  underlagsval.before(rad)
+}
+const lagerval = lager.querySelectorAll('select:not(#placering)')
 
 function visaLager() {
   placering.value = ''
   placering.disabled = !duk.valda().length
-  underlag.value = modell.slide(index).underlag ?? ''
+  for (const val of lagerval) val.value = modell.slide(index)[val.id] ?? ''
   lager.showModal()
 }
 
@@ -829,10 +837,13 @@ lager.addEventListener('submit', e => {
   if (e.submitter.value !== 'ok') return
   const valda = new Set(duk.valda())
   modell.ändraSida(index, sida => {
-    sida.underlag = underlag.value
+    for (const val of lagerval) sida[val.id] = val.value
     if (!placering.value) return
     for (const el of sida.element) {
-      if (valda.has(el.id)) el.underlag = placering.value === 'underlag'
+      if (!valda.has(el.id)) continue
+      el.underlag = placering.value === 'underlag'
+      if (MELLANLAGER.includes(placering.value)) el.lager = placering.value
+      else delete el.lager
     }
   })
   påÄndring()

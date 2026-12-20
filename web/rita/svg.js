@@ -8,7 +8,7 @@
 // filen på en maskin utan samma typsnitt kan raderna därför bli olika
 // långa, men brytpunkterna ligger kvar.
 
-import { fästpunkt } from './lager.js'
+import { fästpunkt, lagerordning, dold, MELLANLAGER } from './lager.js'
 import { POLYGONER } from './polygoner.js'
 import { ritaSlide } from '../presentation/duk.js'
 
@@ -252,10 +252,11 @@ async function läsBilder(sida) {
 
 export async function ritningTillSvg(sida, storlek, tema = null) {
   // Dolda objekt ska inte ens finnas i filens redigeringsdata.
-  const synliga = (sida.element ?? []).filter(el => !(el.underlag && sida.underlag === 'dolt'))
+  const synliga = (sida.element ?? []).filter(el => !dold(sida, el))
   const idn = new Set(synliga.map(el => el.id))
   sida = { id:sida.id, bakgrund:sida.bakgrund, underlag:sida.underlag,
-    element:synliga.sort((a,b) => Number(!!b.underlag) - Number(!!a.underlag)),
+    ...Object.fromEntries(MELLANLAGER.map(id => [id, sida[id]])),
+    element:synliga.sort(lagerordning),
     kopplingar:sida.kopplingar?.filter(par => par.every(id => idn.has(id))) }
   // Rita en kopia utanför synfältet för att mäta radbrytningen. Den måste
   // ligga i dokumentet och ha layout; display:none duger inte.
@@ -272,17 +273,15 @@ export async function ritningTillSvg(sida, storlek, tema = null) {
     const noder = [...scen.children].filter((nod) => nod.classList.contains('p-element'))
     const gradienter = []
     const bilder = await läsBilder(sida)
-    const dolda = sida.underlag === 'dolt'
     const kroppar = []
     for (const [i, element] of (sida.element ?? []).entries()) {
-      if (dolda && element.underlag) continue
       kroppar.push(elementSvg(element, gradienter, bilder, noder[i] ?? null, scenRuta))
     }
     const objekt = new Map((sida.element ?? []).map((el) => [el.id, el]))
     const kopplingar = (sida.kopplingar ?? []).map(([a, b]) => {
       const start = objekt.get(a)
       const slut = objekt.get(b)
-      if (!start || !slut || (dolda && (start.underlag || slut.underlag))) return ''
+      if (!start || !slut) return ''
       return `<line x1="${tal(fästpunkt(start).x)}" y1="${tal(fästpunkt(start).y)}"` +
         ` x2="${tal(fästpunkt(slut).x)}" y2="${tal(fästpunkt(slut).y)}"` +
         ' stroke="#576975" stroke-width="3"/>'
