@@ -8,6 +8,39 @@ Tidigare frågor från parallellvarvet gäller delning, permanent radering och h
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
 
+## 2026-12-20 · Varv 9 · Drive, Skrivaren, Rita, Kalkylark och mobil
+
+**Nästa varv** börjar med Uppgifter, Projekt och Kontakter om parallellvarvet för Mail, Meet och Kalender är integrerat. Kontrollera båda grenarnas poster för Nytt, cacheversion och logg vid sammanslagning. Fortsätt med fysisk Android-telefon enligt [mobilprotokollet](../varianter-mobil.md). Inga nya ägarfrågor. Delning, registrering och inloggning orörda. Backlog-profilen pekar på huvudträdet, så loggen och [idélistan](ideer.md) bär arbetet här.
+
+### Drive
+
+- Paketering körs i separat arbetstråd med ett aktivt och två väntande jobb. Ett fjärde fick först 200, nu 429 och besked. Tak 256 MB och 2 000 filer. I demot med 16 MiB slumpdata svarade en annan flik efter 115 ms och arkivet var klart efter 844 ms i ett prov. Minnet används fortfarande för ett helt arkiv. Mät långsamma hämtningar nära taket och prova avbrott.
+- Radering av en använd bild gav 200 utan bekräftelse. Nu visar dialogen titlar från Skrivaren, Presentationer och Rita, även vid mappradering. Servern kontrollerar listan igen vid DELETE och kräver ny bekräftelse vid ändring, verifierat med 409. Äldre versioner omfattas inte. Kostnaden att läsa alla aktuella dokument bör mätas för stora kontor.
+- Nya Node-importer stoppade först Wasm-bygget. Lokalt används den befintliga kön i webbarbetaren och en kontrollsumma för att jämföra listorna. Lokalt arkiv med mapp och kontorsfil provat på båda basadresserna.
+- De två äldre Drive-proven är gröna utan teständring. SVG identifierades rätt men tilläts tidigare vid direktvisning. Sedan varv 1 skickas SVG som bilaga. Även Svartvits färgprov var redan rättade och provades i båda lägen.
+
+### Skrivaren
+
+- Infoga fotnot i löptext. DOCX behåller fotnoter och slutnoter som noter med typ och text. Ett dokument sparades om i LibreOffice Writer och lästes tillbaka. Noterna visas samlade sist i ting. Kvar är formatering i noten, redigering utan nyinfogning och placering längst ned på respektive sida.
+- HTML från urklipp i stycke, rubrik och lista bevarar vanliga teckenformat, länkar och radbrytningar. Inklistrade tabellceller blev först AB, nu A och B med tabulator emellan även efter omladdning. Full tabellayout, bilder och liststruktur återstår.
+- Tomt svar vid dokumentöppning gav fel när modellen byggdes. Återskapat med tom 200-kropp och rättat med besked och återgång till listan. Exakt nätförlopp i varv 7 ännu inte bekräftat.
+
+### Rita
+
+- Format kopplar två objekt med en rak linje mellan mittpunkterna. Upprepa för att koppla loss. Två lager per sida med låsbart eller dolt underlag. Kopplingar följer flytt och sidkopiering. Koppla loss före gruppering. Fler lager, val av fästpunkter, vinklade linjer och pixelprov av PNG återstår.
+- Justering och fördelning fanns men ångra återställde bara delar av urvalet. Nu ett steg per åtgärd och bibehållen ordning. Ett dolt ogiltigt breddmått blockerade standardstorlek. Båda felen reproducerade i Chrome före rättning. Listtitlar rymdes redan vid 390 och 1280 px.
+
+### Kalkylark
+
+- Rött tvåfliksprov för olika celler blev grönt. Vid 409 jämförs gemensam grund, egen och aktuell bok. Ett nytt sparförsök om strukturen är oförändrad och cellerna går att förena. Räknar om formler och tömmer ångrahistoriken med besked, så gamla steg inte kan ta bort andras ändringar. Även raderade celler och strukturella konflikter testade.
+- Efter Escape kunde en väntande uppdatering tappas. Nytt prov föll före rättning. Samma cell med olika värden ger fortfarande konflikt och möjlighet till kopia. Testet träffade först tyst omladdning under parallell körning. Det placerar nu den andra fliken i redigering och väntar på första sparsvaret. Kvar är sammanslagning under stängning, nya utkast medan svaret dröjer och konflikt vid återanslutning.
+
+### Kontroll
+
+- Chrome mot demo 8297 med separat data, därefter stoppad. Testobjekt kan finnas kvar. Nya flöden för bildvarning, noter och inklistring samt kopplingar och lager i tio teman, ljust och mörkt, 390 px och skrivbord. Även mobil sammanslagning i ting, 8-bit och Svartvit. Prov i urval med tom sökning, långa namn, åäö och emoji, dubbelklick, tangentbord, ångra och gör om, bakåt, omladdning under redigering, flerfliksprov och stor fil. Inte samtliga kommandon och kantfall i varje kombination.
+- Alla 19 e2e-skript godkända efter omprov, inklusive Wasm. Drive 81/81, Skrivaren 99/99, Rita 57/57, Kalkylark 77/77, responsivitet 117/117, teman 564/564, Nytt 59/59. Sist npm test 464/464 utan överhopp. Elva poster på /nytt. Skalcache v33.
+- Android byggd och signatur verifierad. Emulator utan KVM fastnade i omstart, WebView-provet återstår. PWA installerad i Chrome på Linux. Detaljer redovisas separat i [mobilprotokollet](../varianter-mobil.md). Ingen driftsättning eller push.
+
 ## 2026-12-20 · Varv 8 · Gemensamma grunder, Kalkylark och Presentationer
 
 **Nästa varv** börjar med Rita och stämmer av parallellarbetet med Mail, Meet och Kalender före fortsatt turordning. Ta sedan Uppgifter och Projekt om de tre redan är genomgångna. Börja med Ritas långa listtitlar och kontrollera presentationsexport visuellt. Använd denna logg och idélistan som arbetsminne. Backlog-profilen pekar på huvudträdet.

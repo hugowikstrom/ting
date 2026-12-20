@@ -3,6 +3,10 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Mobil
+- [x] P1 Varv 9. Rent Android-bygge, signatur, PWA-installation i Chrome på Linux och återgång efter nätavbrott.
+- [ ] P1 Kör Webbprov på accelererad emulator och gör telefonproven i [mobilprotokollet](../varianter-mobil.md) före överlämning.
+
 ## Sparning och återställning
 - [x] P1 Varv 4. Överlämna sista ändringen till tjänstearbetaren för Skrivaren, Presentationer, Rita, Kalkylark, Uppgifter och Mail samt bekräftade namnbyten i Drive. Testa länk, omladdning och stängning.
 - [x] P1 Varv 5. Fördröj första svaret, redigera igen och stäng. Skrivaren, Presentationer, Rita, Projekt, Uppgifter och Mail använder den bekräftade versionen. Nytt brev får bara ett id.
@@ -11,14 +15,25 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P2 Visa och hantera flera lokala kalenderutkast med datum och radering. Prova spärrad lagring och två flikar som öppnas samtidigt.
 
 ## Drive
+- [x] P1 Varv 9. Köa arkiv utanför huvudtråden. Begränsa kön och visa besked.
+- [x] P1 Varv 9. Visa vilka aktuella dokument, ritningar och presentationer som använder en bild innan den raderas permanent, även via en mapp.
+- [ ] P1 Kontrollera också beroenden i äldre versioner. Visa hur användaren kan säkra en bild före radering. [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/it/files/deleted_file_management.html) har återställning och hämtning direkt ur papperskorgen.
+- [ ] P2 Strömma stora arkiv, visa framsteg och avbryt när användaren lämnar kön. Prova långsam mottagare nära taket.
+- [ ] P3 Egen idé. Visa hur en mapp kan arkiveras med alla länkade bilder inbakade.
 - [x] P1 Skicka SVG som bilaga vid direktöppning och testa bildförhandsvisningen.
 - [x] P1 Behåll målmappen under flerfilsuppladdning. Visa fel vid massborttagning och nekad ändring av delning.
 - [x] P1 Rätta Ny, sena sökningar, kvarvarande markeringsrad, långa sökord och inaktuella delningslänkar.
 - [x] P2 Markera alla i vyn med knapp eller Ctrl/Cmd+A i katalogen.
-- [ ] P1 Kontrollera blandade ZIP-urval. Servern tar bara med binärfiler. Visa vilka objekt som utelämnas.
+- [x] P1 Blandade ZIP-urval med mappar, kontorsfiler och besked om utelämnade objekt.
 - [x] P2 Låt bakåt och framåt navigera mellan mappar och sökningar.
 
 ## Skrivaren
+- [x] P1 Varv 9. Behåll noter i DOCX och hantera utebliven dokumentkropp.
+- [x] P2 Varv 9. Klistra in text med grundformat och länkar från HTML. Tabeller blir text med tabbar.
+- [ ] P1 Redigera nottext på plats och bevara dess formatering. Prova långa noter över sidbrytning.
+- [ ] P2 Välj mellan fotnot och slutnot, numrering och placering. Jämför [Writer](https://help.libreoffice.org/latest/en-GB/text/swriter/01/05040700.html?DbPAR=WRITER&System=WIN), [Word](https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes) och [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/document-editor/page-formatting/insert-footnotes).
+- [ ] P2 Behåll tabeller och listnivåer. Erbjud bara format som i [Google Workspace](https://support.google.com/docs/answer/161768?hl=en-193).
+- [ ] P3 Egen idé. Föreslå en källnot för inklistrade citat när urklippet anger källan.
 - [ ] P1 Varv 7. När Drive lämnar det nya dokumentet direkt efter adressbytet fick skapaModell vid ett tillfälle null i stället för dokumentet. Prova navigering innan svaret lästs, även med långsamt nät. Samordna med parallellarbetet.
 - [x] P1 Prova två flikar, skydda osparat vid omladdning och rätta köade sparningar.
 - [x] P1 Rätta sökning i dialog, träffar över formatgränser och ångring.
@@ -29,7 +44,8 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 ## Kalkylark
 - [x] P1 Varv 8. Beroendegraf, cellvis ångring, spara konflikt som kopia och rätta relativa formler i inklistrad text.
 - [x] P2 Granska utskriftens område och värden innan utskriftsdialogen öppnas. Se [Excel](https://support.microsoft.com/en-us/excel/quick-start-print-a-worksheet) och [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/spreadsheet-editor/tools-and-settings/save-print-download).
-- [ ] P1 Slå ihop samtidiga ändringar i olika celler. Testa också stängning medan konflikten är olöst.
+- [x] P1 Varv 9. Förena separata celländringar i två öppna flikar.
+- [ ] P1 Prova konflikt under stängning och återanslutning. Bevara lokala ångrasteg efter sammanslagning.
 - [ ] P2 Låt användaren flytta sidbrytningar som i [Google Kalkylark](https://support.google.com/docs/answer/7663148), välja skala och upprepa rubriker. Dela upp riktigt stora utskrifter i sidor.
 - [ ] P2 Utöka Sammanställning till en pivottabell med kolumngrupper och uppdatering. Låt diagram byta serie och typ i efterhand.
 - [ ] P3 Egen idé. Markera vilka siffror i utskriften som ändrats sedan förra mötet, med klickbar härledning.
@@ -63,8 +79,11 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [x] P2 Jämn fördelning fanns redan. Vågrät fördelning provad. Nytt är Markera alla på sidan via Format och Ctrl/Cmd+A.
 - [ ] P1 Jämför PNG-export med duken för Drive-bilder och grupper i olika skalor. Kontrollera avgruppering efter rotation med pekskärm.
 - [x] P2 Dra en markeringsram och flytta flera objekt med fingret. Se [markering i Draw](https://help.libreoffice.org/latest/en-US/text/shared/02/01140000.html?DbPAR=DRAW&System=WIN).
-- [ ] P2 Låt användaren låsa och dölja lager som i [LibreOffice Draw](https://help.libreoffice.org/latest/en-US/text/sdraw/guide/layer_tipps.html) för att rita ovanpå en planritning.
-- [ ] P2 Fäst kopplingslinjer i former så att scheman håller ihop när former flyttas.
+- [x] P2 Låt användaren låsa och dölja underlaget som i [LibreOffice Draw](https://help.libreoffice.org/latest/en-US/text/sdraw/guide/layer_tipps.html) för att rita ovanpå en planritning.
+- [x] P2 Varv 9. Raka kopplingar mellan två former och gemensam ångring av justering och fördelning.
+- [ ] P2 Välj fästpunkt och vinkla linjer som i [Draw](https://help.libreoffice.org/latest/en-US/text/simpress/02/10100000.html?DbPAR=DRAW&System=UNIX). Bevara kopplingar vid gruppering.
+- [ ] P2 Skapa fler namngivna lager med egen synlighet och låsning.
+- [ ] P3 Egen idé. Visa vilka delar av ett kopplat schema som saknar förklaring eller ansvarig i Projekt.
 - [ ] P3 Välj rotationspunkt som i [Draw](https://help.libreoffice.org/latest/en-US/text/shared/01/05230300.html?DbPAR=DRAW). Rita utgår från mitten.
 - [ ] P3 Egen idé. Visa vilka objekt som blir för små för att läsa vid en vald utskriftsstorlek.
 
@@ -415,7 +434,7 @@ kontrolleras mot aktuell version innan de byggs.
 - **Vad hänger ihop med den här filen?** Visa i detaljpanelen vilka
   dokument, presentationer, brev och kalenderhändelser som använder eller
   länkar till filen, och varna innan en bild som används i ett dokument
-  raderas. ting har allt i samma server och kan svara på det utan index.
+  raderas. Varningen för aktuella dokument finns från varv 9.
 - **Version med anledning.** En rad text när en ny version laddas upp
   (”justerat efter styrelsemötet”), och möjlighet att fästa en version så
   att den aldrig gallras. Små föreningar skickar avtal fram och tillbaka
@@ -459,9 +478,9 @@ Jämfört med LibreOffice Writer, Google Docs, Word och OnlyOffice. Ordnat efter
 
 #### Saknas, störst nytta först
 
-1. **Klistra in med formatering** från webben, Word och Writer (fetstil, länkar, rubriker, listor, tabeller), med Ctrl+Shift+V för ren text. I dag blir allt ren text.
+1. **Klistra in med formatering** från webben, Word och Writer (fetstil, länkar, rubriker, listor, tabeller), med Ctrl+Shift+V för ren text. Grundformat och länkar klara i varv 9.
 2. **Spåra ändringar och förslagsläge.** Det som oftast avgör om ett kontor kan lämna Word.
-3. **Riktiga fotnoter och slutnoter**, som följer med i docx.
+3. **Fotnoter och slutnoter** följer med i docx från varv 9. Egen formatering i noten återstår.
 4. **Samtidig redigering i samma stycke.** I dag vinner den som sparar först; nästa steg är sammanslagning per block så att två personer kan skriva i olika stycken utan konflikt.
 5. **Jämför två versioner** sida vid sida med tillägg och strykningar markerade – bygger på versionshistoriken.
 6. **Träffen markerad i själva dokumentet** medan Sök och ersätt är öppen, och sökning som inte skiljer på é skrivet på olika sätt.
