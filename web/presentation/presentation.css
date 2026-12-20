@@ -352,11 +352,73 @@
   pointer-events: none;
 }
 
+.handout-val {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.handout-val .kryssrad {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.handout-nummer {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--damp);
+  text-align: center;
+}
+
+.handout-anteckning {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--bleck);
+}
+
+.handout-ram {
+  flex-direction: column;
+  align-items: center;
+}
+
+.handoutrutnat[data-per-sida="1"] {
+  grid-template-columns: 1fr;
+}
+
 @media print {
   .handoutrutnat {
-    grid-template-columns: repeat(3, 1fr);
     max-height: none;
     overflow: visible;
+    gap: 6mm;
+  }
+
+  /* En ram får aldrig delas mitt itu av en sidbrytning. */
+  .handout-ram {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 0;
+  }
+
+  .handoutrutnat[data-per-sida="1"] .handout-ram {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .handoutrutnat[data-per-sida="1"] { grid-template-columns: 1fr; }
+  .handoutrutnat[data-per-sida="2"] { grid-template-columns: 1fr; }
+  .handoutrutnat[data-per-sida="4"] { grid-template-columns: repeat(2, 1fr); }
+  .handoutrutnat[data-per-sida="6"] { grid-template-columns: repeat(2, 1fr); }
+
+  .handout-val,
+  .dialog-knappar,
+  #handout-status {
+    display: none !important;
   }
 }
 

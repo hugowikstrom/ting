@@ -81,6 +81,25 @@ const medialista = document.querySelector('#medialista')
 const handoutdialog = document.querySelector('#handoutdialog')
 const handoutrutnat = document.querySelector('#handoutrutnat')
 const handoutSkrivUt = document.querySelector('#handout-skriv-ut')
+const handoutLayout = document.querySelector('#handout-layout')
+const handoutAnteckningar = document.querySelector('#handout-anteckningar')
+const handoutStatus = document.querySelector('#handout-status')
+// Pappersformatet måste sättas via @page, som varken går att styra med en
+// klass eller med ett style-attribut. Sidans CSP (style-src 'self')
+// blockerar dessutom en egen <style>-tagg, så regeln skrivs med
+// insertRule i det redan inlästa arket — CSSOM träffas inte av spärren.
+let handoutRegel = -1
+
+function sättUtskriftsformat(css) {
+  const ark = document.querySelector('link[href$="/presentation/presentation.css"]')?.sheet
+  if (!ark) return
+  try {
+    if (handoutRegel >= 0 && handoutRegel < ark.cssRules.length) ark.deleteRule(handoutRegel)
+    handoutRegel = ark.insertRule(css, ark.cssRules.length)
+  } catch {
+    // Går inte regeln att skriva får utskriften webbläsarens standardformat.
+  }
+}
 
 const tabelldialog = document.querySelector('#tabelldialog')
 const tabellRader = document.querySelector('#tabell-rader')
@@ -857,12 +876,30 @@ mediasok?.addEventListener('input', () => {
 
 // --- Handout (utskriftsvy) --------------------------------------------
 
-function öppnaHandout() {
+// Hur stor miniatyren ritas per layout. 1 bild per sida får en egen,
+// liggande pappersstorlek; de andra läggs i rutnät på stående papper.
+const HANDOUTSKALA = { 1: 0.62, 2: 0.46, 4: 0.33, 6: 0.3 }
+
+let handoutOmgång = 0
+
+async function ritaHandout() {
   if (!modell) return
   const data = modell.data()
+  const perSida = Number(handoutLayout?.value) || 6
+  const medAnteckningar = Boolean(handoutAnteckningar?.checked)
+  const skala = HANDOUTSKALA[perSida] ?? 0.3
+  const omgång = ++handoutOmgång
+  handoutrutnat.dataset.perSida = String(perSida)
   handoutrutnat.replaceChildren()
-  const skala = 0.3
-  for (const slide of data.slides) {
+  sättUtskriftsformat(perSida === 1
+    ? '@page { size: landscape; margin: 8mm; }'
+    : '@page { size: portrait; margin: 10mm; }')
+
+  // Med många bilder tar renderingen flera sekunder. Rita i omgångar och
+  // berätta hur långt det gått i stället för att låsa gränssnittet tyst.
+  const klumpar = 8
+  for (const [i, slide] of data.slides.entries()) {
+    if (omgång !== handoutOmgång) return
     const ram = document.createElement('div')
     ram.className = 'handout-ram'
     const thumb = document.createElement('div')
@@ -873,12 +910,37 @@ function öppnaHandout() {
     ritaSlide(stage, slide, data.storlek, data.tema, { miniatyr: true })
     stage.style.transform = `scale(${skala})`
     thumb.append(stage)
-    ram.append(thumb)
+    const nummer = document.createElement('p')
+    nummer.className = 'handout-nummer'
+    nummer.textContent = `${i + 1}`
+    ram.append(thumb, nummer)
+    if (medAnteckningar) {
+      const anteckning = document.createElement('p')
+      anteckning.className = 'handout-anteckning'
+      anteckning.textContent = slide.anteckningar?.trim() || '—'
+      ram.append(anteckning)
+    }
     handoutrutnat.append(ram)
+    if (data.slides.length > klumpar && (i + 1) % klumpar === 0) {
+      handoutStatus.textContent = `Förbereder bild ${i + 1} av ${data.slides.length}…`
+      await new Promise((klar) => setTimeout(klar, 0))
+    }
   }
-  if (!handoutdialog.open) handoutdialog.showModal()
+  if (omgång !== handoutOmgång) return
+  const sidor = Math.ceil(data.slides.length / perSida)
+  handoutStatus.textContent =
+    `${data.slides.length} ${data.slides.length === 1 ? 'bild' : 'bilder'} på ${sidor} ${sidor === 1 ? 'sida' : 'sidor'}.`
 }
 
+function öppnaHandout() {
+  if (!modell) return
+  if (!handoutdialog.open) handoutdialog.showModal()
+  handoutStatus.textContent = 'Förbereder…'
+  ritaHandout()
+}
+
+handoutLayout?.addEventListener('change', ritaHandout)
+handoutAnteckningar?.addEventListener('change', ritaHandout)
 handoutSkrivUt?.addEventListener('click', () => window.print())
 
 // --- Ångra, tangentbord och status ----------------------------------
