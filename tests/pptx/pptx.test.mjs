@@ -214,3 +214,25 @@ function harVerktyg() {
   const python = spawnSync(PYTHON, ['-c', 'import pptx'], { encoding: 'utf8' })
   return soffice.status === 0 && python.status === 0
 }
+
+test('bildövergångar följer med ut och in i pptx', async () => {
+  const källa = await läs('text.pptx')
+  källa.slides[0].övergång = 'toning'
+  källa.slides[1].övergång = 'glid'
+  const buffer = skrivPptx(källa, new Map())
+  const poster = lasZip(buffer)
+  const slide1 = new TextDecoder().decode(poster.get('ppt/slides/slide1.xml'))
+  assert.match(slide1, /<p:transition[^>]*>\s*<p:fade\s*\/>\s*<\/p:transition>/)
+
+  const igen = lasPptx(buffer, { titel: 'text.pptx' })
+  assert.equal(igen.slides[0].övergång, 'toning')
+  assert.equal(igen.slides[1].övergång, 'glid')
+})
+
+test('en bild utan övergång får ingen transition i filen', async () => {
+  const källa = await läs('text.pptx')
+  const poster = lasZip(skrivPptx(källa, new Map()))
+  const slide1 = new TextDecoder().decode(poster.get('ppt/slides/slide1.xml'))
+  assert.doesNotMatch(slide1, /p:transition/)
+  assert.equal(lasPptx(skrivPptx(källa, new Map())).slides[0].övergång, 'ingen')
+})
