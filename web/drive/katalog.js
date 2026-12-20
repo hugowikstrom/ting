@@ -104,6 +104,9 @@ function åtgärderFör(post) {
     ut.push({ id: 'ladda-ner', text: 'Ladda ner' })
     ut.push({ id: 'dela', text: 'Dela…' })
   }
+  if (!window.lokalBas && (post.slag === 'mapp' || ['dokument', 'ark', 'presentation'].includes(post.mal?.typ))) {
+    ut.push({ id: 'intern-lank', text: 'Kopiera intern länk' })
+  }
   ut.push({ id: 'byt-namn', text: 'Byt namn…' })
   ut.push({ id: 'flytta', text: 'Flytta…' })
   ut.push({ id: 'ta-bort', text: 'Ta bort' })

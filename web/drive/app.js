@@ -716,7 +716,19 @@ async function mappfärg(post) {
   return laddaOm()
 }
 
+async function kopieraInternLänk(post) {
+  const stig = post.slag === 'mapp' ? adressFör({ vy: 'mapp', mapp: post.id }) : appUrl(post)
+  const länk = new URL(stig, location.origin).href
+  try {
+    await navigator.clipboard.writeText(länk)
+    besked.visa('Intern länk kopierad. Mottagaren behöver redan ha åtkomst.')
+  } catch {
+    window.prompt('Kopiera intern länk. Mottagaren behöver redan ha åtkomst.', länk)
+  }
+}
+
 function körÅtgärd(åtgärd, post) {
+  if (åtgärd === 'intern-lank') return kopieraInternLänk(post)
   if (åtgärd === 'oppna' || åtgärd === 'forhandsvisa') return öppna(post)
   if (åtgärd === 'ladda-ner') return laddaNer(post)
   if (åtgärd === 'oppna-i-ting') return öppnaITing(post)

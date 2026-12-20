@@ -110,6 +110,15 @@ async function granskning(browser, server, { text }) {
   await page.goto(`${bas}/drive?mapp=${mapp.id}`)
   await page.waitForSelector('.objekt-namn:has-text("Undermapp")')
   e2e.kolla('en mapp går att öppna direkt på sin adress', await page.textContent('#lage') === 'Granskning')
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await radMeny(page, 'Undermapp', 'intern-lank')
+    await page.waitForFunction(async url => await navigator.clipboard.readText() === url, bas + '/drive?mapp=' + under.id)
+    await radMeny(page, 'Bildspel', 'intern-lank')
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).startsWith(location.origin + '/presentation?id='))
+    e2e.kolla('intern länk till mapp och presentation ' + width, true)
+  }
   await page.setInputFiles('#filvaljare', [
     { name: 'alfa.txt', mimeType: 'text/plain', buffer: text },
     { name: 'beta.wav', mimeType: 'audio/wav', buffer: wav() },
