@@ -1,6 +1,8 @@
 import { translatera } from './motor/oversatt.js'
 import { talTillKol, tolkaReferens } from './motor/referens.js'
 import { arFel } from './motor/varde.js'
+import { formateraVarde } from './motor/formatering.js'
+import { tolkaTsv } from './modell.js'
 
 function klamp(tal, min, max) {
   return Math.max(min, Math.min(max, tal))
@@ -643,17 +645,70 @@ export function skapaInteraktion({
 
   // --- Klipp och klistra -------------------------------------------
 
-  function urvalTillTsv() {
+  // Texten som andra program får: det som syns i cellerna, inte formlerna.
+  function visadText(cell) {
+    if (!cell || cell.v === null || cell.v === undefined) return ''
+    if (arFel(cell.v)) return cell.v.e
+    if (typeof cell.v === 'boolean') return cell.v ? 'SANT' : 'FALSKT'
+    const stil = cell.stil ? modell.data.format[cell.stil] : null
+    return String(formateraVarde(cell.v, stil?.nummerformat, { datum1904: modell.data.datum1904 }) ?? '')
+  }
+
+  function tsvCell(text) {
+    return /[\t\n\r"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+
+  function urvalTillTsv({ visat = false } = {}) {
     const u = modell.urval()
     const rader = []
     for (let rad = u.omrade.start.rad; rad <= u.omrade.slut.rad; rad += 1) {
       const kolumner = []
       for (let kol = u.omrade.start.kol; kol <= u.omrade.slut.kol; kol += 1) {
-        kolumner.push(råText(modell.hamtaCell({ blad: u.aktiv.blad, rad, kol })))
+        const cell = modell.hamtaCell({ blad: u.aktiv.blad, rad, kol })
+        kolumner.push(visat ? tsvCell(visadText(cell)) : råText(cell))
       }
       rader.push(kolumner.join('\t'))
     }
     return rader.join('\n')
+  }
+
+  const URKLIPP_MAX_CELLER = 20_000
+
+  function htmlText(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  }
+
+  // En tabell för ordbehandlare och e-post. Samma tabell bär cellernas
+  // formler och format i ett attribut, så att ting i en annan flik kan
+  // klistra in dem oförändrade.
+  function urvalTillHtml(urklipp) {
+    const antal = urklipp.rader.length * (urklipp.rader[0]?.length ?? 0)
+    if (antal > URKLIPP_MAX_CELLER) return null
+    const rader = urklipp.rader
+      .map((rad) => `<tr>${rad.map((cell) => {
+        const stil = cell?.stil ? urklipp.stilar[cell.stil] : null
+        const css = []
+        if (stil?.fet) css.push('font-weight:bold')
+        if (stil?.kursiv) css.push('font-style:italic')
+        if (stil?.farg) css.push(`color:${stil.farg}`)
+        if (stil?.bakgrund) css.push(`background:${stil.bakgrund}`)
+        if (typeof cell?.v === 'number') css.push('text-align:right')
+        const attribut = css.length ? ` style="${css.join(';')}"` : ''
+        return `<td${attribut}>${htmlText(visadText(cell)).replace(/\n/g, '<br>')}</td>`
+      }).join('')}</tr>`)
+      .join('')
+    return `<table data-ting-ark="${htmlText(JSON.stringify(urklipp))}"><tbody>${rader}</tbody></table>`
+  }
+
+  function urklippUrHtml(html) {
+    if (!html || !html.includes('data-ting-ark')) return null
+    try {
+      const tabell = new DOMParser().parseFromString(html, 'text/html').querySelector('table[data-ting-ark]')
+      const urklipp = JSON.parse(tabell?.getAttribute('data-ting-ark') ?? 'null')
+      return Array.isArray(urklipp?.rader) ? urklipp : null
+    } catch {
+      return null
+    }
   }
 
   function inomRutnat(handelse) {
@@ -661,20 +716,30 @@ export function skapaInteraktion({
     return rot.contains(mål) || mål === inmatning || mål === formelfalt
   }
 
+  function laggPaUrklipp(handelse) {
+    const u = modell.urval()
+    const text = urvalTillTsv({ visat: true })
+    const urklipp = modell.kopieraUrklipp(u.omrade.start, u.omrade.slut)
+    interntKlipp = { text, urklipp }
+    handelse.clipboardData.setData('text/plain', text)
+    const html = urvalTillHtml(urklipp)
+    if (html) handelse.clipboardData.setData('text/html', html)
+    handelse.preventDefault()
+  }
+
   document.addEventListener('copy', (handelse) => {
     if (!inomRutnat(handelse) || redigering) return
-    const text = urvalTillTsv()
-    interntKlipp = { text, fran: { ...aktiv() } }
-    handelse.clipboardData.setData('text/plain', text)
-    handelse.preventDefault()
+    laggPaUrklipp(handelse)
   })
 
   document.addEventListener('cut', (handelse) => {
     if (!inomRutnat(handelse) || redigering) return
-    const text = urvalTillTsv()
-    interntKlipp = { text, fran: { ...aktiv() } }
-    handelse.clipboardData.setData('text/plain', text)
-    handelse.preventDefault()
+    if (modell.aktuelltBlad()?.skyddat) {
+      besked('Bladet är skyddat. Ta bort skyddet för att klippa ut.')
+      handelse.preventDefault()
+      return
+    }
+    laggPaUrklipp(handelse)
     const u = modell.urval()
     modell.taBortOmrade(u.aktiv, u.fokus)
     efterUrval()
@@ -683,73 +748,54 @@ export function skapaInteraktion({
   document.addEventListener('paste', (handelse) => {
     if (!inomRutnat(handelse) || redigering) return
     const text = handelse.clipboardData?.getData('text/plain') ?? ''
+    const html = handelse.clipboardData?.getData('text/html') ?? ''
     handelse.preventDefault()
-    if (!text) return
-
-    let attKlistra = text
-    if (!interntKlipp || interntKlipp.text !== text) {
-      // Extern TSV (Excel/Sheets) saknar källposition; anta A1 och flytta
-      // relativa formelreferenser med samma förskjutning som cellerna.
-      const mål = aktiv()
-      attKlistra = text
-        .split('\n')
-        .map((rad, radIndex) =>
-          rad
-            .split('\t')
-            .map((cell, kolIndex) => {
-              if (!cell.startsWith('=')) return cell
-              try {
-                return `=${translatera(
-                  cell,
-                  { blad: mål.blad, rad: 1, kol: 1 },
-                  { blad: mål.blad, rad: mål.rad + radIndex, kol: mål.kol + kolIndex },
-                )}`
-              } catch {
-                return cell
-              }
-            })
-            .join('\t'),
-        )
-        .join('\n')
+    if (!text && !html) return
+    if (modell.aktuelltBlad()?.skyddat) {
+      besked('Bladet är skyddat. Ta bort skyddet för att klistra in.')
+      return
     }
-    if (interntKlipp && interntKlipp.text === text) {
-      const mål = aktiv()
-      const dRad = mål.rad - interntKlipp.fran.rad
-      const dKol = mål.kol - interntKlipp.fran.kol
-      if (dRad !== 0 || dKol !== 0) {
-        attKlistra = text
-          .split('\n')
-          .map((rad, radIndex) =>
-            rad
-              .split('\t')
-              .map((cell, kolIndex) => {
-                if (!cell.startsWith('=')) return cell
-                try {
-                  return `=${translatera(
-                    cell,
-                    { ...interntKlipp.fran, rad: interntKlipp.fran.rad + radIndex, kol: interntKlipp.fran.kol + kolIndex },
-                    { ...mål, rad: mål.rad + radIndex, kol: mål.kol + kolIndex },
-                  )}`
-                } catch {
-                  return cell
-                }
-              })
-              .join('\t'),
-          )
-          .join('\n')
+
+    const mål = aktiv()
+    let matt = null
+    try {
+      // Kopierat i ting, här eller i en annan flik: formler och format följer med.
+      const urklipp = interntKlipp && interntKlipp.text === text
+        ? interntKlipp.urklipp
+        : urklippUrHtml(html)
+      if (urklipp) {
+        matt = modell.klistraUrklipp(mål, urklipp)
+      } else {
+        // Text från ett annat program saknar källposition; anta A1 och flytta
+        // relativa formelreferenser med samma förskjutning som cellerna.
+        const rader = tolkaTsv(text).map((rad, radIndex) =>
+          rad.map((cell, kolIndex) => {
+            if (!cell.startsWith('=')) return cell
+            try {
+              return `=${translatera(
+                cell,
+                { blad: mål.blad, rad: 1, kol: 1 },
+                { blad: mål.blad, rad: mål.rad + radIndex, kol: mål.kol + kolIndex },
+              )}`
+            } catch {
+              return cell
+            }
+          }))
+        matt = modell.klistraIn(mål, rader)
       }
+    } catch (fel) {
+      besked(fel.message)
+      return
     }
-
-    modell.klistraIn(aktiv(), attKlistra)
-    const antalRader = attKlistra.split('\n').length
-    const antalKolumner = Math.max(...attKlistra.split('\n').map((r) => r.split('\t').length))
+    if (!matt) return
     const u = modell.urval()
     modell.angeUrval(u.aktiv, {
       blad: u.aktiv.blad,
-      rad: Math.min(u.aktiv.rad + antalRader - 1, modell.aktuelltBlad().rader),
-      kol: Math.min(u.aktiv.kol + antalKolumner - 1, modell.aktuelltBlad().kolumner),
+      rad: Math.min(u.aktiv.rad + matt.rader - 1, modell.aktuelltBlad().rader),
+      kol: Math.min(u.aktiv.kol + matt.kolumner - 1, modell.aktuelltBlad().kolumner),
     })
     efterUrval()
+    if (matt.rader * matt.kolumner >= 1000) besked(`Klistrade in ${matt.rader} rader och ${matt.kolumner} kolumner.`)
   })
 
   function besked(text) {

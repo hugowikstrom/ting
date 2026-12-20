@@ -8,6 +8,15 @@ const MAX_FORMEL = 8192
 const MAX_NAMN = 255
 const MAX_BLAD = 100
 
+// Ett kalkylark som går att importera ska också gå att spara och exportera.
+// Samma celltak gäller därför i alla tre led, och spargränsen är satt så
+// att ett ark med så många celler ryms.
+export const MAX_CELLER_ARK = 400_000
+// Exporten till .xlsx klarar 200 000 celler; en fil som är större än så går
+// inte att ladda ner igen och avvisas därför redan vid importen.
+export const MAX_CELLER_IMPORT = 200_000
+export const MAX_KROPP_ARK_SPARA = 64 * 1024 * 1024
+
 const REF = /^[A-Z]{1,3}[1-9][0-9]{0,6}$/
 
 const JUSTERINGAR = new Set(['vanster', 'center', 'hoger'])
@@ -18,6 +27,7 @@ const STILNYCKLAR = new Set([
 ])
 const VILLKORSTYPER = new Set([
   'storre', 'mindre', 'lika', 'mellan', 'textInnehaller', 'tom', 'inteTom',
+  'storreLika', 'mindreLika', 'inteLika', 'fargskala',
 ])
 const DIAGRAMTYPER = new Set(['stapel', 'linje', 'cirkel'])
 const FARG = /^#[0-9a-fA-F]{6}$/
@@ -266,6 +276,13 @@ function rensaBlad(blad, index) {
       if (typeof regel.farg === 'string' && FARG.test(regel.farg)) {
         ut.farg = regel.farg.toLowerCase()
       }
+      if (regel.typ === 'fargskala') {
+        for (const nyckel of ['fargMin', 'fargMax']) {
+          if (typeof regel[nyckel] === 'string' && FARG.test(regel[nyckel])) {
+            ut[nyckel] = regel[nyckel].toLowerCase()
+          }
+        }
+      }
       villkor.push(ut)
     }
   }
@@ -372,6 +389,14 @@ export function saneraArbetsbok(indata, {
   }
 
   const blad = indata.blad.map(rensaBlad)
+  let antalCeller = 0
+  for (const ettBlad of blad) antalCeller += Object.keys(ettBlad.celler).length
+  if (antalCeller > MAX_CELLER_ARK) {
+    throw Object.assign(
+      new Error(`Kalkylarket har ${antalCeller} celler. ting klarar högst ${MAX_CELLER_ARK}.`),
+      { status: 413 },
+    )
+  }
   const namn = new Set()
   for (const ettBlad of blad) {
     if (namn.has(ettBlad.namn)) {
@@ -507,7 +532,17 @@ export async function taBortArk(dataDir, id) {
 
 export async function importeraArk(dataDir, buffer, { titel = '' } = {}) {
   const { lasXlsx } = await import('./xlsx/las.mjs')
-  const importerad = lasXlsx(buffer)
+  const importerad = lasXlsx(buffer, { maxCeller: MAX_CELLER_IMPORT })
+  for (const ettBlad of importerad.blad ?? []) {
+    // Läsaren anger dolda kolumner med bredden 0. Här blir de dolda på
+    // riktigt och får tillbaka bredden de hade i filen.
+    for (const kol of Object.keys(ettBlad.kolumnbredder ?? {})) {
+      if (ettBlad.kolumnbredder[kol] > 0) continue
+      const bredd = ettBlad.doldaBredder?.[kol]
+      if (bredd > 0) ettBlad.kolumnbredder[kol] = bredd
+      else delete ettBlad.kolumnbredder[kol]
+    }
+  }
 
   const nu = new Date().toISOString()
   const bok = saneraArbetsbok(

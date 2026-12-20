@@ -89,6 +89,415 @@ async function klistraIn(page, tsv) {
   await vanta(120)
 }
 
+const TEMAN = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']
+
+async function nyttArk(page, bas) {
+  await page.goto(`${bas}/ark`)
+  await page.click('#startvy [data-kommando="nytt-ark"]')
+  await page.waitForURL(/\/ark\?id=/)
+  await page.waitForSelector('.cell')
+  return new URL(page.url()).searchParams.get('id')
+}
+
+async function meny(page, namn, kommando) {
+  await page.click(`.meny summary:has-text("${namn}")`)
+  await page.click(`.meny [data-kommando="${kommando}"]`)
+}
+
+async function flik(page, namn) {
+  await page.locator('.flik').filter({ hasText: new RegExp(`^${namn}$`) }).click()
+  await vanta(120)
+}
+
+async function sparat(page) {
+  await page.locator('#sparat').filter({ hasText: /^Sparat/ }).waitFor({ timeout: 8000 })
+}
+
+// Kontrast mellan text och bakgrund i en dialog, så att ett tema inte gör
+// de nya dialogerna oläsliga. Returnerar det lägsta förhållandet.
+async function lagstaKontrast(page, dialog) {
+  return page.evaluate((id) => {
+    const tillRgb = (text) => {
+      const duk = document.createElement('canvas').getContext('2d')
+      duk.fillStyle = '#000'
+      duk.fillStyle = text
+      duk.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = duk.getImageData(0, 0, 1, 1).data
+      return { r, g, b, a: a / 255 }
+    }
+    const ljus = ({ r, g, b }) => {
+      const k = [r, g, b].map((v) => {
+        const x = v / 255
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]
+    }
+    const bakgrundFor = (element) => {
+      for (let e = element; e; e = e.parentElement) {
+        const farg = tillRgb(getComputedStyle(e).backgroundColor)
+        if (farg.a > 0.9) return farg
+      }
+      return { r: 255, g: 255, b: 255, a: 1 }
+    }
+    let lagst = 21
+    let antal = 0
+    for (const element of document.querySelectorAll(`#${id} h3, #${id} label, #${id} p, #${id} button, #${id} select`)) {
+      if (!element.offsetParent || element.disabled) continue
+      const a = ljus(tillRgb(getComputedStyle(element).color))
+      const b = ljus(bakgrundFor(element))
+      lagst = Math.min(lagst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+      antal += 1
+    }
+    // Inget mätt är inte godkänt: då har väljarna slutat träffa.
+    return antal >= 5 ? lagst : 0
+  }, dialog)
+}
+
+async function claude2(kontext, bas, dataDir) {
+  const page = await kontext.newPage()
+  const fel = []
+  page.on('pageerror', (e) => fel.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') fel.push(m.text())
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const id = await nyttArk(page, bas)
+
+  // Tal så som andra kalkylprogram lägger dem på urklipp, och en citerad
+  // cell med radbrytning.
+  await (await cell(page, 1, 1)).click()
+  await klistraIn(page, [
+    'Region\tSäljare\tBelopp',
+    'Norr\tÅsa\t1\u00a0234,50 kr',
+    'Syd\tÖrjan\t250,00 kr',
+    'norr\tÅsa\t65,50 kr',
+    'Öst\t"Ärla\nBerg"\t75,00 kr',
+    'Syd\tÖrjan\t250,00 kr',
+  ].join('\r\n'))
+  await skriv(page, 8, 3, '=SUMMA(C2:C6)'.replace('SUMMA', 'SUM'))
+  kolla('belopp med tusentalsavgränsare och kr klistras in som tal och går att summera',
+    (await text(page, 8, 3)) === '1875', await text(page, 8, 3))
+  kolla('en citerad cell med radbrytning blir en cell, inte två rader',
+    (await text(page, 5, 2)).includes('Ärla') && (await text(page, 6, 1)) === 'Syd', await text(page, 5, 2))
+
+  // Nya kalkylfunktioner, på svenska och engelska.
+  await skriv(page, 9, 3, '=SUBTOTAL(9,C2:C6)')
+  await skriv(page, 10, 3, '=DATEDIF(DATE(2020,1,15),DATE(2026,12,20),"Y")')
+  await skriv(page, 11, 3, '=COUNTUNIQUE(A2:A6)')
+  kolla('SUBTOTAL, DATEDIF och COUNTUNIQUE räknar',
+    (await text(page, 9, 3)) === '1875' &&
+    (await text(page, 10, 3)) === '6' && (await text(page, 11, 3)) === '3',
+    [await text(page, 9, 3), await text(page, 10, 3), await text(page, 11, 3)].join(' | '))
+
+  // Autofilter: delsumman räknar bara synliga rader, summan räknar alla.
+  await (await cell(page, 1, 1)).click()
+  await meny(page, 'Data', 'autofilter')
+  await page.locator('#filterlista label', { hasText: 'Syd' }).locator('input').uncheck()
+  await page.click('#filter-anvand')
+  await vanta(150)
+  kolla('delsumman hoppar över bortfiltrerade rader, summan gör det inte',
+    (await text(page, 9, 3)) === '1375' && (await text(page, 8, 3)) === '1875',
+    [await text(page, 9, 3), await text(page, 8, 3)].join(' | '))
+  await meny(page, 'Data', 'rensa-filter')
+  await vanta(150)
+
+  // Ta bort dubbletter.
+  await (await cell(page, 1, 1)).click()
+  await page.keyboard.down('Shift')
+  await (await cell(page, 6, 3)).click()
+  await page.keyboard.up('Shift')
+  await meny(page, 'Data', 'ta-bort-dubbletter')
+  kolla('dialogen för dubbletter visar området', (await page.textContent('#dubblett-omrade')).includes('A1:C6'),
+    await page.textContent('#dubblett-omrade'))
+  await page.click('#dubblett-ta-bort')
+  await vanta(150)
+  kolla('dubbletten togs bort och beskedet säger hur många',
+    (await text(page, 6, 1)) === '' && (await text(page, 5, 1)) === 'Öst' &&
+    (await page.textContent('#besked')).includes('Tog bort 1 dubblett'), await page.textContent('#besked'))
+  kolla('summan följer med när dubbletten försvinner',
+    (await text(page, 8, 3)) === '1625', await text(page, 8, 3))
+  await page.keyboard.press('Control+z')
+  await vanta(150)
+  kolla('ångra lägger tillbaka dubbletten', (await text(page, 6, 1)) === 'Syd')
+  await page.keyboard.press('Control+y')
+  await vanta(150)
+
+  // Sammanställning.
+  await (await cell(page, 1, 1)).click()
+  await page.keyboard.down('Shift')
+  await (await cell(page, 5, 3)).click()
+  await page.keyboard.up('Shift')
+  await meny(page, 'Data', 'sammanstall')
+  kolla('sammanställningen föreslår textkolumn att gruppera efter och talkolumn att räkna på',
+    await page.inputValue('#sammanstall-grupp') === '1' && await page.inputValue('#sammanstall-varde') === '3')
+  await page.screenshot({ path: join(rot, 'var/design-skarmbilder/claude-2/ark/sammanstallning-dialog.png') })
+  await page.click('#sammanstall-skapa')
+  await page.waitForSelector('.flik.aktiv:has-text("Sammanställning")')
+  await vanta(150)
+  kolla('sammanställningen ligger på ett eget blad med en rad per grupp',
+    (await text(page, 1, 2)) === 'Summa av Belopp' && (await text(page, 2, 1)) === 'Norr' &&
+    (await text(page, 2, 2)).replace(/\s/g, ' ') === '1 300,00 kr' &&
+    (await text(page, 5, 1)) === 'Totalt' && (await text(page, 5, 2)).replace(/\s/g, ' ') === '1 625,00 kr',
+    [await text(page, 1, 2), await text(page, 2, 1), await text(page, 2, 2), await text(page, 5, 2)].join(' | '))
+  await page.screenshot({ path: join(rot, 'var/design-skarmbilder/claude-2/ark/sammanstallning.png') })
+
+  // Källan ändras: sammanställningen räknas om.
+  await flik(page, 'Blad1')
+  await skriv(page, 3, 3, '1000')
+  await flik(page, 'Sammanställning')
+  await vanta(150)
+  kolla('sammanställningen räknas om när källan ändras',
+    (await text(page, 3, 2)).replace(/\s/g, ' ') === '1 000,00 kr', await text(page, 3, 2))
+
+  // Sök i alla blad.
+  await flik(page, 'Blad1')
+  await (await cell(page, 1, 1)).click()
+  await page.keyboard.press('Control+f')
+  await page.fill('#soktext', 'Totalt')
+  await page.click('#sok-nasta')
+  kolla('sökning i bara det aktiva bladet hittar inte det som står på ett annat',
+    !(await page.inputValue('#soktext')) || !(await page.textContent('#sokresultat')).includes('Träff'),
+    await page.textContent('#sokresultat'))
+  await page.check('#sok-alla-blad')
+  await page.click('#sok-nasta')
+  await vanta(150)
+  kolla('sök i alla blad byter blad och säger var träffen finns',
+    (await page.textContent('#sokresultat')) === 'Träff i Sammanställning, A5' &&
+    (await page.textContent('.flik.aktiv')).includes('Sammanställning'),
+    await page.textContent('#sokresultat'))
+  await page.fill('#soktext', 'Örjan')
+  await page.fill('#ersatttext', 'Östen')
+  await page.click('#ersatt-alla')
+  kolla('ersätt alla över alla blad redovisar antalet', (await page.textContent('#sokresultat')).startsWith('Ersatta celler: 1.'),
+    await page.textContent('#sokresultat'))
+  await page.fill('#soktext', 'SUMIFS')
+  await page.check('#sok-i-formler')
+  await page.click('#ersatt-alla')
+  kolla('träffar i formler ersätts inte, och det sägs',
+    (await page.textContent('#sokresultat')) === '3 träffar i formler lämnades orörda.', await page.textContent('#sokresultat'))
+  await page.uncheck('#sok-i-formler')
+  // Varv 1: ett tal som visas med tusentalsavgränsare ska förbli ett tal.
+  await page.fill('#soktext', '234')
+  await page.fill('#ersatttext', '999')
+  await page.click('#ersatt-alla')
+  await page.click('#sokdialog [value="stang"]')
+  await flik(page, 'Blad1')
+  await vanta(150)
+  kolla('ersättning i ett formaterat belopp ger ett tal som fortfarande summeras',
+    (await text(page, 2, 3)).replace(/\s/g, ' ') === '1 999,50 kr' &&
+    (await text(page, 8, 3)) === '3140',
+    [await text(page, 2, 3), await text(page, 8, 3)].join(' | '))
+
+  // Kopiera: andra program får det som syns, ting får formler och format.
+  await (await cell(page, 2, 3)).click()
+  await page.keyboard.down('Shift')
+  await (await cell(page, 8, 3)).click()
+  await page.keyboard.up('Shift')
+  const urklipp = await page.evaluate(() => {
+    const dt = new DataTransfer()
+    const h = new Event('copy', { bubbles: true, cancelable: true })
+    Object.defineProperty(h, 'clipboardData', { value: dt })
+    document.querySelector('#rutnat').dispatchEvent(h)
+    return { text: dt.getData('text/plain'), html: dt.getData('text/html') }
+  })
+  kolla('kopierad text är det som syns, inte formeln',
+    urklipp.text.replace(/\s/g, ' ').startsWith('1 999,50 kr') && urklipp.text.endsWith('3140') && !urklipp.text.includes('=SUM'), urklipp.text)
+  kolla('kopian har också en tabell för ordbehandlare', /<table[^>]*><tbody><tr><td[^>]*>1[\s\u00a0]999,50[\s\u00a0]kr<\/td>/.test(urklipp.html),
+    urklipp.html.slice(0, 200).replace(/data-ting-ark="[^"]*"/, ''))
+  // Klistra in i en annan flik: formeln och formatet följer med.
+  const annan = await kontext.newPage()
+  await nyttArk(annan, bas)
+  await (await cell(annan, 2, 5)).click()
+  await annan.evaluate((data) => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', data.text)
+    dt.setData('text/html', data.html)
+    const h = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(h, 'clipboardData', { value: dt })
+    document.querySelector('#rutnat').dispatchEvent(h)
+  }, urklipp)
+  await vanta(200)
+  await (await cell(annan, 8, 5)).click()
+  kolla('inklistring i en annan flik behåller formeln, flyttad, och formatet',
+    await annan.inputValue('#formelfalt') === '=SUM(E2:E6)' && (await text(annan, 8, 5)) === '3140' &&
+    (await text(annan, 2, 5)).replace(/\s/g, ' ') === '1 999,50 kr',
+    `${await annan.inputValue('#formelfalt')} | ${await text(annan, 8, 5)}`)
+  await annan.close()
+
+  // Skyddat blad: klistra in, dubbletter och sortering stoppas med besked.
+  await page.click('.meny summary:has-text("Ark")')
+  await page.click('#skydda-blad')
+  await (await cell(page, 2, 1)).click()
+  await klistraIn(page, 'ändrat')
+  kolla('skyddat blad stoppar inklistring och säger varför',
+    (await text(page, 2, 1)) === 'Norr' && (await page.textContent('#besked')).includes('skyddat'),
+    await page.textContent('#besked'))
+  await meny(page, 'Data', 'ta-bort-dubbletter')
+  kolla('skyddat blad stoppar ta bort dubbletter',
+    !(await page.locator('#dubblettdialog').evaluate((d) => d.open)) &&
+    (await page.textContent('#besked')).includes('skyddat'))
+  await meny(page, 'Data', 'sortera-fallande')
+  kolla('skyddat blad stoppar sortering', (await text(page, 2, 1)) === 'Norr' && (await page.textContent('#besked')).includes('skyddat'),
+    await page.textContent('#besked'))
+  await page.click('.meny summary:has-text("Ark")')
+  await page.click('#skydda-blad')
+
+  // Villkorsstyrd formatering med färgskala ska finnas kvar efter omladdning.
+  await (await cell(page, 2, 3)).click()
+  await page.keyboard.down('Shift')
+  await (await cell(page, 5, 3)).click()
+  await page.keyboard.up('Shift')
+  await meny(page, 'Format', 'villkor')
+  await page.selectOption('#villkortyp', 'fargskala')
+  await page.click('#villkor-oppna')
+  await vanta(200)
+  const bakgrund = async () => (await cell(page, 2, 3)).evaluate((e) => getComputedStyle(e).backgroundColor)
+  // Skalan väljer bakgrunden åt användaren och måste då också hålla texten läsbar.
+  const svagast = await page.evaluate(() => {
+    const tal = (text) => text.match(/[\d.]+/g).slice(0, 3).map(Number)
+    const ljus = (rgb) => {
+      const k = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]
+    }
+    let lagst = 21
+    for (const rad of [2, 3, 4, 5]) {
+      const stil = getComputedStyle(document.querySelector(`.cell[data-rad="${rad}"][data-kol="3"]`))
+      const a = ljus(tal(stil.color))
+      const b = ljus(tal(stil.backgroundColor))
+      lagst = Math.min(lagst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+    }
+    return lagst
+  })
+  kolla('texten är läsbar i alla celler i färgskalan', svagast >= 4.5, `lägsta kontrast ${svagast.toFixed(2)}`)
+  const fore = await bakgrund()
+  await sparat(page)
+  await page.reload()
+  await page.waitForSelector('.cell')
+  await vanta(300)
+  kolla('färgskalan finns kvar efter omladdning', fore !== 'rgba(0, 0, 0, 0)' && (await bakgrund()) === fore,
+    `${fore} → ${await bakgrund()}`)
+
+  // Tur och retur genom .xlsx: villkor, sammanställningens formler och
+  // beloppens format ska överleva.
+  const svar = await page.request.get(`${bas}/api/ark/${id}/xlsx`)
+  const tillbaka = await page.request.post(`${bas}/api/ark/import?namn=Retur`, { data: await svar.body() })
+  const retur = await tillbaka.json()
+  const blad1 = retur.blad.find((b) => b.namn === 'Blad1')
+  const sammanst = retur.blad.find((b) => b.namn === 'Sammanställning')
+  kolla('xlsx tur och retur bevarar färgskalan, formlerna och beloppen',
+    blad1.villkor.some((v) => v.typ === 'fargskala' && v.omrade === 'C2:C5') &&
+    sammanst.celler.B2.f.startsWith('=SUMIFS(') && blad1.celler.C2.v === 1999.5 &&
+    retur.format[blad1.celler.C2.stil].nummerformat === '#,##0.00 kr',
+    JSON.stringify([blad1.villkor, sammanst.celler.B2, blad1.celler.C2]))
+
+  // En regel för hela bladet, som i filer från andra program där regeln
+  // gäller hela kolumner: rutnätet ska ritas direkt ändå.
+  const storSkala = await page.evaluate(async () => {
+    const ny = await (await fetch('/api/ark', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ titel: 'Stor skala' }),
+    })).json()
+    ny.blad[0].celler = { A1: { v: 1 }, A2: { v: 5 }, A3: { v: 9 }, B1: { v: 'text' } }
+    ny.blad[0].villkor = [{ id: 'v', omrade: 'A1:XFD1048576', typ: 'fargskala' }]
+    await fetch(`/api/ark/${ny.id}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ny),
+    })
+    return ny.id
+  })
+  const skalsida = await kontext.newPage()
+  const start = Date.now()
+  let ritad = false
+  try {
+    await skalsida.goto(`${bas}/ark?id=${storSkala}`, { timeout: 8000 })
+    await skalsida.waitForFunction(
+      () => document.querySelector('.cell[data-rad="3"][data-kol="1"]')?.textContent === '9', null, { timeout: 8000 })
+    ritad = true
+  } catch {
+    ritad = false
+  }
+  kolla('en färgskala över hela bladet hindrar inte rutnätet från att ritas', ritad, `${Date.now() - start} ms`)
+  if (ritad) {
+    const farger = await skalsida.evaluate(() => ['1,1', '3,1', '1,2', '5,1'].map((p) => {
+      const [rad, kol] = p.split(',')
+      return getComputedStyle(document.querySelector(`.cell[data-rad="${rad}"][data-kol="${kol}"]`)).backgroundColor
+    }))
+    kolla('skalan färgar talen och lämnar text och tomma celler orörda',
+      farger[0] !== farger[1] && farger[2] === farger[3], farger.join(' | '))
+  }
+  await skalsida.close().catch(() => {})
+
+  // Alla teman, ljust och mörkt, skrivbord och mobil: dialogerna ska vara
+  // läsliga, rymmas på skärmen och göra sitt jobb.
+  const lagen = [
+    { namn: 'skrivbord', vy: { width: 1280, height: 800 } },
+    { namn: 'mobil', vy: { width: 390, height: 844 } },
+  ]
+  for (const lage of lagen) {
+    await page.setViewportSize(lage.vy)
+    for (const farg of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: farg })
+      const svaga = []
+      const utanfor = []
+      for (const tema of TEMAN) {
+        await page.evaluate((t) => {
+          localStorage.setItem('ting-tema', t)
+          document.documentElement.dataset.tema = t
+        }, tema)
+        await vanta(40)
+        for (const [kommando, dialog] of [['sammanstall', 'sammanstalldialog'], ['ta-bort-dubbletter', 'dubblettdialog']]) {
+          await (await cell(page, 1, 1)).click()
+          await page.evaluate((k) => document.querySelector(`.meny [data-kommando="${k}"]`).click(), kommando)
+          await page.waitForSelector(`#${dialog}[open]`)
+          const kontrast = await lagstaKontrast(page, dialog)
+          if (kontrast < 4.5) svaga.push(`${tema}/${dialog}: ${kontrast.toFixed(2)}`)
+          const ruta = await page.locator(`#${dialog}`).boundingBox()
+          if (ruta.x < 0 || ruta.y < 0 || ruta.x + ruta.width > lage.vy.width + 0.5 || ruta.y + ruta.height > lage.vy.height + 0.5) {
+            utanfor.push(`${tema}/${dialog}`)
+          }
+          if (dialog === 'sammanstalldialog' && (tema === 'ting' || tema === '8-bit' || tema === 'svartvit')) {
+            await page.screenshot({
+              path: join(rot, `var/design-skarmbilder/claude-2/ark/sammanstallning-${tema}-${lage.namn}-${farg === 'dark' ? 'morkt' : 'ljust'}.png`),
+            })
+          }
+          await page.click(`#${dialog} [value="stang"]`)
+        }
+      }
+      kolla(`nya dialoger är läsliga i alla tio teman (${lage.namn}, ${farg === 'dark' ? 'mörkt' : 'ljust'})`,
+        svaga.length === 0, svaga.join(', '))
+      kolla(`nya dialoger ryms på skärmen i alla tio teman (${lage.namn}, ${farg === 'dark' ? 'mörkt' : 'ljust'})`,
+        utanfor.length === 0, utanfor.join(', '))
+    }
+  }
+
+  // Mobil: hela flödet med sammanställning går att göra på 390 px.
+  await page.evaluate(() => {
+    localStorage.setItem('ting-tema', 'ting')
+    document.documentElement.dataset.tema = 'ting'
+  })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await (await cell(page, 1, 1)).click()
+  await page.evaluate(() => document.querySelector('.meny [data-kommando="sammanstall"]').click())
+  await page.selectOption('#sammanstall-funktion', 'antal')
+  kolla('valet av värdekolumn döljs när raderna bara räknas', await page.isHidden('#sammanstall-varde-rad'))
+  await page.click('#sammanstall-skapa')
+  await page.waitForSelector('.flik.aktiv:has-text("Sammanställning 2")')
+  await vanta(150)
+  kolla('sammanställning på mobil räknar antal rader per grupp',
+    (await text(page, 1, 2)) === 'Antal Region' && (await text(page, 2, 2)) === '2',
+    [await text(page, 1, 2), await text(page, 2, 2)].join(' | '))
+  await page.screenshot({ path: join(rot, 'var/design-skarmbilder/claude-2/ark/sammanstallning-mobil.png') })
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  const paDisk = JSON.parse(await readFile(join(dataDir, 'ark', `${id}.json`), 'utf8'))
+  kolla('färgskalan ligger på disk med sina färger',
+    paDisk.blad[0].villkor.some((v) => v.typ === 'fargskala' && /^#/.test(v.fargMin ?? '#') ), JSON.stringify(paDisk.blad[0].villkor))
+  kolla('inga sidfel i de nya flödena', fel.length === 0, fel.join(' | '))
+  await page.close()
+}
+
 async function main() {
   const dataDir = await mkdtemp(join(tmpdir(), 'ting-e2e-'))
   const { chromium } = await import(playwrightCore)
@@ -285,6 +694,8 @@ async function main() {
     kolla('skyddat blad tillåter sökning men förhindrar ersättning',
       await page3.isEnabled('#sok-nasta') && await page3.isDisabled('#ersatt-ett') &&
       await page3.isDisabled('#ersatt-alla'))
+    // --- Varv claude-2 ------------------------------------------------
+    await claude2(kontext, bas, dataDir)
     kolla('inga sidfel', fel.length === 0, fel.join(' | '))
   } finally {
     await browser.close()

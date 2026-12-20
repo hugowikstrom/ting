@@ -201,3 +201,67 @@ test('avvisar indata som inte är en Buffer eller ett zip-arkiv', () => {
   assert.throws(() => lasXlsx('inte en buffer'), TypeError)
   assert.throws(() => lasXlsx(Buffer.from('inte en zip-fil alls')), /zip/i)
 })
+
+// --- Varv claude-2 ---------------------------------------------------
+
+test('importen stannar vid celltaket i stället för att bygga en jättelik arbetsbok', async () => {
+  const { skrivXlsx } = await import('../../server/xlsx/skriv.mjs')
+  const celler = {}
+  for (let rad = 1; rad <= 300; rad += 1) celler[`A${rad}`] = { v: rad }
+  const fil = skrivXlsx({
+    titel: 'Tak',
+    blad: [{ namn: 'B', celler, rader: 300, kolumner: 2, kolumnbredder: {}, radhojder: {}, fruset: { rader: 0, kolumner: 0 }, sammanfogade: [] }],
+    format: {},
+    namngivna: {},
+  })
+  assert.equal(Object.keys(lasXlsx(fil, { maxCeller: 300 }).blad[0].celler).length, 300)
+  assert.throws(() => lasXlsx(fil, { maxCeller: 299 }), (fel) => fel.status === 413 && /fler än 299 celler/.test(fel.message))
+})
+
+test('datavalidering som pekar på ett område hämtar värdena därifrån och stannar vid använda rader', async () => {
+  const { skrivXlsx } = await import('../../server/xlsx/skriv.mjs')
+  const { lasZip } = await import('../../server/xlsx/zip.mjs')
+  const { skrivZip } = await import('../../server/ooxml/zip-skriv.mjs')
+  const fil = skrivXlsx({
+    titel: 'Lista',
+    blad: [
+      { namn: 'Data', celler: { A1: { v: 'x' }, A40: { v: 'sist' } }, rader: 40, kolumner: 3, kolumnbredder: {}, radhojder: {}, fruset: { rader: 0, kolumner: 0 }, sammanfogade: [] },
+      { namn: 'Listor', celler: { A1: { v: 'Röd' }, A2: { v: 'Grön' }, A3: { v: 3 } }, rader: 5, kolumner: 2, kolumnbredder: {}, radhojder: {}, fruset: { rader: 0, kolumner: 0 }, sammanfogade: [] },
+    ],
+    format: {},
+    namngivna: {},
+  })
+  const poster = lasZip(fil)
+  const blad = poster.get('xl/worksheets/sheet1.xml').toString('utf8').replace(
+    '</worksheet>',
+    '<dataValidations count="1"><dataValidation type="list" sqref="B1:B1048576"><formula1>Listor!$A$1:$A$3</formula1></dataValidation></dataValidations></worksheet>',
+  )
+  poster.set('xl/worksheets/sheet1.xml', Buffer.from(blad))
+  const bok = lasXlsx(skrivZip(poster))
+  const celler = bok.blad[0].celler
+  assert.deepEqual(celler.B1.validering, { typ: 'lista', varden: ['Röd', 'Grön', '3'] })
+  assert.deepEqual(celler.B1000.validering.varden, ['Röd', 'Grön', '3'])
+  assert.equal(celler.B1001, undefined, 'hela kolumnen i filen blir inte en miljon celler')
+  assert.equal(Object.keys(celler).length, 1002)
+})
+
+test('formatkoder från Excel och LibreOffice görs om till dem ting visar rätt', async () => {
+  const { normaliseraFormatkod } = await import('../../server/xlsx/las.mjs')
+  const fall = {
+    '#,##0.00\\ [$kr-41D]': '#,##0.00 kr',
+    '#,##0.00 [$kr-41D]': '#,##0.00 kr',
+    '#,##0.00\\ "kr"': '#,##0.00 kr',
+    '#,##0\\ "kr";[Red]\\-#,##0\\ "kr"': '#,##0 "kr";[Red]\\-#,##0 "kr"',
+    '[$-41D]yyyy\\-mm\\-dd': 'datum',
+    'yyyy/mm/dd': 'datum',
+    'yyyy-mm-dd': 'datum',
+    '0.00\\ %': '0.00 %',
+    '[$€-2] #,##0.00': '"€" #,##0.00',
+    '0.00': '0.00',
+    'General': 'General',
+    'yyyy-mm-dd hh:mm': 'yyyy-mm-dd hh:mm',
+    '[h]:mm:ss': '[h]:mm:ss',
+    '[Red]0.00': '[Red]0.00',
+  }
+  for (const [kod, vantat] of Object.entries(fall)) assert.equal(normaliseraFormatkod(kod), vantat, kod)
+})

@@ -172,7 +172,16 @@ function byggStilar(format) {
     return index
   }
 
-  function numFmtIndex(kod) {
+  // ting lagrar "#,##0.00 kr"; i filen måste enheten stå inom citattecken,
+  // annars är koden ogiltig och andra program släpper hela formatet.
+  function filkod(kod) {
+    if (/["\\\[]/.test(kod)) return kod
+    const enhet = /^([#0?,.]*[#0?])(\s*[^\d#0?,.;%@*_\s][^;]*)$/.exec(kod)
+    return enhet ? `${enhet[1]}"${enhet[2]}"` : kod
+  }
+
+  function numFmtIndex(ursprunglig) {
+    const kod = filkod(ursprunglig)
     if (BYGGDA_NUMMERFORMAT.has(kod)) return BYGGDA_NUMMERFORMAT.get(kod)
     if (egnaNumFmt.has(kod)) return egnaNumFmt.get(kod)
     const id = 164 + egnaNumFmt.size
@@ -391,41 +400,51 @@ function byggCell(ref, cell, stilIndex, delade, bladNamn) {
   return `<c${attribut}>${innehall}</c>`
 }
 
-function byggKolumner(kolumnbredder) {
-  if (!arObjekt(kolumnbredder)) return ''
-
-  const poster = []
-  const sedda = new Set()
-  for (const [nyckel, varde] of Object.entries(kolumnbredder)) {
-    const kol = kolumnTillNummer(String(nyckel).trim().toUpperCase())
-    const px = Number(varde)
-    if (!kol || !Number.isFinite(px) || sedda.has(kol)) continue
-    sedda.add(kol)
-    poster.push({ kol, px })
+function byggKolumner(kolumnbredder, doldaKolumner) {
+  const poster = new Map()
+  if (arObjekt(kolumnbredder)) {
+    for (const [nyckel, varde] of Object.entries(kolumnbredder)) {
+      const kol = kolumnTillNummer(String(nyckel).trim().toUpperCase())
+      const px = Number(varde)
+      if (!kol || !Number.isFinite(px) || poster.has(kol)) continue
+      poster.set(kol, { kol, px, dold: false })
+    }
   }
-  if (!poster.length) return ''
+  if (Array.isArray(doldaKolumner)) {
+    for (const kol of doldaKolumner) {
+      if (!Number.isInteger(kol) || kol < 1 || kol > MAX_KOLUMN) continue
+      const post = poster.get(kol) ?? { kol, px: null, dold: false }
+      post.dold = true
+      poster.set(kol, post)
+    }
+  }
+  if (!poster.size) return ''
 
-  poster.sort((a, b) => a.kol - b.kol)
+  const sorterade = [...poster.values()].sort((a, b) => a.kol - b.kol)
 
-  // Slå ihop intilliggande kolumner med samma bredd.
+  // Slå ihop intilliggande kolumner med samma bredd och synlighet.
   const grupper = []
-  for (const post of poster) {
+  for (const post of sorterade) {
     const forra = grupper[grupper.length - 1]
-    if (forra && post.kol === forra.max + 1 && post.px === forra.px) {
+    if (forra && post.kol === forra.max + 1 && post.px === forra.px && post.dold === forra.dold) {
       forra.max = post.kol
     } else {
-      grupper.push({ min: post.kol, max: post.kol, px: post.px })
+      grupper.push({ min: post.kol, max: post.kol, px: post.px, dold: post.dold })
     }
   }
 
   const xml = grupper
     .map((grupp) => {
+      const dold = grupp.dold ? ' hidden="1"' : ''
+      if (grupp.px === null) {
+        return `<col min="${grupp.min}" max="${grupp.max}" width="9.14"${dold}/>`
+      }
       if (grupp.px <= 0) {
         return `<col min="${grupp.min}" max="${grupp.max}" width="0" hidden="1" customWidth="1"/>`
       }
       // OOXML-räknar kolumnbredd i tecken; ting lagrar pixlar.
       const bredd = (grupp.px - 5) / 7
-      return `<col min="${grupp.min}" max="${grupp.max}" width="${bredd}" customWidth="1"/>`
+      return `<col min="${grupp.min}" max="${grupp.max}" width="${bredd}"${dold} customWidth="1"/>`
     })
     .join('')
 
@@ -499,7 +518,155 @@ function byggSammanfogningar(sammanfogade, bladNamn) {
     .join('')}</mergeCells>`
 }
 
-function byggBlad(blad, bladNamn, stilIndex, delade) {
+function argb(hex) {
+  return typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex) ? `FF${hex.slice(1).toUpperCase()}` : null
+}
+
+function omradeAvText(text) {
+  const delar = String(text ?? '').toUpperCase().split(':')
+  const fran = tolkaReferens(delar[0] ?? '')
+  const till = tolkaReferens(delar[1] ?? delar[0] ?? '')
+  if (!fran || !till) return null
+  const start = { rad: Math.min(fran.rad, till.rad), kol: Math.min(fran.kol, till.kol) }
+  const slut = { rad: Math.max(fran.rad, till.rad), kol: Math.max(fran.kol, till.kol) }
+  return {
+    start,
+    slut,
+    ref: `${nummerTillKolumn(start.kol)}${start.rad}:${nummerTillKolumn(slut.kol)}${slut.rad}`,
+    forsta: `${nummerTillKolumn(start.kol)}${start.rad}`,
+  }
+}
+
+function villkorsformel(varde) {
+  if (typeof varde === 'number' && Number.isFinite(varde)) return String(varde)
+  if (typeof varde === 'string' && varde.trim() !== '' && Number.isFinite(Number(varde))) {
+    return String(Number(varde))
+  }
+  return `"${String(varde ?? '').replace(/"/g, '""')}"`
+}
+
+const CELLIS = {
+  storre: 'greaterThan',
+  mindre: 'lessThan',
+  lika: 'equal',
+  mellan: 'between',
+  storreLika: 'greaterThanOrEqual',
+  mindreLika: 'lessThanOrEqual',
+  inteLika: 'notEqual',
+}
+
+// Villkorsstyrd formatering. Färgerna hamnar som differentialformat (dxf) i
+// stilmallen; dxfer är den gemensamma listan för hela arbetsboken.
+function byggVillkor(villkor, dxfer) {
+  if (!Array.isArray(villkor)) return ''
+  let xml = ''
+  let prioritet = 0
+  for (const regel of villkor) {
+    if (!arObjekt(regel)) continue
+    const omrade = omradeAvText(regel.omrade)
+    if (!omrade) continue
+    prioritet += 1
+
+    if (regel.typ === 'fargskala') {
+      xml +=
+        `<conditionalFormatting sqref="${omrade.ref}"><cfRule type="colorScale" priority="${prioritet}">` +
+        '<colorScale><cfvo type="min"/><cfvo type="max"/>' +
+        `<color rgb="${argb(regel.fargMin) ?? 'FFF8696B'}"/><color rgb="${argb(regel.fargMax) ?? 'FF63BE7B'}"/>` +
+        '</colorScale></cfRule></conditionalFormatting>'
+      continue
+    }
+
+    const bakgrund = argb(regel.bakgrund)
+    const farg = argb(regel.farg)
+    const dxf =
+      '<dxf>' +
+      (farg ? `<font><color rgb="${farg}"/></font>` : '') +
+      (bakgrund ? `<fill><patternFill><bgColor rgb="${bakgrund}"/></patternFill></fill>` : '') +
+      '</dxf>'
+    let dxfId = dxfer.indexOf(dxf)
+    if (dxfId === -1) dxfId = dxfer.push(dxf) - 1
+
+    let regelXml = ''
+    if (CELLIS[regel.typ]) {
+      regelXml =
+        `<cfRule type="cellIs" dxfId="${dxfId}" priority="${prioritet}" operator="${CELLIS[regel.typ]}">` +
+        `<formula>${esc(villkorsformel(regel.varde))}</formula>` +
+        (regel.typ === 'mellan' ? `<formula>${esc(villkorsformel(regel.varde2))}</formula>` : '') +
+        '</cfRule>'
+    } else if (regel.typ === 'textInnehaller') {
+      const text = String(regel.varde ?? '')
+      if (!text) continue
+      regelXml =
+        `<cfRule type="containsText" dxfId="${dxfId}" priority="${prioritet}" operator="containsText" text="${esc(text)}">` +
+        `<formula>${esc(`NOT(ISERROR(SEARCH("${text.replace(/"/g, '""')}",${omrade.forsta})))`)}</formula></cfRule>`
+    } else if (regel.typ === 'tom') {
+      regelXml =
+        `<cfRule type="containsBlanks" dxfId="${dxfId}" priority="${prioritet}">` +
+        `<formula>LEN(TRIM(${omrade.forsta}))=0</formula></cfRule>`
+    } else if (regel.typ === 'inteTom') {
+      regelXml =
+        `<cfRule type="notContainsBlanks" dxfId="${dxfId}" priority="${prioritet}">` +
+        `<formula>LEN(TRIM(${omrade.forsta}))&gt;0</formula></cfRule>`
+    } else {
+      continue
+    }
+    xml += `<conditionalFormatting sqref="${omrade.ref}">${regelXml}</conditionalFormatting>`
+  }
+  return xml
+}
+
+// Datavalidering (lista). Celler med samma lista slås ihop till områden per
+// kolumn. Excel rymmer högst 255 tecken i en lista som står i filen, och
+// värden med kommatecken går inte att skriva så; sådana listor utelämnas.
+function byggValideringar(celler) {
+  const perLista = new Map()
+  for (const [nyckel, cell] of Object.entries(celler)) {
+    const varden = cell?.validering?.typ === 'lista' ? cell.validering.varden : null
+    if (!Array.isArray(varden) || !varden.length) continue
+    const position = tolkaReferens(nyckel)
+    if (!position) continue
+    const rena = varden.map((v) => renText(v).trim()).filter(Boolean)
+    if (!rena.length || rena.some((v) => v.includes(','))) continue
+    const formel = `"${rena.join(',').replace(/"/g, '""')}"`
+    if (formel.length > 257) continue
+    if (!perLista.has(formel)) perLista.set(formel, [])
+    perLista.get(formel).push(position)
+  }
+  if (!perLista.size) return ''
+
+  let xml = ''
+  let antal = 0
+  for (const [formel, positioner] of perLista) {
+    positioner.sort((a, b) => (a.kol - b.kol) || (a.rad - b.rad))
+    const omraden = []
+    let start = null
+    let forra = null
+    for (const p of positioner) {
+      if (forra && p.kol === forra.kol && p.rad === forra.rad + 1) {
+        forra = p
+        continue
+      }
+      if (start) omraden.push([start, forra])
+      start = p
+      forra = p
+    }
+    if (start) omraden.push([start, forra])
+    const sqref = omraden
+      .map(([a, b]) => {
+        const fran = `${nummerTillKolumn(a.kol)}${a.rad}`
+        const till = `${nummerTillKolumn(b.kol)}${b.rad}`
+        return fran === till ? fran : `${fran}:${till}`
+      })
+      .join(' ')
+    xml +=
+      `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="${sqref}">` +
+      `<formula1>${esc(formel)}</formula1></dataValidation>`
+    antal += 1
+  }
+  return `<dataValidations count="${antal}">${xml}</dataValidations>`
+}
+
+function byggBlad(blad, bladNamn, stilIndex, delade, dxfer = []) {
   const celler = arObjekt(blad?.celler) ? blad.celler : {}
   const rader = new Map()
   const anvandaRefs = new Set()
@@ -545,6 +712,14 @@ function byggBlad(blad, bladNamn, stilIndex, delade) {
     }
   }
 
+  if (Array.isArray(blad?.doldaRader)) {
+    for (const rad of blad.doldaRader) {
+      if (!Number.isInteger(rad) || rad < 1 || rad > MAX_RAD) continue
+      if (!rader.has(rad)) rader.set(rad, { hojd: null, celler: [] })
+      rader.get(rad).dold = true
+    }
+  }
+
   const sammanfogningar = byggSammanfogningar(blad?.sammanfogade, bladNamn)
   if (Array.isArray(blad?.sammanfogade)) {
     for (const omrade of blad.sammanfogade) {
@@ -569,6 +744,7 @@ function byggBlad(blad, bladNamn, stilIndex, delade) {
     const post = rader.get(radNr)
     let attribut = `r="${radNr}"`
     if (post.hojd !== null) attribut += ` ht="${post.hojd}" customHeight="1"`
+    if (post.dold) attribut += ' hidden="1"'
 
     if (!post.celler.length) {
       sheetData += `<row ${attribut}/>`
@@ -584,15 +760,25 @@ function byggBlad(blad, bladNamn, stilIndex, delade) {
     `<dimension ref="${dimension}"/>` +
     byggFruset(blad?.fruset) +
     '<sheetFormatPr defaultRowHeight="15"/>' +
-    byggKolumner(blad?.kolumnbredder) +
+    byggKolumner(blad?.kolumnbredder, blad?.doldaKolumner) +
     `<sheetData>${sheetData}</sheetData>` +
+    // Ordningen är fast i filformatet: skydd, sammanfogningar, villkor, validering.
+    (blad?.skyddat === true ? '<sheetProtection sheet="1" objects="1" scenarios="1"/>' : '') +
     sammanfogningar +
+    byggVillkor(blad?.villkor, dxfer) +
+    byggValideringar(celler) +
     '</worksheet>'
 
   return { xml, antalCeller }
 }
 
-function byggWorkbook(namn, datum1904, namngivna) {
+function bladreferens(namn) {
+  return /^[A-Za-z_][A-Za-z0-9_.]*$/.test(namn) && !tolkaReferens(namn)
+    ? namn
+    : `'${namn.replace(/'/g, "''")}'`
+}
+
+function byggWorkbook(namn, datum1904, namngivna, blad = []) {
   const sheetNoder = namn
     .map(
       (ettNamn, index) =>
@@ -609,6 +795,20 @@ function byggWorkbook(namn, datum1904, namngivna) {
       `<definedName name="${esc(nyckel.trim())}">${esc(varde.trim())}</definedName>`,
     )
   }
+
+  blad.forEach((ettBlad, index) => {
+    const o = ettBlad?.utskriftsomrade
+    const giltig = [o?.start?.rad, o?.start?.kol, o?.slut?.rad, o?.slut?.kol].every(
+      (v) => Number.isInteger(v) && v >= 1,
+    )
+    if (!giltig || o.slut.rad > MAX_RAD || o.slut.kol > MAX_KOLUMN) return
+    const omrade =
+      `$${nummerTillKolumn(o.start.kol)}$${o.start.rad}:$${nummerTillKolumn(o.slut.kol)}$${o.slut.rad}`
+    definitioner.push(
+      `<definedName name="_xlnm.Print_Area" localSheetId="${index}">` +
+      `${esc(`${bladreferens(namn[index])}!${omrade}`)}</definedName>`,
+    )
+  })
 
   const definedNames = definitioner.length
     ? `<definedNames>${definitioner.join('')}</definedNames>`
@@ -745,11 +945,12 @@ export function skrivXlsx(arbetsbok) {
   const namn = unikaBladnamn(blad)
   const stilar = byggStilar(arbetsbok.format)
   const delade = nyDelaStrangar()
+  const dxfer = []
 
   const bladXml = []
   let antalCeller = 0
   for (let i = 0; i < blad.length; i++) {
-    const resultat = byggBlad(blad[i], namn[i], stilar.indexFor, delade)
+    const resultat = byggBlad(blad[i], namn[i], stilar.indexFor, delade, dxfer)
     antalCeller += resultat.antalCeller
     if (antalCeller > MAX_CELLER) {
       throw new Error(`Arbetsboken har för många celler (högst ${MAX_CELLER} tillåtna)`)
@@ -763,9 +964,18 @@ export function skrivXlsx(arbetsbok) {
     { namn: '_rels/.rels', data: byggRotsRels() },
     { namn: 'docProps/core.xml', data: byggCore(titel) },
     { namn: 'docProps/app.xml', data: byggApp() },
-    { namn: 'xl/workbook.xml', data: byggWorkbook(namn, arbetsbok.datum1904 === true, arbetsbok.namngivna) },
+    {
+      namn: 'xl/workbook.xml',
+      data: byggWorkbook(namn, arbetsbok.datum1904 === true, arbetsbok.namngivna, blad),
+    },
     { namn: 'xl/_rels/workbook.xml.rels', data: byggWorkbookRels(blad.length) },
-    { namn: 'xl/styles.xml', data: stilar.xml },
+    {
+      namn: 'xl/styles.xml',
+      data: stilar.xml.replace(
+        '<dxfs count="0"/>',
+        dxfer.length ? `<dxfs count="${dxfer.length}">${dxfer.join('')}</dxfs>` : '<dxfs count="0"/>',
+      ),
+    },
     { namn: 'xl/sharedStrings.xml', data: delade.xml() },
   ]
 

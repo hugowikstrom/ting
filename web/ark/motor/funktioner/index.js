@@ -13,6 +13,7 @@ import { uppslag2 } from './uppslag2.js'
 import { logik2 } from './logik2.js'
 import { ekonomi } from './ekonomi.js'
 import { information2 } from './informations2.js'
+import { tillagg } from './tillagg.js'
 
 // Svenska formelnamn. Engelska namn är primära; dessa är alias som skrivs
 // om redan i tolken så att allt lagras kanoniskt.
@@ -28,6 +29,8 @@ export const ALIAS = {
   'MEDEL.OM': 'AVERAGEIF',
   MIN: 'MIN',
   MAX: 'MAX',
+  AVRUNDA: 'ROUND',
+  // Felstavat alias som har funnits sedan start; behålls för sparade formler.
   AVUNDA: 'ROUND',
   'AVRUNDA.UPP': 'ROUNDUP',
   'AVRUNDA.NER': 'ROUNDDOWN',
@@ -177,6 +180,33 @@ export const ALIAS = {
   ÄRUDDA: 'ISODD',
   ÄRFORMEL: 'ISFORMULA',
   'FEL.TYP': 'ERROR.TYPE',
+
+  // Äldre engelska namn som Excel och LibreOffice fortfarande skriver i filer.
+  STDEV: 'STDEV.S',
+  STDEVP: 'STDEV.P',
+  VAR: 'VAR.S',
+  VARP: 'VAR.P',
+  MODE: 'MODE.SNGL',
+  RANK: 'RANK.EQ',
+  PERCENTILE: 'PERCENTILE.INC',
+  QUARTILE: 'QUARTILE.INC',
+  COVAR: 'COVARIANCE.P',
+  FORECAST: 'FORECAST.LINEAR',
+  NORMDIST: 'NORM.DIST',
+  NORMINV: 'NORM.INV',
+  NORMSDIST: 'NORM.S.DIST',
+  NORMSINV: 'NORM.S.INV',
+
+  // Tillägg
+  DELSUMMA: 'SUBTOTAL',
+  JÄMN: 'EVEN',
+  UDDA: 'ODD',
+  'RUNDA.UPP.MATEMATISKT': 'CEILING.MATH',
+  'RUNDA.NER.MATEMATISKT': 'FLOOR.MATH',
+  ANTALUNIKA: 'COUNTUNIQUE',
+  AVERAGEA: 'AVERAGEA',
+  MAXA: 'MAXA',
+  MINA: 'MINA',
 }
 
 const register = new Map()
@@ -197,6 +227,7 @@ for (const grupp of [
   logik2,
   ekonomi,
   information2,
+  tillagg,
 ]) {
   for (const [namn, post] of Object.entries(grupp)) {
     register.set(namn, { min: 0, max: Infinity, ...post, namn })
@@ -205,7 +236,8 @@ for (const grupp of [
 
 export function kanonisktFunktionsnamn(namn) {
   const stort = String(namn).toUpperCase()
-  return ALIAS[stort] ?? stort
+  // hasOwn: namn som CONSTRUCTOR och TOSTRING finns på alla objekt.
+  return Object.hasOwn(ALIAS, stort) ? ALIAS[stort] : stort
 }
 
 export function hamtaFunktion(namn) {

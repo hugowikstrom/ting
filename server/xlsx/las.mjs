@@ -189,18 +189,34 @@ function satHar(nod, namn) {
   return text !== '0' && text !== 'false' && text !== 'off' && text !== 'none'
 }
 
+// Gör om formatkoder så som Excel och LibreOffice skriver dem till de
+// koder ting själv använder: språkklamrar bort, valutasymbolen som text,
+// skyddade mellanrum som vanliga, och ISO-datum som "datum".
+export function normaliseraFormatkod(kod) {
+  let ut = String(kod)
+    .replace(/\[\$([^\]-]*)(?:-[0-9A-Fa-f]+)?\]/g, (_, symbol) => (symbol ? `"${symbol}"` : ''))
+    .replace(/\\ /g, ' ')
+  if (/^yyyy(?:-|\/|\\-)mm(?:-|\/|\\-)dd$/i.test(ut)) return 'datum'
+  // Ett ensamt tal följt av en enhet: samma form som tings egna format.
+  const enhet = /^([#0?,.]*[#0?])( ?)"( ?)([^"\\;]+)"$/.exec(ut)
+  if (enhet && /^[^\d#0?,.%@*_\[\]]+$/.test(enhet[4]) && !/[ymdhs]/i.test(enhet[4].replace(/kr|st|sek/gi, ''))) {
+    ut = `${enhet[1]}${enhet[2] || enhet[3]}${enhet[4]}`
+  }
+  return ut
+}
+
 function nummerformatFor(id, egna) {
   if (egna.has(id)) {
     const kod = egna.get(id)
     if (!kod || kod.trim().toLowerCase() === 'general') return undefined
-    return kod
+    return normaliseraFormatkod(kod)
   }
   return BYGGDA_NUMMERFORMAT.get(id)
 }
 
 function lasFormat(poster, del) {
   const format = {}
-  const tomt = { format, stilFor: () => undefined }
+  const tomt = { format, stilFor: () => undefined, dxfer: [] }
 
   const data = lasPost(poster, del)
   if (!data) return tomt
@@ -333,8 +349,25 @@ function lasFormat(poster, del) {
     nycklar.push(nyckel)
   }
 
+  // Differentialformat: det villkorsstyrd formatering pekar på med dxfId.
+  const dxfer = []
+  const dxfNoder = hitta(rot, 'dxfs')
+  if (dxfNoder) {
+    for (const nod of barn(dxfNoder, 'dxf')) {
+      const pf = forsta(forsta(nod, 'fill'), 'patternFill')
+      const bakgrund = pf
+        ? argbTillHex(attribut(forsta(pf, 'bgColor'), 'rgb')) ??
+          argbTillHex(attribut(forsta(pf, 'fgColor'), 'rgb'))
+        : null
+      const font = forsta(nod, 'font')
+      dxfer.push({ bakgrund, farg: font ? fargAv(font) : null })
+    }
+  }
+
   return {
     format,
+    dxfer,
+    argbTillHex,
     stilFor(index) {
       if (!Number.isInteger(index) || index < 0 || index >= nycklar.length) return undefined
       return nycklar[index]
@@ -540,13 +573,14 @@ export function justeraFormel(formel, deltaRad, deltaKol) {
   return ut
 }
 
-function lasBlad(data, delade, format) {
+function lasBlad(data, delade, format, raknare = { antal: 0, tak: Infinity }) {
   const rot = tolkaXml(avkodaXml(data))
   const ark = forsta(rot, 'worksheet') ?? hitta(rot, 'worksheet') ?? rot
   const sheetData = forsta(ark, 'sheetData') ?? ark
 
   const celler = {}
   const radhojder = {}
+  const doldaRader = []
   let storstaRad = 0
   let storstaKolumn = 0
 
@@ -583,6 +617,7 @@ function lasBlad(data, delade, format) {
     if (Number.isFinite(hojd) && hojd > 0) {
       radhojder[String(radNr)] = Math.round(hojd / 0.75)
     }
+    if (sant(attribut(radNod, 'hidden')) && doldaRader.length < 100_000) doldaRader.push(radNr)
 
     let forraKolumn = 0
     for (const c of barn(radNod, 'c')) {
@@ -679,6 +714,13 @@ function lasBlad(data, delade, format) {
         stilIndex === undefined ? undefined : format.stilFor(Number.parseInt(stilIndex, 10))
 
       if (harVarde || formel !== undefined || stil !== undefined || vantandePost) {
+        raknare.antal += 1
+        if (raknare.antal > raknare.tak) {
+          throw Object.assign(
+            new Error(`Filen har fler än ${raknare.tak} celler, vilket är mer än ting klarar`),
+            { status: 413 },
+          )
+        }
         const cell = {}
         if (harVarde) cell.v = varde
         if (formel !== undefined) cell.f = formel
@@ -730,6 +772,8 @@ function lasBlad(data, delade, format) {
   const kolumner = Math.max(26, storstaKolumn)
 
   const kolumnbredder = {}
+  const doldaKolumner = []
+  const doldaBredder = {}
   const cols = forsta(ark, 'cols')
   if (cols) {
     for (const nod of barn(cols, 'col')) {
@@ -739,16 +783,28 @@ function lasBlad(data, delade, format) {
       const slut = Math.min(Number.isInteger(max) && max >= min ? max : min, kolumner)
       const dold = sant(attribut(nod, 'hidden'))
       const bredd = Number(attribut(nod, 'width'))
+      const verklig = Number.isFinite(bredd) && bredd > 0 ? Math.round(bredd * 7 + 5) : null
       let pixlar
       if (dold) pixlar = 0
-      else if (Number.isFinite(bredd) && bredd > 0) pixlar = Math.round(bredd * 7 + 5)
+      else if (verklig !== null) pixlar = verklig
       else continue
 
       for (let k = min; k <= slut; k++) {
         kolumnbredder[nummerTillKolumn(k)] = pixlar
+        // En dold kolumn är dold, inte smal: den verkliga bredden följer
+        // med vid sidan om, så att kolumnen får den tillbaka när den visas.
+        if (dold) {
+          doldaKolumner.push(k)
+          if (verklig !== null && sant(attribut(nod, 'customWidth'))) {
+            doldaBredder[nummerTillKolumn(k)] = verklig
+          }
+        }
       }
     }
   }
+
+  const skydd = forsta(ark, 'sheetProtection')
+  const skyddat = Boolean(skydd) && sant(attribut(skydd, 'sheet'))
 
   return {
     celler,
@@ -758,10 +814,189 @@ function lasBlad(data, delade, format) {
     radhojder,
     fruset,
     sammanfogade,
+    doldaRader,
+    doldaKolumner,
+    doldaBredder,
+    skyddat,
+    villkor: lasVillkor(ark, format),
+    valideringar: lasValideringar(ark),
   }
 }
 
-export function lasXlsx(buffer) {
+function omradeAvSqref(text) {
+  const delar = String(text ?? '').trim().replace(/\$/g, '').toUpperCase().split(':')
+  const fran = tolkaReferens(delar[0] ?? '')
+  const till = tolkaReferens(delar[1] ?? delar[0] ?? '')
+  if (!fran || !till) return null
+  return {
+    start: { rad: Math.min(fran.rad, till.rad), kol: Math.min(fran.kol, till.kol) },
+    slut: { rad: Math.max(fran.rad, till.rad), kol: Math.max(fran.kol, till.kol) },
+  }
+}
+
+function omradeText(o) {
+  return `${nummerTillKolumn(o.start.kol)}${o.start.rad}:${nummerTillKolumn(o.slut.kol)}${o.slut.rad}`
+}
+
+// Ett villkorsvärde i filen är en formel: ett tal, en citerad text eller
+// något mer avancerat. ting förstår de två första.
+function villkorsvarde(text) {
+  const rent = String(text ?? '').trim()
+  if (rent === '') return undefined
+  const citerad = /^"((?:[^"]|"")*)"$/.exec(rent)
+  if (citerad) return citerad[1].replace(/""/g, '"')
+  const tal = Number(rent)
+  return Number.isFinite(tal) ? tal : undefined
+}
+
+const CELLIS = {
+  greaterThan: 'storre',
+  lessThan: 'mindre',
+  equal: 'lika',
+  between: 'mellan',
+  greaterThanOrEqual: 'storreLika',
+  lessThanOrEqual: 'mindreLika',
+  notEqual: 'inteLika',
+}
+
+// Villkorsstyrd formatering: de regeltyper ting kan visa läses in, övriga
+// (ikoner, datastaplar, formler) hoppas över.
+function lasVillkor(ark, format) {
+  const ut = []
+  for (const grupp of barn(ark, 'conditionalFormatting')) {
+    const omraden = String(attribut(grupp, 'sqref') ?? '')
+      .split(/\s+/)
+      .map(omradeAvSqref)
+      .filter(Boolean)
+    if (!omraden.length) continue
+
+    for (const regelNod of barn(grupp, 'cfRule')) {
+      const typ = attribut(regelNod, 'type')
+      const dxf = format.dxfer?.[Number(attribut(regelNod, 'dxfId'))] ?? {}
+      const formler = barn(regelNod, 'formula').map((nod) => nod.text)
+      let regel = null
+
+      if (typ === 'cellIs') {
+        const egen = CELLIS[attribut(regelNod, 'operator')]
+        const varde = villkorsvarde(formler[0])
+        if (egen && varde !== undefined) {
+          regel = { typ: egen, varde }
+          if (egen === 'mellan') {
+            const varde2 = villkorsvarde(formler[1])
+            if (varde2 === undefined) regel = null
+            else regel.varde2 = varde2
+          }
+        }
+      } else if (typ === 'containsText') {
+        const text = attribut(regelNod, 'text')
+        if (text) regel = { typ: 'textInnehaller', varde: text }
+      } else if (typ === 'containsBlanks') {
+        regel = { typ: 'tom' }
+      } else if (typ === 'notContainsBlanks') {
+        regel = { typ: 'inteTom' }
+      } else if (typ === 'colorScale') {
+        const farger = barn(forsta(regelNod, 'colorScale'), 'color')
+          .map((nod) => format.argbTillHex?.(attribut(nod, 'rgb')) ?? null)
+        regel = { typ: 'fargskala' }
+        if (farger[0]) regel.fargMin = farger[0]
+        if (farger.at(-1) && farger.length > 1) regel.fargMax = farger.at(-1)
+      }
+      if (!regel) continue
+      if (regel.typ !== 'fargskala') {
+        if (dxf.bakgrund) regel.bakgrund = dxf.bakgrund
+        if (dxf.farg) regel.farg = dxf.farg
+        // En regel utan synlig effekt i ting vore bara förvirrande.
+        if (!regel.bakgrund && !regel.farg) continue
+      }
+      for (const omrade of omraden) {
+        if (ut.length >= 500) return ut
+        ut.push({ id: `v${ut.length + 1}`, omrade: omradeText(omrade), ...regel })
+      }
+    }
+  }
+  return ut
+}
+
+// Datavalidering av typen lista. Värdena står antingen i filen ("a,b,c")
+// eller i ett cellområde som slås upp när alla blad är lästa.
+function lasValideringar(ark) {
+  const ut = []
+  const behallare = forsta(ark, 'dataValidations')
+  if (!behallare) return ut
+  for (const nod of barn(behallare, 'dataValidation')) {
+    if (attribut(nod, 'type') !== 'list') continue
+    const formel = String(forsta(nod, 'formula1')?.text ?? '').trim()
+    const omraden = String(attribut(nod, 'sqref') ?? '')
+      .split(/\s+/)
+      .map(omradeAvSqref)
+      .filter(Boolean)
+    if (!formel || !omraden.length) continue
+    const citerad = /^"((?:[^"]|"")*)"$/.exec(formel)
+    if (citerad) {
+      const varden = citerad[1].replace(/""/g, '"').split(',').map((v) => v.trim()).filter(Boolean)
+      if (varden.length) ut.push({ omraden, varden })
+    } else {
+      ut.push({ omraden, kalla: formel.replace(/^=/, '') })
+    }
+  }
+  return ut
+}
+
+const MAX_VALIDERADE_CELLER = 50_000
+
+function anvandValideringar(blad, namngivna) {
+  const bladAv = (namn) => blad.find((b) => b.namn === namn) ?? null
+
+  const vardenFran = (kalla, egetBlad) => {
+    let text = Object.hasOwn(namngivna, kalla) ? namngivna[kalla] : kalla
+    let malBlad = egetBlad
+    const medBlad = /^(?:'((?:[^']|'')+)'|([^'!]+))!(.+)$/.exec(text)
+    if (medBlad) {
+      malBlad = bladAv((medBlad[1] ?? medBlad[2]).replace(/''/g, "'"))
+      text = medBlad[3]
+    }
+    const omrade = omradeAvSqref(text)
+    if (!malBlad || !omrade) return []
+    const varden = []
+    for (let rad = omrade.start.rad; rad <= omrade.slut.rad && varden.length < 200; rad += 1) {
+      for (let kol = omrade.start.kol; kol <= omrade.slut.kol && varden.length < 200; kol += 1) {
+        const v = malBlad.celler[`${nummerTillKolumn(kol)}${rad}`]?.v
+        if (v === null || v === undefined || v === '' || typeof v === 'object') continue
+        varden.push(String(v))
+      }
+    }
+    return varden
+  }
+
+  let antal = 0
+  for (const ettBlad of blad) {
+    const valideringar = ettBlad.valideringar ?? []
+    delete ettBlad.valideringar
+    for (const regel of valideringar) {
+      const varden = (regel.varden ?? vardenFran(regel.kalla, ettBlad))
+        .map((v) => v.slice(0, 200))
+        .slice(0, 200)
+      if (!varden.length) continue
+      for (const omrade of regel.omraden) {
+        // Hela kolumner förekommer; stanna vid bladets använda rader.
+        const sistaRad = Math.min(omrade.slut.rad, ettBlad.rader)
+        const sistaKol = Math.min(omrade.slut.kol, ettBlad.kolumner)
+        for (let rad = omrade.start.rad; rad <= sistaRad; rad += 1) {
+          for (let kol = omrade.start.kol; kol <= sistaKol; kol += 1) {
+            if (antal >= MAX_VALIDERADE_CELLER) return
+            const ref = `${nummerTillKolumn(kol)}${rad}`
+            ettBlad.celler[ref] ??= {}
+            ettBlad.celler[ref].validering = { typ: 'lista', varden }
+            antal += 1
+          }
+        }
+      }
+    }
+  }
+}
+
+export function lasXlsx(buffer, { maxCeller = Infinity } = {}) {
+  const raknare = { antal: 0, tak: maxCeller }
   if (!Buffer.isBuffer(buffer)) {
     throw new TypeError('lasXlsx väntar sig en Buffer')
   }
@@ -836,7 +1071,7 @@ export function lasXlsx(buffer) {
       throw new Error(`Kalkylbladet "${namn}" är tomt eller saknas`)
     }
 
-    const laset = lasBlad(data, delade, format)
+    const laset = lasBlad(data, delade, format, raknare)
     blad.push({ namn, ...laset })
   }
 
@@ -846,9 +1081,22 @@ export function lasXlsx(buffer) {
     for (const nod of barn(definedNames, 'definedName')) {
       const namn = attribut(nod, 'name')
       if (!namn) continue
+      // Inbyggda namn (_xlnm.Print_Area, _xlnm._FilterDatabase …) är inte
+      // användarens namngivna områden. Utskriftsområdet tas om hand för sig.
+      if (namn.startsWith('_xlnm.')) {
+        const index = Number(attribut(nod, 'localSheetId'))
+        if (namn === '_xlnm.Print_Area' && Number.isInteger(index) && blad[index]) {
+          const omrade = omradeAvSqref(nod.text.trim().split(',')[0].replace(/^.*!/, ''))
+          if (omrade) blad[index].utskriftsomrade = omrade
+        }
+        continue
+      }
+      if (sant(attribut(nod, 'hidden'))) continue
       namngivna[namn] = nod.text.trim()
     }
   }
+
+  anvandValideringar(blad, namngivna)
 
   return {
     titel: lasTitel(poster),

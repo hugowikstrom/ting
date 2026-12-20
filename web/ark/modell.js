@@ -5,6 +5,7 @@ import {
   justeraVidBorttagning,
   justeraVidInfogning,
   kanonisera,
+  translatera,
 } from './motor/oversatt.js'
 import { arFel, datumTillSerietal, jamfor } from './motor/varde.js'
 import {
@@ -16,6 +17,115 @@ import {
 } from './motor/referens.js'
 
 const HISTORIK_MAX = 100
+// Varje ångringssteg är en kopia av alla blad. Ett stort kalkylark får därför
+// färre steg, så att hundra ändringar inte blir hundra kopior av 100 000 celler.
+const HISTORIK_CELLTAK = 1_500_000
+const HISTORIK_MIN = 5
+
+const MAX_RADER = 1_048_576
+const MAX_KOLUMNER = 16_384
+
+// Delar upp inklistrad text i rader och celler. Kalkylprogram omger celler
+// som innehåller tabb, radbrytning eller citattecken med citattecken och
+// dubblar citattecknen inuti.
+export function tolkaTsv(text) {
+  const indata = String(text).replace(/\r\n?/g, '\n')
+  const rader = []
+  let rad = []
+  let cell = ''
+  let i = 0
+  let citerad = false
+  let cellstart = true
+  while (i < indata.length) {
+    const tecken = indata[i]
+    if (citerad) {
+      if (tecken === '"') {
+        if (indata[i + 1] === '"') {
+          cell += '"'
+          i += 2
+          continue
+        }
+        citerad = false
+        i += 1
+        continue
+      }
+      cell += tecken
+      i += 1
+      continue
+    }
+    if (tecken === '"' && cellstart) {
+      // Bara ett citattecken som faktiskt stängs före nästa cell är en
+      // citerad cell; annars är det vanlig text som 3" rör.
+      const slut = hittaCitatslut(indata, i + 1)
+      if (slut !== -1) {
+        citerad = true
+        cellstart = false
+        i += 1
+        continue
+      }
+    }
+    cellstart = false
+    if (tecken === '\t') {
+      rad.push(cell)
+      cell = ''
+      cellstart = true
+    } else if (tecken === '\n') {
+      rad.push(cell)
+      rader.push(rad)
+      rad = []
+      cell = ''
+      cellstart = true
+    } else {
+      cell += tecken
+    }
+    i += 1
+  }
+  if (cell !== '' || rad.length) {
+    rad.push(cell)
+    rader.push(rad)
+  }
+  return rader
+}
+
+function hittaCitatslut(text, fran) {
+  let i = fran
+  while (i < text.length) {
+    if (text[i] === '"') {
+      if (text[i + 1] === '"') {
+        i += 2
+        continue
+      }
+      const efter = text[i + 1]
+      return efter === undefined || efter === '\t' || efter === '\n' ? i : -1
+    }
+    i += 1
+  }
+  return -1
+}
+
+const MELLANRUM = /[\s\u00a0\u202f\u2009]/g
+
+// Tolkar ett tal så som det visas eller skrivs på svenska: "1 234,50",
+// "−12,5", "12 %" eller "1 234,50 kr". Returnerar null för allt annat.
+export function tolkaVisatTal(text) {
+  let rent = String(text).replace(MELLANRUM, ' ').trim().replace(/\u2212/g, '-')
+  if (rent === '') return null
+  let procent = false
+  let valuta = null
+  const enhet = /^(.*\d)\s?(kr|SEK|€)$/i.exec(rent)
+  if (enhet) {
+    rent = enhet[1]
+    valuta = enhet[2].toLowerCase() === '€' ? '€' : 'kr'
+  } else if (/%$/.test(rent)) {
+    rent = rent.slice(0, -1).trim()
+    procent = true
+  }
+  const traff = /^(-?)(\d{1,3}(?: \d{3})+|\d+)(?:[.,](\d+))?$/.exec(rent)
+  if (!traff) return null
+  const tal = Number(`${traff[1]}${traff[2].replace(/ /g, '')}${traff[3] ? `.${traff[3]}` : ''}`)
+  if (!Number.isFinite(tal)) return null
+  return { tal: procent ? tal / 100 : tal, procent, valuta, grupperat: traff[2].includes(' ') }
+}
 
 function kopia(varde) {
   return structuredClone(varde)
@@ -48,7 +158,11 @@ function a1(punkt) {
   return referensText({ ...punkt, absKol: false, absRad: false })
 }
 
-export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) {
+export function skapaModell(indata, {
+  sprak = 'en',
+  klocka = new Date(),
+  historikCelltak = HISTORIK_CELLTAK,
+} = {}) {
   const data = kopia(indata)
 
   // Äldre importer kunde sakna likhetstecken framför formeln.
@@ -111,10 +225,22 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
     omrakna()
   }
 
+  function antalCeller() {
+    let antal = 0
+    for (const ettBlad of data.blad) antal += Object.keys(ettBlad.celler).length
+    return antal
+  }
+
+  function historiktak() {
+    const celler = Math.max(1, antalCeller())
+    return Math.max(HISTORIK_MIN, Math.min(HISTORIK_MAX, Math.floor(historikCelltak / celler)))
+  }
+
   function borja() {
     if (iTransaktion === 0) {
       historik.push(taOgonblicksbild())
-      if (historik.length > HISTORIK_MAX) historik.shift()
+      const tak = historiktak()
+      while (historik.length > tak) historik.shift()
       framtid.length = 0
     }
     iTransaktion += 1
@@ -129,10 +255,22 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   function transaktion(fn) {
     borja()
+    let lyckades = false
     try {
-      return fn()
+      const resultat = fn()
+      lyckades = true
+      return resultat
     } finally {
-      slut()
+      if (lyckades || iTransaktion > 1) {
+        slut()
+      } else {
+        // Ett fel mitt i en ändring får inte lämna halva ändringen kvar
+        // eller ett ångringssteg som inte motsvarar något.
+        iTransaktion = 0
+        const fore = historik.pop()
+        if (fore) aterstall(fore)
+        meddela('andring')
+      }
     }
   }
 
@@ -262,6 +400,19 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
     if (/^\s*-?[0-9]+([.,][0-9]+)?\s*$/.test(rå)) {
       return { v: Number(rå.replace(/\s/g, '').replace(',', '.')) }
     }
+    // Tal så som andra kalkylprogram lägger dem på urklipp: "1 234,50" och
+    // "1 234,50 kr". Utan det blir en inklistrad kolumn text som inte summeras.
+    const visat = tolkaVisatTal(rå)
+    if (visat && (visat.grupperat || visat.valuta)) {
+      if (visat.valuta) return { v: visat.tal, format: `#,##0.00 ${visat.valuta}` }
+      if (visat.procent) return { v: visat.tal, procent: true }
+      return { v: visat.tal }
+    }
+    const klockslag = /^\s*(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*$/.exec(rå)
+    if (klockslag && Number(klockslag[1]) < 24) {
+      const sekunder = Number(klockslag[1]) * 3600 + Number(klockslag[2]) * 60 + Number(klockslag[3] ?? 0)
+      return { v: sekunder / 86_400, format: klockslag[3] === undefined ? 'hh:mm' : 'hh:mm:ss' }
+    }
     if (/^\s*-?[0-9]+([.,][0-9]+)?\s*%\s*$/.test(rå)) {
       const tal = Number(rå.replace(/[%\s]/g, '').replace(',', '.'))
       if (Number.isFinite(tal)) return { v: tal / 100, procent: true }
@@ -283,9 +434,18 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   function medTypstil(ny, gammal) {
     const cell = { ...ny }
-    const markör = ny.procent ? '0%' : ny.datum ? 'datum' : null
+    let markör = ny.procent ? '0%' : ny.datum ? 'datum' : ny.format ?? null
     delete cell.procent
     delete cell.datum
+    delete cell.format
+    // En cell som redan har ett format av samma slag behåller det.
+    const befintligt = stilFor(gammal).nummerformat
+    if (befintligt && (ny.format || ny.procent)) {
+      const sammaSlag = ny.procent
+        ? befintligt.includes('%')
+        : ny.format.includes('h') ? /[hms]/.test(befintligt) : /[#0]/.test(befintligt) && !befintligt.includes('%')
+      if (sammaSlag) markör = null
+    }
     if (markör) {
       const nyckel = internaStil({ ...stilFor(gammal), nummerformat: markör })
       if (nyckel) cell.stil = nyckel
@@ -313,13 +473,20 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
   // Klistrar in TSV. Formler behåller sina referenser — kopiering mellan
   // celler går genom fyll() som flyttar dem.
   function klistraIn(punkt, tsv) {
-    if (aktuelltBlad()?.skyddat) return
+    const ettBlad = aktuelltBlad()
+    if (!ettBlad || ettBlad.skyddat) return null
     const p = normaliseraPunkt(punkt, data.aktivaBlad)
-    const rader = String(tsv).replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n')
+    const rader = Array.isArray(tsv) ? tsv : tolkaTsv(tsv)
+    if (!rader.length) return null
+    const bredd = Math.max(...rader.map((rad) => rad.length))
+    if (p.rad + rader.length - 1 > MAX_RADER || p.kol + bredd - 1 > MAX_KOLUMNER) {
+      throw new Error('Det inklistrade ryms inte på bladet.')
+    }
     transaktion(() => {
+      // Bladet växer med innehållet; annars hamnar raderna utanför rutnätet.
+      vaxBlad(ettBlad, p.rad + rader.length - 1, p.kol + bredd - 1)
       rader.forEach((rad, radIndex) => {
-        const kolumner = rad.split('\t')
-        kolumner.forEach((text, kolIndex) => {
+        rad.forEach((text, kolIndex) => {
           const mål = { ...p, rad: p.rad + radIndex, kol: p.kol + kolIndex }
           const ny = tolkaInmatning(text, 'auto')
           if (ny === null) {
@@ -330,6 +497,23 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
         })
       })
     })
+    return { rader: rader.length, kolumner: bredd }
+  }
+
+  function vaxBlad(ettBlad, rad, kol) {
+    if (rad > ettBlad.rader) ettBlad.rader = Math.min(MAX_RADER, rad)
+    if (kol > ettBlad.kolumner) ettBlad.kolumner = Math.min(MAX_KOLUMNER, kol)
+  }
+
+  // Sätter ett färdigt värde utan att tolka text, med cellens format kvar.
+  function sattVarde(punkt, varde) {
+    if (aktuelltBlad()?.skyddat) return false
+    const p = normaliseraPunkt(punkt, data.aktivaBlad)
+    const gammal = hamtaCell(p)
+    const cell = { ...(gammal ?? {}), v: varde }
+    delete cell.f
+    transaktion(() => sattCell(p, cell))
+    return true
   }
 
   // Läser av ett område som en ren ögonblicksbild (inget cellobjekt delas
@@ -354,8 +538,15 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
   // det beräknade värdet (ingen formel, befintlig formatering orörd); typ
   // 'format' ändrar bara formateringen, inte innehållet.
   function klistraOmradeData(malPunkt, urklipp, typ) {
+    const malBlad = aktuelltBlad()
+    if (!malBlad || malBlad.skyddat) return false
     const p = normaliseraPunkt(malPunkt, data.aktivaBlad)
     transaktion(() => {
+      vaxBlad(
+        malBlad,
+        p.rad + urklipp.rader.length - 1,
+        p.kol + Math.max(1, ...urklipp.rader.map((rad) => rad.length)) - 1,
+      )
       urklipp.rader.forEach((radData, radIndex) => {
         radData.forEach((kallCell, kolIndex) => {
           const mål = { blad: p.blad, rad: p.rad + radIndex, kol: p.kol + kolIndex }
@@ -379,6 +570,114 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
         })
       })
     })
+    return true
+  }
+
+  // Urklipp mellan celler, blad och flikar: värden, formler och format.
+  // Stilarna följer med som objekt eftersom stilnycklarna bara gäller i
+  // den arbetsbok de kommer från.
+  function kopieraUrklipp(start, slut) {
+    const bild = kopieraOmradeData(start, slut)
+    const omrade = normaliseraOmrade(
+      normaliseraPunkt(start, data.aktivaBlad),
+      normaliseraPunkt(slut, data.aktivaBlad),
+    )
+    const stilar = {}
+    for (const rad of bild.rader) {
+      for (const cell of rad) {
+        if (cell?.stil && data.format[cell.stil]) stilar[cell.stil] = { ...data.format[cell.stil] }
+      }
+    }
+    return { ...bild, fran: { rad: omrade.start.rad, kol: omrade.start.kol }, stilar }
+  }
+
+  const STILFALT = {
+    fet: 'boolean', kursiv: 'boolean', understruken: 'boolean', genomstruken: 'boolean',
+    radbrytning: 'boolean', storlek: 'number', farg: 'farg', bakgrund: 'farg', ramfarg: 'farg',
+    justering: 'text', nummerformat: 'text', teckensnitt: 'text',
+  }
+
+  // Urklippet kan komma från en annan flik eller ett annat program och
+  // behandlas därför som okänd indata: bara kända fält med rimliga värden.
+  function renStil(stil) {
+    if (!stil || typeof stil !== 'object') return null
+    const ut = {}
+    for (const [falt, typ] of Object.entries(STILFALT)) {
+      const varde = stil[falt]
+      if (typ === 'boolean' && varde === true) ut[falt] = true
+      else if (typ === 'number' && Number.isFinite(varde) && varde > 0 && varde <= 400) ut[falt] = varde
+      else if (typ === 'farg' && typeof varde === 'string' && /^#[0-9a-fA-F]{6}$/.test(varde)) ut[falt] = varde
+      else if (typ === 'text' && typeof varde === 'string' && varde.length <= 100 && !/[<>{};]/.test(varde)) ut[falt] = varde
+    }
+    if (stil.ram && typeof stil.ram === 'object') {
+      const ram = {}
+      for (const sida of ['vanster', 'hoger', 'topp', 'botten']) if (stil.ram[sida] === true) ram[sida] = true
+      if (Object.keys(ram).length) ut.ram = ram
+    }
+    return Object.keys(ut).length ? ut : null
+  }
+
+  function renUrklippscell(kalla) {
+    if (!kalla || typeof kalla !== 'object') return null
+    const cell = {}
+    if (typeof kalla.f === 'string' && kalla.f.startsWith('=') && kalla.f.length <= 8192) cell.f = kalla.f
+    const v = kalla.v
+    if (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'boolean') cell.v = v
+    else if (typeof v === 'string') cell.v = v.slice(0, 32_767)
+    else if (v && typeof v === 'object' && typeof v.e === 'string') cell.v = { e: v.e.slice(0, 20) }
+    return cell
+  }
+
+  function klistraUrklipp(malPunkt, urklipp) {
+    const malBlad = aktuelltBlad()
+    if (!malBlad || malBlad.skyddat) return null
+    if (!Array.isArray(urklipp?.rader) || !urklipp.rader.length) return null
+    const p = normaliseraPunkt(malPunkt, data.aktivaBlad)
+    const bredd = Math.max(1, ...urklipp.rader.map((rad) => (Array.isArray(rad) ? rad.length : 0)))
+    if (p.rad + urklipp.rader.length - 1 > MAX_RADER || p.kol + bredd - 1 > MAX_KOLUMNER) {
+      throw new Error('Det inklistrade ryms inte på bladet.')
+    }
+    const fran = {
+      rad: Number.isInteger(urklipp.fran?.rad) ? urklipp.fran.rad : 1,
+      kol: Number.isInteger(urklipp.fran?.kol) ? urklipp.fran.kol : 1,
+    }
+    const kallblad = typeof urklipp.blad === 'string' && blad(urklipp.blad) ? urklipp.blad : p.blad
+    const stilnycklar = new Map()
+    transaktion(() => {
+      vaxBlad(malBlad, p.rad + urklipp.rader.length - 1, p.kol + bredd - 1)
+      urklipp.rader.forEach((radData, radIndex) => {
+        if (!Array.isArray(radData)) return
+        radData.forEach((kalla, kolIndex) => {
+          const mål = { blad: p.blad, rad: p.rad + radIndex, kol: p.kol + kolIndex }
+          const cell = renUrklippscell(kalla)
+          if (!cell) {
+            sattCell(mål, null)
+            return
+          }
+          if (cell.f) {
+            try {
+              cell.f = `=${translatera(
+                cell.f,
+                { blad: kallblad, rad: fran.rad + radIndex, kol: fran.kol + kolIndex },
+                mål,
+              )}`
+            } catch {
+              // En formel som inte går att flytta klistras in som den är.
+            }
+          }
+          if (typeof kalla.stil === 'string') {
+            if (!stilnycklar.has(kalla.stil)) {
+              const stil = renStil(urklipp.stilar?.[kalla.stil])
+              stilnycklar.set(kalla.stil, stil ? internaStil(stil) : null)
+            }
+            const nyckel = stilnycklar.get(kalla.stil)
+            if (nyckel) cell.stil = nyckel
+          }
+          sattCell(mål, Object.keys(cell).length ? cell : null)
+        })
+      })
+    })
+    return { rader: urklipp.rader.length, kolumner: bredd }
   }
 
   // Autofyll: källområdet upprepas och relativa referenser flyttas.
@@ -795,9 +1094,254 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   // --- Sortering ------------------------------------------------------
 
+  // Området ett datakommando gäller: markeringen, eller hela den använda
+  // delen av bladet när bara en cell är markerad. Tomma rader och kolumner
+  // i utkanten skalas bort så att en markerad hel kolumn inte blir en
+  // miljon rader.
+  function dataomrade() {
+    const ettBlad = aktuelltBlad()
+    if (!ettBlad) return null
+    const u = urval()
+    const o = normaliseraOmrade(u.ankare, u.fokus)
+    const harInnehall = (rad, kol) => {
+      const cell = ettBlad.celler[`${talTillKol(kol)}${rad}`]
+      if (!cell) return false
+      return Boolean(cell.f) || !(cell.v === null || cell.v === undefined || cell.v === '')
+    }
+
+    if (o.start.rad === o.slut.rad && o.start.kol === o.slut.kol) {
+      // En enda cell: tabellen runt den, alltså allt som hänger ihop med
+      // cellen utan en helt tom rad eller kolumn emellan.
+      const ruta = { r1: o.start.rad, r2: o.start.rad, k1: o.start.kol, k2: o.start.kol }
+      const radHar = (rad) => {
+        for (let kol = Math.max(1, ruta.k1 - 1); kol <= Math.min(ettBlad.kolumner, ruta.k2 + 1); kol += 1) {
+          if (harInnehall(rad, kol)) return true
+        }
+        return false
+      }
+      const kolHar = (kol) => {
+        for (let rad = Math.max(1, ruta.r1 - 1); rad <= Math.min(ettBlad.rader, ruta.r2 + 1); rad += 1) {
+          if (harInnehall(rad, kol)) return true
+        }
+        return false
+      }
+      let vaxte = true
+      while (vaxte) {
+        vaxte = false
+        if (ruta.r1 > 1 && radHar(ruta.r1 - 1)) { ruta.r1 -= 1; vaxte = true }
+        if (ruta.r2 < ettBlad.rader && radHar(ruta.r2 + 1)) { ruta.r2 += 1; vaxte = true }
+        if (ruta.k1 > 1 && kolHar(ruta.k1 - 1)) { ruta.k1 -= 1; vaxte = true }
+        if (ruta.k2 < ettBlad.kolumner && kolHar(ruta.k2 + 1)) { ruta.k2 += 1; vaxte = true }
+      }
+      if (ruta.r1 === ruta.r2 && ruta.k1 === ruta.k2 && !harInnehall(ruta.r1, ruta.k1)) return null
+      return {
+        blad: ettBlad.namn,
+        start: { rad: ruta.r1, kol: ruta.k1 },
+        slut: { rad: ruta.r2, kol: ruta.k2 },
+      }
+    }
+
+    let minRad = Infinity
+    let maxRad = 0
+    for (const ref of Object.keys(ettBlad.celler)) {
+      const p = punktAvRef(ref, ettBlad.namn)
+      if (!p || p.rad < o.start.rad || p.rad > o.slut.rad || p.kol < o.start.kol || p.kol > o.slut.kol) continue
+      if (!harInnehall(p.rad, p.kol)) continue
+      if (p.rad < minRad) minRad = p.rad
+      if (p.rad > maxRad) maxRad = p.rad
+    }
+    if (!maxRad) return null
+    return {
+      blad: ettBlad.namn,
+      start: { rad: minRad, kol: o.start.kol },
+      slut: { rad: maxRad, kol: o.slut.kol },
+    }
+  }
+
+  function jamforelsenyckel(cell) {
+    const v = cell?.v
+    if (v === null || v === undefined || v === '') return ''
+    if (typeof v === 'string') return `t:${v.toLocaleLowerCase('sv')}`
+    if (typeof v === 'object') return `e:${v.e}`
+    return `${typeof v === 'number' ? 'n' : 'b'}:${v}`
+  }
+
+  // Tar bort rader i området som är lika en tidigare rad i alla områdets
+  // kolumner. Första förekomsten står kvar och raderna under flyttas upp.
+  function taBortDubbletter({ rubrikrad = false } = {}) {
+    const ettBlad = aktuelltBlad()
+    if (!ettBlad) return null
+    if (ettBlad.skyddat) throw new Error('Bladet är skyddat. Ta bort skyddet för att ta bort dubbletter.')
+    const o = dataomrade()
+    if (!o) return { borttagna: 0, kvar: 0 }
+    for (const m of ettBlad.sammanfogade ?? []) {
+      const ms = punktAvRef(m.fran, ettBlad.namn)
+      const mt = punktAvRef(m.till, ettBlad.namn)
+      if (ms && mt && krockar(o, { start: ms, slut: mt })) {
+        throw new Error('Dubbletter går inte att ta bort över sammanfogade celler')
+      }
+    }
+    const forstaRad = o.start.rad + (rubrikrad ? 1 : 0)
+    const sedda = new Set()
+    const behall = []
+    let borttagna = 0
+    for (let rad = forstaRad; rad <= o.slut.rad; rad += 1) {
+      const celler = []
+      for (let kol = o.start.kol; kol <= o.slut.kol; kol += 1) {
+        celler.push(ettBlad.celler[`${talTillKol(kol)}${rad}`] ?? null)
+      }
+      const nyckel = JSON.stringify(celler.map(jamforelsenyckel))
+      if (sedda.has(nyckel)) {
+        borttagna += 1
+        continue
+      }
+      sedda.add(nyckel)
+      behall.push({ rad, celler })
+    }
+    if (!borttagna) return { borttagna: 0, kvar: behall.length }
+
+    transaktion(() => {
+      for (let rad = forstaRad; rad <= o.slut.rad; rad += 1) {
+        for (let kol = o.start.kol; kol <= o.slut.kol; kol += 1) {
+          sattCell({ blad: o.blad, rad, kol }, null)
+        }
+      }
+      behall.forEach((post, index) => {
+        const malRad = forstaRad + index
+        post.celler.forEach((cell, kolIndex) => {
+          if (!cell) return
+          const kol = o.start.kol + kolIndex
+          const ny = kopia(cell)
+          if (ny.f && malRad !== post.rad) {
+            try {
+              ny.f = `=${translatera(ny.f, { blad: o.blad, rad: post.rad, kol }, { blad: o.blad, rad: malRad, kol })}`
+            } catch {
+              // Formeln står kvar som den var.
+            }
+          }
+          sattCell({ blad: o.blad, rad: malRad, kol }, ny)
+        })
+      })
+    })
+    return { borttagna, kvar: behall.length }
+  }
+
+  function bladIFormel(namn) {
+    return `'${namn.replace(/'/g, "''")}'`
+  }
+
+  const SAMMANSTALLNINGAR = {
+    summa: { rubrik: 'Summa av', per: 'SUMIFS', totalt: 'SUM' },
+    antal: { rubrik: 'Antal', per: 'COUNTIFS', totalt: 'SUM' },
+    medel: { rubrik: 'Medel av', per: 'AVERAGEIFS', totalt: null },
+    storst: { rubrik: 'Största', per: 'MAXIFS', totalt: 'MAX' },
+    minst: { rubrik: 'Minsta', per: 'MINIFS', totalt: 'MIN' },
+  }
+
+  // Kolumnerna i dataområdet med rubriken i första raden, för dialogen.
+  function sammanstallningsval() {
+    const o = dataomrade()
+    if (!o || o.slut.rad <= o.start.rad) return null
+    const ettBlad = aktuelltBlad()
+    const kolumner = []
+    for (let kol = o.start.kol; kol <= o.slut.kol; kol += 1) {
+      const rubrik = ettBlad.celler[`${talTillKol(kol)}${o.start.rad}`]?.v
+      const text = rubrik === null || rubrik === undefined || rubrik === '' || typeof rubrik === 'object'
+        ? `Kolumn ${talTillKol(kol)}`
+        : String(rubrik)
+      kolumner.push({ kol, rubrik: text })
+    }
+    return { omrade: o, kolumner }
+  }
+
+  // Sammanställning: ett nytt blad med en rad per grupp och formler som
+  // räknar i källdatan. Värdena följer därför med när källan ändras.
+  function sammanstall({ gruppKol, vardeKol, funktion = 'summa' } = {}) {
+    const tabell = sammanstallningsval()
+    if (!tabell) throw new Error('Markera en tabell med rubrikrad och minst en rad data.')
+    const slag = Object.hasOwn(SAMMANSTALLNINGAR, funktion) ? SAMMANSTALLNINGAR[funktion] : null
+    const grupp = tabell.kolumner.find((k) => k.kol === gruppKol)
+    const varde = tabell.kolumner.find((k) => k.kol === vardeKol)
+    if (!slag || !grupp || !varde) throw new Error('Välj kolumner i den markerade tabellen.')
+
+    const kalla = aktuelltBlad()
+    const o = tabell.omrade
+    const forsta = o.start.rad + 1
+    const grupper = new Map()
+    for (let rad = forsta; rad <= o.slut.rad; rad += 1) {
+      const cell = kalla.celler[`${talTillKol(gruppKol)}${rad}`]
+      const nyckel = jamforelsenyckel(cell)
+      if (nyckel === '' || nyckel.startsWith('e:')) continue
+      if (!grupper.has(nyckel)) grupper.set(nyckel, cell)
+      if (grupper.size > 2000) throw new Error('Kolumnen har fler än 2 000 olika värden att gruppera efter.')
+    }
+    if (!grupper.size) throw new Error('Kolumnen att gruppera efter är tom.')
+
+    const sorterade = [...grupper.values()].sort((a, b) => {
+      const j = jamfor(a.v, b.v)
+      return arFel(j) ? 0 : j
+    })
+    const omradeAv = (kol) =>
+      `${bladIFormel(kalla.namn)}!$${talTillKol(kol)}$${forsta}:$${talTillKol(kol)}$${o.slut.rad}`
+    const gruppomrade = omradeAv(gruppKol)
+    const vardeomrade = omradeAv(vardeKol)
+    const vardestil = kalla.celler[`${talTillKol(vardeKol)}${forsta}`]?.stil
+    const rubrikstil = internaStil({ fet: true })
+
+    let namn = null
+    transaktion(() => {
+      const celler = {
+        A1: { v: grupp.rubrik, stil: rubrikstil },
+        B1: {
+          v: funktion === 'antal' ? `Antal ${grupp.rubrik}` : `${slag.rubrik} ${varde.rubrik}`,
+          stil: rubrikstil,
+        },
+      }
+      sorterade.forEach((cell, index) => {
+        const rad = index + 2
+        celler[`A${rad}`] = cell.stil ? { v: cell.v, stil: cell.stil } : { v: cell.v }
+        const formel = funktion === 'antal'
+          ? `=COUNTIFS(${gruppomrade},A${rad})`
+          : `=${slag.per}(${vardeomrade},${gruppomrade},A${rad})`
+        celler[`B${rad}`] = { f: formel }
+        if (vardestil && funktion !== 'antal') celler[`B${rad}`].stil = vardestil
+      })
+      const sista = sorterade.length + 1
+      const totalrad = sista + 1
+      celler[`A${totalrad}`] = { v: 'Totalt', stil: rubrikstil }
+      const totalstil = funktion === 'antal'
+        ? { fet: true }
+        : { ...(vardestil ? data.format[vardestil] : {}), fet: true }
+      celler[`B${totalrad}`] = {
+        f: slag.totalt ? `=${slag.totalt}(B2:B${sista})` : `=AVERAGE(${vardeomrade})`,
+        stil: internaStil(totalstil),
+      }
+
+      let n = 1
+      namn = 'Sammanställning'
+      while (blad(namn)) {
+        n += 1
+        namn = `Sammanställning ${n}`
+      }
+      data.blad.push({
+        namn,
+        celler,
+        rader: Math.max(100, totalrad + 20),
+        kolumner: 26,
+        kolumnbredder: { A: 180, B: 160 },
+        radhojder: {},
+        fruset: { rader: 1, kolumner: 0 },
+        sammanfogade: [],
+      })
+    })
+    bytBlad(namn)
+    return { blad: namn, grupper: sorterade.length }
+  }
+
   function sortera({ stigande = true, kol = null } = {}) {
     const ettBlad = aktuelltBlad()
     if (!ettBlad) return false
+    if (ettBlad.skyddat) throw new Error('Bladet är skyddat. Ta bort skyddet för att sortera.')
     const u = urval()
     const o = normaliseraOmrade(u.ankare, u.fokus)
     if (o.start.rad === o.slut.rad) return false
@@ -1117,7 +1661,7 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   function sattVillkor(regel) {
     const ettBlad = aktuelltBlad()
-    if (!ettBlad) return false
+    if (!ettBlad || ettBlad.skyddat) return false
     const u = urval()
     const text = omradeText(u.omrade.start, u.omrade.slut)
     transaktion(() => {
@@ -1225,15 +1769,19 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   function sattValidering(varden) {
     const ettBlad = aktuelltBlad()
-    if (!ettBlad) return false
+    if (!ettBlad || ettBlad.skyddat) return false
     const u = urval()
     transaktion(() => {
       for (let rad = u.omrade.start.rad; rad <= u.omrade.slut.rad; rad += 1) {
         for (let kol = u.omrade.start.kol; kol <= u.omrade.slut.kol; kol += 1) {
           const ref = a1({ rad, kol, absRad: false, absKol: false })
-          ettBlad.celler[ref] ??= {}
-          if (varden?.length) ettBlad.celler[ref].validering = { typ: 'lista', varden }
-          else delete ettBlad.celler[ref].validering
+          if (varden?.length) {
+            ettBlad.celler[ref] ??= {}
+            ettBlad.celler[ref].validering = { typ: 'lista', varden: [...varden] }
+          } else if (ettBlad.celler[ref]) {
+            delete ettBlad.celler[ref].validering
+            if (!Object.keys(ettBlad.celler[ref]).length) delete ettBlad.celler[ref]
+          }
         }
       }
     })
@@ -1256,7 +1804,7 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   function sattCellkommentar(text) {
     const ettBlad = aktuelltBlad()
-    if (!ettBlad) return false
+    if (!ettBlad || ettBlad.skyddat) return false
     const ref = a1(val.ankare)
     transaktion(() => {
       ettBlad.celler[ref] ??= {}
@@ -1277,7 +1825,7 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
 
   function taBortVillkor() {
     const ettBlad = aktuelltBlad()
-    if (!ettBlad) return false
+    if (!ettBlad || ettBlad.skyddat) return false
     const u = urval()
     const träff = normaliseraOmrade(u.ankare, u.fokus)
     transaktion(() => {
@@ -1381,6 +1929,14 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
     klistraIn,
     kopieraOmradeData,
     klistraOmradeData,
+    kopieraUrklipp,
+    klistraUrklipp,
+    dataomrade,
+    taBortDubbletter,
+    sammanstallningsval,
+    sammanstall,
+    sattVarde,
+    antalAngringssteg: () => historik.length,
     fyll,
     taBort,
     taBortOmrade,

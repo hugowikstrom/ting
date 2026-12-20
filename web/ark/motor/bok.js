@@ -16,12 +16,27 @@ const MAX_OMRADE = 200_000
 const PARSADE = new Map()
 const PARSADE_MAX = 20_000
 
+// Långa beroendekedjor (löpande saldon, blad som pekar på blad) får inte
+// växa på anropsstacken. Vid gränsen avbryts beräkningen och börjar om från
+// den djupa cellen; se beraknaSakert.
+const MAX_DJUP = 150
+
+class ForDjupt extends Error {
+  constructor(namn, ref) {
+    super('Beroendekedjan är för djup för ett enda anrop')
+    this.namn = namn
+    this.ref = ref
+  }
+}
+
 function parsaFormelText(text) {
   if (PARSADE.has(text)) return PARSADE.get(text)
   let resultat
   try {
     resultat = parsa(text.replace(/^=/, ''), { sprak: 'en' })
   } catch (felv) {
+    // Ett stackfel säger inget om formeln och får inte fastna i cachen.
+    if (felv instanceof RangeError) throw felv
     resultat = { typ: 'fel', varde: FEL.NAMN, fel: felv.message }
   }
   if (PARSADE.size >= PARSADE_MAX) PARSADE.clear()
@@ -64,6 +79,8 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       celler,
       rader: ettBlad.rader ?? 1000,
       kolumner: ettBlad.kolumner ?? 26,
+      doldaRader: new Set(ettBlad.doldaRader ?? []),
+      filtreradeRader: new Set(Object.values(ettBlad.autofilter ?? {}).flat()),
     })
   }
 
@@ -101,6 +118,8 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       return fel(FEL.REF)
     }
 
+    if (stack.length >= MAX_DJUP) throw new ForDjupt(namn, ref)
+
     iArbete.add(nyckelCell)
     stack.push(nyckelCell)
     let varde
@@ -110,13 +129,45 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       stack.pop()
       iArbete.delete(nyckelCell)
     }
+    // En cell rymmer ett värde. Ett helt område som resultat är ett fel,
+    // inte ett objekt som ska sparas och visas.
+    varde = enskilt(varde, ref)
     cache.set(nyckelCell, varde)
     return varde
   }
 
+  // Räknar en cell utan att stacken växer med kedjans längd: när gränsen
+  // nås räknas den djupa cellen först, från en tom stack, och sedan görs
+  // försöket om. Varje omgång lägger minst MAX_DJUP färdiga celler i cachen.
+  function beraknaSakert(namn, ref, cell) {
+    const vantar = []
+    const vantande = new Set()
+    for (;;) {
+      const mal = vantar.at(-1) ?? { namn, ref, cell }
+      try {
+        const varde = vardeAvCell(mal.namn, mal.ref, mal.cell)
+        if (!vantar.length) return varde
+        vantande.delete(nyckel(mal.namn, mal.ref))
+        vantar.pop()
+      } catch (felv) {
+        if (!(felv instanceof ForDjupt)) throw felv
+        const djupNyckel = nyckel(felv.namn, felv.ref)
+        if (vantande.has(djupNyckel)) {
+          // Samma cell väntar redan på sig själv: en cirkel som är längre
+          // än stackgränsen.
+          for (const post of vantar) cirklar.add(nyckel(post.namn, post.ref))
+          cache.set(djupNyckel, fel(FEL.REF))
+          continue
+        }
+        vantande.add(djupNyckel)
+        vantar.push({ namn: felv.namn, ref: felv.ref, cell: cellAv(felv.namn, felv.ref) })
+      }
+    }
+  }
+
   function varde(namn, a1) {
     const ref = String(a1).toUpperCase()
-    return vardeAvCell(namn, ref, cellAv(namn, ref))
+    return beraknaSakert(namn, ref, cellAv(namn, ref))
   }
 
   function omradeVarden(nod, blad) {
@@ -146,7 +197,25 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       }
       varden.push(radVarden)
     }
-    return matris(varden)
+    const resultat = matris(varden)
+    resultat.ursprung = { rad: franRad, kol: fran }
+    return resultat
+  }
+
+  // Ett område där ett enda värde väntas: en kolumn ger värdet på formelns
+  // egen rad och en rad ger värdet i formelns egen kolumn, som i Excel och
+  // LibreOffice. Allt annat är ett värdefel.
+  function enskilt(varde, cell) {
+    if (!varde || !Array.isArray(varde.varden)) return varde
+    if (varde.rader === 1 && varde.kolumner === 1) return varde.varden[0][0]
+    const egen = varde.ursprung && typeof cell === 'string' ? tolkaReferens(cell) : null
+    if (egen) {
+      const rad = egen.rad - varde.ursprung.rad
+      const kol = egen.kol - varde.ursprung.kol
+      if (varde.kolumner === 1 && rad >= 0 && rad < varde.rader) return varde.varden[rad][0]
+      if (varde.rader === 1 && kol >= 0 && kol < varde.kolumner) return varde.varden[0][kol]
+    }
+    return fel(FEL.VARDEFEL)
   }
 
   function utvardera(nod, blad, cell = null) {
@@ -176,16 +245,16 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       case 'omrade':
         return omradeVarden(nod, blad)
       case 'namn': {
-        const text = namngivna[nod.namn]
-        if (!text) return fel(FEL.NAMN)
+        const text = Object.hasOwn(namngivna, nod.namn) ? namngivna[nod.namn] : null
+        if (typeof text !== 'string' || !text) return fel(FEL.NAMN)
         return utvardera(parsaFormelText(text), blad, cell)
       }
       case 'procent': {
-        const v = tillTal(utvardera(nod.operand, blad, cell))
+        const v = tillTal(enskilt(utvardera(nod.operand, blad, cell), cell))
         return arFel(v) ? v : v / 100
       }
       case 'un': {
-        const v = tillTal(utvardera(nod.operand, blad, cell))
+        const v = tillTal(enskilt(utvardera(nod.operand, blad, cell), cell))
         return arFel(v) ? v : -v
       }
       case 'op':
@@ -200,19 +269,17 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
   function utvarderaOperator(nod, blad, cell) {
     if (nod.op === '=' || nod.op === '<>' || nod.op === '<' || nod.op === '<=' ||
         nod.op === '>' || nod.op === '>=') {
-      const a = utvardera(nod.vanster, blad, cell)
-      const b = utvardera(nod.hoger, blad, cell)
+      const a = enskilt(utvardera(nod.vanster, blad, cell), cell)
+      const b = enskilt(utvardera(nod.hoger, blad, cell), cell)
       if (arFel(a)) return a
       if (arFel(b)) return b
-      if (Array.isArray(a?.varden) || Array.isArray(b?.varden)) return fel(FEL.VARDEFEL)
       return jamforVarden(nod.op, a, b)
     }
 
-    const a = utvardera(nod.vanster, blad, cell)
-    const b = utvardera(nod.hoger, blad, cell)
+    const a = enskilt(utvardera(nod.vanster, blad, cell), cell)
+    const b = enskilt(utvardera(nod.hoger, blad, cell), cell)
     if (arFel(a)) return a
     if (arFel(b)) return b
-    if (Array.isArray(a?.varden) || Array.isArray(b?.varden)) return fel(FEL.VARDEFEL)
 
     if (nod.op === '&') {
       const ta = tillText(a)
@@ -307,6 +374,8 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       return fel(FEL.VARDEFEL)
     }
 
+    if (namn === 'SUBTOTAL') return delsumma(nod, blad, cell)
+
     if (namn === 'INDIRECT') {
       const text = tillText(utvardera(nod.argument[0], blad, cell))
       if (arFel(text)) return text
@@ -363,6 +432,67 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
     }
 
     return undefined
+  }
+
+  // SUBTOTAL(funktion; område; …). Rader som ett filter döljer räknas aldrig;
+  // koderna 101–111 hoppar även över rader som dolts för hand. Andra
+  // delsummor i området räknas inte med, så att en totalrad inte dubblas.
+  function delsumma(nod, blad, cell) {
+    if (nod.argument.length < 2) return fel(FEL.VARDEFEL)
+    const kod = tillTal(utvardera(nod.argument[0], blad, cell))
+    if (arFel(kod)) return kod
+    const utanDolda = kod >= 101 && kod <= 111
+    const funktion = DELSUMMOR[utanDolda ? kod - 100 : kod]
+    if (!funktion) return fel(FEL.VARDEFEL)
+
+    const varden = []
+    for (const argument of nod.argument.slice(1)) {
+      const o = omradeAv(argument, blad)
+      if (!o) return fel(FEL.VARDEFEL)
+      const ark = bladAv(o.blad)
+      if (!ark) return fel(FEL.REF)
+      const tillRad = Math.min(o.tillRad, ark.rader)
+      if ((o.tillKol - o.franKol + 1) * (tillRad - o.franRad + 1) > MAX_OMRADE) return fel(FEL.TAL)
+      for (let rad = o.franRad; rad <= tillRad; rad += 1) {
+        if (ark.filtreradeRader.has(rad)) continue
+        if (utanDolda && ark.doldaRader.has(rad)) continue
+        for (let kol = o.franKol; kol <= o.tillKol; kol += 1) {
+          const ref = referensText({ kol, rad, absKol: false, absRad: false })
+          const malCell = ark.celler[ref]
+          if (!malCell) continue
+          if (typeof malCell.f === 'string' && /^=?\s*SUBTOTAL\s*\(/i.test(malCell.f)) continue
+          varden.push(vardeAvCell(o.blad, ref, malCell))
+        }
+      }
+    }
+    const post = hamtaFunktion(funktion)
+    if (!post) return fel(FEL.NAMN)
+    return post.fn([matris([varden])], { ...ctx, bok: api, blad, cell })
+  }
+
+  function omradeAv(nod, blad) {
+    if (!nod) return null
+    if (nod.typ === 'namn' || (nod.typ === 'kolumn' && nod.namn && Object.hasOwn(namngivna, nod.namn))) {
+      if (!Object.hasOwn(namngivna, nod.namn)) return null
+      return omradeAv(parsaFormelText(namngivna[nod.namn]), blad)
+    }
+    if (nod.typ === 'ref') {
+      return { blad: nod.blad ?? blad, franRad: nod.rad, tillRad: nod.rad, franKol: nod.kol, tillKol: nod.kol }
+    }
+    if (nod.typ === 'kolumn') {
+      return { blad: nod.blad ?? blad, franRad: 1, tillRad: Infinity, franKol: nod.kol, tillKol: nod.kol }
+    }
+    if (nod.typ === 'omrade') {
+      const kolumn = nod.start.typ === 'kolumn'
+      return {
+        blad: nod.blad ?? blad,
+        franRad: kolumn ? 1 : Math.min(nod.start.rad, nod.slut.rad),
+        tillRad: kolumn ? Infinity : Math.max(nod.start.rad, nod.slut.rad),
+        franKol: Math.min(nod.start.kol, nod.slut.kol),
+        tillKol: Math.max(nod.start.kol, nod.slut.kol),
+      }
+    }
+    return null
   }
 
   function startReferens(nod) {
@@ -438,7 +568,7 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       for (const [ref, cell] of Object.entries(ark.celler)) {
         if (typeof cell.f !== 'string' || cell.f === '') continue
         const gammalt = cell.v === undefined ? null : cell.v
-        const nytt = vardeAvCell(namn, ref, cell)
+        const nytt = beraknaSakert(namn, ref, cell)
         cell.v = nytt
         if (!sammaVarde(gammalt, nytt)) {
           andrade.push({ namn, a1: ref, v: nytt })
@@ -483,6 +613,20 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
   }
 
   return api
+}
+
+const DELSUMMOR = {
+  1: 'AVERAGE',
+  2: 'COUNT',
+  3: 'COUNTA',
+  4: 'MAX',
+  5: 'MIN',
+  6: 'PRODUCT',
+  7: 'STDEV.S',
+  8: 'STDEV.P',
+  9: 'SUM',
+  10: 'VAR.S',
+  11: 'VAR.P',
 }
 
 function jamforVarden(op, a, b) {
