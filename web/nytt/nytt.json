@@ -2,6 +2,62 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Hitta kommentarer som är kvar att lösa",
+    "text": "I Skrivaren, Kalkylark och Presentationer kan du visa öppna eller lösta kommentarer. Sök på ord, namn eller en celladress för att hitta rätt."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Börja med en textmall i AI-panelen",
+    "text": "Välj mötesprotokoll, uppgiftslista eller mejlutkast. Mallen läggs före dina anteckningar och går att ändra innan du väljer Skapa."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Långa kommentarer går att korta innan du skickar",
+    "text": "Om din kommentar är för lång får du ett besked och texten ligger kvar. Vid omladdning kan webbläsaren också varna om du har en oskickad kommentar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Mikrofonen stannar när du stänger panelen",
+    "text": "Om du stänger AI-panelen medan webbläsaren väntar på mikrofonåtkomst startar ingen inspelning när du sedan ger tillstånd. Dubbla klick ger bara en förfrågan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Tydligare besked när lagringen är full",
+    "text": "Om servern saknar utrymme för att spara kan du få besked om det direkt. Behåll dina ändringar tills du får bekräftelse på att de har sparats."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Fyra mötesanslutningar per konto",
+    "text": "Ett konto kan vara anslutet i upp till fyra mötesflikar samtidigt. Om du når gränsen kan du stänga en tidigare flik och försöka igen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "drive",
+    "rubrik": "Stora mappar tar tid att öppna",
+    "text": "När vi provade en mapp med 5 000 filer tog det omkring två sekunder innan filerna syntes. Väntan på den första raden är det vi främst behöver korta."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Vilka kommentarer kräver svar?",
+    "text": "LibreOffice Writer, Google Dokument och ONLYOFFICE har verktyg för att filtrera kommentarer. Nu kan du skilja öppna frågor från lösta även i ting. Att kunna tilldela någon en fråga vore ett användbart nästa steg."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "kalender",
     "rubrik": "Ändra bara ett tillfälle i en serie, eller det och alla följande",
     "text": "När du öppnar ett tillfälle i en återkommande händelse väljer du vad ändringen gäller: hela serien, bara den dagen eller den dagen och alla följande. Ett ändrat tillfälle blir en egen händelse och resten av serien är orörd. Väljer du alla följande delas serien, och tidigare tillfällen ligger kvar som de var."
