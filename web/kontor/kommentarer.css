@@ -133,3 +133,24 @@
   color: var(--ark);
   cursor: pointer;
 }
+
+.kommentarfilter {
+  display: flex;
+  gap: 6px;
+}
+
+.kommentarfilter :is(input, select) {
+  min-width: 0;
+  padding: 6px;
+  color: var(--bleck);
+  background: var(--ark);
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--kontrollradie, 6px);
+  font: inherit;
+  font-size: 13px;
+}
+
+.kommentarfilter input { flex: 1; }
+.kommentar { overflow-wrap: anywhere; }
+.kommentarspanel-form [role=alert] { color: var(--fel); font-size: 13px; }
+.kommentarspanel-form [role=alert]:empty { display: none; }

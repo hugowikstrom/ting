@@ -72,7 +72,13 @@ export function initieraAI({ app = 'dokument' } = {}) {
       <button type="button" class="ai-stang" aria-label="Stäng">×</button>
     </header>
     <p class="ai-hjalp">Tala in en uppgift — eller klistra in ett mötestranskript. Resultatet öppnas i rätt app.</p>
-    <textarea class="ai-text" rows="4" placeholder="T.ex. skapa en hushållsbudget för fyra personer i Härnösand, tre vuxna och en ungdom"></textarea>
+    <select class="ai-mall" aria-label="Lägg till textmall">
+      <option value="">Lägg till textmall…</option>
+      <option value="Skriv ett mötesprotokoll med beslut och nästa steg.">Mötesprotokoll</option>
+      <option value="Gör en uppgiftslista med en uppgift per åtgärd.">Uppgiftslista</option>
+      <option value="Skapa ett kort och tydligt mejlutkast.">Mejlutkast</option>
+    </select>
+    <textarea aria-label="Uppgift till AI" class="ai-text" rows="4" placeholder="T.ex. skapa en hushållsbudget för fyra personer i Härnösand, tre vuxna och en ungdom"></textarea>
     <div class="ai-knappar">
       <button type="button" class="ai-mik">${MIKROFON}<span>Spela in</span></button>
       <button type="button" class="ai-skapa">Skapa</button>
@@ -88,6 +94,16 @@ export function initieraAI({ app = 'dokument' } = {}) {
   const statusFält = panel.querySelector('.ai-status')
   const stängKnapp = panel.querySelector('.ai-stang')
 
+  const mall = panel.querySelector('.ai-mall')
+  mall.addEventListener('change', () => {
+    if (!mall.value) return
+    textFält.value = mall.value + '\n' + textFält.value
+    mall.value = ''
+    textFält.focus()
+  })
+
+  let begäran = null
+  let navigering = null
   let rec = null
   let stream = null
   let bitar = []
@@ -115,8 +131,8 @@ export function initieraAI({ app = 'dokument' } = {}) {
     mikKnapp.innerHTML = nytt === 'spelar'
       ? `${STOPP}<span>Stoppa</span>`
       : `${MIKROFON}<span>Spela in</span>`
-    mikKnapp.disabled = nytt === 'tanker'
-    skapaKnapp.disabled = nytt === 'tanker'
+    mikKnapp.disabled = Boolean(nytt && nytt !== 'spelar')
+    skapaKnapp.disabled = mall.disabled = textFält.readOnly = Boolean(nytt)
   }
 
   function formateraTid(ms) {
@@ -129,11 +145,22 @@ export function initieraAI({ app = 'dokument' } = {}) {
       status('Mikrofonen kräver HTTPS i den här webbläsaren. Klistra in text i stället.', 'fel')
       return
     }
+    const försök = {}
+    begäran = försök
+    sättLäge('väntar')
+    status('Väntar på mikrofonen…')
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const ljud = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       })
+      if (begäran !== försök) {
+        ljud.getTracks().forEach(spår => spår.stop())
+        return
+      }
+      stream = ljud
     } catch (fel) {
+      if (begäran !== försök) return
+      sättLäge('')
       status(`Mikrofonen nekades: ${fel.message}. Klistra in text i stället.`, 'fel')
       return
     }
@@ -145,8 +172,10 @@ export function initieraAI({ app = 'dokument' } = {}) {
         : ''
     try {
       rec = typ ? new MediaRecorder(stream, { mimeType: typ }) : new MediaRecorder(stream)
+      rec.start(250)
     } catch (fel) {
       stream.getTracks().forEach((spår) => spår.stop())
+      sättLäge('')
       status(`Kunde inte starta inspelningen: ${fel.message}`, 'fel')
       return
     }
@@ -163,18 +192,17 @@ export function initieraAI({ app = 'dokument' } = {}) {
       stream = null
       const blob = new Blob(bitar, { type: rec?.mimeType || 'audio/webm' })
       rec = null
+      bitar = []
       const kasta = kastaInspelning
       kastaInspelning = false
       if (kasta) {
         sättLäge('')
-        bitar = []
       } else if (blob.size > 0) skickaLjud(blob)
       else {
         sättLäge('')
         status('Inget ljud spelades in.', 'fel')
       }
     }
-    rec.start(250)
     sättLäge('spelar')
     status('Spelar in 0:00 — klicka igen för att stoppa')
     timer = setInterval(() => {
@@ -185,19 +213,21 @@ export function initieraAI({ app = 'dokument' } = {}) {
   function stoppaInspelning() {
     if (!rec) return
     try {
+      sättLäge('stoppar')
       rec.stop()
     } catch {
       sättLäge('')
     }
   }
 
-  async function tolkaSvar(svar) {
+  async function tolkaSvar(svar, signal) {
     let data = null
     try {
       data = await svar.json()
     } catch {
       data = null
     }
+    if (signal.aborted) return
     if (!svar.ok) {
       sättLäge('')
       status(data?.fel ?? `Kunde inte skapa (${svar.status})`, 'fel')
@@ -207,7 +237,7 @@ export function initieraAI({ app = 'dokument' } = {}) {
     const mål = MÅL_ETIKETT[data?.app] ?? 'skrivaren'
     status(`Klart: ${data.titel || 'Namnlös'} — öppnar ${mål}…`, 'klar')
     sättLäge('klar')
-    setTimeout(() => {
+    navigering = setTimeout(() => {
       window.location.href = urlFör(data)
     }, 1100)
   }
@@ -215,21 +245,22 @@ export function initieraAI({ app = 'dokument' } = {}) {
   async function skickaLjud(blob) {
     sättLäge('tanker')
     status('Transkriberar lokalt…')
-    abort = new AbortController()
+    const kontroll = new AbortController()
+    abort = kontroll
     try {
       const svar = await fetch(`/api/ai/skapa?app=${encodeURIComponent(app)}`, {
         method: 'POST',
         headers: { 'content-type': blob.type || 'audio/webm' },
         body: blob,
-        signal: abort.signal,
+        signal: kontroll.signal,
       })
-      await tolkaSvar(svar)
+      await tolkaSvar(svar, kontroll.signal)
     } catch (fel) {
-      if (fel.name === 'AbortError') return
+      if (kontroll.signal.aborted) return
       sättLäge('')
       status(`Kunde inte nå AI-tjänsten: ${fel.message}`, 'fel')
     } finally {
-      abort = null
+      if (abort === kontroll) abort = null
     }
   }
 
@@ -242,33 +273,39 @@ export function initieraAI({ app = 'dokument' } = {}) {
     }
     sättLäge('tanker')
     status('Skapar innehåll…')
-    abort = new AbortController()
+    const kontroll = new AbortController()
+    abort = kontroll
     try {
       const svar = await fetch('/api/ai/text', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text, app }),
-        signal: abort.signal,
+        signal: kontroll.signal,
       })
-      await tolkaSvar(svar)
+      await tolkaSvar(svar, kontroll.signal)
     } catch (fel) {
-      if (fel.name === 'AbortError') return
+      if (kontroll.signal.aborted) return
       sättLäge('')
       status(`Kunde inte nå AI-tjänsten: ${fel.message}`, 'fel')
     } finally {
-      abort = null
+      if (abort === kontroll) abort = null
     }
   }
 
   function öppnaPanel() {
     panel.hidden = false
     orb.setAttribute('aria-expanded', 'true')
-    setTimeout(() => textFält.focus(), 50)
+    textFält.focus()
   }
 
   function stängPanel() {
     // Panelen ska alltid gå att stänga. Avbryt pågående arbete i stället
     // för att låsa gränssnittet tills ett svar råkar komma.
+    begäran = null
+    clearTimeout(navigering)
+    status('')
+    if (läge === 'klar' || läge === 'väntar') sättLäge('')
+    if (läge === 'stoppar') kastaInspelning = true
     if (läge === 'spelar') {
       kastaInspelning = true
       stoppaInspelning()
@@ -279,6 +316,7 @@ export function initieraAI({ app = 'dokument' } = {}) {
       sättLäge('')
     }
     panel.hidden = true
+    orb.focus()
     orb.setAttribute('aria-expanded', 'false')
   }
 

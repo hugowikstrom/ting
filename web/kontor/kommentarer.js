@@ -44,9 +44,18 @@ export function initieraKommentarer({ hämta, läggTill, lös, taBort, knappText
       <h2>Kommentarer</h2>
       <button type="button" class="kommentarspanel-stang" aria-label="Stäng kommentarer">×</button>
     </header>
+    <div class="kommentarfilter">
+      <input type="search" aria-label="Sök kommentarer" placeholder="Sök kommentarer">
+      <select aria-label="Kommentarstatus">
+        <option value="">Alla</option>
+        <option value="oppna">Öppna</option>
+        <option value="losta">Lösta</option>
+      </select>
+    </div>
     <div class="kommentarspanel-lista"></div>
     <form class="kommentarspanel-form">
       <textarea rows="3" placeholder="Skriv en kommentar…" aria-label="Ny kommentar"></textarea>
+      <span role="alert"></span>
       <button type="submit">Kommentera</button>
     </form>
   `
@@ -57,13 +66,25 @@ export function initieraKommentarer({ hämta, läggTill, lös, taBort, knappText
   const falt = panel.querySelector('textarea')
   const stang = panel.querySelector('.kommentarspanel-stang')
 
+  const sök = panel.querySelector('input')
+  const filter = panel.querySelector('select')
+  sök.addEventListener('input', rita)
+  filter.addEventListener('change', rita)
+
   function rita() {
-    const kommentarer = hämta() ?? []
+    if (panel.hidden) return
+    const alla = hämta() ?? []
+    const fråga = sök.value.trim().toLowerCase()
+    const kommentarer = alla.filter(post => {
+      if (filter.value && Boolean(post.lost) !== (filter.value === 'losta')) return false
+      return !fråga || [post.text, post.forfattare, malText(post.mal)]
+        .some(värde => värde?.toLowerCase().includes(fråga))
+    })
     lista.replaceChildren()
     if (!kommentarer.length) {
       const tom = document.createElement('p')
       tom.className = 'kommentarspanel-tom'
-      tom.textContent = 'Inga kommentarer än.'
+      tom.textContent = alla.length ? 'Inga träffar.' : 'Inga kommentarer än.'
       lista.append(tom)
       return
     }
@@ -117,15 +138,48 @@ export function initieraKommentarer({ hämta, läggTill, lös, taBort, knappText
   stang.addEventListener('click', () => {
     panel.hidden = true
   })
+  const fel = form.querySelector('[role=alert]')
+  function varna(händelse) {
+    if (!falt.value.trim()) return
+    händelse.preventDefault()
+    händelse.returnValue = true
+  }
+  falt.addEventListener('input', () => {
+    fel.textContent = ''
+    if (falt.value.trim()) window.addEventListener('beforeunload', varna)
+    else window.removeEventListener('beforeunload', varna)
+  })
   form.addEventListener('submit', (händelse) => {
     händelse.preventDefault()
     const text = falt.value.trim()
     if (!text) return
+    const antal = hämta()?.length ?? 0
+    if (text.length > 2000) {
+      fel.textContent = 'Korta kommentaren till högst 2 000 tecken. Emoji kan ta två platser.'
+      return
+    }
+    if (antal >= 200) {
+      fel.textContent = 'Filen har redan 200 kommentarer. Ta bort en innan du fortsätter.'
+      return
+    }
     läggTill(text)
+    if (!(hämta()?.length > antal)) {
+      fel.textContent = 'Öppna en fil innan du kommenterar.'
+      return
+    }
+    sök.value = filter.value = ''
+    window.removeEventListener('beforeunload', varna)
+    fel.textContent = ''
     falt.value = ''
     rita()
+    lista.scrollTop = lista.scrollHeight
   })
   document.addEventListener('keydown', (händelse) => {
+    if (!panel.hidden && händelse.key === 'Escape' && panel.contains(händelse.target)) {
+      panel.hidden = true
+      knapp.focus()
+      return
+    }
     if ((händelse.ctrlKey || händelse.metaKey) &&
         händelse.altKey && händelse.key.toLowerCase() === 'm') {
       händelse.preventDefault()

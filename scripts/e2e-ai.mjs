@@ -119,7 +119,89 @@ async function main() {
     await page.click('.ai-skapa')
     await page.waitForURL(/\/kalender\?datum=2026-12-01&vy=agenda/, { timeout: 10_000 })
     e2e.kolla('AI-svaret från Kalender navigerar till rätt datum', true)
+    await page.goto(`${server.bas}/ark?id=${arkId}`)
+    await page.waitForSelector('.cell')
+    await page.setViewportSize({ width: 390, height: 330 })
+    await page.click('.ai-orb')
+    e2e.kolla('hela AI-panelen ryms på låg skärm', await page.locator('.ai-panel').evaluate(p => p.getBoundingClientRect().top >= 0))
+    const mikrofon = await page.evaluate(async () => {
+      let antal = 0
+      let stopp = 0
+      let släpp
+      const väntan = new Promise(resolve => { släpp = resolve })
+      navigator.mediaDevices.getUserMedia = async () => {
+        antal++
+        await väntan
+        return { getTracks: () => [{ stop: () => stopp++ }] }
+      }
+      const knapp = document.querySelector('.ai-mik')
+      knapp.click()
+      knapp.click()
+      document.querySelector('.ai-stang').click()
+      släpp()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      return { antal, stopp, status: document.querySelector('.ai-status').textContent }
+    })
+    e2e.kolla('en mikrofonbegäran, sent svar stängs tyst', mikrofon.antal === 1 && mikrofon.stopp === 1 && !mikrofon.status)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.keyboard.press('Control+Alt+m')
+    await page.fill('.kommentarspanel textarea', 'Örebro🌲'.repeat(50))
+    await page.click('.kommentarspanel-form button')
+    e2e.kolla('lång kommentar utan sidrullning', await page.locator('.kommentarspanel-lista').evaluate(p => p.scrollWidth <= p.clientWidth))
+    await page.keyboard.press('Escape')
+    e2e.kolla('Escape stänger kommentarer', await page.locator('.kommentarspanel').isHidden())
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme })
+        for (const tema of await page.evaluate(() => Object.keys(window.tingTeman))) {
+          await page.evaluate(t => { document.documentElement.dataset.tema = t }, tema)
+          await page.click('.ai-orb')
+          await page.fill('.ai-text', 'Åtgärd 🌲')
+          await page.selectOption('.ai-mall', { label: 'Mötesprotokoll' })
+          const mall = await page.inputValue('.ai-text')
+          await page.keyboard.press('Escape')
+          await page.keyboard.press('Control+Alt+m')
+          await page.fill('.kommentarfilter input', 'öreBRO🌲')
+          await page.selectOption('.kommentarfilter select', 'oppna')
+          const träff = await page.locator('.kommentar').count()
+          await page.selectOption('.kommentarfilter select', 'losta')
+          e2e.kolla(`mall, sökning och status i ${tema} ${width} ${colorScheme}`,
+            mall.startsWith('Skriv ett mötesprotokoll') && mall.endsWith('Åtgärd 🌲') &&
+            träff === 1 && await page.locator('.kommentar').count() === 0)
+          await page.keyboard.press('Escape')
+        }
+      }
+    }
 
+    // Kontrollera omladdning och sidbyte.
+    await page.keyboard.press('Control+Alt+m')
+    await page.fill('.kommentarspanel textarea', 'Utkast 🌲')
+    e2e.kolla('osänt kommentarutkast varnar före omladdning', await page.evaluate(() =>
+      !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))))
+    const lång = 'å'.repeat(1999) + '🌲'
+    await page.fill('.kommentarspanel textarea', lång)
+    await page.click('.kommentarspanel-form button')
+    e2e.kolla('för lång kommentar kvar för rättning utan delad emoji',
+      await page.inputValue('.kommentarspanel textarea') === lång && await page.locator('.kommentar').count() === 0)
+    await page.fill('.kommentarspanel textarea', '')
+    await page.keyboard.press('Escape')
+    await page.click('.ai-orb')
+    await page.fill('.ai-text', 'Skriv ett brev')
+    await page.route('**/api/ai/text', route => route.fulfill({ json: { app: 'mail', titel: 'Brev', id: 'ett' } }))
+    await page.click('.ai-skapa')
+    await page.waitForSelector('.ai-status[data-typ=klar]')
+    e2e.kolla('förhindrar dubbel skapning under väntan på sidbyte', await page.isDisabled('.ai-skapa'))
+    await page.click('.ai-stang')
+    await page.waitForTimeout(1250)
+    e2e.kolla('stängd panel avbryter fördröjt sidbyte', page.url().includes('/ark?id='))
+    await page.goto(`${server.bas}/ark`)
+    await page.waitForSelector('.ai-orb')
+    await page.keyboard.press('Control+Alt+m')
+    await page.fill('.kommentarspanel textarea', 'Öppna först')
+    await page.click('.kommentarspanel-form button')
+    e2e.kolla('behåller utkast utan öppet ark', await page.inputValue('.kommentarspanel textarea') === 'Öppna först')
+    await page.fill('.kommentarspanel textarea', '')
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {

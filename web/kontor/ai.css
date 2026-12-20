@@ -296,3 +296,19 @@
     display: none !important;
   }
 }
+
+.ai-mall {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.4rem;
+  font: inherit;
+  color: var(--bleck);
+  background: var(--ark);
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--kontrollradie, 6px);
+}
+
+.ai-panel {
+  max-height: calc(100dvh - 6rem);
+  overflow: auto;
+}
