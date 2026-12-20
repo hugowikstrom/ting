@@ -38,10 +38,12 @@ function skrivMarkering(svar, klientId, uppgift) {
 }
 
 export function anslutProjektStrom(id, { klientId, anvandare, svar }) {
+  // anslutDokumentStrom stänger anslutningen och svarar null när klient-id:t
+  // redan används av någon annan användare. Då registreras ingen flik här.
+  if (!anslutDokumentStrom(id, { klientId, anvandare, svar })) return
   const flikar = strömmar.get(id) ?? new Map()
   strömmar.set(id, flikar)
   flikar.set(klientId, { svar, ägare: anvandare.id, uppgift: null })
-  anslutDokumentStrom(id, { klientId, anvandare, svar })
   for (const [annan, flik] of flikar) {
     if (flik.uppgift) skrivMarkering(svar, annan, flik.uppgift)
   }
@@ -65,7 +67,7 @@ export function kopplaBortProjektStrom(id, klientId, svar) {
   if (flikar?.get(klientId)?.svar !== svar) return
   flikar.delete(klientId)
   if (!flikar.size) strömmar.delete(id)
-  kopplaBortDokumentStrom(id, klientId)
+  kopplaBortDokumentStrom(id, klientId, svar)
 }
 export const aviseraProjektSparat = aviseraDokumentSparat
 export const skrivProjektHeartbeat = skrivDokumentHeartbeat

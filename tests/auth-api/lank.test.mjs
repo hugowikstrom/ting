@@ -194,6 +194,65 @@ test('samma IP-adress får högst tre länkar i timmen', async () => {
   }
 })
 
+// Inloggningslänken bär en token som loggar in. Pekar den på en adress som
+// anroparen själv valt via Host-huvudet kan den som begär en länk till någon
+// annans adress fånga upp token:en.
+test('ett förfalskat Host blir aldrig adressen i inloggningslänken', async () => {
+  const { request } = await import('node:http')
+  const låda = brevlåda()
+  const s = await startaAuth({ skicka: låda.skicka })
+  try {
+    const { port } = new URL(s.bas)
+    const svar = await new Promise((klar, fel) => {
+      const anrop = request({
+        host: '127.0.0.1',
+        port,
+        path: '/api/autentisering/lank/begar',
+        method: 'POST',
+        headers: { 'content-type': 'application/json', host: 'angripare.example' },
+      }, (r) => {
+        let kropp = ''
+        r.on('data', (bit) => { kropp += bit })
+        r.on('end', () => klar({ status: r.statusCode, kropp }))
+      })
+      anrop.on('error', fel)
+      anrop.end(JSON.stringify({ epost: 'host@nattviken.com' }))
+    })
+    assert.equal(svar.status, 500)
+    assert.match(svar.kropp, /TING_PUBLIK_URL/)
+    assert.equal(låda.brev.length, 0, 'inget mejl får skickas med en opålitlig adress')
+  } finally {
+    await s.stäng()
+  }
+})
+
+// Den omvända proxyn lägger till klientens adress sist i X-Forwarded-For.
+// Allt före den kommer från anroparen själv, så ett påhittat första led får
+// inte ge en egen spärrhink — då vore spärren meningslös.
+test('påhittade led i X-Forwarded-For ger ingen ny spärrhink', async () => {
+  const låda = brevlåda()
+  const s = await startaAuth({ skicka: låda.skicka })
+  const begär = (epost, vidare) => s.json('/api/autentisering/lank/begar', {
+    ...jsonInit({ epost }, 'POST'),
+    headers: { ...jsonInit({}, 'POST').headers, 'x-forwarded-for': vidare },
+  })
+  try {
+    for (const namn of ['a', 'b', 'c']) {
+      const påhittat = `203.0.113.${namn.charCodeAt(0)}, 198.51.100.5`
+      assert.equal((await begär(`${namn}@nattviken.com`, påhittat)).svar.status, 200)
+    }
+    const fjärde = await begär('d@nattviken.com', '203.0.113.99, 198.51.100.5')
+    assert.equal(fjärde.svar.status, 429, 'samma klientadress sist ska räknas i samma hink')
+    assert.equal(låda.brev.length, 3)
+
+    // Och en verkligt annan klient hos proxyn får fortfarande sina länkar.
+    assert.equal((await begär('d@nattviken.com', '203.0.113.99, 198.51.100.6')).svar.status, 200)
+    assert.equal(låda.brev.length, 4)
+  } finally {
+    await s.stäng()
+  }
+})
+
 test('det gemensamma lösenordet loggar in direkt, och länken kräver inget lösenord', async () => {
   const låda = brevlåda()
   const s = await startaAuth({

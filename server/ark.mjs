@@ -700,9 +700,21 @@ function broadcastaArk(id, händelse, data, { utom = null } = {}) {
   }
 }
 
+// Klient-id:t väljer fliken själv och det skickas ut till alla som tittar på
+// samma bok. Bara samma användare får därför ta över ett id som redan
+// används — annars kunde vem som helst koppla bort någon annans live-ström.
 export function anslutArkStrom(id, { klientId, anvandare, svar, version }) {
   const ark = arkRuntime(id)
   const befintlig = ark.get(klientId)
+  if (befintlig && befintlig.person !== (anvandare?.id ?? null)) {
+    sseSkriv(svar, 'upptaget', { klientId })
+    try {
+      svar.end()
+    } catch {
+      // Redan stängd.
+    }
+    return null
+  }
   if (befintlig) {
     try {
       befintlig.svar.end()

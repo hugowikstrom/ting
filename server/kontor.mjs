@@ -49,6 +49,7 @@ import {
 } from './inkorg.mjs'
 import {
   aktivaDeltagare,
+  ärInsläppt,
   anslutRum,
   kontrolleraMötesklient,
   kopplaBort,
@@ -270,6 +271,13 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       const poster = tolkaImportfil(buffer.toString('utf8'), filnamn)
       if (!poster.length) {
         svara(res, 400, { fel: 'Hittade inga kontakter att importera i filen.' })
+        return true
+      }
+      // Samma tak som den samlade importen i import.mjs. Ett minimalt vCard
+      // är ett par rader, så en fil inom kroppsgränsen rymmer över hundra
+      // tusen kort — och varje kort blir en egen fil på disk.
+      if (poster.length > 2000) {
+        svara(res, 413, { fel: 'Välj högst 2 000 poster i taget' })
         return true
       }
       svara(res, 200, await importeraPersoner(dataDir, poster, { förhandsgranska }))
@@ -748,7 +756,16 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (nekaFulltKonto(res, konto)) return true
-      svara(res, 200, { rum: { ...publiktRum(rum), deltagare: aktivaDeltagare(rum.id) } })
+      // Deltagarlistan hör till mötet: namn, konto, kamera- och
+      // mikrofonläge lämnas bara till den som själv är insläppt, samma
+      // gräns som för chatten och väntlistan. Övriga får bara antalet,
+      // precis som i rumslistan.
+      const insläppt = ärInsläppt(rum.id, anvandare?.id ?? null)
+      svara(res, 200, {
+        rum: insläppt
+          ? { ...publiktRum(rum), deltagare: aktivaDeltagare(rum.id) }
+          : { ...publiktRum(rum), aktiva: aktivaDeltagare(rum.id).length },
+      })
       return true
     }
 

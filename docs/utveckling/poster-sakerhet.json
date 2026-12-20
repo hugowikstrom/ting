@@ -1,0 +1,51 @@
+[
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Deltagarlistan stannar i mötet",
+    "text": "Vem som sitter i ett möte just nu, och om kameran och mikrofonen är på, visas nu bara för den som själv är insläppt. Den som väntar i lobbyn, eller som aldrig har anslutit, ser mötets namn och hur många som är inne, men inte vilka. Chatten och väntlistan har sedan tidigare samma gräns."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Spärren mot lösenordsgissning håller bakom proxyn",
+    "text": "Inloggningen räknar misslyckade försök per adress och stoppar efter några gånger. Bakom den omvända proxyn gick räkningen att kringgå, så att antalet försök i praktiken var obegränsat. Nu avgörs adressen av proxyn själv och inte av den som ringer. Samma räkning styr hur många inloggningslänkar som får mejlas per timme."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Inloggningslänken pekar alltid på rätt adress",
+    "text": "Länken som mejlas vid inloggning byggs nu bara av serverns inställda publika adress, eller av den lokala adressen när ting körs på egen maskin. Saknas inställningen skickas inget mejl alls, och administratören får ett tydligt besked i stället."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Ingen kan koppla bort någon annans flik",
+    "text": "Skrivaren, Kalkylark, Presentationer, Rita och Projekt visar vilka som har samma fil öppen. Den som såg listan kunde ansluta med någon annans fliknummer och stänga den andras levande anslutning, så att sparningar och markeringar slutade synas där. Nu hör ett fliknummer till sin ägare, och en gammal anslutning kan inte längre slå ut en nyare."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "drive",
+    "rubrik": "Trasiga kontorsfiler stoppar inte längre servern",
+    "text": "Word-, Excel-, PowerPoint- och OpenDocument-filer läses nu med tak på hur mycket innehåll en liten fil får vecklas ut till. Tidigare kunde en fil på några kilobyte få inläsningen att arbeta i minuter eller fastna helt, vilket gjorde hela ting långsamt för alla samtidigt. Sådana filer avvisas nu med ett besked i stället."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Högst 2 000 kontakter per import",
+    "text": "Import av vCard och CSV tar nu emot högst 2 000 kort i taget, samma gräns som den samlade importen av ett helt kontor. En enda fil kunde annars skapa över hundra tusen kontakter och låsa Kontakter en lång stund."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Grupper sätts av den som sköter kontoret",
+    "text": "Grupptillhörighet delas ut när en e-postadress har bekräftats med en kod vid inloggning. Den gick tidigare att skriva in själv på sitt eget kort. Nu ändras grupper bara av en administratör, medan namn, titel och kontaktuppgifter fortfarande är ens egna att ändra."
+  }
+]

@@ -379,7 +379,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           if (stängd) return
           stängd = true
           clearInterval(heartbeat)
-          kopplaBortDokumentStrom(id, klientId)
+          kopplaBortDokumentStrom(id, klientId, res)
         }
         req.on('close', påStäng)
         res.on('close', påStäng)
@@ -734,7 +734,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           if (stängd) return
           stängd = true
           clearInterval(heartbeat)
-          kopplaBortPresentationStrom(id, klientId)
+          kopplaBortPresentationStrom(id, klientId, res)
         }
         req.on('close', påStäng)
         res.on('close', påStäng)
@@ -875,7 +875,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           if (stängd) return
           stängd = true
           clearInterval(heartbeat)
-          kopplaBortRitningStrom(id, klientId)
+          kopplaBortRitningStrom(id, klientId, res)
         }
         req.on('close', påStäng)
         res.on('close', påStäng)
