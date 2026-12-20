@@ -154,6 +154,25 @@ async function main() {
     kolla('arbetsboken ligger på disk', paDisk.blad[0].celler.D1.f === '=B2*C2+B3*C3')
     kolla('cachat värde sparas', paDisk.blad[0].celler.D1.v === 40, JSON.stringify(paDisk.blad[0].celler.D1))
 
+    // Fördröj det första svaret så att båda sparningarna hamnar i samma kö.
+    const stig = `**/api/ark/${id}?*`
+    await page.route(stig, async (route) => {
+      const svar = await route.fetch()
+      await vanta(250)
+      await route.fulfill({ response: svar })
+    })
+    await page.fill('#titel', 'Ångström')
+    await page.keyboard.press('Control+s')
+    await page.fill('#titel', 'Ångström 🌲')
+    const andraSvar = page.waitForResponse((svar) =>
+      svar.request().method() === 'PUT' && svar.request().postDataJSON().titel === 'Ångström 🌲')
+    await page.keyboard.press('Control+s')
+    kolla('köad sparning utgår från föregående svar', (await andraSvar).ok())
+    await page.unroute(stig)
+    await page.reload()
+    await page.waitForSelector('.cell')
+    kolla('senaste titeln sparades', await page.inputValue('#titel') === 'Ångström 🌲')
+
     // Två sessioner: den andra öppnar samma version och hamnar i konflikt.
     const kontext2 = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const page2 = await kontext2.newPage()
@@ -213,6 +232,49 @@ async function main() {
     )
 
     await page3.screenshot({ path: join(rot, 'var/skarmbilder/e2e-import.png') })
+    await page3.setViewportSize({ width: 390, height: 844 })
+    await (await cell(page3, 7, 1)).click()
+    await klistraIn(page3, 'Å.ö 🌲\nå.ö\nÅ.ö\nÅxö')
+    await page3.keyboard.press('Control+f')
+    await page3.fill('#soktext', 'Å.ö')
+    await page3.fill('#ersatttext', '$&$$')
+    await page3.press('#soktext', 'Enter')
+    kolla('Enter söker nästa utan att stänga dialogen',
+      await page3.isVisible('#sokdialog') && await page3.inputValue('#namnruta') === 'A7')
+    await page3.keyboard.press('Control+f')
+    kolla('sökdialogen ryms på mobilen', await page3.locator('#sokdialog').evaluate(
+      (el) => el.scrollWidth <= el.clientWidth))
+    await page3.check('#sok-hel-cell')
+    await page3.click('#sok-nasta')
+    kolla('helcell hoppar över delträffar', await page3.inputValue('#namnruta') === 'A8')
+    await page3.check('#sok-skiftlage')
+    await page3.click('#sok-nasta')
+    kolla('skiftläge skiljer på å och Å', await page3.inputValue('#namnruta') === 'A9')
+    kolla('träffen syns även i helskärmsdialogen', (await page3.innerText('#sokdialog')).includes('A9'))
+    await page3.click('#ersatt-ett')
+    kolla('Ersätt skriver dollartecken bokstavligt',
+      await text(page3, 9, 1) === '$&$$')
+    await page3.uncheck('#sok-skiftlage')
+    await page3.click('#ersatt-alla')
+    kolla('Ersätt alla respekterar helcell och skriver dollartecken bokstavligt',
+      await text(page3, 8, 1) === '$&$$' && await text(page3, 7, 1) === 'Å.ö 🌲' &&
+      await text(page3, 10, 1) === 'Åxö')
+    await page3.click('#sokdialog [value="stang"]')
+    await page3.keyboard.press('Control+z')
+    kolla('ångra återställer ersättningen', await text(page3, 8, 1) === 'å.ö')
+    await page3.keyboard.press('Control+f')
+    await page3.fill('#soktext', 'saknas i arket')
+    await page3.click('#ersatt-alla')
+    await page3.click('#sokdialog [value="stang"]')
+    await page3.keyboard.press('Control+y')
+    kolla('ersätt alla utan träff behåller gör om', await text(page3, 8, 1) === '$&$$')
+    await page3.setViewportSize({ width: 1280, height: 800 })
+    await page3.click('.meny summary:has-text("Ark")')
+    await page3.click('#skydda-blad')
+    await page3.keyboard.press('Control+f')
+    kolla('skyddat blad tillåter sökning men förhindrar ersättning',
+      await page3.isEnabled('#sok-nasta') && await page3.isDisabled('#ersatt-ett') &&
+      await page3.isDisabled('#ersatt-alla'))
     kolla('inga sidfel', fel.length === 0, fel.join(' | '))
   } finally {
     await browser.close()

@@ -278,3 +278,15 @@ test('blad kan skapas, bytas, döpas om och tas bort', () => {
   assert.equal(m.taBortBlad('Data'), true)
   assert.equal(m.blad('Data'), null)
 })
+
+test('samlad ersättning meddelar vyn en gång med färdigräknade värden', () => {
+  const modell = skapaModell(tomBok())
+  modell.skriv('C1', '=A1+B1')
+  const resultat = []
+  modell.paAndring(() => resultat.push(modell.hamtaCell('C1').v))
+  modell.transaktion(() => {
+    modell.skriv('A1', '3')
+    modell.skriv('B1', '4')
+  })
+  assert.deepEqual(resultat, [7])
+})

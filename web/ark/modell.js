@@ -121,7 +121,8 @@ export function skapaModell(indata, { sprak = 'en', klocka = new Date() } = {}) 
   }
 
   function slut() {
-    iTransaktion = Math.max(0, iTransaktion - 1)
+    iTransaktion -= 1
+    if (iTransaktion > 0) return
     omrakna()
     meddela('andring')
   }

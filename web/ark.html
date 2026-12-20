@@ -314,9 +314,12 @@
         <label class="dialog-falt">Ersätt med
           <input id="ersatttext" type="text" autocomplete="off" />
         </label>
+        <label class="dialog-radioval"><input id="sok-hel-cell" type="checkbox" /> Matcha hela cellen</label>
+        <label class="dialog-radioval"><input id="sok-skiftlage" type="checkbox" /> Skilj på stora och små bokstäver</label>
         <label class="dialog-radioval"><input id="sok-i-formler" type="checkbox" /> Sök i formler</label>
+        <output id="sokresultat" class="dialog-hjalp"></output>
         <div class="dialog-knappar">
-          <button type="button" id="sok-nasta" class="knapp knapp-lugn">Sök nästa</button>
+          <button type="submit" id="sok-nasta" class="knapp knapp-lugn">Sök nästa</button>
           <button type="button" id="ersatt-ett" class="knapp knapp-lugn">Ersätt</button>
           <button type="button" id="ersatt-alla" class="knapp">Ersätt alla</button>
           <button type="submit" value="stang" class="knapp knapp-lugn">Stäng</button>
