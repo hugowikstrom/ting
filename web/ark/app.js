@@ -110,7 +110,10 @@ function klockslag(iso) {
 }
 
 function visaBesked(text) {
-  interaktion?.besked(text)
+  if (interaktion) return interaktion.besked(text)
+  const fel = document.querySelector('#importfel')
+  fel.textContent = text
+  fel.hidden = false
 }
 
 // --- Startvyn -------------------------------------------------------
@@ -493,14 +496,15 @@ async function importera(fil) {
   if (!fil) return
   if (/\.tingark$/i.test(fil.name)) return importeraKopia(fil)
   sparatFalt.textContent = 'Importerar…'
-  const namn = fil.name.replace(/\.xlsx$/i, '')
+  const ods = /\.ods$/i.test(fil.name)
+  const namn = fil.name.replace(/\.(xlsx|ods)$/i, '')
   const svar = await fetch(
     `/api/ark/import?namn=${encodeURIComponent(namn)}`,
     {
       method: 'POST',
       headers: {
-        'content-type':
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'content-type': ods ? 'application/vnd.oasis.opendocument.spreadsheet'
+          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       },
       body: await fil.arrayBuffer(),
     },
@@ -1629,7 +1633,9 @@ document.querySelector('#ladda-om').addEventListener('click', () => {
   window.location.reload()
 })
 
+document.querySelector('.meny [data-kommando="importera"]').textContent = 'Importera .xlsx, .ods eller .tingark…'
 filvaljare.addEventListener('change', async () => {
+  document.querySelector('#importfel').hidden = true
   const fil = filvaljare.files?.[0]
   filvaljare.value = ''
   try {

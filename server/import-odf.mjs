@@ -1,5 +1,5 @@
-// ODF 1.3, del 3. Arbetskopian tar med text och cellvärden.
-// Originalpaketet behålls för bilder, typografi, formler och övrigt innehåll.
+// ODF 1.3, del 3. Drive behåller originalpaketet och gör en arbetskopia
+// med text och cellvärden. Direktimport i Kalkylark läser även enkla formler.
 import { lasZip, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { attribut, avkodaXml, barn, forsta, hittaAlla, lokal, tolkaXml } from './ooxml/xml.mjs'
 import { nummerTillKolumn } from './xlsx/las.mjs'
@@ -19,6 +19,23 @@ function text(nod) {
   }
 }
 
+// Översätt lokala A1-adresser. För andra blad, externa källor och
+// funktioner vi inte känner igen används filens sparade resultat.
+function lokalFormel(formel) {
+  if (formel.length > 8195 || !formel.startsWith('of:=')) return
+  const uttryck = formel.slice(3).replace(
+    /\[\.(\$?[A-Z]{1,3}\$?\d+)(?::\.(\$?[A-Z]{1,3}\$?\d+))?\]/gi,
+    (_, från, till) => till ? från + ':' + till : från,
+  )
+  if (!/^=[A-Z0-9$+*/().:; -]+$/i.test(uttryck)) return
+  // Namngivna områden följer inte med. Gör inte om dem till okända namn.
+  const rest = uttryck
+    .replace(/\b(SUM|MIN|MAX|COUNT|AVERAGE|ABS|ROUND)(?=\s*\()/gi, '')
+    .replace(/\b[A-Z]{1,3}\$?\d+\b/gi, '')
+  if (/[A-Z]/i.test(rest)) return
+  return uttryck
+}
+
 function läsBlad(tabell, gräns) {
   const celler = {}
   let r = 1
@@ -32,15 +49,22 @@ function läsBlad(tabell, gräns) {
       let v = attribut(cell, 'string-value') ?? barn(cell, 'p').map(text).join('\n')
       if (attribut(cell, 'value') !== undefined) v = Number(attribut(cell, 'value'))
       if (attribut(cell, 'boolean-value') !== undefined) v = attribut(cell, 'boolean-value') === 'true'
-      if (v !== '') {
+      if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('Ogiltigt tal i kalkylarket')
+      if (v === '') v = attribut(cell, 'date-value') ?? attribut(cell, 'time-value') ?? ''
+      const formel = gräns.formler && attribut(cell, 'formula')
+      const f = formel ? lokalFormel(formel) : undefined
+      if (formel && !f && v === '') throw new Error('En okänd formel saknar sparat resultat')
+      if (v !== '' || f) {
         gräns.celler -= höjd * bredd
-        gräns.text -= höjd * bredd * String(v).length
+        gräns.text -= höjd * bredd * (String(v).length + (f?.length ?? 0))
         if (gräns.celler < 0 || gräns.text < 0 || k + bredd > 16385 || r + höjd > 1048577) {
           throw new Error('För stort kalkylark')
         }
+        const innehåll = v === '' ? {} : { v }
+        if (f) innehåll.f = f
         for (let x = k; x < k + bredd; x++) {
           const kol = nummerTillKolumn(x)
-          for (let y = r; y < r + höjd; y++) celler[kol + y] = { v }
+          for (let y = r; y < r + höjd; y++) celler[kol + y] = { ...innehåll }
         }
         kolumner = Math.max(kolumner, k + bredd - 1)
       }
@@ -58,19 +82,20 @@ function* stycken(nod) {
   }
 }
 
-export function läsOdf(data, titel) {
+export function läsOdf(data, titel, { kalkylark = false, maxCeller = 200000 } = {}) {
   const filer = lasZip(data, { ...ZIP_GRANSER_KONTOR, maxUppackad: 32 * 1024 ** 2 })
   const xml = avkodaXml(filer.get('content.xml'))
   const rot = tolkaXml(xml, { textnoder: true })
   const kropp = forsta(forsta(rot, 'document-content'), 'body')
-  if (forsta(kropp, 'text')) {
+  if (kalkylark && !forsta(kropp, 'spreadsheet')) throw new Error('Filen är inget kalkylark')
+  if (!kalkylark && forsta(kropp, 'text')) {
     const block = Array.from(stycken(kropp), p => ({
       typ: lokal(p.namn) === 'h' ? 'rubrik' : 'stycke', runs: [{ text: text(p) }],
     }))
     return { typ: 'dokument', titel, block }
   }
   if (forsta(kropp, 'spreadsheet')) {
-    const gräns = { celler: 200000, text: 8000000 }
+    const gräns = { celler: maxCeller, text: 8000000, formler: kalkylark }
     const blad = barn(forsta(kropp, 'spreadsheet'), 'table').map(t => läsBlad(t, gräns))
     return { typ: 'ark', titel, blad, aktivaBlad: blad[0]?.namn }
   }

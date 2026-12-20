@@ -559,8 +559,16 @@ export async function taBortArk(dataDir, id) {
 }
 
 export async function importeraArk(dataDir, buffer, { titel = '' } = {}) {
-  const { lasXlsx } = await import('./xlsx/las.mjs')
-  const importerad = lasXlsx(buffer, { maxCeller: MAX_CELLER_IMPORT })
+  const { listaZipNamn } = await import('./ooxml/zip.mjs')
+  const delar = listaZipNamn(buffer)
+  let importerad
+  if (delar.includes('content.xml') && !delar.includes('xl/workbook.xml')) {
+    const { läsOdf } = await import('./import-odf.mjs')
+    importerad = läsOdf(buffer, titel, { kalkylark: true, maxCeller: MAX_CELLER_IMPORT })
+  } else {
+    const { lasXlsx } = await import('./xlsx/las.mjs')
+    importerad = lasXlsx(buffer, { maxCeller: MAX_CELLER_IMPORT })
+  }
   for (const ettBlad of importerad.blad ?? []) {
     // Läsaren anger dolda kolumner med bredden 0. Här blir de dolda på
     // riktigt och får tillbaka bredden de hade i filen.

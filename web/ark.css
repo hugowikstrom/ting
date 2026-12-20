@@ -1078,3 +1078,9 @@ select {
 #sammanstalldialog select { max-width: 100%; }
 #sammanstalldialog .dialog-hjalp, #namnlista button { overflow-wrap: anywhere; }
 #namnlista > div { display: flex; justify-content: space-between; }
+
+/* På mobil rullar hela statusraden. Behåll bladflikarnas bredd även när
+   summan av en markering och zoomreglaget tar all tillgänglig plats. */
+@media screen and (max-width: 640px) {
+  .flikar { flex-shrink: 0; overflow-x: visible; }
+}

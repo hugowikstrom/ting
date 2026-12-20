@@ -1,3 +1,4 @@
+import { testaOds } from './e2e-ods.mjs'
 import { testaArkMeny, testaUtskrift } from './e2e/ark-meny.mjs'
 // E2E mot en riktig ting-server. Skapar ett tillfälligt datakatalog, startar
 // servern på en ledig port och kör webbläsaren genom det viktigaste flödet:
@@ -577,6 +578,7 @@ async function main() {
   const fel = []
 
   try {
+    await testaOds(browser, bas)
     await provaAnalys(browser, bas)
     await provaSparfel(browser, bas, dataDir)
     const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } })

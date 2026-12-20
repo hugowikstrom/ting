@@ -255,13 +255,15 @@
       <section id="startvy" class="startvy" hidden>
         <svg aria-hidden="true"><use href="/kontor/appar.svg#ark"/></svg>
         <h2>Kalkylark</h2>
-        <p class="startvy-text">Börja med ett tomt kalkylark eller importera en Excel-fil.</p>
+        <p class="startvy-text">Börja med ett tomt kalkylark eller importera en fil.</p>
         <div class="startvy-knappar">
           <button type="button" class="knapp" data-kommando="nytt-ark">Nytt kalkylark</button>
           <button type="button" class="knapp knapp-lugn" data-kommando="importera">
-            Importera .xlsx eller .tingark
+            Importera .xlsx, .ods eller .tingark
           </button>
         </div>
+        <p class="startvy-text">Från ODS läses blad, värden och enkla formler. Övriga formler blir fasta värden. Formatering och diagram följer inte med.</p>
+        <p id="importfel" role="alert" hidden></p>
         <div id="arklista" class="arklista" aria-label="Sparade kalkylark"></div>
       </section>
 
@@ -299,7 +301,7 @@
       </div>
     </footer>
 
-    <input id="filvaljare" type="file" accept=".xlsx,.tingark" hidden />
+    <input id="filvaljare" type="file" accept=".xlsx,.ods,.tingark" hidden />
 
     <div id="oppningsfel" class="konflikt" role="alert" hidden>
       <span>Kunde inte läsa kalkylarket. Försök igen eller kontakta den som sköter ting.</span>
