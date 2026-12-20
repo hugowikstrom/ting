@@ -68,6 +68,15 @@ beteendet avsiktligt är ändrat:
 
 Slutkontrollen kördes i följd på en maskin utan de andra förgreningarnas last.
 
+**Sporadiskt fel funnet vid incheckningen.** Enhetssviten föll i 7 av 20
+körningar på `tests/mail-api/claude3.test.mjs` (”inkommande text med
+vinkelparenteser…”) med `ENOTEMPTY` vid städningen. Orsak: testet tog emot ett
+brev på en kanal i läget ”AI föreslår”, så servern bad i bakgrunden
+språkmodellen på port 4000 om ett förslag och skrev det till datakatalogen
+medan testet tog bort den. Två av de nya testerna ställer nu kanalen på
+manuellt först (som de äldre testerna gör) och anropar ingen modell. Därefter
+21 av 21 körningar gröna, 496/496. Tidsgränser är inte ändrade.
+
 ## Frågor till Hugo
 
 1. **Mail:** ska Mail få riktig e-post ut och in? Då behöver Skicka senare och

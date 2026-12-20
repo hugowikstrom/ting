@@ -19,6 +19,12 @@ test('inkommande text med vinkelparenteser och & bevaras ordagrant', async () =>
   const s = await startaAuth()
   try {
     const headers = await inloggad(s)
+    // Manuellt läge: annars ber efterarbetet språkmodellen om ett förslag i
+    // bakgrunden och skriver det till datakatalogen medan testet städar.
+    await s.json('/api/mail/inkorg/installningar', {
+      ...jsonInit({ kanaler: { epost: { lage: 'manuellt' } } }),
+      headers,
+    })
     const text = 'Skriv till Lisa <lisa@example.com> om x<y och a & b.\n<script>alert(1)</script>'
     const in1 = await s.json('/api/mail/inkommande', post(headers, {
       kanal: 'epost', fran: { namn: 'Kund', epost: 'kund@example.com' }, amne: 'Vinklar', text,
@@ -146,6 +152,12 @@ test('felaktiga nycklar stänger inte ute bryggan som har rätt nyckel', async (
   const s = await startaAuth()
   try {
     const headers = await inloggad(s)
+    // Manuellt läge: annars ber efterarbetet språkmodellen om ett förslag i
+    // bakgrunden och skriver det till datakatalogen medan testet städar.
+    await s.json('/api/mail/inkorg/installningar', {
+      ...jsonInit({ kanaler: { sms: { lage: 'manuellt' } } }),
+      headers,
+    })
     const nyckel = (await s.json('/api/mail/inkorg/installningar', { headers })).data.installningar.nyckel
     const kropp = JSON.stringify({ kanal: 'sms', fran: { namn: 'Lisa', handtag: '+4670' }, text: 'Hej' })
     const fel = await Promise.all(Array.from({ length: 130 }, () => fetch(`${s.bas}/api/kanaler/inkommande`, {
