@@ -218,6 +218,31 @@
   border-bottom: 1px solid var(--linje);
 }
 
+/* Ett sidhuvud ur Word som bär ett eget färgband behöver ingen hårlinje:
+   bandet är avgränsningen. */
+.dok-sidhuvud:has([data-bakgrund]),
+.dok-utskrift-sidhuvud:has([data-bakgrund]) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* Ett band som i originalet går ut till papperskanten gör det här också. */
+.dok-sidhuvud .dok-helbredd,
+.dok-sidfot .dok-helbredd,
+.dok-utskrift-sidhuvud .dok-helbredd,
+.dok-utskrift-sidfot .dok-helbredd {
+  margin-left: calc(-1 * var(--dok-margin-left, 96px));
+  margin-right: calc(-1 * var(--dok-margin-right, 96px));
+  padding-block: 0.25em;
+}
+
+.dok-sidhuvud [data-huvudrad],
+.dok-sidfot [data-huvudrad],
+.dok-utskrift-sidhuvud [data-huvudrad],
+.dok-utskrift-sidfot [data-huvudrad] {
+  min-height: 1em;
+}
+
 .dok-sidfot {
   position: absolute;
   bottom: calc(var(--dok-margin-bottom, 96px) * 0.34);
@@ -244,13 +269,20 @@
   outline: none;
 }
 
+/* Ett tomt stycke är exakt en rad högt, som i Word. Med en högre
+   minimihöjd blev varje tomrad på ett försättsblad för hög och hela
+   dokumentet sköts en sida framåt. */
 .dok-stycke,
 .dok-rubrik {
-  min-height: 1.4em;
+  min-height: 1.15em;
   outline: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.15;
+}
+
+.dok-rubrik {
+  min-height: 1.2em;
 }
 
 .dok-stycke:focus,
@@ -304,8 +336,28 @@
 }
 
 .dok-sidspacer {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   border-bottom: 1px dashed var(--linje-stark);
   pointer-events: none;
+}
+
+/* En spacer i en tabell är en rad, inte en låda. */
+tr.dok-sidspacer {
+  display: table-row;
+  border: 0;
+}
+
+tr.dok-sidspacer td {
+  border: 0;
+  padding: 0;
+}
+
+/* Sidans egna fotnoter står längst ned på sidan, som i Word. */
+.dok-noter-sida {
+  margin: 0;
+  pointer-events: auto;
 }
 
 .dok-tabell-block {
@@ -343,11 +395,17 @@
 
 .dok-bild {
   position: relative;
-  display: inline-block;
+  display: block;
+  width: fit-content;
   max-width: 100%;
   margin: 0.8rem 0;
   text-align: left;
 }
+
+/* Bilden ärver styckets justering från Word: utan det hamnar varje
+   centrerad bild i vänstermarginalen. */
+.dok-bild[data-justering="center"] { margin-inline: auto; }
+.dok-bild[data-justering="hoger"] { margin-inline: auto 0; }
 
 .dok-bild img {
   display: block;
@@ -603,9 +661,9 @@
 
   .dok-utskrift-sidhuvud {
     position: absolute;
-    top: 10mm;
-    left: 20mm;
-    right: 20mm;
+    top: var(--dok-utskrift-huvud, 10mm);
+    left: var(--dok-utskrift-vanster, 20mm);
+    right: var(--dok-utskrift-hoger, 20mm);
     padding-bottom: 2mm;
     border-bottom: 1px solid #999;
     font-size: 9pt;
@@ -613,13 +671,27 @@
 
   .dok-utskrift-sidfot {
     position: absolute;
-    bottom: 10mm;
-    left: 20mm;
-    right: 20mm;
+    bottom: var(--dok-utskrift-fot, 10mm);
+    left: var(--dok-utskrift-vanster, 20mm);
+    right: var(--dok-utskrift-hoger, 20mm);
     padding-top: 2mm;
     border-top: 1px solid #999;
     text-align: center;
     font-size: 9pt;
+  }
+
+  /* Ett sidhuvud eller en sidfot som kommer ur dokumentet självt ritas som
+     dokumentet säger: ingen extra hårlinje och ingen egen grad. */
+  .dok-utskrift-sidhuvud:has([data-huvudrad]),
+  .dok-utskrift-sidfot:has([data-huvudrad]) {
+    border: 0;
+    padding: 0;
+    font-size: inherit;
+    text-align: inherit;
+  }
+
+  .dok-utskrift-sidnummer {
+    text-align: center;
   }
 
   .dok-utskrift-vattenstampel {
@@ -1070,14 +1142,12 @@
 
 /* Innehållsförteckning (blocktyp) ------------------------------------- */
 
+/* Förteckningen är dokumentets innehåll, inte en panel i gränssnittet: den
+   sätts som i Word, utan platta och ram, med punktutfyllnad fram till
+   sidnumret. Bakgrunden hör ändå till papperet och följer dess färger. */
 .dok-toc {
   margin: 1.2em 0;
-  padding: 0.8em 1em;
-  border: 1px solid var(--linje);
-  border-radius: 8px;
-  /* Plattan hör till papperet och följer dess färger. Med gränssnittets
-     yta blev den mörk med mörk text när ett mörkt läge skrevs ut. */
-  background: color-mix(in srgb, var(--bleck) 6%, var(--ark));
+  background: var(--ark);
   color: var(--bleck);
 }
 
@@ -1101,17 +1171,26 @@
 
 .dok-toc-rad {
   display: flex;
-  justify-content: space-between;
-  gap: 1em;
+  align-items: baseline;
+  gap: 0;
   width: 100%;
-  padding: 2px 4px;
+  padding: 1px 0;
   border: 0;
-  border-radius: 4px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Punktutfyllnaden mellan rubrik och sidnummer, som Words tabbledare. */
+.dok-toc-utfyllnad {
+  flex: 1 1 auto;
+  min-width: 1.5em;
+  margin: 0 0.3em;
+  border-bottom: 1px dotted currentColor;
+  opacity: 0.55;
+  transform: translateY(-0.2em);
 }
 
 .dok-toc-rad:hover .dok-toc-text {
@@ -1124,6 +1203,8 @@
 }
 
 .dok-toc-text {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1131,15 +1212,16 @@
 
 .dok-toc-sida {
   flex: none;
-  color: var(--damp);
   font-variant-numeric: tabular-nums;
 }
 
-.dok-toc-rad.dok-toc-niva-2 { padding-left: 1rem; font-size: 0.95em; }
-.dok-toc-rad.dok-toc-niva-3 { padding-left: 1.5rem; font-size: 0.9em; }
-.dok-toc-rad.dok-toc-niva-4 { padding-left: 2rem; font-size: 0.85em; }
-.dok-toc-rad.dok-toc-niva-5 { padding-left: 2.5rem; font-size: 0.8em; }
-.dok-toc-rad.dok-toc-niva-6 { padding-left: 3rem; font-size: 0.8em; }
+/* Indragen följer Words toc-nivåer. Storleken hålls lika: i Word krymper
+   inte en nivå 3-rad, den dras bara in. */
+.dok-toc-rad.dok-toc-niva-2 { padding-left: 1.1rem; }
+.dok-toc-rad.dok-toc-niva-3 { padding-left: 2.2rem; }
+.dok-toc-rad.dok-toc-niva-4 { padding-left: 3.3rem; }
+.dok-toc-rad.dok-toc-niva-5 { padding-left: 4.4rem; }
+.dok-toc-rad.dok-toc-niva-6 { padding-left: 5.5rem; }
 
 /* Marginal-dialogens kryssrad ------------------------------------------ */
 
@@ -1500,7 +1582,33 @@ body.dokument-app .dialog-knappar button:disabled {
   }
 }
 
-/* Notankaret tar alltid ett tecken i modellen, oavsett antal siffror. */
-.dok-innehall [data-fotnot] { font-size: 0; vertical-align: super; }
-.dok-innehall [data-fotnot]::after { content: attr(data-nummer); font-size: 10pt; }
-.dok-noter { border-top: 1px solid currentColor; padding-top: 0.6em; font-size: 10pt; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Notankaret tar alltid ett tecken i modellen, oavsett antal siffror.
+   Regeln gäller också utskriftens kopia av sidorna. */
+.dok-innehall [data-fotnot],
+#dok-utskrift [data-fotnot] { font-size: 0; vertical-align: super; }
+.dok-innehall [data-fotnot]::after,
+#dok-utskrift [data-fotnot]::after { content: attr(data-nummer); font-size: 0.62rem; }
+
+/* Notlistan: avskiljande linje och noterna i dokumentets notstil, med
+   numret upphöjt framför texten som i Word. */
+.dok-noter {
+  margin: 0.8em 0 0;
+  padding: 0.5em 0 0;
+  border-top: 1px solid currentColor;
+  list-style: none;
+  font-size: 10pt;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dok-noter li {
+  margin: 0 0 0.2em;
+}
+
+.dok-noter li::before {
+  content: attr(data-nummer);
+  margin-right: 0.35em;
+  font-size: 0.75em;
+  vertical-align: super;
+}

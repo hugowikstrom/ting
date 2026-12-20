@@ -230,7 +230,9 @@ function uppdateraInnehallsforteckning() {
   for (const rad of toc) {
     const span = rad.querySelector('.dok-toc-sida')
     const sidnr = sidaFörBlock.get(rad.dataset.tocMal)
-    if (span) span.textContent = sidnr ? `Sida ${sidnr}` : ''
+    // Bara talet, som i Word: "Sida 4" tar plats och stämmer inte med vad
+    // sidhuvudet och sidfoten skriver.
+    if (span) span.textContent = sidnr ? String(sidnr) : ''
   }
 }
 

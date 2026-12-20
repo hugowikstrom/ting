@@ -3,6 +3,7 @@
 // ändring. Strukturella ändringar (Enter, klistra in, backspace) renderar om.
 
 import { normaliseraRuns } from './modell.js'
+import { teckensnittskedja } from './typsnitt.js'
 
 const BLOCK_TAGGAR = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
 
@@ -94,8 +95,21 @@ function stila(el, run) {
     el.dataset.storlek = String(run.storlek)
   }
   if (run.teckensnitt) {
-    el.style.fontFamily = `${run.teckensnitt}, serif`
+    el.style.fontFamily = teckensnittskedja(run.teckensnitt)
     el.dataset.teckensnitt = run.teckensnitt
+  }
+}
+
+// Styckeluft ur Word (w:spacing before/after). Värdena är punkter och
+// sätts som marginaler, så sidbrytningen räknar in dem.
+function sättLuft(element, block) {
+  if (Number(block.luftFore) > 0) element.style.marginTop = `${block.luftFore}pt`
+  if (Number(block.luftEfter) > 0) element.style.marginBottom = `${block.luftEfter}pt`
+  if (block.bakgrund) {
+    element.style.backgroundColor = block.bakgrund
+    element.dataset.bakgrund = block.bakgrund
+    element.classList.add(ytklass(block.bakgrund))
+    if (block.helbredd) element.classList.add('dok-helbredd')
   }
 }
 
@@ -113,6 +127,13 @@ function läggRuns(element, runs) {
       if (run.slutnot) el.dataset.slutnot = '1'
       el.contentEditable = 'false'
       el.title = run.fotnot
+    }
+    if (run.sidnummer) {
+      // Platshållare för Words PAGE/NUMPAGES. Utskriften byter texten mot
+      // sidans eget nummer; på skärmen står dokumentets första sida.
+      el.dataset.sidnummer = run.sidnummer
+      el.contentEditable = 'false'
+      el.title = run.sidnummer === 'antal' ? 'Antal sidor' : 'Sidnummer'
     }
     stila(el, run)
     element.append(el)
@@ -193,6 +214,10 @@ function läsRuns(element, externt = false) {
         ut.push({ text: '*', fotnot: nod.dataset.fotnot, ...(nod.dataset.slutnot ? { slutnot: true } : {}) })
         return
       }
+      if (nod.dataset.sidnummer) {
+        ut.push({ text: '1', sidnummer: nod.dataset.sidnummer })
+        return
+      }
       if (nod.dataset.fet === '1') format.fet = true
       if (nod.dataset.kursiv === '1') format.kursiv = true
       if (nod.dataset.understruken === '1') format.understruken = true
@@ -217,21 +242,32 @@ function läsRuns(element, externt = false) {
   return normaliseraRuns(ut)
 }
 
+// Varje rad i sidhuvudet/sidfoten är ett eget block med egen justering och
+// egen bakgrund (Words färgade band). Raderna läses tillbaka per rad så att
+// de egenskaperna överlever en redigering.
 function läsHuvudRader(element) {
-  const rader = [[]]
-  for (const run of läsRuns(element)) {
-    const delar = String(run.text ?? '').split('\n')
-    delar.forEach((text, index) => {
-      if (index) rader.push([])
-      if (text) rader[rader.length - 1].push({ ...run, text })
-    })
+  const rader = []
+  const noder = [...element.querySelectorAll(':scope > [data-huvudrad]')]
+  for (const nod of noder.length ? noder : [element]) {
+    const delar = [[]]
+    for (const run of läsRuns(nod)) {
+      for (const [index, text] of String(run.text ?? '').split('\n').entries()) {
+        if (index) delar.push([])
+        if (text) delar[delar.length - 1].push({ ...run, text })
+      }
+    }
+    for (const runs of delar) {
+      rader.push({
+        typ: 'stycke',
+        stil: 'Normal',
+        justering: nod.dataset.justering ?? 'vanster',
+        ...(nod.dataset.bakgrund ? { bakgrund: nod.dataset.bakgrund } : {}),
+        ...(nod.classList.contains('dok-helbredd') ? { helbredd: true } : {}),
+        runs: normaliseraRuns(runs),
+      })
+    }
   }
-  return rader.map((runs) => ({
-    typ: 'stycke',
-    stil: 'Normal',
-    justering: 'vanster',
-    runs: normaliseraRuns(runs),
-  }))
+  return rader.length ? rader : [{ typ: 'stycke', stil: 'Normal', justering: 'vanster', runs: [] }]
 }
 
 function cssJustering(justering) {
@@ -609,10 +645,15 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     const lista = Array.isArray(blocks) && blocks.length
       ? blocks
       : [{ typ: 'stycke', stil: 'Normal', justering: 'vanster', runs: [] }]
-    lista.forEach((block, index) => {
-      if (index) element.append(document.createElement('br'))
-      läggRuns(element, block.runs ?? [])
-    })
+    for (const block of lista) {
+      const rad = document.createElement('div')
+      rad.dataset.huvudrad = ''
+      rad.dataset.justering = block.justering ?? 'vanster'
+      rad.style.textAlign = cssJustering(block.justering)
+      sättLuft(rad, block)
+      läggRuns(rad, block.runs ?? [])
+      element.append(rad)
+    }
     element.classList.toggle('tom', !element.textContent)
     element.dataset.fält = fält
   }
@@ -643,12 +684,13 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       el.style.textAlign = cssJustering(block.justering)
       if (block.radavstand) el.style.lineHeight = String(block.radavstand)
       if (block.indrag) el.style.paddingLeft = `${block.indrag}px`
+      sättLuft(el, block)
 
       const stil = block.typ === 'rubrik'
         ? data.stilar?.[`Rubrik${block.niva}`] ?? data.stilar?.Normal
         : data.stilar?.[block.stil] ?? data.stilar?.Normal
       if (stil) {
-        if (stil.teckensnitt) el.style.fontFamily = `${stil.teckensnitt}, serif`
+        if (stil.teckensnitt) el.style.fontFamily = teckensnittskedja(stil.teckensnitt)
         if (stil.storlek) el.style.fontSize = `${stil.storlek}pt`
         if (stil.fet) el.style.fontWeight = '700'
         if (stil.kursiv) el.style.fontStyle = 'italic'
@@ -673,6 +715,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       wrapper.className = block.checklista ? 'dok-lista-block dok-checklista' : 'dok-lista-block'
       wrapper.dataset.block = String(index)
       if (block.indrag) wrapper.style.marginLeft = `${block.indrag}px`
+      sättLuft(wrapper, block)
       const lista = document.createElement(block.ordnad ? 'ol' : 'ul')
       for (const [punktIndex, punkt] of block.punkter.entries()) {
         const li = document.createElement('li')
@@ -768,6 +811,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       }
       const wrapper = document.createElement('div')
       wrapper.className = 'dok-tabell-block'
+      sättLuft(wrapper, block)
       wrapper.append(tabell)
       return wrapper
     }
@@ -775,9 +819,18 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     if (block.typ === 'bild') {
       const figur = document.createElement('figure')
       figur.className = 'dok-bild'
+      // Ordets egen justering följer med bilden: en centrerad bild i Word
+      // ska stå centrerad här. Figuren är inline-block, så det är
+      // omslagets textAlign som styr.
+      if (block.justering && block.justering !== 'vanster') {
+        figur.dataset.justering = block.justering
+      }
+      sättLuft(figur, block)
       const bild = document.createElement('img')
       bild.src = `/api/drive/objekt/${block.fil}/innehall`
-      bild.alt = block.text || ''
+      // alt är skärmläsartext (Words beskrivning), text är en synlig
+      // bildtext som skribenten har skrivit.
+      bild.alt = block.alt || block.text || ''
       bild.style.width = `${block.bredd}px`
       bild.style.height = `${block.hojd}px`
       figur.append(bild)
@@ -835,10 +888,14 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       box.className = 'dok-toc'
       box.dataset.block = String(index)
       box.contentEditable = 'false'
-      const rubrik = document.createElement('h2')
-      rubrik.className = 'dok-toc-rubrik'
-      rubrik.textContent = 'Innehållsförteckning'
-      box.append(rubrik)
+      // En förteckning ur Word har ingen egen rubrik: dokumentet skriver
+      // sin egen rubrik strax före fältet.
+      if (!block.utanRubrik) {
+        const rubrik = document.createElement('h2')
+        rubrik.className = 'dok-toc-rubrik'
+        rubrik.textContent = 'Innehållsförteckning'
+        box.append(rubrik)
+      }
       const lista = document.createElement('div')
       lista.className = 'dok-toc-lista'
       fyllFörteckning(lista, data)
@@ -876,10 +933,13 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       const text = document.createElement('span')
       text.className = 'dok-toc-text'
       text.textContent = (b.runs ?? []).map((r) => r.text).join('') || '(tom rubrik)'
+      const utfyllnad = document.createElement('span')
+      utfyllnad.className = 'dok-toc-utfyllnad'
+      utfyllnad.setAttribute('aria-hidden', 'true')
       const sidnr = document.createElement('span')
       sidnr.className = 'dok-toc-sida'
       sidnr.textContent = '…'
-      rad.append(text, sidnr)
+      rad.append(text, utfyllnad, sidnr)
       rad.addEventListener('click', () => {
         rot.querySelector(`[data-block="${i}"]`)?.scrollIntoView({ block: 'center' })
         fokusera(i, null, 0)
@@ -920,10 +980,19 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     lista.className = 'dok-noter'
     lista.setAttribute('aria-label', 'Fotnoter och slutnoter')
     notankare = [...rot.querySelectorAll('[data-fotnot]')]
+    // Noterna sätts i dokumentets egen notstil när filen har en.
+    const notstil = modell.data().stilar?.['footnote text']
+    if (notstil?.storlek) lista.style.fontSize = `${notstil.storlek}pt`
+    if (notstil?.kursiv) lista.style.fontStyle = 'italic'
+    if (notstil?.farg) lista.style.color = notstil.farg
+    if (notstil?.teckensnitt) lista.style.fontFamily = teckensnittskedja(notstil.teckensnitt)
     for (const el of notankare) {
       const rad = document.createElement('li')
+      // Numret ritas ur data-nummer i CSS, så notens text står ensam i
+      // textContent och går att läsa och jämföra som den är.
       rad.textContent = el.dataset.fotnot
       lista.append(rad)
+      rad.dataset.nummer = String(lista.childElementCount)
       el.dataset.nummer = String(lista.childElementCount)
     }
     if (lista.childElementCount) rot.append(lista)
