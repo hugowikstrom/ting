@@ -638,9 +638,7 @@ function fyllDetalj(task, { behållFokus = false } = {}) {
   sätt(slutFält, task.upprepning?.slutDatum ?? '')
   visaSerie()
   sätt(listaFält, task.listaId)
-  metaFält.textContent = task.klar
-    ? `Klar${task.klarDatum ? ` ${formateraDatum(task.klarDatum)}` : ''}`
-    : 'Öppen'
+  visaStatus(task)
   if (!aktiv || !ansvarigRot.contains(aktiv)) {
     ansvarigVäljare?.sätt(task.ansvarig
       ? [{
@@ -655,33 +653,87 @@ function fyllDetalj(task, { behållFokus = false } = {}) {
   ritar = false
 }
 
+function visaStatus(task) {
+  metaFält.textContent = task.klar
+    ? `Klar${task.klarDatum ? ` ${formateraDatum(task.klarDatum)}` : ''}`
+    : 'Öppen'
+}
+
+const under = document.querySelector('#delmoment-under')
+const vikta = new Set()
+
+function markeraGren(lista, id, klar) {
+  const gren = new Set([id])
+  function följ(förälder) {
+    for (const del of lista) {
+      if (del.foralderId !== förälder || gren.has(del.id)) continue
+      gren.add(del.id)
+      följ(del.id)
+    }
+  }
+  följ(id)
+  return lista.map(d => gren.has(d.id) ? { ...d, klar } : d)
+}
+
 function renderDelmoment(task) {
   const aktiv = document.activeElement
   const fokusId = delmomentLista.contains(aktiv) ? aktiv.closest('.delmoment-rad')?.dataset.id : null
-  delmomentLista.replaceChildren()
-  const delmoment = task.delmoment ?? []
-  for (const del of delmoment) {
-    const rad = el('div', 'delmoment-rad')
-    rad.dataset.id = del.id
-    const kryss = document.createElement('input')
-    kryss.type = 'checkbox'
-    kryss.checked = del.klar === true
-    kryss.setAttribute('aria-label', del.text)
-    kryss.addEventListener('change', () => {
-      const klar = kryss.checked
-      sparaDelmoment((lista) => lista.map((d) => d.id === del.id ? { ...d, klar } : d))
-    })
-    const text = el('span', del.klar ? 'delmoment-text klar' : 'delmoment-text', del.text)
-    const taBort = el('button', 'delmoment-ta-bort', '×')
-    taBort.type = 'button'
-    taBort.setAttribute('aria-label', `Ta bort delmomentet ${del.text}`)
-    taBort.addEventListener('click', () => {
-      sparaDelmoment((lista) => lista.filter((d) => d.id !== del.id))
-    })
-    rad.append(kryss, text, taBort)
-    delmomentLista.append(rad)
-    if (del.id === fokusId) kryss.focus()
+  const samma = under.dataset.uppgift === task.id
+  const vald = samma ? under.value : ''
+  if (!samma) {
+    delmomentNytt.value = ''
+    vikta.clear()
+    under.dataset.uppgift = task.id
   }
+  under.replaceChildren(new Option('Direkt under uppgiften', ''))
+  delmomentLista.replaceChildren()
+  const barn = new Map()
+  for (const del of task.delmoment ?? []) {
+    const id = del.foralderId ?? null
+    if (!barn.has(id)) barn.set(id, [])
+    barn.get(id).push(del)
+  }
+  function visa(del, nivå, dold) {
+    under.add(new Option('· '.repeat(nivå) + del.text, del.id, false, vald === del.id))
+    const egna = barn.get(del.id)
+    if (!dold) {
+      const rad = el('div', 'delmoment-rad')
+      rad.dataset.id = del.id
+      rad.style.paddingInlineStart = Math.min(nivå, 5) * 10 + 'px'
+      const vik = el('button', 'delmoment-vik', vikta.has(del.id) ? '▸' : '▾')
+      vik.hidden = !egna
+      vik.type = 'button'
+      vik.setAttribute('aria-expanded', String(!vikta.has(del.id)))
+      vik.setAttribute('aria-label', 'Underuppgifter till ' + del.text)
+      vik.addEventListener('click', () => {
+        if (vikta.has(del.id)) vikta.delete(del.id)
+        else vikta.add(del.id)
+        renderDelmoment(hittaTask(task.id))
+      })
+      const kryss = document.createElement('input')
+      kryss.type = 'checkbox'
+      kryss.checked = del.klar
+      kryss.setAttribute('aria-label', del.text + ', nivå ' + (nivå + 1))
+      kryss.addEventListener('change', () => {
+        const klar = kryss.checked
+        sparaDelmoment(lista => markeraGren(lista, del.id, klar))
+      })
+      const text = el('span', del.klar ? 'delmoment-text klar' : 'delmoment-text', del.text)
+      const taBort = el('button', 'delmoment-ta-bort', '×')
+      taBort.type = 'button'
+      taBort.setAttribute('aria-label', 'Ta bort ' + del.text + (egna ? ' och flytta upp barnen' : ''))
+      taBort.addEventListener('click', () => {
+        sparaDelmoment(lista => lista.filter(d => d.id !== del.id)
+          .map(d => d.foralderId === del.id ? { ...d, foralderId: del.foralderId } : d))
+      })
+      rad.append(vik, kryss, text, taBort)
+      delmomentLista.append(rad)
+      if (del.id === fokusId) (aktiv.matches('.delmoment-vik') ? vik : kryss).focus()
+    }
+    egna?.forEach(b => visa(b, nivå + 1, dold || vikta.has(del.id)))
+  }
+  barn.get(null)?.forEach(del => visa(del, 0, false))
+  under.hidden = !task.delmoment?.length
   if (fokusId && !delmomentLista.contains(document.activeElement)) delmomentNytt.focus()
 }
 
@@ -695,17 +747,31 @@ async function sparaDelmoment(ändra) {
     (task) => ({ delmoment: ändra(task.delmoment ?? []) }),
     { felText: 'Kunde inte spara delmomentet.' },
   )
-  if (!sparad) return
+  if (!sparad) {
+    if (valdId === id && hittaTask(id)) renderDelmoment(hittaTask(id))
+    return false
+  }
   ritaUppgifter()
-  if (valdId === id) renderDelmoment(sparad)
+  if (valdId === id) {
+    visaStatus(sparad)
+    renderDelmoment(sparad)
+  }
+  if (sparad.klar && (sparad.upprepning || (vy !== 'alla' && !vy.startsWith('lista:')))) {
+    await laddaUppgifter({ tyst: true })
+  }
+  return true
 }
 
-delmomentForm.addEventListener('submit', (händelse) => {
+delmomentForm.addEventListener('submit', async (händelse) => {
   händelse.preventDefault()
   const text = delmomentNytt.value.trim()
   if (!text || !hittaTask(valdId)) return
+  const id = valdId
+  const foralderId = under.value || null
+  vikta.clear()
   delmomentNytt.value = ''
-  sparaDelmoment((lista) => [...lista, { text, klar: false }])
+  const ok = await sparaDelmoment(lista => [...lista, { text, foralderId, klar: false }])
+  if (!ok && id === valdId && !delmomentNytt.value) delmomentNytt.value = text
 })
 
 // Visar den valda uppgiften i listan och detaljpanelen, utan att röra historiken.
@@ -788,6 +854,7 @@ async function växlaKlar(id) {
   }
   if (sparad.klar) erbjudÅngra('Uppgiften är klar', sparad, {
     klar: false,
+    delmoment: före?.delmoment,
     angraNastaId: sparad.nastaId !== före?.nastaId ? sparad.nastaId : undefined,
   })
   else besked.dölj()

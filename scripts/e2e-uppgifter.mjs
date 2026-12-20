@@ -35,6 +35,30 @@ function datum(dagar) {
   return `${d.getFullYear()}-${två(d.getMonth() + 1)}-${två(d.getDate())}`
 }
 
+async function provaTräd(page, namn) {
+  await läggTill(page, 'Träd ' + namn)
+  for (const [nr, text] of ['Resa', 'Boka', 'Tåg 🚄'].entries()) {
+    if (nr) await page.selectOption('#delmoment-under', { index: nr })
+    await page.fill('#delmoment-nytt', text)
+    await page.press('#delmoment-nytt', 'Enter')
+    await page.locator('.delmoment-rad').nth(nr).waitFor()
+  }
+  const vik = page.locator('.delmoment-vik').first()
+  await vik.press('Enter')
+  e2e.kolla(namn + ' viker hela grenen', await page.locator('.delmoment-rad').count() === 1)
+  await vik.press('Enter')
+  await page.locator('.delmoment-rad input').nth(2).press('Space')
+  await page.waitForFunction(() => document.querySelector('#uppgift-meta').textContent.startsWith('Klar'))
+  await page.reload()
+  await page.waitForSelector('.delmoment-rad')
+  e2e.kolla(namn + ' alla nivåer klara efter omladdning',
+    await page.locator('.delmoment-rad input:checked').count() === 3)
+  await page.locator('.delmoment-ta-bort').nth(1).click()
+  await page.waitForFunction(() => document.querySelectorAll('.delmoment-rad').length === 2)
+  e2e.kolla(namn + ' borttagning flyttar upp barnen',
+    await page.locator('.delmoment-rad input').last().getAttribute('aria-label') === 'Tåg 🚄, nivå 2')
+}
+
 async function kantfall(page, server, browser) {
   const api = `${server.bas}/api/uppgifter`
   const anrop = page.request
@@ -320,6 +344,9 @@ async function kantfall(page, server, browser) {
     kvar.ok() && (await kvar.json()).uppgift.titel === 'Ändrad före borttagning')
   e2e.sidfel.splice(0, e2e.sidfel.length, ...e2e.sidfel.filter((text) => !text.includes('409')))
 
+  await page.goto(server.bas + '/uppgifter?vy=alla')
+  await page.waitForSelector('.uppgift-rad')
+  await provaTräd(page, 'skrivbord')
   // --- Mobil: bakåtknappen, nya funktioner, teman -------------------
   const TEMAN = [
     'ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice',
@@ -364,6 +391,9 @@ async function kantfall(page, server, browser) {
       await e2e.taSkarmbild(mobil, 'e2e-uppgifter-mobil')
     }
     if (tema === 'svartvit') await provaSerie(mobil, server.bas, e2e.kolla, datum)
+    await mobil.goto(server.bas + '/uppgifter?vy=alla')
+    await mobil.waitForSelector('.uppgift-rad')
+    await provaTräd(mobil, namn)
     await kontext.close()
   }
 }

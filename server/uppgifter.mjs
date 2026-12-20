@@ -59,16 +59,48 @@ function saneraLista(indata, { id, version, skapad, andrad }) {
   }
 }
 
+// Trädet ligger i uppgiftens egen versionshanterade fil. Gamla rader
+// utan förälder är barn direkt under uppgiften. Ingen omskrivning vid läsning.
+function läsDelmoment(lista = []) {
+  return lista.map(del => ({ foralderId: null, ...del }))
+}
+
 function saneraDelmoment(lista) {
-  if (!Array.isArray(lista)) return []
-  return lista
-    .slice(0, 50)
-    .map((del) => ({
-      id: giltigtId(del?.id) ? del.id : skapaId(),
-      text: saneraEnkelText(del?.text, 200),
-      klar: del?.klar === true,
-    }))
-    .filter((del) => del.text)
+  if (!Array.isArray(lista) || lista.length > 50) fel(400, 'Högst 50 underuppgifter per uppgift')
+  const barn = new Map()
+  const idn = new Set()
+  const delar = lista.map(del => {
+    const id = giltigtId(del?.id) ? del.id : skapaId()
+    if (idn.has(id)) fel(400, 'Underuppgifter måste ha olika id')
+    idn.add(id)
+    const text = saneraEnkelText(del?.text, 200)
+    if (!text) fel(400, 'Underuppgiften behöver en titel')
+    const foralderId = del.foralderId ?? null
+    const rad = { id, text, foralderId, klar: del.klar === true }
+    if (!barn.has(foralderId)) barn.set(foralderId, [])
+    barn.get(foralderId).push(rad)
+    return rad
+  })
+  // Med en unik förälder per rad kan en cirkel aldrig nås från roten.
+  let sedda = 0
+  function besök(rad) {
+    sedda++
+    const egna = barn.get(rad.id)
+    if (egna) {
+      egna.forEach(besök)
+      rad.klar = egna.every(del => del.klar)
+    }
+  }
+  barn.get(null)?.forEach(besök)
+  if (sedda !== delar.length) fel(400, 'Underuppgifterna bildar en cirkel eller saknar förälder')
+  return delar
+}
+
+function upprepaDelmoment(lista) {
+  const nyaId = new Map(lista.map(del => [del.id, skapaId()]))
+  return lista.map(del => ({
+    ...del, id: nyaId.get(del.id), foralderId: nyaId.get(del.foralderId) ?? null, klar: false,
+  }))
 }
 
 const TID = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -126,7 +158,16 @@ function saneraUppgift(indata, {
     : null
   const upprepning = saneraUpprepning(indata?.upprepning)
   if (upprepning) upprepning.ankare = seriensAnkare(upprepning, förfaller, befintlig, indata)
-  const klar = indata?.klar === true
+  const delmoment = saneraDelmoment(indata.delmoment ?? [])
+  let klar = indata.klar === true
+  if (delmoment.length) {
+    if (!befintlig || indata.delmoment !== befintlig.delmoment) {
+      klar = delmoment.every(del => del.klar)
+    } else if (klar !== befintlig.klar) {
+      // Manuell avbockning eller återöppning gäller hela grenen.
+      for (const del of delmoment) del.klar = klar
+    }
+  }
   let klarDatum = null
   if (klar) {
     if (befintlig?.klar && befintlig.klarDatum) klarDatum = befintlig.klarDatum
@@ -149,7 +190,7 @@ function saneraUppgift(indata, {
     ansvarigId: giltigtId(indata?.ansvarigId) ? indata.ansvarigId : null,
     upprepning,
     paminnelse: saneraPåminnelse(indata?.paminnelse),
-    delmoment: saneraDelmoment(indata?.delmoment),
+    delmoment,
     ordning: Number.isFinite(Number(indata?.ordning)) ? Number(indata.ordning) : 0,
     skapadAv: skapadAv ?? befintlig?.skapadAv ?? null,
     // Servern äger kopplingen till nästa förekomst av en återkommande
@@ -259,6 +300,7 @@ async function hydrera(dataDir, uppgift, minne = null) {
   }
   return {
     ...uppgift,
+    delmoment: läsDelmoment(uppgift.delmoment),
     ansvarig: ansvarig ? publikAnvandare(ansvarig) : null,
   }
 }
@@ -440,7 +482,7 @@ export async function sparaUppgift(dataDir, id, indata) {
             ...uppgift,
             forfaller: nästaFörfaller,
             klar: false,
-            delmoment: uppgift.delmoment.map((del) => ({ text: del.text, klar: false })),
+            delmoment: upprepaDelmoment(uppgift.delmoment),
           },
           { id: skapaId(), version: 1, skapad: nu, andrad: nu, skapadAv: uppgift.skapadAv },
         )

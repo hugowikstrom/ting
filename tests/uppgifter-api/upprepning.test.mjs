@@ -161,3 +161,38 @@ test('ett nytt förfallodatum flyttar hela serien dit', async () => {
     await m.s.stäng()
   }
 })
+
+test('underuppgifter skyddar trädet och återkommer med rätt föräldrar', async () => {
+  const m = await miljö()
+  try {
+    const delmoment = [
+      { id: 'a', text: 'Planera' },
+      { id: 'b', text: 'Boka', foralderId: 'a' },
+      { id: 'c', text: 'Tåg', foralderId: 'b' },
+      { id: 'd', text: 'Båt', foralderId: 'b', klar: true },
+    ]
+    const { data: { uppgift } } = await m.skapa({
+      titel: 'Resa', delmoment, forfaller: '2026-11-02', upprepning: { typ: 'vecka' },
+    })
+    for (const foralderId of ['a', 'c', 'saknas']) {
+      const fel = await m.spara(uppgift, { delmoment: [{ ...delmoment[0], foralderId }, ...delmoment.slice(1)] })
+      assert.equal(fel.svar.status, 400)
+    }
+    const dubbel = await m.spara(uppgift, { delmoment: [...delmoment, delmoment[0]] })
+    assert.equal(dubbel.svar.status, 400)
+    assert.equal(uppgift.klar, false)
+    delmoment[2].klar = true
+    const klar = (await m.spara(uppgift, { delmoment })).data.uppgift
+    assert.ok(klar.klar && klar.klarDatum && klar.delmoment.every(d => d.klar))
+    const nästa = (await m.alla()).find(u => u.id === klar.nastaId).delmoment
+    assert.ok(nästa.every(d => !d.klar))
+    assert.equal(nästa[1].foralderId, nästa[0].id)
+    assert.equal(nästa[2].foralderId, nästa[1].id)
+    delmoment[3].klar = false
+    const öppnad = (await m.spara(klar, { delmoment })).data.uppgift
+    assert.equal(öppnad.klar, false)
+    assert.equal(öppnad.delmoment[0].klar, false)
+  } finally {
+    await m.s.stäng()
+  }
+})

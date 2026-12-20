@@ -521,7 +521,13 @@
   color: var(--g-success, #188038);
 }
 
+#delmoment-under, .delmoment-form input {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .delmoment-lista {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 4px;
 }
@@ -534,13 +540,14 @@
 
 .delmoment-rad input[type="checkbox"] {
   flex: 0 0 auto !important;
-  width: 16px !important;
-  height: 16px !important;
+  width: 24px !important;
+  height: 24px !important;
   padding: 0 !important;
   margin: 0 !important;
 }
 
 .delmoment-text {
+  overflow-wrap: anywhere;
   flex: 1;
   font-size: 13px;
 }
@@ -550,10 +557,10 @@
   text-decoration: line-through;
 }
 
-.delmoment-ta-bort {
+.delmoment-vik, .delmoment-ta-bort {
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
