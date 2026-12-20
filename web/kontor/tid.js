@@ -235,8 +235,8 @@ function förstaVeckodagFrån(startDatum, antalDagar, veckodagMål) {
   return null
 }
 
-// Svenska helgdagar (röda dagar), fasta + påskberäknade.
-export function svenskaHelgdagar(år) {
+// Lediga dagar i Sverige. Välj bort aftnar för enbart röda helgdagar.
+export function svenskaHelgdagar(år, { aftnar = true } = {}) {
   if (!Number.isInteger(år)) return new Set()
   const påsk = påskdagen(år)
   const midsommarafton = förstaVeckodagFrån(`${år}-06-19`, 7, 5)
@@ -251,13 +251,13 @@ export function svenskaHelgdagar(år) {
     läggTillDagar(påsk, 39),
     läggTillDagar(påsk, 49),
     `${år}-06-06`,
-    midsommarafton,
+    aftnar && midsommarafton,
     läggTillDagar(midsommarafton, 1),
     allaHelgonsDag,
-    `${år}-12-24`,
+    aftnar && `${år}-12-24`,
     `${år}-12-25`,
     `${år}-12-26`,
-    `${år}-12-31`,
+    aftnar && `${år}-12-31`,
   ].filter(Boolean))
 }
 

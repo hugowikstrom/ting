@@ -8,6 +8,9 @@ import {
   startaServer,
 } from './e2e/hjalp.mjs'
 
+import { provaKalenderfil } from './e2e/kalender-ics.mjs'
+import { planera } from './e2e-kalender-planera.mjs'
+
 const e2e = skapaE2E()
 
 function idag() {
@@ -114,6 +117,20 @@ async function main() {
     await page.click(`.dag-cell[data-datum="${dag}"] .kalender-chip:not(.uppgift-chip)`)
     await page.waitForSelector('#handelse-dialog[open]')
     e2e.kolla('redigering behåller Meet-rummet', await page.getAttribute('#handelse-meetlank a', 'href') === möte)
+    await page.evaluate(() => {
+      const hämta = window.fetch
+      window.fetch = (url, val) => {
+        if (val?.method !== 'DELETE') return hämta(url, val)
+        window.fetch = hämta
+        return Promise.reject(new TypeError('Nätet nere'))
+      }
+    })
+    await page.click('#handelse-ta-bort')
+    await page.click('#bekraftelsedialog button[value="ok"]')
+    await page.waitForSelector('#bekraftelsedialog', { state: 'hidden' })
+    await page.waitForSelector('#handelse-fel')
+    e2e.kolla('nätfel vid borttagning lämnar dialogen öppen med feltext',
+      await page.isVisible('#handelse-fel') && await page.isVisible('#handelse-dialog'))
     await page.click('#handelse-ta-bort')
     await page.waitForSelector('#bekraftelsedialog[open]')
     await page.click('#bekraftelsedialog button[value="ok"]')
@@ -177,6 +194,41 @@ async function main() {
     await page.locator('.agenda-rad').filter({ hasText: 'Kopia åäö 🦉' }).waitFor()
     e2e.kolla('kopian sparas separat och originalserien finns kvar', await tillfällen.count() === 3)
 
+    await page.goto(server.bas + '/kalender?datum=2026-03-29&vy=manad')
+    const kopia = page.locator('.kalender-chip').filter({ hasText: 'Kopia åäö 🦉' })
+    await kopia.press('Enter')
+    e2e.kolla('Enter på händelsen öppnar den för redigering', await page.inputValue('#handelse-titel') === 'Kopia åäö 🦉')
+    await page.locator('#handelse-kopiera').press('c')
+    e2e.kolla('kortkommandon bakom dialogen får inte kasta redigeringen', await page.inputValue('#handelse-titel') === 'Kopia åäö 🦉')
+    await page.keyboard.press('Escape')
+    await page.goto(server.bas + '/kalender?datum=2026-06-20&vy=manad')
+    await page.waitForSelector('.dag-cell')
+    e2e.kolla('midsommardagen är röd, midsommarafton är en afton',
+      await page.isVisible('[data-datum="2026-06-20"].helgdag') && !await page.isVisible('[data-datum="2026-06-19"].helgdag'))
+    await page.goto(server.bas + '/kalender?datum=2026-12-24&vy=manad')
+    await page.waitForSelector('.dag-cell')
+    e2e.kolla('juldagen är röd och julafton är en afton',
+      await page.isVisible('[data-datum="2026-12-25"].helgdag') && !await page.isVisible('[data-datum="2026-12-24"].helgdag'))
+    await page.goto(server.bas + '/kalender?datum=2027-01-01&vy=manad')
+    await page.waitForSelector('.dag-cell')
+    e2e.kolla('vecka 53 följs av vecka 1 vid nyår 2027, nyårsafton är inte röd',
+      await page.isVisible('[data-datum="2026-12-28"] .veckonummer:text("53")') &&
+      await page.isVisible('[data-datum="2027-01-04"] .veckonummer:text("1")') &&
+      !await page.isVisible('[data-datum="2026-12-31"].helgdag') &&
+      await page.isVisible('[data-datum="2027-01-01"].helgdag'))
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await planera(page, server.bas, e2e.kolla)
+    await page.goto(server.bas + '/kalender?datum=2026-03-16&vy=vecka')
+    await page.click('#ny-handelse')
+    await page.fill('#handelse-titel', 'Midnatt')
+    await page.fill('#handelse-starttid', '23:00')
+    await page.fill('#handelse-sluttid', '00:00')
+    await page.fill('#handelse-slutdatum', '2026-03-17')
+    await page.click('#handelse-spara')
+    const natt = page.locator('.vecka-handelse').filter({ hasText: 'Midnatt' })
+    await natt.first().waitFor()
+    e2e.kolla('möte till midnatt upptar ingen tid nästa dag', await natt.count() === 1)
+    await provaKalenderfil(page, server.bas, e2e.kolla)
     e2e.kolla(
       'inga sidfel i kalendern',
       e2e.sidfel.length === 0,

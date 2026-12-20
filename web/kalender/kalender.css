@@ -497,6 +497,8 @@
 }
 
 .vecka-handelse {
+  touch-action: none;
+  user-select: none;
   position: absolute;
   left: 3px;
   right: 3px;
@@ -781,4 +783,39 @@
 
 #handelse-form .dialog-knappar {
   flex-wrap: wrap;
+}
+
+.veckonummer {
+  float: right;
+  font-size: 11px;
+  color: var(--damp);
+  line-height: 24px;
+}
+
+#hitta-tid, #hoppa-over, #undantag {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+
+#hitta-tid summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.arbetstider, #lediga-tider {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.arbetstider input {
+  display: block;
+  background: var(--ark);
+  color: var(--bleck);
+  border: var(--linjebredd) solid var(--linje);
+  border-radius: var(--knappradie);
+  padding: 5px;
 }
