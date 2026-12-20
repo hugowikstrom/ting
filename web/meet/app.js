@@ -7,6 +7,7 @@ import {
   kanVäljaHögtalare, läsEnhetsval, skapaEnhetsval, sparaEnhetsval, öppnaMedValdaEnheter,
 } from './enheter.js'
 import { skapaOmröstningar } from './omrostning.js'
+import { BAKGRUNDER, OSKÄRPOR, skapaBakgrundsmotor } from './bakgrundsmotor.js'
 
 const lobby = document.querySelector('#lobby')
 const rumVy = document.querySelector('#rum')
@@ -51,6 +52,12 @@ const chattBifogaKnapp = document.querySelector('#chatt-bifoga')
 const bilagaDialog = document.querySelector('#chattbilagadialog')
 const bilagaSokFält = document.querySelector('#chattbilagasok')
 const bilagaLista = document.querySelector('#chattbilagalista')
+const bakgrundval = document.querySelector('#bakgrundval')
+const bakgrundStyrka = document.querySelector('#bakgrund-styrka')
+const bakgrundLasRum = document.querySelector('#bakgrund-las-rum')
+const bakgrundStatus = document.querySelector('#bakgrund-status')
+const lobbyBakgrund = document.querySelector('#lobby-bakgrund')
+const lobbyBakgrundStatus = document.querySelector('#lobby-bakgrund-status')
 const besked = skapaBesked(document.querySelector('#besked'))
 
 function sättAktiv(el, på) {
@@ -70,8 +77,6 @@ let peerNät = null
 let lokalStröm = null
 let skarmStröm = null
 let bakgrundStröm = null
-let bakgrundVideo = null
-let bakgrundRaf = null
 let bakgrundPå = false
 let kameraPå = true
 let mikrofonPå = true
@@ -728,6 +733,10 @@ async function gåMed() {
   }
   peerNät.sättLokalStröm(lokalStröm)
   sättVideo(KLIENT, lokalStröm)
+  if (bakgrundLäge !== 'av' && lokalStröm?.getVideoTracks().length) {
+    await startaBakgrund(bakgrundLäge)
+    if (rumVy.hidden) return
+  }
   kopplaEgetLjud()
   uppdateraMedieknappar()
   uppdateraTile(KLIENT)
@@ -963,6 +972,8 @@ async function startaLobbyFörhandsgranskning() {
   lobbyForhandsgranskning.hidden = false
   lobbyVideo.srcObject = lobbyStröm
   lobbyVideo.play().catch(() => {})
+  lobbyBakgrund.hidden = false
+  uppdateraLobbyBakgrund()
   try {
     lobbyLjudCtx = new (window.AudioContext ?? window.webkitAudioContext)()
     const källa = lobbyLjudCtx.createMediaStreamSource(lobbyStröm)
@@ -988,6 +999,7 @@ async function startaLobbyFörhandsgranskning() {
 }
 
 function stoppaLobbyMätare() {
+  lobbyBakgrund.hidden = true
   if (lobbyLjudRaf) cancelAnimationFrame(lobbyLjudRaf)
   lobbyLjudRaf = null
   lobbyLjudCtx?.close().catch(() => {})
@@ -1123,13 +1135,101 @@ kontrollKamera.addEventListener('click', async () => {
   await skickaMedia()
 })
 
-const BAKGRUNDSFÄRGER = {
-  kontor: ['#e8eaed', '#c7ccd1'],
-  himmel: ['#aee1f9', '#e3f6ff'],
-  skog: ['#1f4a33', '#4f8f63'],
+// Bakgrundseffekter. Urskiljningen och ritandet bor i bakgrundsmotorn; här
+// finns valen, minnet av dem och kopplingen till mötets videospår.
+const BAKGRUNDSNYCKEL = 'ting-meet-bakgrund'
+let bakgrundLäge = 'av'
+let bakgrundOskärpa = 'mellan'
+let bakgrundsläget = null
+
+function läsBakgrundsval() {
+  try {
+    const sparat = JSON.parse(localStorage.getItem(BAKGRUNDSNYCKEL) ?? '{}')
+    if (BAKGRUNDER.some((b) => b.id === sparat.läge)) bakgrundLäge = sparat.läge
+    if (OSKÄRPOR.some((o) => o.id === sparat.oskärpa)) bakgrundOskärpa = sparat.oskärpa
+  } catch {
+    // Lagringen kan vara spärrad. Då gäller standardvalet den här gången.
+  }
 }
 
-let bakgrundLäge = 'av'
+function sparaBakgrundsval() {
+  try {
+    localStorage.setItem(BAKGRUNDSNYCKEL,
+      JSON.stringify({ läge: bakgrundLäge, oskärpa: bakgrundOskärpa }))
+  } catch {
+    // Går inte att spara - valet gäller ändå i det här mötet.
+  }
+}
+
+const bakgrundsmotor = skapaBakgrundsmotor({
+  påBesked: (text) => besked.visa(text),
+  påTillstånd: (info) => {
+    bakgrundsläget = info
+    ritaBakgrundsval()
+  },
+})
+
+const BAKGRUNDSBESKED = {
+  startar: 'Läser in rummet…',
+  osäker: 'Hittar dig inte - rör dig gärna lite.',
+  igång: 'Bakgrunden är urskild.',
+}
+
+function bakgrundstext() {
+  if (bakgrundLäge === 'av') return ''
+  if (bakgrundsläget?.plattform) return 'Webbläsaren suddar bakgrunden själv.'
+  if (!bakgrundsläget) return BAKGRUNDSBESKED.startar
+  const grund = BAKGRUNDSBESKED[bakgrundsläget.tillstånd] ?? ''
+  if (bakgrundsläget.tillstånd === 'igång' && bakgrundsläget.rumLäst) {
+    return 'Rummet är inläst.'
+  }
+  return grund
+}
+
+function ritaBakgrundsval() {
+  const text = bakgrundstext()
+  if (bakgrundStatus) bakgrundStatus.textContent = text
+  if (lobbyBakgrundStatus) lobbyBakgrundStatus.textContent = text
+  for (const knapp of bakgrundval.querySelectorAll('[data-bakgrund]')) {
+    knapp.setAttribute('aria-pressed', String(knapp.dataset.bakgrund === bakgrundLäge))
+  }
+  for (const knapp of lobbyBakgrund.querySelectorAll('[data-lobbybakgrund]')) {
+    knapp.setAttribute('aria-pressed', String(knapp.dataset.lobbybakgrund === bakgrundLäge))
+  }
+  for (const knapp of bakgrundval.querySelectorAll('[data-oskarpa]')) {
+    knapp.setAttribute('aria-pressed', String(knapp.dataset.oskarpa === bakgrundOskärpa))
+  }
+  bakgrundStyrka.hidden = bakgrundLäge !== 'oskarp' || Boolean(bakgrundsläget?.plattform)
+  bakgrundLasRum.hidden = bakgrundLäge === 'av' || Boolean(bakgrundsläget?.plattform)
+  if (!rumNedräkning) {
+    bakgrundLasRum.textContent = bakgrundsläget?.rumLäst ? 'Läs in rummet igen' : 'Läs in rummet'
+  }
+  kontrollBakgrund.classList.toggle('aktiv', bakgrundLäge !== 'av')
+}
+
+// Inläsning av rummet: användaren får några sekunder på sig att kliva ur
+// bild, sedan sparas bilden av det tomma rummet. Därefter blir urskiljningen
+// betydligt säkrare, även för den som sitter blick stilla.
+let rumNedräkning = null
+
+function läsInRummet() {
+  if (rumNedräkning) return
+  let kvar = 3
+  bakgrundLasRum.textContent = `Kliv ur bild… ${kvar}`
+  rumNedräkning = setInterval(() => {
+    kvar--
+    if (kvar > 0) {
+      bakgrundLasRum.textContent = `Kliv ur bild… ${kvar}`
+      return
+    }
+    clearInterval(rumNedräkning)
+    rumNedräkning = null
+    besked.visa(bakgrundsmotor.lärRum()
+      ? 'Rummet lästes in. Kliv tillbaka i bild.'
+      : 'Rummet kunde inte läsas in just nu.')
+    ritaBakgrundsval()
+  }, 1000)
+}
 
 async function startaBakgrund(läge = 'oskarp') {
   const kameraSpår = lokalStröm?.getVideoTracks()[0]
@@ -1138,78 +1238,80 @@ async function startaBakgrund(läge = 'oskarp') {
     return
   }
   if (skarmPå) await stoppaSkarm()
-  if (bakgrundPå) {
-    cancelAnimationFrame(bakgrundRaf)
-    bakgrundStröm?.getTracks().forEach(spår => spår.stop())
-  }
-  bakgrundVideo?.pause?.()
-  bakgrundVideo?.remove?.()
-  bakgrundVideo = document.createElement('video')
-  bakgrundVideo.muted = true
-  bakgrundVideo.playsInline = true
-  bakgrundVideo.srcObject = new MediaStream([kameraSpår])
   const nät = peerNät
-  await bakgrundVideo.play().catch(() => {})
-  if (!nät || nät !== peerNät) return
-
-  const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 360
-  const ctx = canvas.getContext('2d')
-  const rita = () => {
-    if (!bakgrundPå) return
-    if (bakgrundVideo.readyState >= 2) {
-      ctx.save()
-      if (bakgrundLäge === 'oskarp') {
-        ctx.filter = 'blur(16px)'
-        ctx.drawImage(bakgrundVideo, 0, 0, canvas.width, canvas.height)
-      } else {
-        const [från, till] = BAKGRUNDSFÄRGER[bakgrundLäge] ?? BAKGRUNDSFÄRGER.kontor
-        const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height)
-        gradient.addColorStop(0, från)
-        gradient.addColorStop(1, till)
-        ctx.fillStyle = gradient
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-      }
-      ctx.restore()
-      ctx.save()
-      ctx.beginPath()
-      ctx.ellipse(canvas.width / 2, canvas.height * 0.56,
-        canvas.width * 0.30, canvas.height * 0.46, 0, 0, Math.PI * 2)
-      ctx.clip()
-      ctx.drawImage(bakgrundVideo, 0, 0, canvas.width, canvas.height)
-      ctx.restore()
-    }
-    bakgrundRaf = requestAnimationFrame(rita)
+  const utspår = await bakgrundsmotor.starta(kameraSpår, { läge, oskärpa: bakgrundOskärpa })
+  if (nät !== peerNät) return
+  bakgrundLäge = bakgrundsmotor.läge
+  bakgrundPå = bakgrundLäge !== 'av'
+  if (utspår && utspår !== kameraSpår) {
+    bakgrundStröm = new MediaStream([utspår])
+    utspår.enabled = kameraPå
+    await peerNät?.bytVideosspår(utspår)
+    sättVideo(KLIENT, bakgrundStröm)
+  } else {
+    bakgrundStröm = null
+    await peerNät?.bytVideosspår(kameraSpår)
+    if (lokalStröm) sättVideo(KLIENT, lokalStröm)
   }
-  bakgrundPå = true
-  bakgrundLäge = läge
-  rita()
-  bakgrundStröm = canvas.captureStream(24)
-  const utspår = bakgrundStröm.getVideoTracks()[0]
-  if (utspår) utspår.enabled = kameraPå
-  await peerNät?.bytVideosspår(utspår)
-  sättVideo(KLIENT, bakgrundStröm)
-  kontrollBakgrund.classList.add('aktiv')
+  ritaBakgrundsval()
   uppdateraTile(KLIENT)
 }
 
+// Stänger av ritandet utan att glömma vad användaren har valt: valet ska
+// gälla nästa gång hen går med i ett möte.
 async function stoppaBakgrund() {
+  clearInterval(rumNedräkning)
+  rumNedräkning = null
   if (!bakgrundPå) return
   bakgrundPå = false
-  bakgrundLäge = 'av'
-  if (bakgrundRaf) cancelAnimationFrame(bakgrundRaf)
-  bakgrundRaf = null
-  bakgrundStröm?.getTracks().forEach((spår) => spår.stop())
+  await bakgrundsmotor.stoppa()
   bakgrundStröm = null
-  bakgrundVideo?.pause?.()
-  if (bakgrundVideo) bakgrundVideo.srcObject = null
-  bakgrundVideo = null
-  kontrollBakgrund.classList.remove('aktiv')
   const kameraSpår = lokalStröm?.getVideoTracks()[0] ?? null
   await peerNät?.bytVideosspår(kameraSpår)
   if (lokalStröm && kameraSpår) sättVideo(KLIENT, lokalStröm)
   uppdateraTile(KLIENT)
+}
+
+// Användarens eget val, från lobbyn eller från mötet.
+async function väljBakgrund(läge) {
+  bakgrundLäge = läge
+  sparaBakgrundsval()
+  kontrollBakgrund.disabled = true
+  try {
+    if (!rumVy.hidden) {
+      if (läge === 'av') await stoppaBakgrund()
+      else await startaBakgrund(läge)
+    } else {
+      await uppdateraLobbyBakgrund()
+    }
+  } finally {
+    kontrollBakgrund.disabled = false
+  }
+  ritaBakgrundsval()
+}
+
+// Förhandsvisningen i lobbyn ska visa samma bakgrund som mötet kommer att
+// skicka, så att valet går att se innan man ansluter.
+async function uppdateraLobbyBakgrund() {
+  const kameraSpår = lobbyStröm?.getVideoTracks()[0]
+  lobbyBakgrund.hidden = !lobbyStröm
+  if (!kameraSpår) return
+  if (bakgrundLäge === 'av') {
+    await bakgrundsmotor.stoppa()
+    lobbyVideo.srcObject = lobbyStröm
+    ritaBakgrundsval()
+    return
+  }
+  const utspår = await bakgrundsmotor.starta(kameraSpår, {
+    läge: bakgrundLäge,
+    oskärpa: bakgrundOskärpa,
+  })
+  if (lobby.hidden) return
+  lobbyVideo.srcObject = utspår && utspår !== kameraSpår
+    ? new MediaStream([utspår])
+    : lobbyStröm
+  lobbyVideo.play().catch(() => {})
+  ritaBakgrundsval()
 }
 
 function växlaPopover(popover, knapp) {
@@ -1230,20 +1332,29 @@ document.addEventListener('click', (händelse) => {
   }
 })
 
-const bakgrundval = document.querySelector('#bakgrundval')
 kontrollBakgrund.addEventListener('click', () => växlaPopover(bakgrundval, kontrollBakgrund))
 bakgrundval.addEventListener('click', async (händelse) => {
-  const knapp = händelse.target.closest('[data-bakgrund]')
-  if (!knapp) return
-  bakgrundval.hidden = true
-  kontrollBakgrund.setAttribute('aria-expanded', 'false')
-  kontrollBakgrund.disabled = true
-  try {
-    if (knapp.dataset.bakgrund === 'av') await stoppaBakgrund()
-    else await startaBakgrund(knapp.dataset.bakgrund)
-  } finally {
-    kontrollBakgrund.disabled = false
+  const val = händelse.target.closest('[data-bakgrund]')
+  if (val) {
+    bakgrundval.hidden = true
+    kontrollBakgrund.setAttribute('aria-expanded', 'false')
+    await väljBakgrund(val.dataset.bakgrund)
+    return
   }
+  const styrka = händelse.target.closest('[data-oskarpa]')
+  if (styrka) {
+    bakgrundOskärpa = styrka.dataset.oskarpa
+    sparaBakgrundsval()
+    bakgrundsmotor.sättOskärpa(bakgrundOskärpa)
+    ritaBakgrundsval()
+    return
+  }
+  if (händelse.target.closest('#bakgrund-las-rum')) läsInRummet()
+})
+
+lobbyBakgrund.addEventListener('click', async (händelse) => {
+  const knapp = händelse.target.closest('[data-lobbybakgrund]')
+  if (knapp) await väljBakgrund(knapp.dataset.lobbybakgrund)
 })
 
 kontrollSkarm.addEventListener('click', async () => {
@@ -1869,5 +1980,9 @@ async function start() {
   }
 }
 
+läsBakgrundsval()
+ritaBakgrundsval()
+// Webbläsartesterna läser motorns mätvärden härifrån.
+window.tingBakgrundsmotor = bakgrundsmotor
 lobbyVal(start)()
 initieraAI({ app: 'meet' })

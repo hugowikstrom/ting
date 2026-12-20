@@ -603,6 +603,110 @@
   background: #304649;
 }
 
+.kontroll-popover button[aria-pressed="true"] {
+  background: #2b4a4d;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+/* Bakgrundsvalet är bredare än de andra: lägena på en rad, inställningarna
+   under. */
+.bakgrundval {
+  flex-direction: column;
+  gap: 6px;
+  width: min(360px, calc(100vw - 24px));
+}
+
+.bakgrund-lagen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+.bakgrund-lagen button {
+  padding: 8px 9px;
+  font-size: 14px;
+}
+
+.bakgrund-styrka {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  margin-top: 4px;
+  color: #c3ccce;
+  font-size: 13px;
+}
+
+.bakgrund-styrkaval {
+  display: flex;
+  gap: 4px;
+}
+
+.bakgrund-styrkaval button {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+
+.bakgrund-rum {
+  width: 100%;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+.bakgrund-status,
+.lobby-bakgrund-status {
+  margin: 2px 0 0;
+  color: #b4bfc1;
+  font-size: 13px;
+  text-align: center;
+  min-height: 1.2em;
+}
+
+.bakgrund-status:empty,
+.lobby-bakgrund-status:empty {
+  min-height: 0;
+}
+
+.lobby-bakgrund {
+  margin-bottom: 12px;
+}
+
+.lobby-bakgrundval {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.lobby-bakgrundval button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: var(--linjebredd, 1px) solid var(--linje, #dadce0);
+  border-radius: var(--knappradie, 999px);
+  background: var(--ark, #fff);
+  color: var(--bleck, #202124);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.lobby-bakgrundval button:hover {
+  background: var(--g-surface-2, #f1f3f4);
+}
+
+.lobby-bakgrundval button[aria-pressed="true"] {
+  border-color: var(--accent, #06605b);
+  background: var(--accent-mjuk, #e3f1ef);
+  color: var(--accent, #06605b);
+}
+
+.lobby-bakgrund-status {
+  color: var(--damp, #5f6368);
+  text-align: left;
+}
+
 .video-reaktion {
   position: absolute;
   left: 50%;
