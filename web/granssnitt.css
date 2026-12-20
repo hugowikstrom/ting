@@ -62,11 +62,39 @@ body {
 }
 
 .logga {
-  font-family: var(--tecken, ui-serif, Georgia, serif);
-  font-size: 1.3rem;
-  font-weight: var(--rubrikvikt);
-  letter-spacing: 0.01em;
-  color: var(--g-primary);
+  --logga-bla: light-dark(#1a73e8, #8ab4f8);
+  font: 600 1.3rem Georgia, "Iowan Old Style", "Liberation Serif", serif;
+  letter-spacing: 0;
+  color: var(--logga-bla);
+  text-decoration: none;
+}
+
+/* Behåll ett sökbart i. Det punktlösa tecknet delar dess baslinje.
+   Pricken följer typsnittets x-höjd även när storleken ändras. */
+.logga-i {
+  display: inline-block;
+  position: relative;
+  color: transparent;
+}
+
+.logga-i::before {
+  content: "ı";
+  position: absolute;
+  color: var(--logga-bla);
+}
+
+.logga-i::after {
+  content: "";
+  display: inline-block;
+  vertical-align: calc(1ex + 0.075em);
+  width: 0.16em;
+  height: 0.16em;
+  margin-left: -0.16em;
+  position: relative;
+  left: calc(0.08em - 50%);
+  border-radius: 50%;
+  color: light-dark(#d93025, #ff897f);
+  background: radial-gradient(circle closest-side, currentColor 85%, transparent 100%);
 }
 
 .kontor-lankar a {

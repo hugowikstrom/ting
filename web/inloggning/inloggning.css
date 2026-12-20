@@ -31,10 +31,7 @@
 
 .inloggning-loga {
   margin: 0 0 8px;
-  color: var(--g-primary, var(--accent, #06605b));
-  font-family: var(--tecken, Georgia, serif);
   font-size: 30px;
-  letter-spacing: -0.02em;
 }
 
 .inloggning-topp h1 {

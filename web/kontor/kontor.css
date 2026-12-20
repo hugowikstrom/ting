@@ -17,15 +17,6 @@ body.kontor-app {
   background: var(--ark);
 }
 
-.logga {
-  font-family: var(--tecken);
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--accent);
-  text-decoration: none;
-  letter-spacing: 0.02em;
-}
-
 .sidtitel {
   font-size: 1rem;
   font-weight: 600;
