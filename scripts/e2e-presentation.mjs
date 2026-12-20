@@ -156,6 +156,27 @@ async function main() {
     await page.waitForSelector('#duk .p-bild')
     e2e.kolla('bild från Drive infogas', true)
 
+    // Två sökningar efter varandra: den första görs långsam så att svaren
+    // kommer i fel ordning. Listan ska visa den sista sökningens träffar.
+    await fetch(`${server.bas}/api/drive/filer?namn=sen-bild.png`, { method: 'POST', body: bild })
+    let fördröjda = 0
+    await page.route('**/api/drive/sok*', async (route) => {
+      fördröjda += 1
+      if (fördröjda === 1) await new Promise((klar) => setTimeout(klar, 1500))
+      await route.continue()
+    })
+    await page.click('#verktygsrad [data-kommando="bild"]')
+    await page.waitForSelector('#bildlista button')
+    await page.fill('#bildsok', 'bild')
+    await page.waitForTimeout(400)
+    await page.fill('#bildsok', 'sen-bild')
+    await page.waitForTimeout(2500)
+    const träffnamn = (await page.locator('#bildlista button span').allTextContents()).join(',')
+    e2e.kolla('ett sent söksvar målar inte över ett nyare', träffnamn === 'sen-bild.png', träffnamn)
+    await page.unroute('**/api/drive/sok*')
+    await page.evaluate(() => document.querySelector('#bilddialog').close())
+    await page.waitForTimeout(100)
+
     await page.click('#verktygsrad [data-kommando="tabell"]')
     await page.waitForSelector('#tabelldialog[open]')
     await page.fill('#tabell-rader', '2')

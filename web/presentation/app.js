@@ -652,7 +652,13 @@ function hanteraFjärrSparat(payload) {
 
 // --- Bilder från Drive ----------------------------------------------
 
+// Varje sökning får ett eget nummer. Ett svar som kommer efter en nyare
+// sökning kastas, annars kan ett långsamt svar måla över ett nyare.
+let bildsökning = 0
+let mediasökning = 0
+
 async function fyllBilder(text = '') {
+  const omgång = ++bildsökning
   bildlista.replaceChildren(Object.assign(document.createElement('p'), {
     className: 'tom-lista',
     textContent: 'Läser bilder…',
@@ -661,6 +667,7 @@ async function fyllBilder(text = '') {
   const { svar, data } = await api(
     text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
   )
+  if (omgång !== bildsökning) return
   if (!svar.ok) {
     bildlista.replaceChildren(Object.assign(document.createElement('p'), {
       className: 'tom-lista',
@@ -771,6 +778,7 @@ async function infogaBild(post) {
 // --- Video/ljud från Drive -------------------------------------------
 
 async function fyllMedia(text = '') {
+  const omgång = ++mediasökning
   medialista.replaceChildren(Object.assign(document.createElement('p'), {
     className: 'tom-lista',
     textContent: 'Läser filer…',
@@ -779,6 +787,7 @@ async function fyllMedia(text = '') {
   const { svar, data } = await api(
     text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
   )
+  if (omgång !== mediasökning) return
   if (!svar.ok) {
     medialista.replaceChildren(Object.assign(document.createElement('p'), {
       className: 'tom-lista',
@@ -838,6 +847,7 @@ function infogaMedia(post) {
 }
 
 mediasok?.addEventListener('input', () => {
+  mediasökning++
   clearTimeout(mediasokTimer)
   mediasokTimer = setTimeout(() => fyllMedia(mediasok.value.trim()), 250)
 })
@@ -1023,6 +1033,7 @@ function växlaSorterare() {
 sorterareKnapp?.addEventListener('click', växlaSorterare)
 
 bildsok.addEventListener('input', () => {
+  bildsökning++
   clearTimeout(bildsokTimer)
   bildsokTimer = setTimeout(() => fyllBilder(bildsok.value.trim()), 250)
 })
