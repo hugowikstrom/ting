@@ -629,6 +629,12 @@ async function provaOpenDocument(page, bas) {
     await page.reload()
     await page.waitForSelector('#duk:has-text("Åland")')
     e2e.kolla(format + ' via mobilens filval finns kvar efter omladdning', page.url() !== url)
+    if (app === 'presentation') {
+      await page.route('**/api/presentationer/*', route => route.fulfill({ status: 200, body: '{' }), { times: 1 })
+      await page.reload()
+      await page.locator('#besked').filter({ hasText: 'Kunde inte läsa presentationen' }).waitFor({ timeout: 5000 })
+      e2e.kolla('avbruten filhämtning visar presentationslistan och ett besked', await page.isVisible('#startvy'))
+    }
     await page.setViewportSize({ width: 1280, height: 800 })
   }
 }

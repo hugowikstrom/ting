@@ -169,7 +169,7 @@ async function visaStart() {
   document.title = 'Presentation · ting'
 
   const { svar, data } = await api('/api/presentationer')
-  if (!svar.ok) {
+  if (!svar.ok || !data) {
     presentationslista.replaceChildren(Object.assign(document.createElement('p'), {
       className: 'tom-lista',
       textContent: 'Kunde inte läsa presentationslistan.',
@@ -484,8 +484,8 @@ function ritaSlidlista() {
 
 async function öppna(id) {
   const { svar, data } = await api(`/api/presentationer/${encodeURIComponent(id)}`)
-  if (!svar.ok) {
-    besked.visa(data?.fel ?? 'Presentationen finns inte.')
+  if (!svar.ok || !data) {
+    besked.visa(data?.fel ?? (svar.ok ? 'Kunde inte läsa presentationen.' : 'Presentationen finns inte.'))
     return visaStart()
   }
 
