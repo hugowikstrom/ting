@@ -731,12 +731,8 @@ async function gåMed() {
     medieVarning.hidden = true
     visaFel(rumFel, '')
   }
-  peerNät.sättLokalStröm(lokalStröm)
-  sättVideo(KLIENT, lokalStröm)
-  if (bakgrundLäge !== 'av' && lokalStröm?.getVideoTracks().length) {
-    await startaBakgrund(bakgrundLäge)
-    if (rumVy.hidden) return
-  }
+  await anslutLokalVideo()
+  if (rumVy.hidden) return
   kopplaEgetLjud()
   uppdateraMedieknappar()
   uppdateraTile(KLIENT)
@@ -1057,8 +1053,8 @@ medieForsok.addEventListener('click', async () => {
   try {
     const ok = await startaMedia()
     if (ok && rum && peerNät) {
-      peerNät.sättLokalStröm(lokalStröm)
-      sättVideo(KLIENT, lokalStröm)
+      await anslutLokalVideo()
+      if (!peerNät) return
       kopplaEgetLjud()
       uppdateraMedieknappar()
       uppdateraTile(KLIENT)
@@ -1088,6 +1084,7 @@ const lobbyKamera = document.querySelector('#lobby-kamera')
 function uppdateraFörhandsvisning() {
   for (const spår of lobbyStröm?.getAudioTracks() ?? []) spår.enabled = mikrofonPå
   for (const spår of lobbyStröm?.getVideoTracks() ?? []) spår.enabled = kameraPå
+  if (bakgrundsmotor.spår) bakgrundsmotor.spår.enabled = kameraPå
 }
 
 lobbyMikrofon.addEventListener('change', () => {
@@ -1161,7 +1158,26 @@ function sparaBakgrundsval() {
   }
 }
 
+const glömRumKnapp = document.querySelector('#bakgrund-glom-rum')
+glömRumKnapp.addEventListener('click', () => {
+  bakgrundsmotor.glömRum()
+  bakgrundLasRum.focus()
+  besked.visa('Rumsbilden är borttagen.')
+})
+
 const bakgrundsmotor = skapaBakgrundsmotor({
+  påAvbrott: (text) => {
+    bakgrundLäge = 'av'
+    ritaBakgrundsval()
+    if (lobbyStröm) {
+      lobbyVideo.srcObject = lobbyStröm
+      lobbyBakgrundStatus.textContent = text
+    } else {
+      rumStatus.textContent = text
+      stoppaBakgrund()
+    }
+    besked.visa(text)
+  },
   påBesked: (text) => besked.visa(text),
   påTillstånd: (info) => {
     bakgrundsläget = info
@@ -1201,6 +1217,7 @@ function ritaBakgrundsval() {
   }
   bakgrundStyrka.hidden = bakgrundLäge !== 'oskarp' || Boolean(bakgrundsläget?.plattform)
   bakgrundLasRum.hidden = bakgrundLäge === 'av' || Boolean(bakgrundsläget?.plattform)
+  glömRumKnapp.hidden = bakgrundLasRum.hidden || !bakgrundsläget?.rumLäst || Boolean(rumNedräkning)
   if (!rumNedräkning) {
     bakgrundLasRum.textContent = bakgrundsläget?.rumLäst ? 'Läs in rummet igen' : 'Läs in rummet'
   }
@@ -1214,6 +1231,7 @@ let rumNedräkning = null
 
 function läsInRummet() {
   if (rumNedräkning) return
+  glömRumKnapp.hidden = true
   let kvar = 3
   bakgrundLasRum.textContent = `Kliv ur bild… ${kvar}`
   rumNedräkning = setInterval(() => {
@@ -1231,19 +1249,31 @@ function läsInRummet() {
   }, 1000)
 }
 
+async function anslutLokalVideo() {
+  // Lägg aldrig till den råa kameran först när en effekt redan valts i lobbyn.
+  if (bakgrundLäge !== 'av' && lokalStröm.getVideoTracks().length) {
+    peerNät.sättLokalStröm(new MediaStream(lokalStröm.getAudioTracks()))
+    await startaBakgrund(bakgrundLäge)
+  } else {
+    peerNät.sättLokalStröm(lokalStröm)
+    sättVideo(KLIENT, lokalStröm)
+  }
+}
+
 async function startaBakgrund(läge = 'oskarp') {
   const kameraSpår = lokalStröm?.getVideoTracks()[0]
   if (!kameraSpår) {
     visaFel(rumFel, 'Bakgrundseffekter kräver en kamera som fungerar.')
     return
   }
-  if (skarmPå) await stoppaSkarm()
+  if (skarmPå) return stoppaSkarm()
   const nät = peerNät
   const utspår = await bakgrundsmotor.starta(kameraSpår, { läge, oskärpa: bakgrundOskärpa })
   if (nät !== peerNät) return
   bakgrundLäge = bakgrundsmotor.läge
   bakgrundPå = bakgrundLäge !== 'av'
   if (utspår && utspår !== kameraSpår) {
+    if (bakgrundStröm?.getVideoTracks()[0] === utspår) return
     bakgrundStröm = new MediaStream([utspår])
     utspår.enabled = kameraPå
     await peerNät?.bytVideosspår(utspår)
@@ -1259,13 +1289,14 @@ async function startaBakgrund(läge = 'oskarp') {
 
 // Stänger av ritandet utan att glömma vad användaren har valt: valet ska
 // gälla nästa gång hen går med i ett möte.
-async function stoppaBakgrund() {
+async function stoppaBakgrund({ återställ = true } = {}) {
   clearInterval(rumNedräkning)
   rumNedräkning = null
   if (!bakgrundPå) return
   bakgrundPå = false
   await bakgrundsmotor.stoppa()
   bakgrundStröm = null
+  if (!återställ) return
   const kameraSpår = lokalStröm?.getVideoTracks()[0] ?? null
   await peerNät?.bytVideosspår(kameraSpår)
   if (lokalStröm && kameraSpår) sättVideo(KLIENT, lokalStröm)
@@ -1274,6 +1305,7 @@ async function stoppaBakgrund() {
 
 // Användarens eget val, från lobbyn eller från mötet.
 async function väljBakgrund(läge) {
+  if (rumStatus.textContent.includes('utan effekt')) rumStatus.textContent = 'Uppkopplad'
   bakgrundLäge = läge
   sparaBakgrundsval()
   kontrollBakgrund.disabled = true
@@ -1307,6 +1339,8 @@ async function uppdateraLobbyBakgrund() {
     oskärpa: bakgrundOskärpa,
   })
   if (lobby.hidden) return
+  if (utspår) utspår.enabled = kameraPå
+  if (lobbyVideo.srcObject?.getVideoTracks()[0] === utspår) return
   lobbyVideo.srcObject = utspår && utspår !== kameraSpår
     ? new MediaStream([utspår])
     : lobbyStröm
@@ -1374,7 +1408,7 @@ kontrollSkarm.addEventListener('click', async () => {
       delning.getTracks().forEach(spår => spår.stop())
       return
     }
-    if (bakgrundPå) await stoppaBakgrund()
+    if (bakgrundPå) await stoppaBakgrund({ återställ: false })
     skarmStröm = delning
     skarmPå = true
     sättAktiv(kontrollSkarm, true)
@@ -1445,8 +1479,12 @@ async function stoppaSkarm() {
   sättAktiv(kontrollSkarm, false)
   kontrollSkarm.textContent = 'Dela skärm'
   const kameraSpår = lokalStröm?.getVideoTracks()[0] ?? null
-  await peerNät?.bytVideosspår(kameraSpår)
-  if (lokalStröm && kameraSpår) sättVideo(KLIENT, lokalStröm)
+  if (kameraSpår && bakgrundLäge !== 'av') {
+    await startaBakgrund(bakgrundLäge)
+  } else {
+    await peerNät?.bytVideosspår(kameraSpår)
+    if (lokalStröm && kameraSpår) sättVideo(KLIENT, lokalStröm)
+  }
   uppdateraTile(KLIENT)
   uppdateraFokusLayout()
   await skickaMedia()

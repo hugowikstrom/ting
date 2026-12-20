@@ -179,3 +179,10 @@ test('jämför räknar rätt på en känd mask', () => {
   assert.equal(r.missadPerson, 0)
   assert.equal(r.läcktBakgrund, 1 / 3)
 })
+
+test('masken har en ändlig höjd även för smala kameror och saknad bredd', () => {
+  for (const bredd of [0, 2]) {
+    const mask = maskstorlek(bredd, 720)
+    assert.ok(mask.höjd >= 27 && mask.höjd <= 320)
+  }
+})

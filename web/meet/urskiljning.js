@@ -851,6 +851,6 @@ export function maskTillRGBA(mask, ut) {
 // målbredden, och aldrig mindre än 48 bildpunkter på bredden.
 export function maskstorlek(bredd, höjd, målbredd = 160) {
   const b = Math.max(48, Math.min(bredd, Math.round(målbredd)))
-  const h = Math.max(27, Math.round(b * höjd / bredd))
+  const h = Math.max(27, Math.min(320, Math.round(b * höjd / Math.max(1, bredd))))
   return { bredd: b, höjd: h }
 }

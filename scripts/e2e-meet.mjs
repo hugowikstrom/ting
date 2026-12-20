@@ -10,6 +10,7 @@ import {
 } from './e2e/hjalp.mjs'
 import { körFelkontroller } from './e2e/meet-fel.mjs'
 import { körFunktionskontroller } from './e2e/meet-funktioner.mjs'
+import { provaBakgrund, provaStopp } from './e2e/meet-bakgrund.mjs'
 
 const e2e = skapaE2E()
 
@@ -19,16 +20,15 @@ async function öppnaBakgrundsval(sida) {
   if (await sida.isHidden('#bakgrundval')) await sida.click('#kontroll-bakgrund')
 }
 
-// Ett byte av bakgrund byter videospår, och videoelementet har ingen bredd
-// förrän den första bildrutan kommit. Att läsa videoWidth direkt efter bytet
-// gav därför slumpmässiga fall på belastad maskin. Vänta in bildrutan först;
-// kommer den inte faller kontrollen ändå, så den behåller sin skärpa.
-async function inväntaBildruta(sida, tidsgräns = 15_000) {
-  await sida.waitForFunction(
-    () => (document.querySelector('.video-tile video')?.videoWidth ?? 0) > 0,
-    null,
-    { timeout: tidsgräns },
-  ).catch(() => {})
+// Vänta på just det nya spåret. Den tidigare bilden kan fortfarande ha
+// full bredd medan WebRTC slutför bytet.
+async function inväntaBildruta(sida, effekt) {
+  await sida.waitForFunction((effekt) => {
+    const video = document.querySelector('.video-tile video')
+    const spår = video?.srcObject?.getVideoTracks()[0]
+    const valt = effekt ? window.tingBakgrundsmotor.spår : window.kameraspår
+    return spår && spår === valt && video.videoWidth > 0 && video.readyState >= 2
+  }, effekt, { timeout: 15_000 })
 }
 
 async function main() {
@@ -54,6 +54,7 @@ async function main() {
     const två = await sidaFör('hugo')
     const tre = await sidaFör('anna')
     await ett.page.goto(`${server.bas}/meet`, { waitUntil: 'networkidle' })
+    await provaBakgrund(ett.page, e2e)
     await ett.page.press('#lobby-ga-med-kod', 'Enter')
     await ett.page.waitForSelector('#rum-kod:focus[aria-describedby="lobby-fel"][aria-invalid="true"]')
     e2e.kolla('tom möteskod ger besked vid fältet', await ett.page.isVisible('#lobby-fel'))
@@ -128,6 +129,9 @@ async function main() {
       JSON.stringify(ljud),
     )
 
+    await ett.page.evaluate(() => {
+      window.kameraspår = document.querySelector('.video-tile video').srcObject.getVideoTracks()[0]
+    })
     await ett.page.click('#kontroll-bakgrund')
     await ett.page.click('[data-bakgrund="oskarp"]')
     await ett.page.waitForFunction(() =>
@@ -146,6 +150,8 @@ async function main() {
     e2e.kolla('vald oskärpa markeras',
       await ett.page.getAttribute('[data-oskarpa="kraftig"]', 'aria-pressed') === 'true')
 
+    await inväntaBildruta(ett.page, true)
+    const förhandsvisning = await ett.page.evaluate(() => document.querySelector('.video-tile video').srcObject.id)
     // Varje läge ska ge en levande bild hos motparten, och aldrig en trasig.
     for (const läge of ['kontor', 'himmel', 'skog']) {
       await öppnaBakgrundsval(ett.page)
@@ -153,7 +159,12 @@ async function main() {
       await ett.page.waitForFunction((id) =>
         document.querySelector(`[data-bakgrund="${id}"]`)?.getAttribute('aria-pressed') === 'true',
         läge, { timeout: 10_000 })
-      await inväntaBildruta(ett.page)
+      await inväntaBildruta(ett.page, true)
+      const mottagare = två.page.locator('.video-tile video:not([hidden])').evaluateAll(videor =>
+        videor.find(v => !v.muted)?.getVideoPlaybackQuality().totalVideoFrames)
+      await två.page.waitForFunction(antal =>
+        [...document.querySelectorAll('.video-tile video')].find(v => !v.muted)
+          ?.getVideoPlaybackQuality().totalVideoFrames > antal, await mottagare, { timeout: 10_000 })
       const levande = await ett.page.evaluate(() => {
         const spår = document.querySelector('.video-tile video')?.srcObject?.getVideoTracks()[0]
         return { läge: spår?.readyState, bredd: document.querySelector('.video-tile video')?.videoWidth }
@@ -162,6 +173,8 @@ async function main() {
         levande.läge === 'live' && levande.bredd > 0, JSON.stringify(levande))
     }
     await öppnaBakgrundsval(ett.page)
+    e2e.kolla('samma förhandsvisning behålls mellan effekter',
+      await ett.page.evaluate(() => document.querySelector('.video-tile video').srcObject.id) === förhandsvisning)
     e2e.kolla('oskärpan göms för utbytta bakgrunder',
       await ett.page.isHidden('#bakgrund-styrka') &&
       await ett.page.isVisible('#bakgrund-las-rum'))
@@ -170,6 +183,9 @@ async function main() {
       document.querySelector('#bakgrund-status')?.textContent === 'Rummet är inläst.',
       null, { timeout: 15_000 })
     e2e.kolla('rummet går att läsa in under mötet', true)
+    await ett.page.click('#bakgrund-glom-rum')
+    e2e.kolla('rumsbilden kan glömmas utan att stänga av bakgrunden',
+      await ett.page.isHidden('#bakgrund-glom-rum') && await ett.page.isVisible('#bakgrund-las-rum'))
     const mätt = await ett.page.evaluate(() => window.tingBakgrundsmotor.mätning)
     e2e.kolla('bakgrunden ritas utan att kväva bildrutan',
       mätt.rutMs > 0 && mätt.rutMs < 40, JSON.stringify(mätt))
@@ -180,12 +196,13 @@ async function main() {
     await ett.page.click('[data-bakgrund="av"]')
     await ett.page.waitForFunction(() =>
       !document.querySelector('#kontroll-bakgrund').classList.contains('aktiv'))
-    await inväntaBildruta(ett.page)
+    await inväntaBildruta(ett.page, false)
     e2e.kolla('ingen bakgrund lämnar kameraspåret orört', await ett.page.evaluate(() => {
       const video = document.querySelector('.video-tile video')
       return video?.srcObject?.getVideoTracks()[0]?.readyState === 'live' && video.videoWidth > 0
     }))
 
+    await provaStopp(ett.page, e2e)
     await ett.page.click('#kontroll-mikrofon')
     await två.page.waitForFunction(() =>
       document.querySelector('#deltagarlista')?.textContent?.includes('Mikrofon av'),
@@ -208,6 +225,9 @@ async function main() {
       null, { timeout: 5000 })
     e2e.kolla('chatten når tillbaka', true)
 
+    await öppnaBakgrundsval(ett.page)
+    await ett.page.click('[data-bakgrund="skog"]')
+    await ett.page.waitForFunction(() => window.tingBakgrundsmotor.igång)
     // Delning med avstängd kamera, både en befintlig och en nytillkommen mottagare.
     await ett.page.click('#kontroll-kamera')
     await ett.page.click('#kontroll-skarm')
@@ -233,6 +253,11 @@ async function main() {
     }))
     await ett.page.click('#kontroll-skarm')
     await ett.page.click('#kontroll-kamera')
+    e2e.kolla('skärmdelning återgår till vald effekt', await ett.page.evaluate(() =>
+      window.tingBakgrundsmotor.igång && window.samtal.filter(pc =>
+        pc.getSenders().some(s => s.track === window.tingBakgrundsmotor.spår)).length === 2))
+    await öppnaBakgrundsval(ett.page)
+    await ett.page.click('[data-bakgrund="av"]')
     await tre.page.click('#kontroll-lamna')
     await tre.page.click('#bekraftelsedialog button[value="ok"]')
     await tre.page.waitForSelector('#lobby')
@@ -349,6 +374,10 @@ async function main() {
       [...document.querySelectorAll('.video-tile video')].some((v) => v.videoWidth > 0),
       null, { timeout: 10_000 }).then(() => true, () => false))
     await öppnaBakgrundsval(två.page)
+    await två.page.click('#bakgrund-las-rum')
+    await två.page.click('#bakgrund-glom-rum', { timeout: 10_000 })
+    e2e.kolla('glöm rumsbilden fungerar på mobil', await två.page.isHidden('#bakgrund-glom-rum') &&
+      await två.page.isVisible('#bakgrund-las-rum'))
     await två.page.click('[data-bakgrund="av"]')
     await två.page.click('#kontroll-kamera')
     await två.page.fill('#chattfalt', 'Eget utkast')
@@ -372,8 +401,12 @@ async function main() {
     await två.page.click('[data-lobbybakgrund="himmel"]')
     await två.page.waitForFunction(() =>
       document.querySelector('[data-lobbybakgrund="himmel"]')?.getAttribute('aria-pressed') === 'true')
+    await två.page.waitForFunction(() => {
+      const video = document.querySelector('#lobby-video')
+      return video.srcObject?.getVideoTracks()[0] === window.tingBakgrundsmotor.spår && video.readyState >= 2
+    }, null, { timeout: 15_000 })
     e2e.kolla('bakgrunden går att välja i lobbyn', await två.page.evaluate(() =>
-      document.querySelector('#lobby-video').videoWidth > 0))
+      document.querySelector('#lobby-video').videoWidth > 0 && !window.tingBakgrundsmotor.spår.enabled))
     await två.page.reload()
     await två.page.waitForSelector('#lobby-bakgrund:not([hidden])')
     e2e.kolla('lobbyns bakgrundsval minns sig', await två.page.evaluate(() =>

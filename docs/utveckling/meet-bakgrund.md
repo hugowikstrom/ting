@@ -89,7 +89,7 @@ utjämning över tid och en mjukad kant som dras in en bit vid utritningen.
 Första bildrutan förklaras helt och hållet bakgrund. Ingen kan avgöra på en
 enda stillbild vad som är ett fönster och vad som är en människa, så modulen
 svarar hellre "vet inte" (`tillstånd: 'osäker'`) och renderaren visar då
-kamerabilden orörd. Efter några sekunders normal rörelse är personen hittad,
+bara den valda bakgrunden eller en suddig bild. Efter några sekunders normal rörelse är personen ofta hittad,
 och färgpaletten håller kvar henne även när hon sitter stilla. Står ingenting
 alls att finna efter fyra sekunder säger gränssnittet "Rör dig gärna lite, så
 hittar bakgrunden dig".
@@ -187,17 +187,21 @@ Motorn mäter varje bildruta och trappar ned i fyra steg: 160/1280 →
 160/960 → 112/640 → 80/480 (maskbredd/utbredd). Den trappar bara ned när
 bildfrekvensen faktiskt är under 22 **och** det egna ritandet tar mer än
 60 % av tiden — tar ritandet 15 ms men kameran ändå ger 30 rutor i sekunden är
-allt som det ska. Vid sista steget stängs effekten av med beskedet
-"Bakgrunden stängdes av: maskinen hinner inte med", och kameran fortsätter
-utan effekt. Första mätperioden räknas inte, så uppstarten inte utlöser en
-nedtrappning i onödan.
+allt som det ska. Första mätperioden räknas inte. Vid sista steget stoppas
+motorn och Meet återställer kameraspåret i både förhandsvisning och samtal.
+
+En separat video läser dukens utspår. Var 500:e millisekund kontrolleras att
+antalet mottagna rutor ökar. Efter fyra sekunder utan framsteg med kameran
+på sker samma återgång. Användaren får veta att rummet kan synas igen.
+Tidsgränsen förutsätter att webbläsaren kör sidans tidtagare. Den mäter
+lokal videoproduktion och kan inte upptäcka avbrott längre ut i nätet.
 
 ## Gränssnittet
 
 - **Lobbyn** har en rad med Ingen, Oskarp, Kontor, Himmel och Skog. Valet syns
   direkt i förhandsvisningen och följer med in i mötet.
 - **I mötet** öppnar Bakgrund-knappen samma fem lägen, plus oskärpans styrka
-  (Lätt, Mellan, Kraftig) och Läs in rummet. En statusrad säger vad som
+  (Lätt, Mellan, Kraftig) och Läs in rummet. Efter inläsning finns även Glöm rumsbilden. En statusrad säger vad som
   händer: "Läser in rummet…", "Hittar dig inte - rör dig gärna lite.",
   "Bakgrunden är urskild." eller "Rummet är inläst."
 - Valet sparas i webbläsaren under `ting-meet-bakgrund` och gäller nästa möte.
@@ -246,7 +250,7 @@ mot konturens längd, vilket är det den vill veta.
 
 - **Den som inte rör sig alls**, från första bildrutan och framåt, hittas inte
   i det automatiska läget. Masken blir tom och tillståndet osäkert, och
-  kamerabilden visas orörd med ett besked. Det är inte ett fel som går att
+  bara den valda bakgrunden eller en suddig bild visas. Det är inte ett fel som går att
   rätta utan att gissa: en orörlig människa och en tavla på väggen ser
   likadana ut för en modellfri metod. Läs in rummet löser det helt (98,7 %).
 - **Kläder i väggens ton** (25,2 % automatiskt, 57,5 % med inläst rum). När
@@ -261,10 +265,9 @@ mot konturens längd, vilket är det den vill veta.
 - **Hålfyllningen fyller armhålan.** Räcker man upp en arm blir kilen mellan
   armen och kroppen ifylld, eftersom den omsluts av masken. Det är priset för
   att överkroppen fylls igen inuti, och nettot är tydligt positivt.
-- **Första sekunderna** efter att effekten slås på visas kamerabilden orörd.
-  Det är avsiktligt, men den som förväntar sig att effekten slår till
-  omedelbart kan uppfatta det som att den inte fungerar. Statusraden säger
-  "Läser in rummet…".
+- **Första sekunderna** kan personen saknas i bild när Meet letar efter
+  konturen. I läget Oskarp suddas då hela bilden. Vid ett verkligt driftstopp
+  slås effekten däremot av och rummet syns. Effekten är inget insynsskydd.
 
 ## Om en inlärd modell ska läggas in
 

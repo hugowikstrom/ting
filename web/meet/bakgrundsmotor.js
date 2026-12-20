@@ -56,7 +56,9 @@ export function plattformenKan(spår) {
   }
 }
 
-export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () => {} } = {}) {
+export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {}, påTillstånd = () => {} } = {}) {
+  let vakthund
+  let kontrollvideo
   let video = null
   let duk = null
   let dukCtx = null
@@ -105,9 +107,12 @@ export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () =
     const kallbredd = inst.width || 640
     const kallhöjd = inst.height || 360
     const mål = TRAPPA[Math.min(steg, TRAPPA.length - 1)]
-    const skala = Math.min(1, mål.utbredd / kallbredd)
-    duk.width = Math.max(2, Math.round(kallbredd * skala))
-    duk.height = Math.max(2, Math.round(kallhöjd * skala))
+    const skala = Math.min(1, mål.utbredd / Math.max(kallbredd, kallhöjd))
+    const bredd = Math.max(2, Math.round(kallbredd * skala))
+    const höjd = Math.max(2, Math.round(kallhöjd * skala))
+    if (duk.width === bredd && duk.height === höjd && urskiljning) return
+    duk.width = bredd
+    duk.height = höjd
     // Oskärpan ritas i kvartsstorlek och skalas upp. Resultatet är detsamma
     // för ögat, men en fjärdedels yta att sudda i stället för hela.
     sudd.width = Math.max(2, Math.round(duk.width / SUDDSKALA))
@@ -152,10 +157,35 @@ export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () =
     dukCtx.fillRect(0, 0, b, h)
   }
 
+  // Mät den fångade videon, inte bara lyckade ritanrop. Ett levande
+  // canvas-spår kan stå helt stilla även när kameran ger nya rutor.
+  function bevaka() {
+    kontrollvideo = document.createElement('video')
+    kontrollvideo.muted = true
+    kontrollvideo.playsInline = true
+    kontrollvideo.srcObject = ström
+    kontrollvideo.play().catch(() => {})
+    let senaste = performance.now()
+    let antal = 0
+    vakthund = setInterval(() => {
+      const nu = performance.now()
+      const rutor = kontrollvideo.getVideoPlaybackQuality?.().totalVideoFrames ?? kontrollvideo.currentTime
+      if (rutor > antal || !källspår.enabled) senaste = nu
+      antal = rutor
+      if (nu - senaste >= 4000) avbrytEffekt()
+    }, 500)
+  }
+
+  function avbrytEffekt() {
+    läge = 'av'
+    stoppa()
+    rapportera()
+    påAvbrott('Bakgrunden stängdes av. Kameran visas utan effekt.')
+  }
+
   function trappaNer(orsak) {
     if (steg >= TRAPPA.length - 1) {
-      påBesked('Bakgrunden stängdes av: maskinen hinner inte med.')
-      sättLäge('av')
+      avbrytEffekt()
       return
     }
     steg++
@@ -205,10 +235,9 @@ export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () =
     }
 
     if (!säker) {
-      // Vet vi inte var personen är ritas kameran som den är. Hellre ingen
-      // effekt alls än en sönderklippt bild.
+      // Visa bara den valda bakgrunden tills personen går att urskilja.
       dukCtx.globalCompositeOperation = 'source-over'
-      dukCtx.drawImage(video, 0, 0, duk.width, duk.height)
+      ritaBakgrund()
       letatLänge++
       if (letatLänge === MÅLRUTOR * 4) {
         påBesked('Rör dig gärna lite, så hittar bakgrunden dig.')
@@ -286,6 +315,7 @@ export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () =
   // Är läget 'av', eller går det inte att rita här, kommer kamerans eget spår
   // tillbaka oförändrat.
   async function starta(spår, val = {}) {
+    if (källspår !== spår && plattform) await stoppa()
     källspår = spår
     if (val.läge !== undefined) läge = val.läge
     if (val.oskärpa !== undefined) oskärpa = val.oskärpa
@@ -294,11 +324,12 @@ export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () =
       return spår ?? null
     }
     if (läge === 'oskarp' && plattformenKan(spår) && await användPlattform(true)) {
-      plattform = true
       await stoppa({ behållSpår: true })
+      plattform = true
       rapportera()
       return spår
     }
+    if (plattform) await användPlattform(false)
     plattform = false
     if (!duga()) {
       if (sagtOm !== 'kan-inte') {
@@ -323,25 +354,35 @@ export function skapaBakgrundsmotor({ påBesked = () => {}, påTillstånd = () =
       suddCtx = sudd.getContext('2d')
     }
     hämtaBild(läge)
-    if (video.srcObject?.getVideoTracks?.()[0] !== spår) {
+    if (!ström) steg = 0
+    const nyKälla = video.srcObject?.getVideoTracks()[0] !== spår
+    if (nyKälla) {
+      avbryt()
+      urskiljning = null
       video.srcObject = new MediaStream([spår])
-      await video.play().catch(() => {})
+      video.play().catch(() => {})
     }
     sättStorlek()
     if (!ström) {
       löpande = true
       mätperioder = 0
       trögaRutor = 0
-      mätning.start = performance.now()
-      rita()
+      Object.assign(mätning, { rutor: 0, tid: 0, mask: 0, start: performance.now(), fps: 0, maskMs: 0, rutMs: 0 })
       ström = duk.captureStream(MÅLRUTOR)
+      bevaka()
     }
+    if (!begäran) rita()
     rapportera()
     return ström.getVideoTracks()[0] ?? spår
   }
 
   async function stoppa({ behållSpår = false } = {}) {
     löpande = false
+    clearInterval(vakthund)
+    if (kontrollvideo) {
+      kontrollvideo.srcObject = null
+      kontrollvideo = null
+    }
     avbryt()
     if (ström) {
       for (const spår of ström.getTracks()) spår.stop()
