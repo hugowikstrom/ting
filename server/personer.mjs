@@ -116,12 +116,18 @@ function gruppnamn(post) {
     .map((namn) => saneraEnkelText(namn, 60)).filter(Boolean))]
 }
 
+// Tom sträng är en kontakt utan adress. Null anger en ogiltig adress.
+function kontaktadress(värde) {
+  if (värde == null || (typeof värde === 'string' && !värde.trim())) return ''
+  return normaliseraEpost(värde)
+}
+
 function saneraKontakt(indata, { id, version, skapad, andrad, favorit }) {
   const grupp = saneraEnkelText(indata?.grupp, 60)
   const namn = saneraEnkelText(indata?.namn, 120)
-  const epost = normaliseraEpost(indata?.epost)
+  const epost = kontaktadress(indata?.epost)
   if (!namn) fel(400, 'Namn saknas')
-  if (!epost) fel(400, 'Ogiltig e-postadress')
+  if (epost === null) fel(400, 'Ogiltig e-postadress')
   return {
     id,
     typ: 'kontakt',
@@ -138,7 +144,7 @@ function saneraKontakt(indata, { id, version, skapad, andrad, favorit }) {
     projekt: saneraEnkelText(indata?.projekt, 60),
     agent: Boolean(indata?.agent),
     anteckning: saneraText(indata?.anteckning, 2000).trim(),
-    farg: saneraFarg(indata?.farg, personfarg(epost)),
+    farg: saneraFarg(indata?.farg, personfarg(epost || id)),
     favorit: Boolean(favorit),
     version,
     skapad,
@@ -182,6 +188,7 @@ export async function hittaAnvandareViaEpost(dataDir, epost) {
 // E-postadressen är unik i hela katalogen. Kontroll och skrivning måste
 // därför gå i samma kö vid import, skapande och ändring av olika personer.
 async function epostUpptagen(dataDir, epost, { utomId = null } = {}) {
+  if (!epost) return false
   const anvandare = await listaAnvandare(dataDir)
   const kontakter = await listaKontakter(dataDir)
   return [...anvandare, ...kontakter].some(
@@ -265,8 +272,8 @@ export async function sättLosenordHash(dataDir, id, losenordHash) {
 
 export async function skapaKontakt(dataDir, indata) {
   return serialisera(kontaktMapp(dataDir), async () => {
-    const epost = normaliseraEpost(indata?.epost)
-    if (!epost) fel(400, 'Ogiltig e-postadress')
+    const epost = kontaktadress(indata?.epost)
+    if (epost === null) fel(400, 'Ogiltig e-postadress')
     if (await epostUpptagen(dataDir, epost)) fel(409, 'E-postadressen används redan')
     const nu = nuIso()
     const kontakt = saneraKontakt(indata, {
@@ -290,8 +297,8 @@ export async function sparaKontakt(dataDir, id, indata) {
       konflikt.aktuell = publikKontakt(befintlig)
       throw konflikt
     }
-    const epost = normaliseraEpost(indata?.epost ?? befintlig.epost)
-    if (!epost) fel(400, 'Ogiltig e-postadress')
+    const epost = kontaktadress(indata?.epost ?? befintlig.epost)
+    if (epost === null) fel(400, 'Ogiltig e-postadress')
     if (await epostUpptagen(dataDir, epost, { utomId: id })) {
       fel(409, 'E-postadressen används redan')
     }
@@ -738,12 +745,12 @@ export async function importeraPersoner(dataDir, poster, { förhandsgranska = fa
     const hoppade = []
     for (const rad of poster) {
       const namn = saneraEnkelText(rad.namn, 120)
-      const epost = normaliseraEpost(rad.epost)
-      if (!namn || !epost) {
-        hoppade.push({ namn: namn || '(utan namn)', orsak: 'saknar namn eller giltig e-post' })
+      const epost = kontaktadress(rad.epost)
+      if (!namn || epost === null) {
+        hoppade.push({ namn: namn || '(utan namn)', orsak: !namn ? 'saknar namn' : 'ogiltig e-postadress' })
         continue
       }
-      if (upptagna.has(epost)) {
+      if (epost && upptagna.has(epost)) {
         hoppade.push({ namn, orsak: 'e-postadressen finns redan' })
         continue
       }

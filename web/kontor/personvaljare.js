@@ -14,10 +14,13 @@ function epostSerUtSomAdress(text) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
 }
 
+let löpnummer = 0
+
 export function skapaPersonvaljare({
   element,
   flera = true,
   tillåtEpost = false,
+  krävEpost = false,
   platshållare = 'Lägg till person',
   påÄndring = null,
 } = {}) {
@@ -36,7 +39,14 @@ export function skapaPersonvaljare({
   const lista = el('div', 'personvaljare-lista')
   lista.hidden = true
   lista.setAttribute('role', 'listbox')
-  element.append(chips, falt, lista)
+  lista.id = `personlista-${++löpnummer}`
+  falt.setAttribute('aria-label', platshållare)
+  falt.setAttribute('aria-controls', lista.id)
+  const besked = el('span', 'personvaljare-besked')
+  besked.id = lista.id + '-besked'
+  besked.setAttribute('role', 'status')
+  falt.setAttribute('aria-describedby', besked.id)
+  element.append(chips, falt, besked, lista)
 
   let valda = []
   let träffar = []
@@ -79,6 +89,11 @@ export function skapaPersonvaljare({
   }
 
   function stäng() {
+    clearTimeout(timer)
+    serie++
+    träffar = []
+    besked.textContent = ''
+    falt.removeAttribute('aria-activedescendant')
     lista.hidden = true
     lista.replaceChildren()
     falt.setAttribute('aria-expanded', 'false')
@@ -94,6 +109,9 @@ export function skapaPersonvaljare({
     for (const [index, person] of träffar.entries()) {
       const rad = el('button', 'personvaljare-rad')
       rad.type = 'button'
+      rad.tabIndex = -1
+      rad.id = lista.id + '-' + index
+      if (krävEpost && !person.epost) rad.setAttribute('aria-disabled', 'true')
       rad.setAttribute('role', 'option')
       rad.setAttribute('aria-selected', index === aktiv ? 'true' : 'false')
       if (index === aktiv) rad.classList.add('aktiv')
@@ -102,7 +120,7 @@ export function skapaPersonvaljare({
       const text = el('span', 'personvaljare-text')
       text.append(
         el('span', 'personvaljare-namn', person.namn),
-        el('span', 'personvaljare-epost', person.epost),
+        el('span', 'personvaljare-epost', person.epost || 'Saknar e-postadress'),
       )
       rad.append(avatar, text)
       rad.addEventListener('mousedown', (händelse) => händelse.preventDefault())
@@ -110,11 +128,22 @@ export function skapaPersonvaljare({
       lista.append(rad)
     }
     lista.hidden = false
+    const vald = lista.children[aktiv]
+    if (vald) {
+      falt.setAttribute('aria-activedescendant', vald.id)
+      vald.scrollIntoView({ block: 'nearest' })
+    }
     falt.setAttribute('aria-expanded', 'true')
   }
 
   function välj(person) {
     if (!person) return
+    if (krävEpost && !person.epost) {
+      stäng()
+      besked.textContent = `${person.namn} saknar e-postadress. Lägg till den i Kontakter.`
+      falt.focus()
+      return
+    }
     const redan = valda.some((post) =>
       (person.id && post.id === person.id) ||
       (!person.id && post.epost && post.epost === person.epost && !post.id))
@@ -154,7 +183,7 @@ export function skapaPersonvaljare({
   }
 
   falt.addEventListener('input', () => {
-    clearTimeout(timer)
+    stäng()
     timer = setTimeout(sök, 160)
   })
 
@@ -187,6 +216,7 @@ export function skapaPersonvaljare({
       return
     }
     if (händelse.key === 'Escape') {
+      if (!lista.hidden) händelse.preventDefault()
       stäng()
       return
     }
@@ -197,20 +227,22 @@ export function skapaPersonvaljare({
     }
   })
 
-  document.addEventListener('click', (händelse) => {
-    if (!element.contains(händelse.target)) stäng()
-  })
+  falt.addEventListener('blur', stäng)
 
   ritaChips()
 
   return {
     värdet,
     sätt(personer = []) {
+      stäng()
+      falt.value = ''
       valda = [...personer]
       ritaChips()
       meddela()
     },
     töm() {
+      stäng()
+      falt.value = ''
       valda = []
       ritaChips()
       meddela()

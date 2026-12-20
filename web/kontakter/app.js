@@ -281,7 +281,7 @@ function ritaLista() {
     if (person.agent) namnRad.append(el('span', 'agent-badge', 'Agent'))
     let meta = person.typ === 'anvandare'
       ? [person.titel, person.avdelning].filter(Boolean).join(' · ') || 'Användare'
-      : [person.titel, person.foretag].filter(Boolean).join(' · ') || person.epost
+      : [person.titel, person.foretag].filter(Boolean).join(' · ') || person.epost || person.telefon
     if (födelsedagar && person.födelsedag) meta = födelsedagsrad(person.födelsedag)
     text.append(namnRad, el('span', 'katalog-rad-meta', meta))
     öppna.append(avatar(person), text)
@@ -851,7 +851,17 @@ async function laddaFler() {
   }
 }
 
+function rensaAdressfel() {
+  if (!fält.epost.hasAttribute('aria-invalid')) return
+  fält.epost.removeAttribute('aria-invalid')
+  fält.epost.removeAttribute('aria-describedby')
+  dialogFel.hidden = true
+}
+
+fält.epost.addEventListener('input', rensaAdressfel)
+
 function öppnaForm(typ, person = null) {
+  rensaAdressfel()
   dialogFel.hidden = true
   dialogFel.textContent = ''
   redigerarAgent = typ === 'kontakt' && person
@@ -861,6 +871,8 @@ function öppnaForm(typ, person = null) {
   fält.version.value = person?.version ?? ''
   fält.typ.value = typ
   fält.namn.value = person?.namn ?? ''
+  fält.epost.required = typ !== 'kontakt'
+  document.querySelector('label[for="person-epost"]').textContent = fält.epost.required ? 'E-post' : 'E-post (valfritt)'
   fält.epost.value = person?.epost ?? ''
   fält.telefon.value = person?.telefon ?? ''
   fält.telefonExtra.value = person?.telefonExtra ?? ''
@@ -909,6 +921,7 @@ form.addEventListener('submit', async (händelse) => {
   händelse.preventDefault()
   if (form.inert || taBortKnapp.disabled) return
   dialogFel.hidden = true
+  rensaAdressfel()
   const typ = fält.typ.value
   const id = fält.id.value
   const payload = {
@@ -949,6 +962,10 @@ form.addEventListener('submit', async (händelse) => {
     }
     if (!svar.ok) {
       dialogFel.textContent = felmeddelande(svar, data)
+      if (/e-postadress/i.test(dialogFel.textContent)) {
+        fält.epost.setAttribute('aria-invalid', 'true')
+        fält.epost.setAttribute('aria-describedby', dialogFel.id)
+      }
       dialogFel.hidden = false
       return
     }
@@ -962,6 +979,7 @@ form.addEventListener('submit', async (händelse) => {
   } finally {
     form.inert = false
     knapp.disabled = false
+    if (fält.epost.hasAttribute('aria-invalid')) fält.epost.focus()
   }
 })
 
@@ -1075,7 +1093,7 @@ async function granskaImport({ nya, hoppade }) {
   const lista = document.querySelector('#import-lista')
   lista.textContent = [
     ...hoppade.map((post) => `Hoppar över ${post.namn} – ${post.orsak}`),
-    ...nya.map((post) => `${post.namn} · ${post.epost}`),
+    ...nya.map((post) => `${post.namn} · ${post.epost || post.telefon || 'Utan e-post'}`),
   ].join('\n')
   document.querySelector('#import-bekrafta').disabled = nya.length === 0
   ruta.returnValue = ''
@@ -1117,7 +1135,7 @@ importFil.addEventListener('change', async () => {
     const { skapade, hoppade } = data
     besked.visa(
       hoppade.length
-        ? `${skapade} kontakt${skapade === 1 ? '' : 'er'} importerad${skapade === 1 ? '' : 'e'}, ${hoppade.length} hoppades över (redan i katalogen eller saknade namn/e-post).`
+        ? `${skapade} kontakt${skapade === 1 ? '' : 'er'} importerad${skapade === 1 ? '' : 'e'}, ${hoppade.length} hoppades över (redan i katalogen eller saknade namn eller hade ogiltig e-postadress).`
         : `${skapade} kontakt${skapade === 1 ? '' : 'er'} importerad${skapade === 1 ? '' : 'e'}.`,
     )
     await Promise.all([ladda(), laddaGrupper()])
@@ -1173,7 +1191,7 @@ async function jämför(person) {
   const val = document.querySelector('#andra-kortet')
   const resultat = document.querySelector('#resultat')
   const klar = document.querySelector('#sla-ihop')
-  document.querySelector('#behallet-kort').textContent = `Behåll ${person.namn} · ${person.epost}. Avvikande uppgifter sparas i anteckningen.`
+  document.querySelector('#behallet-kort').textContent = `Behåll ${person.namn} · ${person.epost || person.telefon || 'Utan e-post'}. Avvikande uppgifter sparas i anteckningen.`
   klar.disabled = true
   val.replaceChildren(new Option('Välj en kontakt', ''))
   resultat.textContent = 'Hämtar kontakter…'
@@ -1190,7 +1208,7 @@ async function jämför(person) {
     const förslag = new Set(andra.filter(p => sammaPerson(person, p)))
     andra.sort((a, b) => Number(förslag.has(b)) - Number(förslag.has(a)))
     for (const p of andra) {
-      val.add(new Option(`${förslag.has(p) ? 'Förslag · ' : ''}${p.namn} · ${p.epost}`, p.id))
+      val.add(new Option(`${förslag.has(p) ? 'Förslag · ' : ''}${p.namn} · ${p.epost || p.telefon || 'Utan e-post'}`, p.id))
     }
     resultat.textContent = andra.length ? '' : 'Det finns ingen annan kontakt att slå ihop med.'
     async function sammanfoga(bekräfta) {

@@ -140,3 +140,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.personvaljare-besked:not(:empty) {
+  flex-basis: 100%;
+  color: var(--bleck);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.personvaljare-rad[aria-disabled=true] {
+  cursor: not-allowed;
+}

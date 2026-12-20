@@ -285,3 +285,30 @@ test('sammanslagning kontrollerar båda versionerna och papperskorgen skyddar å
   assert.equal((await post(b.id, 'radera', { version: 3 })).svar.status, 204)
   assert.equal((await s.json('/api/personer?typ=papperskorg', { headers })).data.totalt, 0)
 })
+
+test('telefonkontakter kan sparas, importeras och redigeras men kan inte ta emot brev', async (t) => {
+  const { s, headers, skapa, importera } = await inloggad()
+  t.after(s.stäng)
+  const a = await skapa({ namn: 'Åsa', telefon: '070-123' })
+  assert.equal(a.svar.status, 201)
+  const { id, epost } = a.data.kontakt
+  assert.equal(epost, '')
+  assert.equal((await skapa({ namn: 'Östen', epost: ' ' })).svar.status, 201)
+  assert.equal((await skapa({ namn: 'Fel', epost: 'fel' })).svar.status, 400)
+  const ändra = (version, epost) => s.json('/api/kontakter/' + id, {
+    ...jsonInit({ version, epost }, 'PUT'),
+    headers: { ...headers, 'content-type': 'application/json' },
+  })
+  assert.equal((await ändra(1, 'fel')).svar.status, 400)
+  assert.equal((await ändra(1, 'asa@example.org')).data.kontakt.epost, 'asa@example.org')
+  assert.equal((await ändra(2, '')).data.kontakt.epost, '')
+  const kort = await (await fetch(s.bas + '/api/kontakter/' + id + '/vcard', { headers })).text()
+  assert.doesNotMatch(kort, /EMAIL/)
+  assert.equal((await importera(kort, 'asa.vcf')).data.skapade, 1)
+  const brev = await s.json('/api/mail/meddelanden', {
+    ...jsonInit({ till: ['annan@example.org'], kopia: [id], mapp: 'utkast' }, 'POST'),
+    headers: { ...headers, 'content-type': 'application/json' },
+  })
+  assert.equal(brev.svar.status, 400)
+  assert.match(JSON.stringify(brev.data), /saknar e-postadress/)
+})

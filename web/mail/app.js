@@ -957,7 +957,16 @@ function skrivStatusText(text) {
   skrivStatus.textContent = text ?? ''
 }
 
-function visSkrivFel(text) {
+function visSkrivFel(text, mottagareSaknas = false) {
+  const till = document.querySelector('#skriv-till input')
+  if (mottagareSaknas) {
+    till.setAttribute('aria-invalid', 'true')
+    till.setAttribute('aria-errormessage', skrivFel.id)
+    till.focus()
+  } else {
+    till.removeAttribute('aria-invalid')
+    till.removeAttribute('aria-errormessage')
+  }
   skrivFel.textContent = text
   skrivFel.hidden = !text
 }
@@ -1412,7 +1421,7 @@ async function schemalägg(tid) {
 document.querySelector('#skriv-senare').addEventListener('click', () => {
   if (!skriv) return
   if (!tillVäljare.värdet().length && !kopiaVäljare.värdet().length) {
-    visSkrivFel('Lägg till minst en mottagare.')
+    visSkrivFel('Lägg till minst en mottagare.', true)
     return
   }
   visSkrivFel('')
@@ -1561,7 +1570,7 @@ skrivStang.addEventListener('click', () => avslutaSkriv('stäng'))
 skrivUtkast.addEventListener('click', () => sparaUtkast())
 skrivSkicka.addEventListener('click', async () => {
   if (!tillVäljare.värdet().length && !kopiaVäljare.värdet().length) {
-    visSkrivFel('Lägg till minst en mottagare.')
+    visSkrivFel('Lägg till minst en mottagare.', true)
     return
   }
   await avslutaSkriv('skicka')
@@ -1680,13 +1689,18 @@ document.addEventListener('keydown', händelse => {
   }
 })
 
+function ändraMottagare() {
+  if (document.querySelector('#skriv-till input[aria-invalid]')) visSkrivFel('')
+  schemaläggUtkast()
+}
+
 tillVäljare = skapaPersonvaljare({
   element: document.querySelector('#skriv-till'),
   flera: true,
   tillåtEpost: true,
   krävEpost: true,
   platshållare: 'Till',
-  påÄndring: schemaläggUtkast,
+  påÄndring: ändraMottagare,
 })
 kopiaVäljare = skapaPersonvaljare({
   element: document.querySelector('#skriv-kopia'),
@@ -1694,7 +1708,7 @@ kopiaVäljare = skapaPersonvaljare({
   tillåtEpost: true,
   krävEpost: true,
   platshållare: 'Kopia',
-  påÄndring: schemaläggUtkast,
+  påÄndring: ändraMottagare,
 })
 
 const paramTill = new URLSearchParams(window.location.search).get('till')

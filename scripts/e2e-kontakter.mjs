@@ -90,7 +90,7 @@ async function genomgång(browser, server) {
     const fil = {
       name: 'kontakter.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('namn,epost\nNy Ö,ny@example.com\nRäv,asa@example.com\nSaknad,'),
+      buffer: Buffer.from('namn,epost\nNy Ö,ny@example.com\nRäv,asa@example.com\nSaknad,\n,utannamn@example.org'),
     }
     await page.setInputFiles('#importfil', fil)
     await page.waitForSelector('#import-dialog[open]')
@@ -102,7 +102,7 @@ async function genomgång(browser, server) {
     const antal = await page.textContent('#import-antal')
     await page.click('#import-bekrafta')
     await page.waitForSelector('.katalog-rad:has-text("Ny Ö")')
-    return antal === '1 ny, 2 hoppas över.' && lista.includes('finns redan') &&
+    return antal === '2 nya, 2 hoppas över.' && lista.includes('Saknad · Utan e-post') && lista.includes('finns redan') &&
       lista.includes('saknar namn') && lista.includes('ny@example.com')
   })
 
@@ -599,6 +599,50 @@ async function main() {
         await page.setViewportSize({ width, height: 844 })
         page.setDefaultTimeout(5000)
         await kontaktkort(page, server.bas, String(width))
+      })
+      await prova(`kontakt utan e-post i Kontakter, Kalender och Mail vid ${width} px`, async () => {
+        const namn = 'Åsa Ö ☎ ' + width
+        await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' })
+        await page.evaluate(tema => localStorage.setItem('ting-tema', tema), width === 390 ? 'svartvit' : 'candy')
+        await page.goto(server.bas + '/kontakter')
+        await page.click('#ny-kontakt')
+        await page.fill('#person-namn', namn)
+        await page.fill('#person-telefon', '070-123')
+        await page.fill('#person-epost', 'test-hugo@example.org')
+        await medVäntatSvar([409], async () => {
+          await page.click('#person-spara')
+          await page.waitForSelector('#person-epost[aria-invalid=true][aria-describedby="person-fel"]:focus')
+        })
+        await page.fill('#person-epost', '')
+        await page.click('#person-spara')
+        await page.locator('.detalj-namn', { hasText: namn }).waitFor()
+        if (await page.locator('.detalj-knappar a[href^="/mail"]').count()) return false
+
+        await page.goto(server.bas + '/kalender')
+        await page.click('#ny-handelse')
+        await page.fill('#handelse-titel', namn)
+        await page.fill('#handelse-deltagare input', namn)
+        await page.waitForSelector('.personvaljare-rad')
+        await page.press('#handelse-deltagare input', 'Enter')
+        const sparat = page.waitForResponse(r => r.url().endsWith('/api/kalender') && r.request().method() === 'POST')
+        await page.click('#handelse-spara')
+        const { handelse } = await (await sparat).json()
+        if (handelse.deltagare[0]?.namn !== namn) return false
+
+        await page.goto(server.bas + '/mail')
+        await page.click('#skriv-knapp')
+        await page.click('#skriv-skicka')
+        await page.waitForSelector('#skriv-till input:focus[aria-invalid=true][aria-errormessage="skriv-fel"]')
+        for (const rot of ['#skriv-till', '#skriv-kopia']) {
+          await page.fill(rot + ' input', namn)
+          await page.waitForSelector(rot + ' [aria-disabled="true"]')
+          await page.press(rot + ' input', 'Enter')
+          if (await page.locator(rot + ' .personchip').count()) return false
+          if (!(await page.textContent(rot + ' [role=status]')).includes('saknar e-postadress')) return false
+          await page.fill(rot + ' input', 'ny@example.org')
+          await page.press(rot + ' input', 'Enter')
+          await page.waitForSelector(rot + ' .personchip')
+        }
       })
     }
 
