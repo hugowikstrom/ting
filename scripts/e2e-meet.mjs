@@ -19,6 +19,18 @@ async function öppnaBakgrundsval(sida) {
   if (await sida.isHidden('#bakgrundval')) await sida.click('#kontroll-bakgrund')
 }
 
+// Ett byte av bakgrund byter videospår, och videoelementet har ingen bredd
+// förrän den första bildrutan kommit. Att läsa videoWidth direkt efter bytet
+// gav därför slumpmässiga fall på belastad maskin. Vänta in bildrutan först;
+// kommer den inte faller kontrollen ändå, så den behåller sin skärpa.
+async function inväntaBildruta(sida, tidsgräns = 15_000) {
+  await sida.waitForFunction(
+    () => (document.querySelector('.video-tile video')?.videoWidth ?? 0) > 0,
+    null,
+    { timeout: tidsgräns },
+  ).catch(() => {})
+}
+
 async function main() {
   const demo = process.env.MEET_DEMO === '1'
   const dataDir = demo ? null : await skapaDataKatalog('ting-e2e-meet-')
@@ -141,6 +153,7 @@ async function main() {
       await ett.page.waitForFunction((id) =>
         document.querySelector(`[data-bakgrund="${id}"]`)?.getAttribute('aria-pressed') === 'true',
         läge, { timeout: 10_000 })
+      await inväntaBildruta(ett.page)
       const levande = await ett.page.evaluate(() => {
         const spår = document.querySelector('.video-tile video')?.srcObject?.getVideoTracks()[0]
         return { läge: spår?.readyState, bredd: document.querySelector('.video-tile video')?.videoWidth }
@@ -167,6 +180,7 @@ async function main() {
     await ett.page.click('[data-bakgrund="av"]')
     await ett.page.waitForFunction(() =>
       !document.querySelector('#kontroll-bakgrund').classList.contains('aktiv'))
+    await inväntaBildruta(ett.page)
     e2e.kolla('ingen bakgrund lämnar kameraspåret orört', await ett.page.evaluate(() => {
       const video = document.querySelector('.video-tile video')
       return video?.srcObject?.getVideoTracks()[0]?.readyState === 'live' && video.videoWidth > 0
