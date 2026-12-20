@@ -1,6 +1,76 @@
 [
   {
     "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Följ ett samtal även när ämnet ändras",
+    "text": "När du tar in brev från en eml- eller mbox-fil kan Mail använda brevens svarshänvisningar för att hålla ihop samtalet. Du kan också spara ett enskilt brev som eml."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Stjärnmärk brev automatiskt",
+    "text": "Skapa en regel för avsändaren, ämnesraden eller båda. Matchande brev kan få en stjärna, en etikett eller båda delarna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "mail",
+    "rubrik": "Kontrollera brev med många bilagor",
+    "text": "Mail tar in upp till tio bilagor per brev. Öppna originalfilen i Drive om du saknar en bilaga eller en bild som var infogad i brevet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Visa en sak i taget",
+    "text": "Låt ett objekt tona in, glida in eller zooma in när du går vidare. Du kan också välja övergången Svep mellan bilderna och visa ett urval från bildsorteraren."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Alla bilder får plats i utskriften",
+    "text": "När du skrev ut bilder med talaranteckningar kunde bara första sidan komma med. Nu får du med fortsättningen också."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Rita i fem lager",
+    "text": "Tre mellanlager gör det lättare att hålla isär delar av en ritning. Du kan också fästa linjer i hörnen på en roterad form."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "rita",
+    "rubrik": "Linjer hamnar rätt i Draw",
+    "text": "Roterade linjer och kopplingar i en ritning kunde hamna fel när du sparade som ODG. Nu följer även fler detaljer som pilar och färgtoningar med."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Redigera grupper från PowerPoint",
+    "text": "När du öppnar en pptx-fil från Drive kan du arbeta vidare med grupperade former. Andra program kan fortfarande ändra eller ta bort kopplingar och animeringar när de sparar filen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Bättre sidbyten i Word-dokument",
+    "text": "Text i Tahoma fick för täta rader. Punktlistor och upphöjda siffror tog samtidigt för stor plats. Nu hamnar fler stycken på samma sida som i originalet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Brevtrådar och redigerbara bilder",
+    "text": "Gmail delar samtalet när ämnet ändras. I ting kan importerade svar höra ihop ändå. Thunderbird och Outlook ger förebilder för fler brevregler. Jämförelsen med LibreOffice Impress och Draw visar att avancerade diagram fortfarande behöver kontrolleras efter filbyte."
+  },
+  {
+    "datum": "2026-12-20",
     "typ": "rattning",
     "app": "dokument",
     "rubrik": "Fotnoterna stannar vid rätt text",
