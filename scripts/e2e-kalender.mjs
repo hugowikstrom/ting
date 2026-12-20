@@ -55,6 +55,20 @@ async function main() {
       (await page.textContent(`.dag-cell[data-datum="${dag}"] .kalender-chip`)).includes('Projektmöte'),
     )
 
+    for (const [bredd, tema, colorScheme] of [[390, 'svartvit', 'dark'], [1280, 'candy', 'light']]) {
+      await page.setViewportSize({ width: bredd, height: 844 })
+      await page.emulateMedia({ colorScheme })
+      await page.evaluate(id => window.valjTema(id), tema)
+      for (const term of ['ANNA', 'Projektmöte'.normalize('NFD')]) {
+        await page.fill('#sok', term)
+        await page.waitForSelector('.sokresultat')
+        e2e.kolla(`Kalendersökning ${term} i ${tema} vid ${bredd} px`,
+          (await page.textContent('.sokresultat')).includes('Projektmöte'))
+        await page.press('#sok', 'Escape')
+        await page.waitForSelector('.dag-cell')
+      }
+    }
+    await page.evaluate(() => window.valjTema('ting'))
     await page.click(`.dag-cell[data-datum="${dag}"] .kalender-chip`)
     await page.waitForSelector('#handelse-dialog[open]')
     e2e.kolla(

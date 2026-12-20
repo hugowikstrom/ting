@@ -323,9 +323,9 @@ function visaPeriod() {
 
 function matcharSök(post) {
   if (!sökTerm) return true
-  return (post.titel ?? '').toLowerCase().includes(sökTerm) ||
-    (post.beskrivning ?? '').toLowerCase().includes(sökTerm) ||
-    (post.plats ?? '').toLowerCase().includes(sökTerm)
+  const träff = text => text?.normalize().toLowerCase().includes(sökTerm)
+  return träff(post.titel) || träff(post.beskrivning) || träff(post.plats) ||
+    post.deltagare?.some(person => träff(person.namn) || träff(person.epost))
 }
 
 // Händelser som fortsätter från en tidigare dag börjar i praktiken vid
@@ -912,7 +912,7 @@ function ritaSökresultat() {
     ram.append(rad)
   }
   if (!rader.length) {
-    visaTomt(ram, 'Inga träffar', 'Sökningen gäller titel, plats och beskrivning ett år bakåt och två år framåt.')
+    visaTomt(ram, 'Inga träffar', 'Sökningen gäller titel, plats, beskrivning och deltagare ett år bakåt och två år framåt.')
   }
   yta.replaceChildren(ram)
 }
@@ -1849,7 +1849,7 @@ setInterval(() => läsPåminnelser({ tvinga: Date.now() - påminnelserLästa > 5
 
 let sökTimer = null
 sökFält?.addEventListener('input', () => {
-  sökTerm = sökFält.value.trim().toLowerCase()
+  sökTerm = sökFält.value.trim().normalize().toLowerCase()
   clearTimeout(sökTimer)
   sökTimer = setTimeout(sök, sökTerm ? 150 : 0)
 })
