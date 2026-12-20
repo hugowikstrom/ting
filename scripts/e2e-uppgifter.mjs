@@ -394,6 +394,19 @@ async function kantfall(page, server, browser) {
     await mobil.goto(server.bas + '/uppgifter?vy=alla')
     await mobil.waitForSelector('.uppgift-rad')
     await provaTräd(mobil, namn)
+    for (const width of [390, 1280]) {
+      await mobil.setViewportSize({ width, height: 844 })
+      for (const colorScheme of ['light', 'dark']) {
+        await mobil.emulateMedia({ colorScheme })
+        const vik = mobil.locator('.delmoment-vik').first()
+        await vik.press('Enter')
+        const dold = await mobil.locator('.delmoment-rad').count() === 1
+        await vik.press('Enter')
+        const synlig = await mobil.locator('.delmoment-rad').count() === 2
+        e2e.kolla(`${tema} ${width} ${colorScheme} viker och öppnar med bibehållet fokus`,
+          dold && synlig && await vik.evaluate(el => document.activeElement === el && el.getBoundingClientRect().right <= innerWidth))
+      }
+    }
     await kontext.close()
   }
 }
