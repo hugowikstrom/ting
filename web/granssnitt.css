@@ -674,14 +674,16 @@ body :is(.topprad, .topp, .verktygsrad) :is(.knapp, .knapp-liten, .filmknapp) {
 }
 
 /* Datumfältets interna segment kan få fokus utan :focus-visible på fältet. */
-.kontor-app :is(button, a, summary, input, select, textarea, [tabindex]):focus-visible,
+body :is(button, a, summary, input, select, textarea, [tabindex]):focus-visible,
 .kontor-app input:is([type="date"], [type="time"]):focus-within {
   outline: 2px solid var(--g-primary) !important;
   outline-offset: 2px;
 }
 
+body main[tabindex="-1"]:focus-visible { outline-offset: -3px; }
+
 @media (forced-colors: active) {
-  .kontor-app :focus-visible {
+  body :focus-visible {
     outline: 2px solid Highlight !important;
     outline-offset: 2px;
   }

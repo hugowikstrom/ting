@@ -1,3 +1,4 @@
+import { kontrolleraNamn, provaTangentbord, provaMötesval } from './e2e/appkontroller.mjs'
 // E2E för responsiva ytor: ingen horisontell överflödning och synliga
 // primära åtgärder på mobil och surfplatta.
 
@@ -43,6 +44,7 @@ async function skapaObjekt(bas, anrop) {
 }
 
 async function kontrollera(page, namn, mobil) {
+  await kontrolleraNamn(page, namn, e2e.kolla)
   const mått = await page.evaluate(() => {
     const rot = document.documentElement
     const meny = document.querySelector('.mobilrad')
@@ -139,8 +141,8 @@ async function main() {
           await page.waitForSelector(rad)
           await page.waitForSelector('#temaknapp')
           await kontrollera(page, namn, mobil)
-          if (!mobil) continue
-          if (app === 'drive') {
+          if (!mobil) await page.setViewportSize({ width: 1440, height: 900 })
+          if (mobil && app === 'drive') {
             const mer = page.getByRole('button', { name: 'Mer', exact: true })
             await mer.click()
             await page.waitForSelector('.skal-panel .skal-kontakter')
@@ -151,6 +153,13 @@ async function main() {
           if (app === 'meet') await page.click('#lobby-ga-med')
           await page.waitForSelector(detalj)
           await page.waitForSelector('#temaknapp')
+          if (!mobil) {
+            if (app === 'meet') await provaMötesval(page, e2e.kolla)
+            await kontrolleraNamn(page, app + ' 1440px detalj', e2e.kolla)
+            await provaTangentbord(page, app, e2e.kolla)
+            await page.setViewportSize({ width: bredd, height: höjd })
+            continue
+          }
           await kontrollera(page, namn + ' detalj', true)
           await page.click(tillbaka)
           if (app === 'meet') await page.click('#bekraftelsedialog button[value="ok"]')

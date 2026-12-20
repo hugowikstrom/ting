@@ -158,10 +158,25 @@ async function start() {
     return
   }
 
-  const innehåll = document.querySelector('#huvudinnehall')
+  // När dialogrubriken byts (t.ex. Skapa/Byt namn) följer namnet med.
+  for (const dialog of document.querySelectorAll('dialog[id]:not([aria-labelledby], [aria-label])')) {
+    const rubrik = dialog.querySelector('h2, h3')
+    if (!rubrik) continue
+    rubrik.id ||= dialog.id + '-dialogrubrik'
+    dialog.setAttribute('aria-labelledby', rubrik.id)
+  }
+
+  const innehåll = document.querySelector('main')
   if (innehåll) {
     const hoppa = el('a', 'skal-hoppa', 'Hoppa till innehållet')
+    innehåll.id ||= 'huvudinnehall'
+    innehåll.tabIndex = -1
     hoppa.href = '#' + innehåll.id
+    // Behåll appens adress och bakåthistorik även vid upprepade hopp.
+    hoppa.addEventListener('click', händelse => {
+      händelse.preventDefault()
+      innehåll.focus()
+    })
     document.body.prepend(hoppa)
   }
 

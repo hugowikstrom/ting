@@ -1348,30 +1348,49 @@ async function uppdateraLobbyBakgrund() {
   ritaBakgrundsval()
 }
 
-function växlaPopover(popover, knapp) {
-  const visas = popover.hidden
-  for (const annan of document.querySelectorAll('.kontroll-popover')) {
-    annan.hidden = true
-    annan.previousElementSibling?.setAttribute?.('aria-expanded', 'false')
-  }
-  popover.hidden = !visas
-  knapp.setAttribute('aria-expanded', String(!visas))
+function stängVal(panel, återgå = false) {
+  panel.hidden = true
+  const knapp = panel.previousElementSibling
+  knapp.setAttribute('aria-expanded', 'false')
+  if (återgå) knapp.focus()
 }
 
-document.addEventListener('click', (händelse) => {
-  if (händelse.target.closest('.kontroll-popover-grupp')) return
-  for (const popover of document.querySelectorAll('.kontroll-popover')) {
-    popover.hidden = true
-    popover.previousElementSibling?.setAttribute?.('aria-expanded', 'false')
-  }
+for (const panel of document.querySelectorAll('.kontroll-popover')) {
+  const knapp = panel.previousElementSibling
+  const val = () => [...panel.querySelectorAll('button:enabled')].filter(el => el.getClientRects().length)
+  knapp.addEventListener('click', () => {
+    if (!panel.hidden) return stängVal(panel, true)
+    for (const annan of document.querySelectorAll('.kontroll-popover:not([hidden])')) stängVal(annan)
+    panel.hidden = false
+    knapp.setAttribute('aria-expanded', 'true')
+    val()[0]?.focus()
+  })
+  panel.parentElement.addEventListener('focusout', e => {
+    if (e.relatedTarget && !panel.parentElement.contains(e.relatedTarget)) stängVal(panel)
+  })
+  panel.parentElement.addEventListener('keydown', e => {
+    if (panel.hidden || e.altKey || e.ctrlKey || e.metaKey) return
+    const lista = val()
+    const i = lista.indexOf(e.target)
+    if (e.key === 'Escape') stängVal(panel, true)
+    else if (e.key === 'Home') lista[0]?.focus()
+    else if (e.key === 'End') lista.at(-1)?.focus()
+    else if (['ArrowDown', 'ArrowRight'].includes(e.key)) lista[(i + 1) % lista.length]?.focus()
+    else if (['ArrowUp', 'ArrowLeft'].includes(e.key)) lista[i <= 0 ? lista.length - 1 : i - 1]?.focus()
+    else return
+    e.preventDefault()
+  })
+}
+
+document.addEventListener('click', e => {
+  if (e.target.closest('.kontroll-popover-grupp')) return
+  for (const panel of document.querySelectorAll('.kontroll-popover:not([hidden])')) stängVal(panel)
 })
 
-kontrollBakgrund.addEventListener('click', () => växlaPopover(bakgrundval, kontrollBakgrund))
 bakgrundval.addEventListener('click', async (händelse) => {
   const val = händelse.target.closest('[data-bakgrund]')
   if (val) {
-    bakgrundval.hidden = true
-    kontrollBakgrund.setAttribute('aria-expanded', 'false')
+    stängVal(bakgrundval, true)
     await väljBakgrund(val.dataset.bakgrund)
     return
   }
@@ -1445,14 +1464,11 @@ function visaReaktion(id, emoji) {
   setTimeout(() => bubbla.remove(), 1800)
 }
 
-const kontrollReaktion = document.querySelector('#kontroll-reaktion')
 const reaktionval = document.querySelector('#reaktionval')
-kontrollReaktion.addEventListener('click', () => växlaPopover(reaktionval, kontrollReaktion))
 reaktionval.addEventListener('click', async (händelse) => {
   const knapp = händelse.target.closest('[data-emoji]')
   if (!knapp || !rum) return
-  reaktionval.hidden = true
-  kontrollReaktion.setAttribute('aria-expanded', 'false')
+  stängVal(reaktionval, true)
   visaReaktion(KLIENT, knapp.dataset.emoji)
   await api(`/api/moten/${rum.id}/reaktion`, jsonKropp({
     fran: KLIENT,

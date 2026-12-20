@@ -1060,6 +1060,7 @@ function visaValhjalp() {
   }[valtyp.value]
 }
 valtyp.onchange = visaValhjalp
+visaValhjalp()
 
 function kopplaDialoger() {
   sokdialog.addEventListener('close', () => {
