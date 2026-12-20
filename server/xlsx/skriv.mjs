@@ -1,3 +1,4 @@
+import { skrivDiagram } from './diagram.mjs'
 // Skriver en .xlsx-fil (Office Open XML) från tings arbetsboksmodell.
 // Allt är ren Node: XML byggs för hand och zip-arkivet skrivs av grannfilen.
 // Modellen är densamma som lasXlsx returnerar:
@@ -587,7 +588,9 @@ function byggVillkor(villkor, dxfer) {
     if (dxfId === -1) dxfId = dxfer.push(dxf) - 1
 
     let regelXml = ''
-    if (CELLIS[regel.typ]) {
+    if (regel.typ === 'formel') {
+      regelXml = `<cfRule type="expression" dxfId="${dxfId}" priority="${prioritet}"><formula>${esc(regel.varde)}</formula></cfRule>`
+    } else if (CELLIS[regel.typ]) {
       regelXml =
         `<cfRule type="cellIs" dxfId="${dxfId}" priority="${prioritet}" operator="${CELLIS[regel.typ]}">` +
         `<formula>${esc(villkorsformel(regel.varde))}</formula>` +
@@ -619,8 +622,19 @@ function byggVillkor(villkor, dxfer) {
 // kolumn. Excel rymmer högst 255 tecken i en lista som står i filen, och
 // värden med kommatecken går inte att skriva så; sådana listor utelämnas.
 function byggValideringar(celler) {
+  let xml = ''
+  let antal = 0
   const perLista = new Map()
   for (const [nyckel, cell] of Object.entries(celler)) {
+    const regel = cell?.validering
+    if ((regel?.typ === 'intervall' || regel?.typ === 'formel') && tolkaReferens(nyckel)) {
+      const egen = regel.typ === 'formel'
+      xml += `<dataValidation type="${egen ? 'custom' : 'decimal'}" allowBlank="1" showErrorMessage="1" sqref="${esc(nyckel)}">` +
+        `<formula1>${esc(egen ? regel.formel : regel.min)}</formula1>` +
+        (egen ? '' : `<formula2>${esc(regel.max)}</formula2>`) + '</dataValidation>'
+      antal++
+      continue
+    }
     const varden = cell?.validering?.typ === 'lista' ? cell.validering.varden : null
     if (!Array.isArray(varden) || !varden.length) continue
     const position = tolkaReferens(nyckel)
@@ -632,10 +646,7 @@ function byggValideringar(celler) {
     if (!perLista.has(formel)) perLista.set(formel, [])
     perLista.get(formel).push(position)
   }
-  if (!perLista.size) return ''
-
-  let xml = ''
-  let antal = 0
+  if (!perLista.size && !antal) return ''
   for (const [formel, positioner] of perLista) {
     positioner.sort((a, b) => (a.kol - b.kol) || (a.rad - b.rad))
     const omraden = []
@@ -870,8 +881,7 @@ function byggRotsRels() {
   )
 }
 
-function byggInnehallstyper(antalBlad) {
-  const bladtyper = []
+function byggInnehallstyper(antalBlad, bladtyper) {
   for (let i = 0; i < antalBlad; i++) {
     bladtyper.push(
       `<Override PartName="/xl/worksheets/sheet${i + 1}.xml"` +
@@ -948,6 +958,8 @@ export function skrivXlsx(arbetsbok) {
   const dxfer = []
 
   const bladXml = []
+  const delar = []
+  const typer = []
   let antalCeller = 0
   for (let i = 0; i < blad.length; i++) {
     const resultat = byggBlad(blad[i], namn[i], stilar.indexFor, delade, dxfer)
@@ -955,12 +967,14 @@ export function skrivXlsx(arbetsbok) {
     if (antalCeller > MAX_CELLER) {
       throw new Error(`Arbetsboken har för många celler (högst ${MAX_CELLER} tillåtna)`)
     }
-    bladXml.push(resultat.xml)
+    const ritning = skrivDiagram(blad[i], i + 1, bladreferens(namn[i]), nummerTillKolumn, esc, delar, typer)
+    bladXml.push(resultat.xml.replace('</worksheet>', ritning + '</worksheet>'))
   }
 
   const titel = typeof arbetsbok.titel === 'string' ? arbetsbok.titel : ''
   const poster = [
-    { namn: '[Content_Types].xml', data: byggInnehallstyper(blad.length) },
+    { namn: '[Content_Types].xml', data: byggInnehallstyper(blad.length, typer) },
+    ...delar,
     { namn: '_rels/.rels', data: byggRotsRels() },
     { namn: 'docProps/core.xml', data: byggCore(titel) },
     { namn: 'docProps/app.xml', data: byggApp() },

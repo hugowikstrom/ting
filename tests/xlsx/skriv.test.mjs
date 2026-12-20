@@ -520,3 +520,18 @@ test('talformat med enhet skrivs så att andra kalkylprogram förstår dem och l
   assert.equal(format('A5'), '0.0" m/s"')
   assert.equal(format('A6'), '#,##0 €')
 })
+
+test('egna regler, verifiering och diagram över två blad överlever xlsx', () => {
+  const bok = exempelarbetsbok()
+  const b = bok.blad[0]
+  b.villkor = [{ typ: 'formel', varde: 'B2>3', omrade: 'B2:B5', bakgrund: '#abcdef' }]
+  b.celler.A2.validering = { typ: 'formel', formel: 'B2>1' }
+  b.celler.B2.validering = { typ: 'intervall', min: -2, max: 40 }
+  b.diagram = [{ typ: 'linje', titel: 'Å & ä', omrade: { start: { rad: 1, kol: 1 }, slut: { rad: 5, kol: 2 } }, serier: [{ kol: 2, namn: 'Pris' }] }]
+  const ny = lasXlsx(skrivXlsx(bok))
+  assert.equal(ny.blad.length, bok.blad.length)
+  const blad = ny.blad[0]
+  assert.deepEqual(blad.diagram?.[0], { id: 'd1', ...b.diagram[0] })
+  assert.deepEqual(blad.villkor[0], { id: 'v1', ...b.villkor[0] })
+  for (const ref of ['A2','B2']) assert.deepEqual(blad.celler[ref].validering, b.celler[ref].validering)
+})

@@ -685,6 +685,14 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
   }
 
   const api = {
+    provar(formel, namn, ref) {
+      try {
+        const svar = enskilt(utvardera(parsaFormelText(formel), namn, ref), ref)
+        return svar === true || (Number.isFinite(svar) && svar !== 0)
+      } catch {
+        return false
+      }
+    },
     satt(namn, a1, cell) {
       const ark = bladAv(namn)
       if (!ark) return

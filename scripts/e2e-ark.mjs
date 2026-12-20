@@ -450,7 +450,8 @@ async function claude2(kontext, bas, dataDir) {
           document.documentElement.dataset.tema = t
         }, tema)
         await vanta(40)
-        for (const [kommando, dialog] of [['sammanstall', 'sammanstalldialog'], ['ta-bort-dubbletter', 'dubblettdialog']]) {
+        for (const [kommando, dialog] of [['sammanstall', 'sammanstalldialog'], ['ta-bort-dubbletter', 'dubblettdialog'],
+          ['malsok', 'malsokdialog'], ['datavalidering', 'valideringdialog'], ['villkor', 'villkordialog']]) {
           await (await cell(page, 1, 1)).click()
           await page.evaluate((k) => document.querySelector(`.meny [data-kommando="${k}"]`).click(), kommando)
           await page.waitForSelector(`#${dialog}[open]`)
@@ -809,6 +810,7 @@ async function main() {
       await page3.isEnabled('#sok-nasta') && await page3.isDisabled('#ersatt-ett') &&
       await page3.isDisabled('#ersatt-alla'))
     // --- Varv claude-2 ------------------------------------------------
+    await provaRegler(browser, bas)
     await claude2(kontext, bas, dataDir)
     kolla('inga sidfel', fel.length === 0, fel.join(' | '))
   } finally {
@@ -909,5 +911,39 @@ async function provaAnalys(browser, bas) {
       }
     }
   }
+  await page.close()
+}
+
+async function provaRegler(browser, bas) {
+  const page = await browser.newPage({ serviceWorkers: 'block' })
+  page.setDefaultTimeout(5000)
+  await nyttArk(page, bas)
+  await skriv(page, 1, 1, '2')
+  await skriv(page, 1, 2, '=A1*5')
+  await (await cell(page, 1, 2)).click()
+  await meny(page, 'Data', 'malsok')
+  await page.fill('#malvarde', '30')
+  await page.fill('#malvariabel', 'A1')
+  await page.click('#malsokdialog button[type=submit]')
+  kolla('målsökning ändrar talet', await text(page, 1, 1) === '6')
+  await (await cell(page, 1, 1)).click()
+  await meny(page, 'Format', 'villkor')
+  await page.selectOption('#villkortyp', 'formel')
+  await page.fill('#villkorvarde', '=A1>5')
+  await page.click('#villkor-oppna')
+  for (const [typ, varden] of [['lista', '6,7'], ['intervall', '1;7'], ['formel', '=A1<8']]) {
+    await (await cell(page, 1, 1)).click()
+    await meny(page, 'Data', 'datavalidering')
+    await page.selectOption('#valideringtyp', typ)
+    await page.fill('#valideringvarden', varden)
+    await page.click('#validering-anvand')
+    await skriv(page, 1, 1, '9')
+    kolla(typ + ' avvisar med besked', (await page.innerText('#besked')).includes('A1') && await text(page, 1, 1) === '6')
+    await page.keyboard.press('Escape')
+  }
+  await sparat(page)
+  await page.reload()
+  const ruta = await cell(page, 1, 1)
+  kolla('egen färgregel bevaras', await ruta.evaluate(e => e.style.backgroundColor) === 'rgb(252, 232, 230)')
   await page.close()
 }

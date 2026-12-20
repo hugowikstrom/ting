@@ -162,7 +162,7 @@ export function skapaInteraktion({
         : { ...o.start, rad: o.slut.rad }
       modell.angeUrval(källaStart, källaSlut)
     }
-    modell.fyll(o.start, o.slut)
+    try { modell.fyll(o.start, o.slut) } catch (fel) { besked(fel.message) }
     modell.angeUrval(o.start, o.slut)
     efterUrval()
   }
@@ -257,7 +257,7 @@ export function skapaInteraktion({
         modell.skriv(pågående.punkt, värde)
       } catch (fel) {
         formelfalt.classList.add('fel')
-        besked(`Formeln kunde inte tolkas: ${fel.message}`)
+        besked(fel instanceof RangeError ? fel.message : `Formeln kunde inte tolkas: ${fel.message}`)
         return false
       }
     }
@@ -575,8 +575,8 @@ export function skapaInteraktion({
         try {
           modell.fyll(fyllStart, mål)
           modell.angeUrval(fyllStart, mål)
-        } catch {
-          // Fyllningen stannar vid ogiltig geometri.
+        } catch (fel) {
+          besked(fel.message)
         }
       }
       fyllStart = null

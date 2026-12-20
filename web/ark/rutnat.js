@@ -381,7 +381,7 @@ export function skapaRutnat(rot, { modell, oppnaDiagram }) {
         const regel = villkor.find((v) =>
           rad >= v.start.rad && rad <= v.slut.rad &&
           kol >= v.start.kol && kol <= v.slut.kol &&
-          matcharVillkor(cell?.v, v),
+          (v.typ === 'formel' ? modell.provaRegel(v, rad, kol) : matcharVillkor(cell?.v, v)),
         )
         if (regel?.typ === 'fargskala') {
           const v = typeof cell?.v === 'number' ? cell.v : Number.NaN

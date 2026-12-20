@@ -1050,6 +1050,17 @@ function oppnaDiagram(spec = null) {
   diagramtitel.focus()
 }
 
+const mal = document.querySelector('#malsokdialog')
+const valtyp = document.querySelector('#valideringtyp')
+function visaValhjalp() {
+  document.querySelector('#valideringhjalp').textContent = {
+    lista: 'Ett värde per rad eller separera med komma',
+    intervall: 'Minsta och största tal, ett per rad',
+    formel: 'Formel för första cellen, till exempel =A1>0',
+  }[valtyp.value]
+}
+valtyp.onchange = visaValhjalp
+
 function kopplaDialoger() {
   sokdialog.addEventListener('close', () => {
     sokresultat.value = ''
@@ -1127,6 +1138,7 @@ function kopplaDialoger() {
 
   function uppdateraVillkorfält() {
     const typ = villkortyp.value
+    villkorvarde.placeholder = typ === 'formel' ? '=A1>10' : ''
     const ärFärgskala = typ === 'fargskala'
     const behöverInteVärde = ärFärgskala || typ === 'tom' || typ === 'inteTom'
     document.querySelector('#villkorvarde-rad').hidden = behöverInteVärde
@@ -1144,9 +1156,19 @@ function kopplaDialoger() {
     if (typ === 'fargskala') {
       modell.sattVillkor({ typ, fargMin: villkorbakgrund.value, fargMax: villkorfarg.value })
     } else {
+      let varde
+      try {
+        varde = typ === 'formel' ? modell.regelFormel(villkorvarde.value) : tolkaVillkorsvarde(villkorvarde.value)
+        if (typeof varde === 'string' && varde.length > 200) throw new Error()
+      } catch {
+        villkorvarde.setCustomValidity('Ange ett giltigt villkor på högst 200 tecken.')
+        villkorvarde.reportValidity()
+        villkorvarde.setCustomValidity('')
+        return
+      }
       modell.sattVillkor({
         typ,
-        varde: tolkaVillkorsvarde(villkorvarde.value),
+        varde,
         varde2: tolkaVillkorsvarde(villkorvarde2.value),
         bakgrund: villkorbakgrund.value,
         farg: villkorfarg.value,
@@ -1178,24 +1200,51 @@ function kopplaDialoger() {
     efterArkkommando()
   })
 
-  document.querySelector('#validering-anvand').addEventListener('click', () => {
-    const varden = valideringvarden.value
-      .split(/[\n,]/)
-      .map((v) => v.trim())
-      .filter(Boolean)
-    if (!varden.length) {
-      visaBesked('Ange minst ett värde.')
-      return
+  const lasTal = text => text.trim() ? Number(text.trim().replace(',', '.')) : NaN
+  mal.querySelector('button[type="button"]').onclick = () => mal.close()
+  mal.querySelector('form').onsubmit = handelse => {
+    handelse.preventDefault()
+    const falt = id => mal.querySelector(id).value.trim().toUpperCase()
+    try {
+      const svar = modell.malsok(falt('#malcell'), lasTal(falt('#malvarde')), falt('#malvariabel'))
+      mal.close()
+      efterArkkommando()
+      visaBesked('Nytt värde i ' + falt('#malvariabel') + ': ' + svar.toLocaleString('sv-SE', { maximumSignificantDigits: 12 }))
+    } catch (fel) {
+      mal.querySelector('[role=alert]').textContent = fel.message
     }
-    modell.sattValidering(varden)
-    valideringdialog.close()
-    rutnat.rita()
-  })
-  document.querySelector('#validering-ta-bort').addEventListener('click', () => {
-    modell.sattValidering([])
-    valideringdialog.close()
-    rutnat.rita()
-  })
+  }
+
+  function uppdateraValidering(taBort) {
+    try {
+      const typ = valtyp.value
+      const text = valideringvarden.value.trim()
+      let regel = null
+      if (!taBort && typ === 'lista') {
+        const varden = text.split(/[\n,]/).map(v => v.trim()).filter(Boolean)
+        if (!varden.length || varden.length > 200 || varden.some(v => v.length > 200)) {
+          throw new Error('Ange 1–200 värden med högst 200 tecken vardera.')
+        }
+        regel = { typ, varden }
+      } else if (!taBort && typ === 'intervall') {
+        const [min, max, extra] = text.split(/[\n;]/).map(lasTal)
+        if (!Number.isFinite(min) || !Number.isFinite(max) || extra !== undefined || min > max) {
+          throw new Error('Ange två tal i stigande ordning.')
+        }
+        regel = { typ, min, max }
+      } else if (!taBort) {
+        regel = { typ, formel: modell.regelFormel(text) }
+        if (regel.formel.length > 200) throw new Error('Formeln får ha högst 200 tecken.')
+      }
+      if (!modell.sattValidering(regel)) throw new Error('Bladet är skyddat.')
+      valideringdialog.close()
+      rutnat.rita()
+    } catch (fel) {
+      valideringdialog.querySelector('[role=alert]').textContent = fel.message
+    }
+  }
+  document.querySelector('#validering-anvand').onclick = () => uppdateraValidering(false)
+  document.querySelector('#validering-ta-bort').onclick = () => uppdateraValidering(true)
 
   document.querySelector('#namn-spara').addEventListener('click', () => {
     const namn = namnnamn.value.trim()
@@ -1222,7 +1271,11 @@ function kopplaDialoger() {
       return
     }
     const typ = klistraspecialdialog.querySelector('input[name="klistratyp"]:checked')?.value ?? 'varden'
-    modell.klistraOmradeData(modell.urval().aktiv, internUrklipp, typ)
+    try {
+      modell.klistraOmradeData(modell.urval().aktiv, internUrklipp, typ)
+    } catch (fel) {
+      visaBesked(fel.message)
+    }
     interaktion.efterUrval()
   })
 }
@@ -1461,10 +1514,23 @@ async function startaKalkylark(id) {
         modell.taBortAutofilter()
         efterArkkommando()
       },
+      malsok: () => {
+        const p = modell.urval().aktiv
+        mal.querySelector('form').reset()
+        mal.querySelector('#malcell').value = talTillKol(p.kol) + p.rad
+        mal.querySelector('[role=alert]').textContent = ''
+        mal.showModal()
+        mal.querySelector('#malvarde').focus()
+      },
       datavalidering: () => {
         const u = modell.urval()
         const cell = modell.hamtaCell?.(u.aktiv) ?? null
-        valideringvarden.value = (cell?.validering?.varden ?? []).join('\n')
+        const regel = cell?.validering
+        valtyp.value = regel?.typ ?? 'lista'
+        visaValhjalp()
+        valideringdialog.querySelector('[role=alert]').textContent = ''
+        valideringvarden.value = regel?.typ === 'intervall' ? [regel.min, regel.max].join('\n')
+          : regel?.formel ?? (regel?.varden ?? []).join('\n')
         valideringdialog.showModal()
         valideringvarden.focus()
       },

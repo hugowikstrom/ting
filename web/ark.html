@@ -117,7 +117,8 @@
             <button type="button" data-kommando="pivot">Pivottabell…</button>
             <button type="button" data-kommando="sammanstall">Sammanställning…</button>
             <button type="button" data-kommando="ta-bort-dubbletter">Ta bort dubbletter…</button>
-            <button type="button" data-kommando="datavalidering">Datavalidering (lista)…</button>
+            <button type="button" data-kommando="datavalidering">Datavalidering…</button>
+            <button type="button" data-kommando="malsok">Målsökning…</button>
             <button type="button" id="svenskt-lage" data-kommando="svenskt-lage">
               Svenskt formelläge: av
             </button>
@@ -390,6 +391,7 @@
             <option value="textInnehaller">Text innehåller</option>
             <option value="tom">Tom cell</option>
             <option value="inteTom">Icke‑tom cell</option>
+            <option value="formel">Egen formel</option>
             <option value="fargskala">Färgskala</option>
           </select>
         </label>
@@ -480,13 +482,35 @@
       </form>
     </dialog>
 
+    <dialog id="malsokdialog" class="dialog" aria-labelledby="malsok-rubrik">
+      <form class="dialog-innehall">
+        <h3 id="malsok-rubrik">Målsökning</h3>
+        <p class="dialog-hjalp">Sök ett nytt tal på samma blad. Du kan ångra ändringen.</p>
+        <label class="dialog-falt">Formelcell<input id="malcell" required /></label>
+        <label class="dialog-falt">Önskat resultat<input id="malvarde" inputmode="decimal" required /></label>
+        <label class="dialog-falt">Ändra cell<input id="malvariabel" placeholder="A1" required /></label>
+        <p role="alert"></p>
+        <div class="dialog-knappar">
+          <button type="submit" class="knapp">Sök och använd</button>
+          <button type="button" value="stang" class="knapp knapp-lugn">Avbryt</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="valideringdialog" class="dialog" aria-labelledby="valideringdialog-rubrik">
       <form method="dialog" class="dialog-innehall">
         <h3 id="valideringdialog-rubrik">Datavalidering</h3>
-        <p class="dialog-hjalp">Tillåtna värden för de markerade cellerna, ett per rad eller kommaseparerat. Visas som förslag vid inmatning.</p>
-        <label class="dialog-falt">Värden
-          <textarea id="valideringvarden" rows="6" autocomplete="off"></textarea>
+        <label class="dialog-falt">Tillåt
+          <select id="valideringtyp">
+            <option value="lista">Lista</option>
+            <option value="intervall">Tal inom intervall</option>
+            <option value="formel">Egen formel</option>
+          </select>
         </label>
+        <label class="dialog-falt"><span id="valideringhjalp"></span>
+          <textarea id="valideringvarden" rows="4" autocomplete="off"></textarea>
+        </label>
+        <p role="alert"></p>
         <div class="dialog-knappar">
           <button type="button" id="validering-anvand" class="knapp">Använd</button>
           <button type="button" id="validering-ta-bort" class="knapp knapp-lugn">Ta bort</button>

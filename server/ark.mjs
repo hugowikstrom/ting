@@ -29,7 +29,7 @@ const STILNYCKLAR = new Set([
 ])
 const VILLKORSTYPER = new Set([
   'storre', 'mindre', 'lika', 'mellan', 'textInnehaller', 'tom', 'inteTom',
-  'storreLika', 'mindreLika', 'inteLika', 'fargskala',
+  'storreLika', 'mindreLika', 'inteLika', 'fargskala', 'formel',
 ])
 const DIAGRAMTYPER = new Set(['stapel', 'linje', 'cirkel', 'yta', 'ring'])
 const FARG = /^#[0-9a-fA-F]{6}$/
@@ -149,6 +149,14 @@ function rensaCell(cell) {
       ut.validering = { typ: 'lista', varden }
       harNagot = true
     }
+  }
+  const regel = cell.validering
+  if (regel?.typ === 'intervall' && Number.isFinite(regel.min) && Number.isFinite(regel.max) && regel.min <= regel.max) {
+    ut.validering = { typ: regel.typ, min: regel.min, max: regel.max }
+    harNagot = true
+  } else if (regel?.typ === 'formel' && arText(regel.formel, 200) && regel.formel) {
+    ut.validering = { typ: regel.typ, formel: regel.formel }
+    harNagot = true
   }
   return harNagot ? ut : null
 }

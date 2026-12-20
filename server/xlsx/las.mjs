@@ -1,6 +1,8 @@
+import { lasDiagram } from './diagram.mjs'
 // Läser en .xlsx-fil (Office Open XML) ur en Buffer och bygger den interna
 // arbetsboksmodellen. Allt är ren Node: zip och XML kommer från grannfilerna.
 
+import { flyttaFormel } from '../../web/ark/motor/oversatt.js'
 import { lasZip } from '../ooxml/zip.mjs'
 import {
   avkodaXml,
@@ -860,7 +862,7 @@ const CELLIS = {
 }
 
 // Villkorsstyrd formatering: de regeltyper ting kan visa läses in, övriga
-// (ikoner, datastaplar, formler) hoppas över.
+// (ikoner, datastaplar) hoppas över.
 function lasVillkor(ark, format) {
   const ut = []
   for (const grupp of barn(ark, 'conditionalFormatting')) {
@@ -876,7 +878,9 @@ function lasVillkor(ark, format) {
       const formler = barn(regelNod, 'formula').map((nod) => nod.text)
       let regel = null
 
-      if (typ === 'cellIs') {
+      if (typ === 'expression' && formler[0]) {
+        regel = { typ: 'formel', varde: formler[0] }
+      } else if (typ === 'cellIs') {
         const egen = CELLIS[attribut(regelNod, 'operator')]
         const varde = villkorsvarde(formler[0])
         if (egen && varde !== undefined) {
@@ -924,13 +928,24 @@ function lasValideringar(ark) {
   const behallare = forsta(ark, 'dataValidations')
   if (!behallare) return ut
   for (const nod of barn(behallare, 'dataValidation')) {
-    if (attribut(nod, 'type') !== 'list') continue
+    const typ = attribut(nod, 'type')
     const formel = String(forsta(nod, 'formula1')?.text ?? '').trim()
     const omraden = String(attribut(nod, 'sqref') ?? '')
       .split(/\s+/)
       .map(omradeAvSqref)
       .filter(Boolean)
     if (!formel || !omraden.length) continue
+    if (typ === 'custom') {
+      ut.push({ omraden, formel })
+      continue
+    }
+    if (typ === 'decimal' && (attribut(nod, 'operator') ?? 'between') === 'between') {
+      const min = Number(formel)
+      const max = Number(forsta(nod, 'formula2')?.text)
+      if (Number.isFinite(min) && Number.isFinite(max)) ut.push({ omraden, min, max })
+      continue
+    }
+    if (typ !== 'list') continue
     const citerad = /^"((?:[^"]|"")*)"$/.exec(formel)
     if (citerad) {
       const varden = citerad[1].replace(/""/g, '"').split(',').map((v) => v.trim()).filter(Boolean)
@@ -973,10 +988,10 @@ function anvandValideringar(blad, namngivna) {
     const valideringar = ettBlad.valideringar ?? []
     delete ettBlad.valideringar
     for (const regel of valideringar) {
-      const varden = (regel.varden ?? vardenFran(regel.kalla, ettBlad))
+      const varden = regel.formel || regel.min !== undefined ? null : (regel.varden ?? vardenFran(regel.kalla, ettBlad))
         .map((v) => v.slice(0, 200))
         .slice(0, 200)
-      if (!varden.length) continue
+      if (varden?.length === 0) continue
       for (const omrade of regel.omraden) {
         // Hela kolumner förekommer; stanna vid bladets använda rader.
         const sistaRad = Math.min(omrade.slut.rad, ettBlad.rader)
@@ -986,7 +1001,15 @@ function anvandValideringar(blad, namngivna) {
             if (antal >= MAX_VALIDERADE_CELLER) return
             const ref = `${nummerTillKolumn(kol)}${rad}`
             ettBlad.celler[ref] ??= {}
-            ettBlad.celler[ref].validering = { typ: 'lista', varden }
+            let kontroll
+            if (regel.formel) {
+              const start = regel.omraden[0].start
+              try {
+                kontroll = { typ: 'formel', formel: flyttaFormel(regel.formel, rad - start.rad, kol - start.kol) }
+              } catch { continue }
+            } else if (varden) kontroll = { typ: 'lista', varden }
+            else kontroll = { typ: 'intervall', min: regel.min, max: regel.max }
+            ettBlad.celler[ref].validering = kontroll
             antal += 1
           }
         }
@@ -1072,6 +1095,18 @@ export function lasXlsx(buffer, { maxCeller = Infinity } = {}) {
     }
 
     const laset = lasBlad(data, delade, format, raknare)
+    const ritning = delViaRelation(lasRelationer(poster, relsSokvag(del)), del, '/drawing', null)
+    if (ritning) {
+      const relationer = lasRelationer(poster, relsSokvag(ritning))
+      for (const rel of relationer.filter(r => !r.extern && r.typ.endsWith('/chart')).slice(0, 50)) {
+        const data = lasPost(poster, malTillDel(rel.mal, katalog(ritning)))
+        if (!data) continue
+        const diagram = lasDiagram(data, namn, omradeAvSqref)
+        if (!diagram) continue
+        laset.diagram ??= []
+        laset.diagram.push({ id: 'd' + (laset.diagram.length + 1), ...diagram })
+      }
+    }
     blad.push({ namn, ...laset })
   }
 

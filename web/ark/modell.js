@@ -462,6 +462,7 @@ export function skapaModell(indata, {
 
   function medTypstil(ny, gammal) {
     const cell = { ...ny }
+    if (gammal?.validering) cell.validering = gammal.validering
     let markör = ny.procent ? '0%' : ny.datum ? 'datum' : ny.format ?? null
     delete cell.procent
     delete cell.datum
@@ -483,6 +484,71 @@ export function skapaModell(indata, {
     return cell
   }
 
+  function provaRegel(regel, rad, kol) {
+    try {
+      const formel = flyttaFormel(regel.varde, rad - regel.start.rad, kol - regel.start.kol)
+      return bok.provar(formel, data.aktivaBlad, a1({ rad, kol }))
+    } catch {
+      return false
+    }
+  }
+
+  // Ett prov får varken skicka ändringar till andra flikar eller påverka ångra.
+  function provbok() {
+    return skapaBok(data.blad, { datum1904: data.datum1904, namngivna: data.namngivna, klocka })
+  }
+
+  function malsok(mal, varde, variabel) {
+    const ark = aktuelltBlad()
+    if (ark.skyddat || !Number.isFinite(varde) || !ark.celler[mal]?.f ||
+        !tolkaReferens(variabel) || !Number.isFinite(ark.celler[variabel]?.v) || ark.celler[variabel]?.f) {
+      throw new Error('Välj en formel och en ändringscell med ett tal på ett oskyddat blad.')
+    }
+    const prov = provbok()
+    let x = ark.celler[variabel].v
+    let forraX, forraFel
+    // Sekantmetoden. Avbryt vid konstant resultat, felvärde eller utebliven konvergens.
+    for (let i = 0; i < 40 && Number.isFinite(x); i++) {
+      prov.satt(ark.namn, variabel, { v: x })
+      const y = prov.varde(ark.namn, mal)
+      if (!Number.isFinite(y)) break
+      const fel = y - varde
+      if (Math.abs(fel) <= 1e-10 * Math.max(1, Math.abs(varde))) {
+        sattVarde(variabel, x)
+        return x
+      }
+      if (fel === forraFel) break
+      const nytt = i === 0 ? x + 1 : x - fel * (x - forraX) / (fel - forraFel)
+      forraX = x
+      forraFel = fel
+      x = nytt
+    }
+    throw new Error('Ingen lösning hittades. Prova ett annat startvärde.')
+  }
+
+  function validera(p, ny, regel, prov = null) {
+    if (!regel || !ny) return
+    if (!prov && (ny.f || regel.typ === 'formel')) {
+      prov = provbok()
+      prov.satt(p.blad, a1(p), ny)
+    }
+    const v = ny.f ? prov.varde(p.blad, a1(p)) : ny.v
+    let fel
+    if (regel.typ === 'lista' && !regel.varden.includes(String(v))) {
+      fel = 'Välj ett av följande värden: ' + regel.varden.join(', ')
+    } else if (regel.typ === 'intervall' && !(Number.isFinite(v) && v >= regel.min && v <= regel.max)) {
+      fel = 'Ange ett tal mellan ' + regel.min + ' och ' + regel.max
+    } else if (regel.typ === 'formel' && !prov.provar(regel.formel, p.blad, a1(p))) {
+      fel = 'Värdet måste uppfylla ' + regel.formel
+    }
+    if (fel) throw new RangeError(a1(p) + ' – ' + fel)
+  }
+
+  function tomCell(p) {
+    const regel = hamtaCell(p)?.validering
+    return regel ? { validering: regel } : null
+  }
+
   function skriv(punkt, råtext, { typ = 'auto' } = {}) {
     if (aktuelltBlad()?.skyddat) return
     const p = normaliseraPunkt(punkt, data.aktivaBlad)
@@ -490,12 +556,33 @@ export function skapaModell(indata, {
     const ny = tolkaInmatning(råtext, typ)
     if (ny === null) {
       if (!gammal) return
-      transaktion(() => sattCell(p, null), p)
+      transaktion(() => sattCell(p, tomCell(p)), p)
       return
     }
+    validera(p, ny, gammal?.validering)
     const cell = medTypstil(ny, gammal)
     if (ny.f) cell.v = gammal?.v
     transaktion(() => sattCell(p, cell), p)
+  }
+
+  // Prova hela resultatet på en gång. En regel kan hänvisa till en annan
+  // inklistrad cell. Om något värde avvisas backas hela åtgärden.
+  function skrivOmrade(fn) {
+    transaktion(() => {
+      const kontroller = []
+      fn((p, cell) => {
+        const regel = hamtaCell(p)?.validering
+        if (regel) {
+          cell = { ...cell, validering: regel }
+          if (cell.f || cell.v != null) kontroller.push(p)
+        }
+        sattCell(p, cell)
+      })
+      if (kontroller.length) {
+        const prov = provbok()
+        for (const p of kontroller) validera(p, hamtaCell(p), hamtaCell(p).validering, prov)
+      }
+    })
   }
 
   // Klistrar in TSV. Formler behåller sina referenser — kopiering mellan
@@ -510,7 +597,7 @@ export function skapaModell(indata, {
     if (p.rad + rader.length - 1 > MAX_RADER || p.kol + bredd - 1 > MAX_KOLUMNER) {
       throw new Error('Det inklistrade ryms inte på bladet.')
     }
-    transaktion(() => {
+    skrivOmrade(sattMal => {
       // Bladet växer med innehållet; annars hamnar raderna utanför rutnätet.
       vaxBlad(ettBlad, p.rad + rader.length - 1, p.kol + bredd - 1)
       rader.forEach((rad, radIndex) => {
@@ -518,9 +605,9 @@ export function skapaModell(indata, {
           const mål = { ...p, rad: p.rad + radIndex, kol: p.kol + kolIndex }
           const ny = tolkaInmatning(text, 'auto')
           if (ny === null) {
-            sattCell(mål, null)
+            sattMal(mål, null)
           } else {
-            sattCell(mål, medTypstil(ny, hamtaCell(mål)))
+            sattMal(mål, medTypstil(ny, hamtaCell(mål)))
           }
         })
       })
@@ -540,6 +627,7 @@ export function skapaModell(indata, {
     const gammal = hamtaCell(p)
     const cell = { ...(gammal ?? {}), v: varde }
     delete cell.f
+    validera(p, cell, cell.validering)
     transaktion(() => sattCell(p, cell), p)
     return true
   }
@@ -569,7 +657,7 @@ export function skapaModell(indata, {
     const malBlad = aktuelltBlad()
     if (!malBlad || malBlad.skyddat) return false
     const p = normaliseraPunkt(malPunkt, data.aktivaBlad)
-    transaktion(() => {
+    skrivOmrade(sattMal => {
       vaxBlad(
         malBlad,
         p.rad + urklipp.rader.length - 1,
@@ -581,19 +669,19 @@ export function skapaModell(indata, {
           const befintlig = hamtaCell(mål)
           if (typ === 'varden') {
             if (!kallCell) {
-              if (befintlig) sattCell(mål, befintlig.stil ? { stil: befintlig.stil } : null)
+              if (befintlig) sattMal(mål, befintlig.stil ? { stil: befintlig.stil } : null)
               return
             }
             const värde = kallCell.f && (kallCell.v === null || kallCell.v === undefined) ? 0 : kallCell.v
             const cell = { v: värde }
             if (befintlig?.stil) cell.stil = befintlig.stil
-            sattCell(mål, cell)
+            sattMal(mål, cell)
           } else {
             const cell = befintlig ? { ...befintlig } : {}
             if (kallCell?.stil) cell.stil = kallCell.stil
             else delete cell.stil
-            if (Object.keys(cell).length) sattCell(mål, cell)
-            else sattCell(mål, null)
+            if (Object.keys(cell).length) sattMal(mål, cell)
+            else sattMal(mål, null)
           }
         })
       })
@@ -671,7 +759,7 @@ export function skapaModell(indata, {
     }
     const kallblad = typeof urklipp.blad === 'string' && blad(urklipp.blad) ? urklipp.blad : p.blad
     const stilnycklar = new Map()
-    transaktion(() => {
+    skrivOmrade(sattMal => {
       vaxBlad(malBlad, p.rad + urklipp.rader.length - 1, p.kol + bredd - 1)
       urklipp.rader.forEach((radData, radIndex) => {
         if (!Array.isArray(radData)) return
@@ -679,7 +767,7 @@ export function skapaModell(indata, {
           const mål = { blad: p.blad, rad: p.rad + radIndex, kol: p.kol + kolIndex }
           const cell = renUrklippscell(kalla)
           if (!cell) {
-            sattCell(mål, null)
+            sattMal(mål, null)
             return
           }
           if (cell.f) {
@@ -701,7 +789,7 @@ export function skapaModell(indata, {
             const nyckel = stilnycklar.get(kalla.stil)
             if (nyckel) cell.stil = nyckel
           }
-          sattCell(mål, Object.keys(cell).length ? cell : null)
+          sattMal(mål, Object.keys(cell).length ? cell : null)
         })
       })
     })
@@ -720,7 +808,7 @@ export function skapaModell(indata, {
     const kallRader = kalla.slut.rad - kalla.start.rad + 1
     const kallKolumner = kalla.slut.kol - kalla.start.kol + 1
 
-    transaktion(() => {
+    skrivOmrade(sattMal => {
       for (let rad = omrade.start.rad; rad <= omrade.slut.rad; rad += 1) {
         for (let kol = omrade.start.kol; kol <= omrade.slut.kol; kol += 1) {
           if (rad >= kalla.start.rad && rad <= kalla.slut.rad &&
@@ -758,7 +846,7 @@ export function skapaModell(indata, {
                 v: sista.v + steg * (horisontellSerie ? kol - kalla.slut.kol : rad - kalla.slut.rad),
               }
               if (sista.stil) ny.stil = sista.stil
-              sattCell(målRef, ny)
+              sattMal(målRef, ny)
               continue
             }
           }
@@ -777,7 +865,7 @@ export function skapaModell(indata, {
               const steg = ensamVertikal ? rad - kalla.start.rad : kol - kalla.start.kol
               const ny = { ...mönster(steg) }
               if (källCell.stil) ny.stil = källCell.stil
-              sattCell(målRef, ny)
+              sattMal(målRef, ny)
               continue
             }
           }
@@ -792,7 +880,7 @@ export function skapaModell(indata, {
             delete ny.v
           }
           if (gammal?.stil) ny.stil = gammal.stil
-          sattCell(målRef, ny)
+          sattMal(målRef, ny)
         }
       }
     })
@@ -802,7 +890,7 @@ export function skapaModell(indata, {
     if (aktuelltBlad()?.skyddat) return
     const p = normaliseraPunkt(punkt, data.aktivaBlad)
     if (!hamtaCell(p)) return
-    transaktion(() => sattCell(p, null), p)
+    transaktion(() => sattCell(p, tomCell(p)), p)
   }
 
   function taBortOmrade(start, slut) {
@@ -813,7 +901,8 @@ export function skapaModell(indata, {
     transaktion(() => {
       for (let rad = omrade.start.rad; rad <= omrade.slut.rad; rad += 1) {
         for (let kol = omrade.start.kol; kol <= omrade.slut.kol; kol += 1) {
-          sattCell({ blad: a.blad, rad, kol }, null)
+          const p = { blad: a.blad, rad, kol }
+          sattCell(p, tomCell(p))
         }
       }
     })
@@ -1879,6 +1968,11 @@ export function skapaModell(indata, {
   }
 
   function sattValidering(varden) {
+    const regel = Array.isArray(varden) ? (varden.length ? { typ: 'lista', varden } : null) : varden
+    const { start, slut } = urval().omrade
+    if ((slut.rad - start.rad + 1) * (slut.kol - start.kol + 1) > 50000) {
+      throw new Error('Markera högst 50 000 celler.')
+    }
     const ettBlad = aktuelltBlad()
     if (!ettBlad || ettBlad.skyddat) return false
     const u = urval()
@@ -1886,9 +1980,11 @@ export function skapaModell(indata, {
       for (let rad = u.omrade.start.rad; rad <= u.omrade.slut.rad; rad += 1) {
         for (let kol = u.omrade.start.kol; kol <= u.omrade.slut.kol; kol += 1) {
           const ref = a1({ rad, kol, absRad: false, absKol: false })
-          if (varden?.length) {
+          if (regel) {
             ettBlad.celler[ref] ??= {}
-            ettBlad.celler[ref].validering = { typ: 'lista', varden: [...varden] }
+            ettBlad.celler[ref].validering = regel.typ === 'formel'
+              ? { ...regel, formel: flyttaFormel(regel.formel, rad - start.rad, kol - start.kol) }
+              : regel
           } else if (ettBlad.celler[ref]) {
             delete ettBlad.celler[ref].validering
             if (!Object.keys(ettBlad.celler[ref]).length) delete ettBlad.celler[ref]
@@ -2048,6 +2144,9 @@ export function skapaModell(indata, {
     sättKommentarLöst,
     taBortKommentar,
     skriv,
+    provaRegel,
+    malsok,
+    regelFormel: text => kanonisera(text, { sprak: sprakLage }),
     klistraIn,
     kopieraOmradeData,
     klistraOmradeData,
