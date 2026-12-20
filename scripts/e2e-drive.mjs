@@ -349,10 +349,13 @@ async function granskning(browser, server, { text }) {
 
   // --- Radera för alltid säger vad som följer med ---
   const kastas = (await api(page, '/api/drive/mappar', jsonPost({ namn: 'Kastas' }))).data
+  const bild = (await api(page, `/api/drive/filer?namn=bild.png&foralder=${kastas.id}`, { method: 'POST', body: 'bild' })).data
+  await api(page, '/api/dokument', jsonPost({ titel: 'Översikt 🌲', block: [{ typ: 'bild', fil: bild.id }] }))
   await api(page, `/api/drive/objekt/${kastas.id}`, { method: 'DELETE' })
   await page.click('#papperskorg-knapp')
   await page.click('.papperskorg-rad:has-text("Kastas") button:has-text("Radera för alltid")')
   await page.waitForSelector('#bekraftelsedialog[open]')
+  e2e.kolla('bild i kastad mapp visar var den används', (await page.textContent('#bekraftelsedialog')).includes('Skrivaren – Översikt 🌲'))
   e2e.kolla('radering av en mapp för alltid nämner innehållet',
     (await page.textContent('#bekraftelsedialog')).includes('allt i mappen'))
   await page.click('#bekraftelsedialog button[value="ok"]')

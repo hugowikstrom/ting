@@ -960,3 +960,10 @@ html[data-tema="svartvit"] .katalog .objekt[data-slag="mapp"]:not([style*="--obj
 html[data-tema="svartvit"] .katalog .objekt-ikon {
   filter: grayscale(1);
 }
+
+#bekraftelsedialog .bekraftelse-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 50dvh;
+  overflow-y: auto;
+}

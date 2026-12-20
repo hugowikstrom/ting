@@ -1234,8 +1234,12 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       const drivePermanent = stig.match(/^\/api\/drive\/objekt\/([^/]+)\/permanent$/)
       if (drivePermanent) {
+        if (req.method === 'GET') {
+          const { kod, anvandning } = await driv.kontrolleraRadering(drivePermanent[1])
+          return svara(res, 200, { kod, anvandning })
+        }
         if (req.method !== 'DELETE') return svara(res, 405, { fel: 'Metoden stöds inte' })
-        return svara(res, 200, await driv.raderaPermanent(drivePermanent[1]))
+        return svara(res, 200, await driv.raderaPermanent(drivePermanent[1], req.headers['x-ting-bekrafta']))
       }
 
       const driveObjekt = stig.match(/^\/api\/drive\/objekt\/([^/]+)$/)

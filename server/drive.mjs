@@ -8,7 +8,9 @@
 
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { Worker } from 'node:worker_threads'
+import { lasRitning } from './rita.mjs'
+import { createHash, randomUUID } from 'node:crypto'
 import { listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { skrivZip } from './ooxml/zip-skriv.mjs'
 import { lasDokument, listaDokument, skapaDokument, taBortDokument } from './dokument.mjs'
@@ -205,6 +207,7 @@ export function skapaDrive({
   filTak = STANDARD_FILTAK,
   tak = STANDARD_TAK,
   zipTak = STANDARD_ZIPTAK,
+  zipIndex = null,
 } = {}) {
   if (!dataDir) throw new Error('Drive kräver en datakatalog')
 
@@ -214,7 +217,9 @@ export function skapaDrive({
   const nativeNycklar = new Map()
   const öppningar = new Map()
   let använt = 0
-  let init = null
+  // Arbetstråden läser en ögonblicksbild och får aldrig synka eller ändra indexet.
+  let init = zipIndex ? Promise.resolve() : null
+  if (zipIndex) for (const post of zipIndex) registrera(post)
 
   function objektVag(id) {
     return join(objektMapp, `${id}.json`)
@@ -677,6 +682,38 @@ export function skapaDrive({
       return skrivPptx(presentation, bilder)
     }
     return null
+  }
+
+  // Serialisera både läsning och komprimering så att flera stora urval
+  // inte ryms i minnet samtidigt. Huvudtråden fortsätter betjäna andra.
+  let zipKö = Promise.resolve()
+  let antalJobb = 0
+
+  async function köaZip(idLista) {
+    if (antalJobb >= 3) throw fel(429, 'Kön för zip-filer är full. Försök igen om en stund.')
+    antalJobb++
+    const jobb = zipKö.then(async () => {
+      await säkerställ()
+      return new Promise((klar, avvisa) => {
+        const tråd = new Worker(new URL('./drive-zip.mjs', import.meta.url), {
+          workerData: { dataDir, zipTak, zipIndex: [...objekt.values()], idLista },
+        })
+        let resultat
+        tråd.once('message', data => { resultat = data })
+        tråd.once('error', avvisa)
+        tråd.once('exit', kod => {
+          if (kod || !resultat) return avvisa(fel(500, 'Paketeringen avbröts'))
+          if (resultat.fel) return avvisa(fel(resultat.status, resultat.fel))
+          klar(resultat)
+        })
+      })
+    })
+    zipKö = jobb.then(() => {}, () => {})
+    try {
+      return await jobb
+    } finally {
+      antalJobb--
+    }
   }
 
   // Paketerar urvalet: uppladdade filer som de är, mappar med hela sitt
@@ -1308,13 +1345,52 @@ export function skapaDrive({
     return ut
   }
 
-  async function raderaPermanent(id) {
+  // Sök även i grupper och tabellceller. Läs ett dokument i taget och
+  // gör sökningen först vid permanent radering, aldrig vid vanlig listning.
+  async function kontrolleraRadering(id) {
     await säkerställ()
     const post = hämta(id)
     if (!post) throw fel(404, 'Objektet finns inte')
     if (!post.kastad) throw fel(409, 'Flytta objektet till papperskorgen först')
 
     const idn = samlaTräd(id)
+    const filer = new Set(idn.filter(nyckel => objekt.get(nyckel)?.slag === 'binar'))
+    const träffar = []
+    function används(värde) {
+      if (!värde || typeof värde !== 'object') return false
+      if (filer.has(värde.fil)) return true
+      return Object.values(värde).some(används)
+    }
+    if (filer.size) {
+      for (const [katalog, app, läs] of [
+        ['dokument', 'Skrivaren', lasDokument],
+        ['presentationer', 'Presentationer', lasPresentation],
+        ['ritningar', 'Rita', lasRitning],
+      ]) {
+        let namn
+        try {
+          namn = await readdir(join(dataDir, katalog))
+        } catch (e) {
+          if (e.code === 'ENOENT') continue
+          throw e
+        }
+        for (const fil of namn.sort()) {
+          if (!fil.endsWith('.json') || !giltigtUuid(fil.slice(0, -5))) continue
+          const dok = await läs(dataDir, fil.slice(0, -5))
+          if (används(dok)) träffar.push([fil, app + ' – ' + dok.titel])
+        }
+      }
+    }
+    if (!post.kastad || !objekt.has(id)) throw fel(409, 'Papperskorgen har ändrats')
+    const kod = träffar.length ? createHash('sha256').update(JSON.stringify([idn, träffar])).digest('hex') : ''
+    return { kod, anvandning: träffar.map(([, namn]) => namn), idn }
+  }
+
+  async function raderaPermanent(id, bekräftelse = '') {
+    const { kod, idn } = await kontrolleraRadering(id)
+    if (kod && kod !== bekräftelse) {
+      throw fel(409, 'Filer används i andra dokument. Kontrollera listan igen innan du raderar.')
+    }
     let borttagna = 0
     for (const objektId of idn) {
       const aktuell = objekt.get(objektId)
@@ -1378,7 +1454,7 @@ export function skapaDrive({
     mappar,
     laddaUpp,
     kopieraObjekt,
-    batchZip,
+    batchZip: zipIndex ? batchZip : köaZip,
     versioner,
     nyVersion,
     versionInnehall,
@@ -1399,6 +1475,7 @@ export function skapaDrive({
     tillPapperskorg,
     papperskorg,
     återställ,
+    kontrolleraRadering,
     raderaPermanent,
     sok,
     filTak,

@@ -217,7 +217,7 @@ async function kopiera(post) {
 
 async function laddaNerZip(idn = katalog.valda(), filnamn = 'drive.zip') {
   if (!idn.length) return
-  setStatus('Paketerar…')
+  setStatus('I kö för paketering…')
   let svar
   try {
     svar = await fetch('/api/drive/zip', {
@@ -243,7 +243,13 @@ async function laddaNerZip(idn = katalog.valda(), filnamn = 'drive.zip') {
   }
   const antal = Number(svar.headers.get('x-ting-zip-antal')) || 0
   const utelämnade = Number(svar.headers.get('x-ting-zip-utelamnade')) || 0
-  const blob = await svar.blob()
+  let blob
+  try {
+    blob = await svar.blob()
+  } catch {
+    besked.visa('Nedladdningen avbröts. Försök igen.')
+    return
+  }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -896,22 +902,45 @@ async function fyllPapperskorg() {
     radera.className = 'knapp-liten farlig'
     radera.textContent = 'Radera för alltid'
     radera.addEventListener('click', async () => {
-      const ok = await bekräfta({
-        titel: 'Radera för alltid',
-        text: post.slag === 'mapp'
-          ? `Radera “${post.namn}” och allt i mappen för alltid? Det går inte att ångra.`
+      const stig = `/api/drive/objekt/${post.id}/permanent`
+      radera.disabled = true
+      try {
+        const { svar, data } = await api(stig)
+        if (!papperskorgDialog.open || !radera.isConnected) return
+        if (!svar.ok || !Array.isArray(data?.anvandning)) {
+          besked.visa(data?.fel ?? 'Kunde inte kontrollera var filerna används.')
+          return
+        }
+        const fråga = post.slag === 'mapp'
+          ? `Radera “${post.namn}” och allt i mappen för alltid?`
           : post.slag === 'binar'
-            ? `Radera “${post.namn}” och alla dess versioner för alltid? Det går inte att ångra.`
-            : `Radera “${post.namn}” för alltid? Dokumentet försvinner även från appen. Det går inte att ångra.`,
-      })
-      if (!ok) return
-      const resultat = await api(`/api/drive/objekt/${post.id}/permanent`, { method: 'DELETE' })
-      if (!resultat.svar.ok) {
-        besked.visa(resultat.data?.fel ?? 'Kunde inte radera.')
-        return
+            ? `Radera “${post.namn}” och alla dess versioner för alltid?`
+            : `Radera “${post.namn}” för alltid? Dokumentet försvinner även från appen.`
+        const varning = data.anvandning.length
+          ? '\n\nBilder eller media kan försvinna här\n' + data.anvandning.join('\n')
+          : ''
+        // Escape får inte återanvända ett tidigare ja.
+        const dialog = document.querySelector('#bekraftelsedialog')
+        if (dialog?.open) return
+        if (dialog) dialog.returnValue = ''
+        const ok = await bekräfta({
+          titel: 'Radera för alltid',
+          text: fråga + ' Det går inte att ångra.' + varning,
+          bekräftaText: 'Radera',
+        })
+        if (!ok) return
+        const resultat = await api(stig, { method: 'DELETE', headers: { 'X-Ting-Bekrafta': data.kod } })
+        if (!resultat.svar.ok) {
+          besked.visa(resultat.data?.fel ?? 'Kunde inte radera.')
+          return
+        }
+        await fyllPapperskorg()
+        await laddaOm()
+      } catch {
+        besked.visa('Kontakten med servern bröts. Läs in papperskorgen igen.')
+      } finally {
+        radera.disabled = false
       }
-      await fyllPapperskorg()
-      await laddaOm()
     })
 
     knappar.append(återställ, radera)

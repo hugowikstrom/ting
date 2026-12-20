@@ -345,3 +345,41 @@ test('en trasig eller orimligt djup docx ger ett begripligt fel vid Öppna i tin
     await stäng()
   }
 })
+
+test('Drive kräver ny bekräftelse om fler dokument använder en bild i en kastad mapp', async () => {
+  const s = await starta()
+  try {
+    const katalog = await mapp(s.bas, 'Sommar')
+    const fil = await laddaUpp(s.bas, 'ö.png', Buffer.from('bild'), katalog.id)
+    const skapa = (titel) => json(s.bas, '/api/dokument', jsonInit({
+      titel, block: [{ typ: 'bild', fil: fil.id }],
+    }, 'POST'))
+    await skapa('Resa')
+    const url = '/api/drive/objekt/' + katalog.id
+    await json(s.bas, url, { method: 'DELETE' })
+    const stig = url + '/permanent'
+    const radera = (kod = '') => json(s.bas, stig, { method: 'DELETE', headers: { 'X-Ting-Bekrafta': kod } })
+    assert.equal((await radera()).svar.status, 409)
+    const första = (await json(s.bas, stig)).data
+    assert.deepEqual(första.anvandning, ['Skrivaren – Resa'])
+    await skapa('En till')
+    assert.equal((await radera(första.kod)).svar.status, 409)
+    const andra = (await json(s.bas, stig)).data
+    assert.equal(andra.anvandning.length, 2)
+    assert.equal((await radera(andra.kod)).data.borttagna, 2)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('zip tillåter ett jobb och två väntande, sedan släpps kön fri igen', async () => {
+  const s = await starta()
+  try {
+    const fil = await laddaUpp(s.bas, 'stor', Buffer.alloc(1024 * 1024))
+    const resultat = await Promise.all(Array.from({ length: 4 }, () => zip(s.bas, [fil.id])))
+    assert.deepEqual(resultat.map(r => r.svar.status).sort(), [200, 200, 200, 429])
+    assert.equal((await zip(s.bas, [fil.id])).svar.status, 200)
+  } finally {
+    await s.stäng()
+  }
+})
