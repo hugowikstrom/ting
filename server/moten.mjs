@@ -30,9 +30,25 @@ function saneraRum(indata, { id, skapad, andrad, skapadAv = null }) {
     namn,
     skapadAv: skapadAv ?? indata?.skapadAv ?? null,
     chatt: Array.isArray(indata?.chatt) ? indata.chatt.slice(-500) : [],
+    omrostningar: Array.isArray(indata?.omrostningar) ? indata.omrostningar.slice(-20) : [],
     version: 1,
     skapad,
     andrad,
+  }
+}
+
+// Det som får lämna servern utan att man är insläppt i rummet. Chatten och
+// omröstningarna hör till mötet och skickas bara i händelseströmmen.
+export function publiktRum(rum) {
+  if (!rum) return null
+  return {
+    id: rum.id,
+    typ: 'mote',
+    namn: rum.namn,
+    skapadAv: rum.skapadAv ?? null,
+    version: rum.version,
+    skapad: rum.skapad,
+    andrad: rum.andrad,
   }
 }
 
@@ -128,6 +144,7 @@ function deltagareLista(rum) {
     mikrofon: post.mikrofon,
     skarm: post.skarm,
     handUppe: post.handUppe ?? false,
+    handSedan: post.handUppe ? post.handSedan ?? null : null,
     anslutenSedan: post.anslutenSedan,
   }))
 }
@@ -146,7 +163,15 @@ function broadcast(rum, händelse, data, { utom = null } = {}) {
 function runtime(id) {
   let rum = aktiva.get(id)
   if (!rum) {
-    rum = { deltagare: new Map(), chattTider: new Map(), vantande: new Map() }
+    rum = {
+      deltagare: new Map(),
+      chattTider: new Map(),
+      vantande: new Map(),
+      // Konton som redan släppts in (eller gått in medan värden var borta).
+      // De ska inte behöva vänta igen efter ett nätavbrott eller en omladdning.
+      godkanda: new Set(),
+      vardfrist: null,
+    }
     aktiva.set(id, rum)
   }
   return rum
@@ -159,6 +184,28 @@ function vantandeLista(rum) {
     initialer: post.initialer,
     farg: post.farg,
   }))
+}
+
+// Väntlistan rör bara värden. Övriga deltagare ska inte se vilka som väntar.
+function skickaVäntlista(rum) {
+  const vantande = vantandeLista(rum)
+  for (const post of rum.deltagare.values()) {
+    if (!rum.skapadAv || post.anvandareId !== rum.skapadAv) continue
+    try {
+      sse(post.svar, 'vantande', { vantande })
+    } catch {
+      // Stängs av close-hanteraren.
+    }
+  }
+}
+
+// Så länge får värdens ström vara bruten (nätavbrott, omladdning) innan de
+// som väntar släpps in av sig själva.
+const VÄRDFRIST_MS = 15_000
+let värdfrist = VÄRDFRIST_MS
+
+export function sättVärdfrist(ms = VÄRDFRIST_MS) {
+  värdfrist = ms
 }
 
 function värdÄrAnsluten(rum, skapadAv) {
@@ -197,15 +244,20 @@ export async function anslutRum(dataDir, id, {
   kontrolleraMötesklient(id, klientId, anvandare)
   const rum = runtime(id)
   rum.skapadAv ??= metadata.skapadAv ?? null
+  rum.dataDir = dataDir
   const befintlig = rum.deltagare.get(klientId) ?? rum.vantande.get(klientId)
   if (befintlig) {
     rum.vantande.delete(klientId)
-    rum.deltagare.delete(klientId)
+    const varMed = rum.deltagare.delete(klientId)
     try {
       befintlig.svar.end()
     } catch {
       // Redan stängd.
     }
+    // Klienten har stängt sina videoanslutningar före återanslutningen. De
+    // andra måste göra detsamma, annars möter ett nytt erbjudande en gammal
+    // anslutning och bilden kommer aldrig tillbaka.
+    if (varMed) broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) })
   }
 
   // Väntrum: bara aktivt om mötet har en värd OCH värden redan är ansluten
@@ -213,7 +265,13 @@ export async function anslutRum(dataDir, id, {
   // direkt in). Annars går alla med direkt precis som tidigare — rör inte
   // det beteendet.
   const ärVärden = Boolean(metadata.skapadAv) && anvandare?.id === metadata.skapadAv
-  if (metadata.skapadAv && !ärVärden && värdÄrAnsluten(rum, metadata.skapadAv)) {
+  if (ärVärden && rum.vardfrist) {
+    clearTimeout(rum.vardfrist)
+    rum.vardfrist = null
+  }
+  const redanGodkänd = Boolean(anvandare?.id) && rum.godkanda.has(anvandare.id)
+  const värdenNära = värdÄrAnsluten(rum, metadata.skapadAv) || Boolean(rum.vardfrist)
+  if (metadata.skapadAv && !ärVärden && !redanGodkänd && värdenNära) {
     const väntare = {
       id: klientId,
       anvandareId: anvandare?.id ?? null,
@@ -224,7 +282,7 @@ export async function anslutRum(dataDir, id, {
     }
     rum.vantande.set(klientId, väntare)
     sse(svar, 'vantar', { klientId })
-    broadcast(rum, 'vantande', { vantande: vantandeLista(rum) })
+    skickaVäntlista(rum)
     return väntare
   }
 
@@ -242,11 +300,13 @@ export async function anslutRum(dataDir, id, {
     svar,
   }
   rum.deltagare.set(klientId, deltagare)
+  if (deltagare.anvandareId) rum.godkanda.add(deltagare.anvandareId)
   sse(svar, 'valkommen', {
     klientId,
     rum: { id: metadata.id, namn: metadata.namn },
     deltagare: deltagareLista(rum),
     chatt: (metadata.chatt ?? []).slice(-200),
+    omrostningar: omröstningarFör(metadata, deltagare.anvandareId),
     vantande: ärVärden ? vantandeLista(rum) : undefined,
   })
   // Den nya deltagaren har redan listan i välkomsten; övriga behöver bara
@@ -262,6 +322,16 @@ async function kontrolleraVärd(dataDir, id, rum, fran) {
   if (!metadata) fel(404, 'Mötet finns inte')
   if (!metadata.skapadAv || post.anvandareId !== metadata.skapadAv) {
     fel(403, 'Bara mötesvärden kan göra det här')
+  }
+}
+
+function insläpptData(rum, metadata, deltagare) {
+  return {
+    klientId: deltagare.id,
+    rum: metadata ? { id: metadata.id, namn: metadata.namn } : undefined,
+    deltagare: deltagareLista(rum),
+    chatt: (metadata?.chatt ?? []).slice(-200),
+    omrostningar: metadata ? omröstningarFör(metadata, deltagare.anvandareId) : [],
   }
 }
 
@@ -283,9 +353,11 @@ export async function släppIn(dataDir, id, { fran, till } = {}) {
     svar,
   }
   rum.deltagare.set(till, deltagare)
-  sse(svar, 'insläppt', { klientId: till, deltagare: deltagareLista(rum) })
+  if (deltagare.anvandareId) rum.godkanda.add(deltagare.anvandareId)
+  const metadata = await lasRum(dataDir, id)
+  sse(svar, 'insläppt', insläpptData(rum, metadata, deltagare))
   broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) }, { utom: till })
-  broadcast(rum, 'vantande', { vantande: vantandeLista(rum) })
+  skickaVäntlista(rum)
   return deltagareLista(rum)
 }
 
@@ -302,53 +374,96 @@ export async function nekaTillträde(dataDir, id, { fran, till } = {}) {
   } catch {
     // Redan stängd.
   }
-  broadcast(rum, 'vantande', { vantande: vantandeLista(rum) })
+  skickaVäntlista(rum)
   return true
 }
 
-export function kopplaBort(id, klientId, svar) {
+export function kopplaBort(id, klientId, svar, { frist = Boolean(svar) } = {}) {
   const rum = aktiva.get(id)
   if (!rum) return
   // En ersatt ström kan stängas efter att nästa redan har anslutit.
   const aktuell = rum.deltagare.get(klientId) ?? rum.vantande.get(klientId)
   if (!aktuell || (svar && aktuell.svar !== svar)) return
-  if (rum.vantande.delete(klientId)) {
-    broadcast(rum, 'vantande', { vantande: vantandeLista(rum) })
-  }
+  if (rum.vantande.delete(klientId)) skickaVäntlista(rum)
   const post = rum.deltagare.get(klientId)
   const värdLämnar = Boolean(rum.skapadAv) && post?.anvandareId === rum.skapadAv
   rum.deltagare.delete(klientId)
+  // Den som själv lämnar mötet får be om insläpp igen. En bruten ström eller
+  // en omladdning (frist) räknas inte som att lämna.
+  if (post?.anvandareId && !frist &&
+      ![...rum.deltagare.values()].some((annan) => annan.anvandareId === post.anvandareId)) {
+    rum.godkanda.delete(post.anvandareId)
+  }
+  rum.chattTider.delete(klientId)
+  rum.reaktionTider?.delete(klientId)
   broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) })
 
   // Väntrummet är bara meningsfullt medan värden är ansluten (se anslutRum).
-  // Lämnar värden utan att släppa in/neka de väntande skulle de annars
-  // fastna permanent — släpp in dem automatiskt istället, samma väg som en
-  // riktig insläppning.
-  if (värdLämnar && rum.vantande.size && !värdÄrAnsluten(rum, rum.skapadAv)) {
-    for (const [vid, väntare] of [...rum.vantande]) {
-      rum.vantande.delete(vid)
-      const { svar, ...resten } = väntare
-      const ny = {
-        ...resten,
-        kamera: false,
-        mikrofon: false,
-        skarm: false,
-        handUppe: false,
-        anslutenSedan: nuIso(),
-        svar,
-      }
-      rum.deltagare.set(vid, ny)
+  // Lämnar värden utan att släppa in eller neka de väntande skulle de annars
+  // fastna. Ett uttryckligt Lämna släpper in dem direkt. En bruten ström kan
+  // vara ett nätavbrott eller en omladdning: då får värden en frist att komma
+  // tillbaka innan dörren öppnas.
+  // Under fristen får även nya gäster vänta, också om ingen väntade när
+  // strömmen bröts.
+  if (värdLämnar && !värdÄrAnsluten(rum, rum.skapadAv)) {
+    clearTimeout(rum.vardfrist)
+    rum.vardfrist = null
+    if (frist && värdfrist > 0) {
+      rum.vardfrist = setTimeout(() => {
+        rum.vardfrist = null
+        if (aktiva.get(id) !== rum) return
+        if (!värdÄrAnsluten(rum, rum.skapadAv) && rum.vantande.size) släppInAllaVäntande(rum, id)
+        städaRum(id, rum)
+      }, värdfrist)
+      rum.vardfrist.unref?.()
+    } else if (rum.vantande.size) {
+      släppInAllaVäntande(rum, id)
+    }
+  }
+  städaRum(id, rum)
+}
+
+function städaRum(id, rum) {
+  if (rum.deltagare.size || rum.vantande.size || rum.vardfrist || aktiva.get(id) !== rum) return
+  aktiva.delete(id)
+}
+
+function släppInAllaVäntande(rum, id) {
+  const nya = []
+  for (const [vid, väntare] of [...rum.vantande]) {
+    rum.vantande.delete(vid)
+    const { svar, ...resten } = väntare
+    const ny = {
+      ...resten,
+      kamera: false,
+      mikrofon: false,
+      skarm: false,
+      handUppe: false,
+      anslutenSedan: nuIso(),
+      svar,
+    }
+    rum.deltagare.set(vid, ny)
+    if (ny.anvandareId) rum.godkanda.add(ny.anvandareId)
+    nya.push(ny)
+  }
+  const skicka = (metadata) => {
+    for (const ny of nya) {
+      if (rum.deltagare.get(ny.id) !== ny) continue
       try {
-        sse(svar, 'insläppt', { klientId: vid, deltagare: deltagareLista(rum) })
+        sse(ny.svar, 'insläppt', insläpptData(rum, metadata, ny))
       } catch {
         // Redan stängd.
       }
     }
-    broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) })
-    broadcast(rum, 'vantande', { vantande: [] })
   }
-
-  if (!rum.deltagare.size && !rum.vantande.size) aktiva.delete(id)
+  // Deltagarlistan går ut direkt. Chatthistoriken kräver en läsning från disk
+  // och följer med när den är klar.
+  if (rum.dataDir) {
+    lasRum(rum.dataDir, id).then(skicka, () => skicka(null))
+  } else {
+    skicka(null)
+  }
+  broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) })
 }
 
 export function uppdateraMedia(id, { fran, kamera, mikrofon, skarm, handUppe }) {
@@ -359,7 +474,11 @@ export function uppdateraMedia(id, { fran, kamera, mikrofon, skarm, handUppe }) 
   if (typeof kamera === 'boolean') post.kamera = kamera
   if (typeof mikrofon === 'boolean') post.mikrofon = mikrofon
   if (typeof skarm === 'boolean') post.skarm = skarm
-  if (typeof handUppe === 'boolean') post.handUppe = handUppe
+  if (typeof handUppe === 'boolean' && handUppe !== post.handUppe) {
+    post.handUppe = handUppe
+    // Talkön: den som räckte upp handen först står först.
+    post.handSedan = handUppe ? Date.now() : null
+  }
   broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) })
   return deltagareLista(rum)
 }
@@ -403,6 +522,144 @@ export async function skickaChatt(dataDir, id, { fran, text, bilaga, anvandare }
   return meddelande
 }
 
+// --- Omröstningar ---------------------------------------------------
+// En omröstning hör till rummet och sparas i dess fil, så att resultatet
+// finns kvar efter mötet. En röst per konto; den går att ändra tills
+// omröstningen avslutas. Vem som röstat på vad lämnar aldrig servern.
+
+function omröstningVy(post, anvandareId) {
+  const roster = post.roster ?? {}
+  const antal = new Map(post.alternativ.map((alt) => [alt.id, 0]))
+  for (const val of Object.values(roster)) {
+    for (const id of val) if (antal.has(id)) antal.set(id, antal.get(id) + 1)
+  }
+  return {
+    id: post.id,
+    fraga: post.fraga,
+    flerval: post.flerval === true,
+    alternativ: post.alternativ.map((alt) => ({ id: alt.id, text: alt.text, antal: antal.get(alt.id) })),
+    rostande: Object.keys(roster).length,
+    minRost: anvandareId ? roster[anvandareId] ?? [] : [],
+    skapadAv: post.skapadAv ?? null,
+    skapad: post.skapad,
+    avslutad: post.avslutad ?? null,
+  }
+}
+
+function omröstningarFör(metadata, anvandareId) {
+  return (metadata.omrostningar ?? []).map((post) => omröstningVy(post, anvandareId))
+}
+
+function skickaOmröstning(rum, post) {
+  for (const deltagare of rum.deltagare.values()) {
+    try {
+      sse(deltagare.svar, 'omrostning', { omrostning: omröstningVy(post, deltagare.anvandareId) })
+    } catch {
+      // Stängs av close-hanteraren.
+    }
+  }
+}
+
+function deltagareEllerFel(id, fran) {
+  const rum = aktiva.get(id)
+  if (!rum) fel(410, 'Ingen är ansluten')
+  const post = rum.deltagare.get(fran)
+  if (!post) fel(410, 'Deltagaren är inte ansluten')
+  return { rum, post }
+}
+
+async function ändraRumsfil(dataDir, id, ändra) {
+  return serialisera(`mote-chatt:${id}`, async () => {
+    const metadata = await lasRum(dataDir, id)
+    if (!metadata) fel(404, 'Mötet finns inte')
+    const resultat = await ändra(metadata)
+    await skrivJson(join(mötesMapp(dataDir), `${id}.json`), { ...metadata, andrad: nuIso() })
+    return resultat
+  })
+}
+
+export async function skapaOmröstning(dataDir, id, { fran, fraga, alternativ, flerval, anvandare } = {}) {
+  const { rum, post } = deltagareEllerFel(id, fran)
+  const text = saneraEnkelText(fraga, 200)
+  if (!text) fel(400, 'Skriv en fråga')
+  const val = (Array.isArray(alternativ) ? alternativ : [])
+    .map((alt) => saneraEnkelText(alt, 100))
+    .filter(Boolean)
+  if (val.length < 2) fel(400, 'Ange minst två alternativ')
+  if (val.length > 8) fel(400, 'Högst åtta alternativ')
+  if (new Set(val.map((alt) => alt.toLocaleLowerCase('sv'))).size !== val.length) {
+    fel(400, 'Två alternativ är likadana')
+  }
+  const ny = {
+    id: skapaId(),
+    fraga: text,
+    flerval: flerval === true,
+    alternativ: val.map((alt) => ({ id: skapaId(), text: alt })),
+    roster: {},
+    skapadAv: { id: anvandare?.id ?? post.anvandareId, namn: anvandare?.namn ?? post.namn },
+    skapad: nuIso(),
+    avslutad: null,
+  }
+  await ändraRumsfil(dataDir, id, (metadata) => {
+    const pågående = (metadata.omrostningar ?? []).filter((p) => !p.avslutad)
+    if (pågående.length >= 3) fel(409, 'Avsluta en omröstning innan du startar en ny')
+    metadata.omrostningar = [...(metadata.omrostningar ?? []), ny].slice(-20)
+  })
+  skickaOmröstning(rum, ny)
+  return omröstningVy(ny, ny.skapadAv.id)
+}
+
+export async function rösta(dataDir, id, { fran, omrostning, val, anvandare } = {}) {
+  const { rum, post } = deltagareEllerFel(id, fran)
+  const konto = anvandare?.id ?? post.anvandareId
+  if (!konto) fel(403, 'Röstning kräver ett konto')
+  const valda = [...new Set(Array.isArray(val) ? val : [val])].filter((v) => typeof v === 'string')
+  const uppdaterad = await ändraRumsfil(dataDir, id, (metadata) => {
+    const mål = (metadata.omrostningar ?? []).find((p) => p.id === omrostning)
+    if (!mål) fel(404, 'Omröstningen finns inte')
+    if (mål.avslutad) fel(409, 'Omröstningen är avslutad')
+    const giltiga = new Set(mål.alternativ.map((alt) => alt.id))
+    if (valda.some((v) => !giltiga.has(v))) fel(400, 'Okänt alternativ')
+    if (!mål.flerval && valda.length > 1) fel(400, 'Välj ett alternativ')
+    mål.roster ??= {}
+    if (valda.length) mål.roster[konto] = valda
+    else delete mål.roster[konto]
+    return mål
+  })
+  skickaOmröstning(rum, uppdaterad)
+  return omröstningVy(uppdaterad, konto)
+}
+
+export async function avslutaOmröstning(dataDir, id, { fran, omrostning, anvandare } = {}) {
+  const { rum, post } = deltagareEllerFel(id, fran)
+  const konto = anvandare?.id ?? post.anvandareId
+  let meddelande = null
+  const uppdaterad = await ändraRumsfil(dataDir, id, (metadata) => {
+    const mål = (metadata.omrostningar ?? []).find((p) => p.id === omrostning)
+    if (!mål) fel(404, 'Omröstningen finns inte')
+    if (mål.avslutad) fel(409, 'Omröstningen är redan avslutad')
+    if (konto !== mål.skapadAv?.id && konto !== metadata.skapadAv) {
+      fel(403, 'Bara den som startade omröstningen eller mötesvärden kan avsluta den')
+    }
+    mål.avslutad = nuIso()
+    // Resultatet läggs i chatten så att det följer med i mötesanteckningarna.
+    const vy = omröstningVy(mål, null)
+    meddelande = {
+      id: skapaId(),
+      av: { id: konto, namn: anvandare?.namn ?? post.namn },
+      text: `Omröstning: ${vy.fraga} — ${vy.alternativ.map((alt) => `${alt.text}: ${alt.antal}`).join(', ')} ` +
+        `(${vy.rostande} röstande)`,
+      bilaga: null,
+      tid: nuIso(),
+    }
+    metadata.chatt = [...(metadata.chatt ?? []), meddelande].slice(-500)
+    return mål
+  })
+  skickaOmröstning(rum, uppdaterad)
+  broadcast(rum, 'chatt', { meddelande })
+  return omröstningVy(uppdaterad, konto)
+}
+
 const REAKTIONER = new Set(['👍', '❤️', '😂', '👏', '🎉'])
 
 export function skickaReaktion(id, { fran, emoji, anvandare } = {}) {
@@ -436,8 +693,10 @@ export async function tystaAlla(dataDir, id, { fran } = {}) {
   return true
 }
 
-export function lämnaRum(id, klientId) {
-  kopplaBort(id, klientId)
+// sidbyte: fliken stängs eller laddas om. Värden kan vara på väg tillbaka, så
+// de som väntar får samma frist som vid en bruten ström.
+export function lämnaRum(id, klientId, { sidbyte = false } = {}) {
+  kopplaBort(id, klientId, null, { frist: sidbyte })
 }
 
 export function skrivSSE(res, händelse, data) {

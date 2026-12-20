@@ -90,6 +90,8 @@ export async function testaOffice(sida, bas) {
     name: 'kalender.ics', mimeType: 'text/calendar',
     buffer: Buffer.from(kalender.replace('Årsmöte', 'Julfest').replace('UID:', 'UID:nytt-')),
   })
+  // Importen förhandsgranskas innan något sparas (varv claude-3).
+  await sida.click('#import-dialog[open] #import-bekrafta')
   await sida.waitForSelector(':is(button.agenda-rad, .kalender-chip):has-text("Julfest")')
   console.log('iCalendar export och import')
 }

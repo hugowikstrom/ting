@@ -819,3 +819,287 @@
   border-radius: var(--knappradie);
   padding: 5px;
 }
+
+/* Varv claude-3 ------------------------------------------------------- */
+
+.kalender-verktyg > * { flex-shrink: 0; white-space: nowrap; }
+.kalender-period { text-transform: none; white-space: nowrap; }
+.kalender-period::first-letter { text-transform: uppercase; }
+#kalendrar-knapp { display: none; }
+
+.dold-for-tillfalle { display: none !important; }
+.dialog-bred { max-width: min(46rem, 94vw); }
+
+/* Färgval: namn i hjälptexten och en bock på den valda, inte bara en ring. */
+.handelse-farg {
+  position: relative;
+  padding: 0;
+  background: var(--prov, transparent);
+}
+.handelse-farg[data-farg=""] {
+  background: repeating-linear-gradient(45deg, var(--linje) 0 3px, transparent 3px 6px);
+}
+.handelse-farg[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+}
+
+/* Veckodagar i en serie. Vald dag har fylld yta, fet text och en bock. */
+.veckodagar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.veckodag-val {
+  min-width: 46px;
+  padding: 6px 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje));
+  border-radius: var(--knappradie);
+  background: var(--g-surface, var(--ark));
+  color: var(--g-text, var(--bleck));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.veckodag-val[aria-pressed="true"] {
+  border-color: var(--g-text, var(--bleck));
+  background: var(--g-text, var(--bleck));
+  color: var(--g-surface, var(--ark));
+  font-weight: 700;
+}
+.veckodag-val[aria-pressed="true"]::before { content: "✓ "; }
+#serie-text { font-weight: 600; }
+
+/* Kalendrarnas kännetecken: färg och kantmönster. */
+:is(.kalender-chip, .vecka-handelse, .agenda-rad, .kalendermarke)[data-monster="streckad"] { border-left-style: dashed; }
+:is(.kalender-chip, .vecka-handelse, .agenda-rad, .kalendermarke)[data-monster="prickad"] { border-left-style: dotted; }
+:is(.kalender-chip, .vecka-handelse, .agenda-rad, .kalendermarke)[data-monster="dubbel"] {
+  border-left-style: double;
+  border-left-width: 5px;
+}
+
+.kalenderlista {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.kalenderval {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kalenderval label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  color: var(--g-text, var(--bleck));
+  font-size: 13px;
+  cursor: pointer;
+}
+.kalenderval input { flex: none; width: 16px; height: 16px; min-block-size: 0 !important; accent-color: var(--accent); }
+.kalendernamn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kalendermarke {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-left: 4px solid var(--chip-farg);
+  background: color-mix(in srgb, var(--chip-farg) 30%, transparent);
+}
+.kalenderval .uppgift-prick { flex: none; margin: 0 2px; }
+.kalender-andra {
+  flex: none;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--g-text-muted, var(--damp));
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.kalender-andra:hover, .kalender-andra:focus-visible { color: var(--g-text, var(--bleck)); }
+[data-tema="svartvit"] .kalendermarke { filter: grayscale(1); }
+
+/* Helgdagar: namnet står utskrivet, så röd färg är inte enda kännetecknet. */
+.helgdagsnamn {
+  display: block;
+  overflow: hidden;
+  color: var(--g-error, #d93025);
+  font-size: 10px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.helgdagsnamn.afton { color: var(--g-text-muted, var(--damp)); }
+.vecka-dagrubrik .helgdagsnamn { max-width: 100%; }
+[data-tema="svartvit"] .helgdag :is(.dag-nummer, .vecka-dagnummer) { text-decoration: underline; text-underline-offset: 3px; }
+[data-tema="svartvit"] .helgdagsnamn:not(.afton) { font-weight: 700; }
+
+.kalender-chip.fortsatter .chip-text::before { content: "… "; }
+
+.dag-popover-rubrik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dag-popover-stang {
+  min-width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g-text, var(--bleck));
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dag-popover-stang:hover { background: var(--g-surface-2, rgb(0 0 0 / 0.06)); }
+
+/* Krockande händelser delar på bredden. */
+.vecka-handelse.delad { padding-inline: 4px; }
+.vecka-handelse:focus-visible { outline: 2px solid var(--g-text, var(--bleck)); outline-offset: 1px; z-index: 3; }
+
+/* Dagvy: samma rutnät som veckan med en enda kolumn. */
+.vecka.endag { min-width: 0; }
+.vecka.endag :is(.vecka-rubriker, .vecka-heldag, .vecka-rutnat) { grid-template-columns: 52px minmax(0, 1fr); }
+.vecka.endag .vecka-handelse { font-size: 13px; }
+
+.sokresultat .agenda-rad { grid-template-columns: 150px minmax(0, 1fr) auto; }
+.sokresultat .agenda-datum { text-transform: none; }
+
+/* Förhandsgranskning av import. */
+#import-form { width: min(680px, calc(100vw - 32px)); }
+.import-val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.import-val label { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.import-val select {
+  padding: 5px 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje));
+  border-radius: var(--kontrollradie, 7px);
+  background: var(--g-surface, var(--ark));
+  color: var(--g-text, var(--bleck));
+  font: inherit;
+}
+.import-lista {
+  display: grid;
+  gap: 0;
+  max-height: min(46vh, 420px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--linjebredd) solid var(--g-border, var(--linje));
+  border-radius: var(--kontrollradie, 7px);
+  list-style: none;
+}
+.import-rad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--g-border, var(--linje));
+}
+.import-rad:last-child { border-bottom: 0; }
+.import-rad label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.import-rad input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.import-text { min-width: 0; display: grid; }
+.import-titel { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.import-nar { color: var(--g-text-muted, var(--damp)); font-size: 12px; }
+.import-lage {
+  flex: none;
+  max-width: 44%;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--knappradie);
+  color: var(--g-text-muted, var(--damp));
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+}
+.import-rad[data-lage="ny"] .import-lage { color: var(--g-text, var(--bleck)); }
+.import-rad[data-lage="hoppas"] .import-titel { text-decoration: line-through; }
+.import-rad[data-lage="dubblett"] .import-lage { border-style: dashed; }
+
+@media (max-width: 1080px) {
+  #kalendrar-knapp { display: inline-flex; align-items: center; }
+}
+
+@media (max-width: 700px) {
+  /* I den smala månaden ryms inte både tid och titel: titeln är viktigast. */
+  .manad .chip-tid, .manad .helgdagsnamn { display: none; }
+  .manad .kalender-chip { padding-inline: 3px; border-left-width: 2px; }
+  .import-rad { flex-wrap: wrap; }
+  .import-lage { max-width: none; margin-left: 28px; }
+  .import-val label { margin-left: 0; width: 100%; }
+  .sokresultat .agenda-rad { grid-template-columns: 1fr; gap: 2px; }
+  #skriv-ut { display: none; }
+}
+
+/* Utskrift: bara kalenderytan, svart på vitt, hela veckans arbetstid. */
+@media print {
+  @page { margin: 12mm; }
+  html, body.kalender-app { height: auto; overflow: visible; background: #fff; color: #000; }
+  .kalender-app .topprad > :not(.kalender-verktyg),
+  .kalender-verktyg > :not(.kalender-period),
+  .kalender-sidopanel, #besked, dialog, .dag-popover, .ai-knapp, .ai-panel,
+  .kalender-app nav, .kalender-app [class*="mobilnav"], .kalender-app [class*="rost"] { display: none !important; }
+  .kalender-app .topprad { position: static; height: auto; border: 0; background: none; }
+  .kalender-verktyg { margin: 0; width: 100%; }
+  .kalender-period { margin: 0 0 4mm; color: #000; font-size: 16pt; text-align: left; }
+  body.kalender-app::after {
+    content: attr(data-utskrift);
+    display: block;
+    margin-top: 3mm;
+    color: #444;
+    font-size: 8pt;
+  }
+  .kalender-ram { display: block; }
+  .kalender-yta { overflow: visible; padding: 0; }
+  .manad, .vecka { min-width: 0; }
+  .vecka { zoom: 0.62; }
+  .manad-rutnat { grid-auto-rows: minmax(22mm, auto); }
+  .dag-cell { break-inside: avoid; background: #fff !important; border-color: #777; }
+  .dag-fler { display: none; }
+  .vecka-skroll { max-height: none; overflow: visible; }
+  .vecka-rubriker, .vecka-heldag, .vecka-rutnat { grid-template-columns: 12mm repeat(var(--dagar, 7), minmax(0, 1fr)); }
+  .vecka-kolumn { border-color: #777; }
+  .kalender-chip, .vecka-handelse, .agenda-rad {
+    background: #fff !important;
+    color: #000 !important;
+    border: 1px solid #000;
+    border-left-width: 3px;
+    white-space: normal;
+    print-color-adjust: exact;
+  }
+  .agenda-dag { break-inside: avoid; }
+  .chip-tid, .agenda-tid, .agenda-meta, .vecka-handelse-tid, .veckonummer, .vecka-tid { color: #333 !important; }
+}
+
+.kalender-filverktyg { display: flex; flex-wrap: wrap; gap: 6px; }
+.kalender-filverktyg > * { display: inline-flex; align-items: center; text-decoration: none; }
+/* Korta möten: tid och titel på samma rad, annars syns inte titeln. */
+.vecka-handelse.kort { padding-block: 2px; white-space: nowrap; }
+.vecka-handelse.kort > :is(.vecka-handelse-tid, .vecka-handelse-titel) { display: inline; }
+.vecka-handelse.kort .vecka-handelse-tid { margin-right: 4px; }
+@media print { .kalender-sektion { display: none; } }

@@ -18,7 +18,7 @@ export async function provaKalenderfil(page, bas, kolla) {
   await page.evaluate(() => {
     const hämta = window.fetch
     window.fetch = (url, val) => {
-      if (url !== '/api/kalender/importera') return hämta(url, val)
+      if (!String(url).startsWith('/api/kalender/importera')) return hämta(url, val)
       window.fetch = hämta
       return Promise.reject(new TypeError('Nätavbrott'))
     }
@@ -31,6 +31,11 @@ export async function provaKalenderfil(page, bas, kolla) {
   const filval = page.waitForEvent('filechooser')
   await page.click('#importera-ics-knapp')
   await (await filval).setFiles(fil)
+  // Sedan varv claude-3 visas först vad importen kommer att göra.
+  await page.waitForSelector('#import-dialog[open]')
+  kolla('förhandsgranskningen listar filens två händelser som nya',
+    await page.locator('#import-lista .import-rad[data-lage="ny"] input:checked').count() === 2)
+  await page.click('#import-bekrafta')
   const rader = page.locator('.agenda-rad').filter({ hasText: titel })
   await rader.nth(2).waitFor()
   kolla('ICS visar två söndagar och hoppar över den avbokade', await rader.count() === 3)

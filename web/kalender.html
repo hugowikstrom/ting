@@ -35,6 +35,7 @@
         <select id="vyval" class="falt-liten" aria-label="Kalendervy">
           <option value="manad">Månad</option>
           <option value="vecka">Vecka</option>
+          <option value="dag">Dag</option>
           <option value="agenda">Agenda</option>
         </select>
         <input id="hoppa-datum" class="falt-liten" type="date" aria-label="Hoppa till datum" title="Hoppa till datum" />
@@ -42,6 +43,8 @@
         <a id="exportera-ics" class="knapp-liten" href="/api/kalender/ics" download title="Exportera hela kalendern som .ics">Exportera</a>
         <button id="importera-ics-knapp" type="button" class="knapp-liten" title="Importera en .ics-fil">Importera…</button>
         <input id="importera-ics-falt" type="file" accept=".ics,text/calendar" hidden />
+        <button id="kalendrar-knapp" type="button" class="knapp-liten" title="Välj vilka kalendrar som visas">Kalendrar</button>
+        <button id="skriv-ut" type="button" class="knapp-liten" title="Skriv ut den visade perioden">Skriv ut</button>
       </div>
 
       <input
@@ -61,12 +64,13 @@
         <div id="minikalender" class="minikalender" aria-label="Minikalender"></div>
 
         <div class="kalender-sektion">
-          <span class="kalender-etikett">Delad kalender</span>
-          <div class="kalender-rad"><span class="kalender-prick"></span> Arbetsytan</div>
+          <span class="kalender-etikett">Delade kalendrar</span>
+          <div id="kalenderlista" class="kalenderlista"></div>
+          <button id="ny-kalender" type="button" class="knapp-liten">Ny kalender</button>
         </div>
         <div class="kalender-sektion">
-          <span class="kalender-etikett">Uppgifter</span>
-          <div class="kalender-rad"><span class="uppgift-prick"></span> Förfallodatum</div>
+          <span class="kalender-etikett">Fil och utskrift</span>
+          <div id="kalender-filverktyg" class="kalender-filverktyg"></div>
         </div>
       </aside>
 
@@ -82,6 +86,15 @@
         <div class="faltrad">
           <label for="handelse-titel">Titel</label>
           <input id="handelse-titel" type="text" maxlength="300" required autocomplete="off" />
+        </div>
+
+        <div class="faltrad" id="handelse-omfattning-rad" hidden>
+          <label for="handelse-omfattning">Ändringen gäller</label>
+          <select id="handelse-omfattning">
+            <option value="hela">Hela serien</option>
+            <option value="tillfalle">Bara det här tillfället</option>
+            <option value="foljande">Det här och alla följande</option>
+          </select>
         </div>
 
         <label class="kryssrad">
@@ -145,6 +158,11 @@
           </div>
         </div>
 
+        <div class="faltrad" id="handelse-kalender-rad">
+          <label for="handelse-kalender">Kalender</label>
+          <select id="handelse-kalender"></select>
+        </div>
+
         <div class="faltrad">
           <label for="handelse-paminnelse">Påminnelse</label>
           <select id="handelse-paminnelse">
@@ -164,7 +182,7 @@
           <div id="handelse-farger" class="handelse-farger" role="group" aria-label="Händelsens färg"></div>
         </div>
 
-        <div class="faltrad-sida">
+        <div class="faltrad-sida" id="upprepning-falt">
           <div class="faltrad">
             <label for="handelse-upprepning">Upprepning</label>
             <select id="handelse-upprepning">
@@ -184,8 +202,21 @@
           <label for="handelse-intervall">Intervall</label>
           <input id="handelse-intervall" type="number" min="1" max="365" value="1" required disabled />
         </div>
+        <div class="faltrad" id="veckodagar-rad" hidden>
+          <span class="faltetikett" id="veckodagar-etikett">Veckodagar</span>
+          <div id="handelse-veckodagar" class="veckodagar" role="group" aria-labelledby="veckodagar-etikett"></div>
+        </div>
+        <div class="faltrad" id="manadsregel-rad" hidden>
+          <label for="handelse-manadsregel">Dag i månaden</label>
+          <select id="handelse-manadsregel"></select>
+        </div>
+        <div class="faltrad" id="antal-rad" hidden>
+          <label for="handelse-antal">Antal tillfällen (lämna tomt för ingen gräns)</label>
+          <input id="handelse-antal" type="number" min="1" max="1000" inputmode="numeric" />
+        </div>
+        <p id="serie-text" class="upprepning-info" role="status" hidden></p>
         <p id="handelse-upprepning-info" class="upprepning-info" hidden>
-          Ändringar och ditt svar gäller hela serien. Undantag gäller fasta datum.
+          Ändringar och ditt svar gäller hela serien. Avbokade tillfällen följer med om serien flyttas.
         </p>
 
         <button id="hoppa-over" type="button" class="knapp-liten" hidden></button>
@@ -205,6 +236,56 @@
           <a id="handelse-ics" class="knapp-liten" download hidden>Exportera .ics</a>
           <button type="button" class="knapp-liten" data-dialog-stang>Avbryt</button>
           <button id="handelse-spara" type="submit" class="knapp">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="kalendrar-dialog" class="dialog" aria-labelledby="kalendrar-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="kalendrar-rubrik">Kalendrar</h2>
+        <p class="upprepning-info">Kalendrarna är gemensamma för arbetsytan. Vilka du visar sparas i den här webbläsaren.</p>
+        <div id="kalenderlista-dialog" class="kalenderlista"></div>
+        <div class="dialog-knappar">
+          <button id="ny-kalender-dialog" type="button" class="knapp-liten">Ny kalender</button>
+          <button type="button" class="knapp" data-stang-dialog>Klar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="kalender-dialog" class="dialog" aria-labelledby="kalender-rubrik">
+      <form id="kalender-form" class="dialog-innehall" method="dialog">
+        <h2 id="kalender-rubrik">Ny kalender</h2>
+        <div class="faltrad">
+          <label for="kalender-namn">Namn</label>
+          <input id="kalender-namn" type="text" maxlength="60" required autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <span class="faltetikett" id="kalender-farg-etikett">Färg</span>
+          <div id="kalender-farger" class="handelse-farger" role="group" aria-labelledby="kalender-farg-etikett"></div>
+        </div>
+        <p id="kalender-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <button id="kalender-ta-bort" type="button" class="knapp-liten knapp-fara" hidden>Ta bort</button>
+          <button type="button" class="knapp-liten" data-stang-dialog>Avbryt</button>
+          <button id="kalender-spara" type="submit" class="knapp">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="import-dialog" class="dialog dialog-bred" aria-labelledby="import-rubrik">
+      <form id="import-form" class="dialog-innehall" method="dialog">
+        <h2 id="import-rubrik">Importera kalenderfil</h2>
+        <p id="import-sammanfattning" class="upprepning-info" role="status"></p>
+        <div class="import-val">
+          <button id="import-alla" type="button" class="knapp-liten">Markera alla nya</button>
+          <button id="import-inga" type="button" class="knapp-liten">Avmarkera alla</button>
+          <label>Till kalender <select id="import-kalender"></select></label>
+        </div>
+        <ul id="import-lista" class="import-lista"></ul>
+        <p id="import-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <button type="button" class="knapp-liten" data-stang-dialog>Avbryt</button>
+          <button id="import-bekrafta" type="submit" class="knapp">Importera</button>
         </div>
       </form>
     </dialog>

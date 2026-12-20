@@ -257,24 +257,25 @@
   cursor: pointer;
 }
 
+/* Stor bild överst och övriga i en rad under. Raden har fast höjd, så att
+   den stora rutan aldrig trycker ut de små ur bild. */
 .videorutnat.layout-fokus {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 10px;
+  justify-content: center;
 }
 
 .videorutnat.layout-fokus .video-tile {
-  flex: 1 1 140px;
-  max-width: 180px;
-  min-height: 100px;
+  flex: 0 1 160px;
+  height: 104px;
+  min-height: 0;
 }
 
 .videorutnat.layout-fokus .video-tile.fokuserad {
   order: -1;
-  flex: 1 1 100%;
-  max-width: 100%;
-  min-height: 55%;
+  flex: 0 0 100%;
+  height: max(160px, calc(100% - 114px));
 }
 
 .video-kvalitet {
@@ -768,3 +769,408 @@
 .chatt-info { margin: 6px 0; font-size: 12px; }
 #spara-chatt { margin-top: 10px; white-space: normal; }
 .chatt-bilaga { overflow-wrap: anywhere; }
+
+/* Enhetsval ----------------------------------------------------------- */
+
+.enhetsval {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.enhetsval:not(:has(.enhetsval-rad:not([hidden]))) {
+  display: none;
+}
+
+.enhetsval-rad {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--g-text, #122426);
+  font-size: 13px;
+}
+
+.enhetsval-rad[hidden] {
+  display: none;
+}
+
+.enhetsval-rad select {
+  min-width: 0;
+  width: 100%;
+  height: var(--g-control-h, 34px);
+  padding: 0 8px;
+  border: var(--linjebredd, 1px) solid var(--g-outline, #9aa0a6);
+  border-radius: var(--kontrollradie, 7px);
+  background: var(--g-surface, #fff);
+  color: var(--g-text, #122426);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.enhetsval-rad select:disabled {
+  opacity: 1;
+  color: var(--g-text-muted, #5f6368);
+  border-style: dashed;
+}
+
+.enheter-saknas {
+  margin: 0 0 10px;
+  color: var(--g-text-muted, #5f6368);
+  font-size: 13px;
+}
+
+#enhetsdialog {
+  width: min(440px, calc(100vw - 24px));
+}
+
+.kontroll.saknas {
+  border-style: dashed;
+  color: #fdd663;
+}
+
+/* Fäst en ruta, talarvy och markering av den som talar ------------------ */
+
+.video-fast {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  padding: 3px 9px;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: var(--kontrollradie, 6px);
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.video-tile:hover .video-fast,
+.video-fast:focus-visible,
+.video-fast[aria-pressed="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .video-fast { opacity: 1; }
+}
+
+.video-fast:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.video-fast[aria-pressed="true"] {
+  background: #fff;
+  color: #122426;
+}
+
+.video-namn {
+  max-width: calc(100% - 84px);
+}
+
+.video-tile.talar {
+  outline: 3px solid var(--accent-mork, #8fe3cf);
+  outline-offset: -3px;
+}
+
+.video-tile.talar .video-medie {
+  padding: 2px 6px;
+  border-radius: var(--kontrollradie, 6px);
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-weight: 600;
+}
+
+.videorutnat.layout-fokus .video-tile:not(.fokuserad) .video-fast {
+  right: 4px;
+  bottom: 4px;
+}
+
+.videorutnat.layout-fokus .video-tile:not(.fokuserad) .video-namn {
+  max-width: calc(100% - 20px);
+  bottom: 30px;
+}
+
+#vy-talare[aria-pressed="true"],
+#visa-chatt[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#vy-talare[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+
+/* Omröstningar ---------------------------------------------------------- */
+
+.omrostningssektion {
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+  padding-top: 14px;
+}
+
+.omrostningsform {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.omrostningsform[hidden] {
+  display: none;
+}
+
+.omrostning-falt {
+  display: grid;
+  gap: 3px;
+  color: #c3ccce;
+  font-size: 11px;
+}
+
+.omrostning-alternativ {
+  display: grid;
+  gap: 6px;
+}
+
+.omrostningsform input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #9aa0a6;
+  border-radius: var(--kontrollradie, 7px);
+  background: #1c3133;
+  color: #e8eaed;
+  font: inherit;
+  font-size: 13px;
+}
+
+.omrostningsform input::placeholder {
+  color: #c3ccce;
+}
+
+.omrostning-flerval {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #e8eaed;
+  font-size: 12px;
+}
+
+.omrostningslista {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.omrostning {
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: var(--kontrollradie, 8px);
+  background: rgb(255 255 255 / 0.05);
+}
+
+.omrostning.avslutad {
+  border-style: dashed;
+}
+
+.omrostning-fraga {
+  margin: 0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.omrostning-meta {
+  margin: 2px 0 8px;
+  color: #c3ccce;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.omrostning-val {
+  display: grid;
+  gap: 6px;
+}
+
+.omrostning-rad {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: var(--kontrollradie, 7px);
+  color: #e8eaed;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+div.omrostning-rad {
+  grid-template-columns: minmax(0, 1fr);
+  cursor: default;
+}
+
+.omrostning-rad.min {
+  border-color: #fff;
+  border-width: 2px;
+  padding: 5px 7px;
+}
+
+.omrostning-rad:focus-within {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.omrostning-rad input {
+  grid-row: 1 / span 3;
+  margin: 0;
+}
+
+.omrostning-text {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.omrostning-antal {
+  color: #c3ccce;
+  font-size: 11px;
+}
+
+.omrostning-stapel {
+  display: block;
+  height: 5px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.omrostning-fyllnad {
+  display: block;
+  height: 100%;
+  background: var(--accent-mork, #8fe3cf);
+  transition: width 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omrostning-fyllnad { transition: none; }
+}
+
+.omrostning-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.omrostning-knappar .knapp-liten,
+.omrostning-starta {
+  white-space: normal;
+}
+
+#omrostningsfel {
+  background: #fff;
+  color: #8c1d18;
+}
+
+.rum-fel:not([hidden]) {
+  background: #fff;
+  color: #8c1d18;
+}
+
+.rum-fel .knapp-liten {
+  margin-left: 6px;
+}
+
+.deltagare-status {
+  overflow-wrap: anywhere;
+}
+
+/* Handen står bredvid pricken för anslutningens kvalitet, inte på den. */
+.video-hand {
+  left: 26px;
+  top: 5px;
+  padding: 0 6px;
+  border-radius: var(--kontrollradie, 6px);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  /* Knapparna får en egen rad som rullar i sidled i stället för att stapla. */
+  .rum-topp {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 8px 12px;
+  }
+
+  .rum-topp > div:first-child {
+    flex: 1 1 100%;
+  }
+
+  .rum-topp-knappar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .rum-topp-knappar > * {
+    flex: none;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Panelen tar höjd på en telefon: håll raden med små rutor låg. */
+  .videorutnat.layout-fokus {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .videorutnat.layout-fokus .video-tile {
+    flex-basis: 96px;
+    height: 60px;
+  }
+
+  .videorutnat.layout-fokus .video-tile.fokuserad {
+    height: max(96px, calc(100% - 66px));
+  }
+
+  .videorutnat.layout-fokus .video-tile:not(.fokuserad) :is(.video-medie, .video-hand, .video-kvalitet) {
+    display: none;
+  }
+
+  .videorutnat.layout-fokus .video-tile:not(.fokuserad) .video-namn {
+    left: 4px;
+    bottom: 4px;
+    max-width: calc(100% - 8px);
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+
+  /* Hela den lilla rutan är tryckyta för att fästa den. */
+  .videorutnat.layout-fokus .video-tile:not(.fokuserad) .video-fast {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .videorutnat.layout-fokus .video-tile:not(.fokuserad) .video-fast:focus-visible {
+    opacity: 1;
+    background: transparent;
+    color: transparent;
+    outline-offset: -3px;
+  }
+}
+
+/* I väntrummet går det att välja mikrofon och kamera, men inte det som
+   kräver att man är med i mötet. */
+.rum.vantar :is(#kontroll-skarm, #kontroll-hand, #kontroll-omrostning, #visa-chatt, #vy-talare, #visa-deltagare),
+.rum.vantar .kontroll-popover-grupp:has(#kontroll-reaktion),
+.rum.vantar .rum-panel {
+  display: none;
+}

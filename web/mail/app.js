@@ -5,7 +5,6 @@ import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
 import { skapaPersonvaljare } from '../kontor/personvaljare.js'
 import { kopplaSnabbkommandon } from '../kontor/snabbkommandon.js'
 import { fråga } from '../kontor/bekraftelse.js'
-import { formateraDatum } from '../kontor/tid.js'
 import { saneraHtml, renderaSaneratHtml } from '../kontor/html-sanitering.js'
 import { byggSnabbsvar, kanalChip, kanalNamn, kopplaInkorgDialog } from './inkorg.js'
 
@@ -14,6 +13,8 @@ const MAPPAR = [
   { id: 'stjarna', namn: 'Stjärnmärkta', antal: 'stjarna' },
   { id: 'skickat', namn: 'Skickat', antal: 'skickat' },
   { id: 'utkast', namn: 'Utkast', antal: 'utkast' },
+  // Visas bara när något väntar på att skickas.
+  { id: 'planerat', namn: 'Schemalagt', antal: 'planerat', baraMedAntal: true },
   { id: 'skam', namn: 'Skräppost', antal: 'skam' },
   { id: 'skrap', namn: 'Papperskorg', antal: 'skrap' },
 ]
@@ -163,7 +164,57 @@ function klocka(iso) {
   const sammaDag = datum.toDateString() === nu.toDateString()
   return new Intl.DateTimeFormat('sv-SE', sammaDag
     ? { hour: '2-digit', minute: '2-digit' }
-    : { day: 'numeric', month: 'short' }).format(datum)
+    : {
+      day: 'numeric',
+      month: 'short',
+      // Utan årtal går fjolårets brev inte att skilja från årets.
+      ...(datum.getFullYear() !== nu.getFullYear() ? { year: 'numeric' } : {}),
+    }).format(datum)
+}
+
+// Datum och klockslag i läsarens egen tidszon, till exempel "tis 22 dec. 08:00".
+function tidpunkt(iso, { veckodag = false } = {}) {
+  const datum = new Date(iso)
+  if (!Number.isFinite(datum.getTime())) return ''
+  return new Intl.DateTimeFormat('sv-SE', {
+    ...(veckodag ? { weekday: 'short' } : {}),
+    day: 'numeric',
+    month: 'short',
+    ...(datum.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(datum)
+}
+
+function schemaText(iso) {
+  return `Skickas ${tidpunkt(iso, { veckodag: true })}`
+}
+
+// Brevets text så som den läses: utan taggar. Används för hopfällda brev och
+// för att peka ut vilket brev i tråden som gav sökträffen.
+function renText(html) {
+  const div = document.createElement('div')
+  renderaSaneratHtml(div, html ?? '')
+  for (const nod of div.querySelectorAll('br, p, li')) nod.insertAdjacentText('afterend', ' ')
+  return (div.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
+// Fritextorden i sökfältet, utan operatorer som från: och är:.
+function sökord() {
+  return sok.toLowerCase().split(/\s+/).filter((ord) => ord && !/^[a-zåäö]+:.+$/.test(ord))
+}
+
+function ärSökträff(post, ord) {
+  if (!ord.length) return false
+  const underlag = [
+    post.amne,
+    renText(post.text),
+    post.fran?.namn,
+    post.fran?.epost,
+    ...(post.till ?? []).flatMap((person) => [person.namn, person.epost]),
+    ...(post.kopia ?? []).flatMap((person) => [person.namn, person.epost]),
+  ].join(' ').toLowerCase()
+  return ord.every((del) => underlag.includes(del))
 }
 
 function etikettLista() {
@@ -177,6 +228,7 @@ function etikettLista() {
 function ritaNav() {
   mapparEl.replaceChildren()
   for (const post of MAPPAR) {
+    if (post.baraMedAntal && mapp !== post.id && !Number(översikt?.antal?.[post.antal] ?? 0)) continue
     const knapp = el('button', 'mapp-rad')
     knapp.type = 'button'
     knapp.dataset.mapp = post.id
@@ -265,7 +317,7 @@ function ritaNav() {
 // I Skickat och Utkast är "fran" alltid den inloggade användaren själv, så
 // listan ska visa mottagarna istället - annars står t.ex. "Hugo" på alla rader.
 function radAvsändare(tråd) {
-  if (mapp === 'skickat' || mapp === 'utkast') {
+  if (mapp === 'skickat' || mapp === 'utkast' || mapp === 'planerat') {
     const mottagare = (tråd.deltagare ?? []).filter((person) => person.epost !== tråd.fran?.epost)
     if (!mottagare.length) return '(inga mottagare)'
     if (mottagare.length === 1) return mottagare[0].namn
@@ -277,7 +329,7 @@ function radAvsändare(tråd) {
 // Samma "vem räknas som motparten"-logik som radAvsändare(), fast som
 // personobjekt istället för text - används för avatarens initial/färg.
 function radAvsändarPerson(tråd) {
-  if (mapp === 'skickat' || mapp === 'utkast') {
+  if (mapp === 'skickat' || mapp === 'utkast' || mapp === 'planerat') {
     const mottagare = (tråd.deltagare ?? []).filter((person) => person.epost !== tråd.fran?.epost)
     return mottagare[0] ?? tråd.fran ?? null
   }
@@ -323,9 +375,10 @@ function ritaLista() {
     const stjärna = el('button', `mail-stjarna ${tråd.stjarna ? 'aktiv' : ''}`.trim(), tråd.stjarna ? '★' : '☆')
     stjärna.type = 'button'
     stjärna.setAttribute('aria-label', tråd.stjarna ? 'Ta bort stjärna' : 'Stjärnmärk')
+    stjärna.setAttribute('aria-pressed', String(Boolean(tråd.stjarna)))
     stjärna.addEventListener('click', (händelse) => {
       händelse.stopPropagation()
-      växlaStjärna(tråd.senasteId)
+      växlaStjärna(tråd.trad, !tråd.stjarna)
     })
 
     const text = el('span', 'mail-rad-text')
@@ -343,6 +396,11 @@ function ritaLista() {
     )
     const snutt = el('span', 'mail-snutt', tråd.snippet)
     text.append(överst, näst, snutt)
+    if (tråd.skickas) {
+      const schema = el('span', 'mail-schema', schemaText(tråd.skickas))
+      schema.dataset.kontrast = '1'
+      text.append(schema)
+    }
     if (tråd.etiketter?.length) {
       const chips = el('span', 'mail-etiketter')
       for (const namn of tråd.etiketter.slice(0, 3)) {
@@ -373,34 +431,52 @@ function ritaLäsareTom() {
   läsareEl.append(tom)
 }
 
-function ritaLäsare(meddelanden) {
+function ritaLäsare(meddelanden, { nya = 0 } = {}) {
   läsareEl.replaceChildren()
   if (!meddelanden?.length) {
     ritaLäsareTom()
     return
   }
   const senaste = meddelanden[meddelanden.length - 1]
+  // Svar och vidarebefordran utgår från det senaste riktiga brevet, inte
+  // från ett utkast som råkar ligga sist i tråden.
+  const besvaras = [...meddelanden].reverse().find((post) => post.mapp !== 'utkast') ?? senaste
   const topp = el('div', 'lasare-topp')
-  const rubrik = el('h1', 'lasare-amne', senaste.amne)
+  const rubrik = el('h1', 'lasare-amne', besvaras.amne)
   const åtgärder = el('div', 'lasare-atgarder')
 
-  const stjärna = el('button', 'knapp-liten', senaste.stjarna ? '★' : '☆')
+  const stjärna = el('button', 'knapp-liten')
+  stjärna.id = 'mail-stjarna-knapp'
   stjärna.type = 'button'
-  stjärna.title = 'Stjärnmärk'
-  stjärna.addEventListener('click', () => växlaStjärna(senaste.id))
+  ritaStjärnknapp(stjärna, meddelanden.some((post) => post.stjarna))
+  stjärna.addEventListener('click', () =>
+    växlaStjärna(senaste.trad, stjärna.getAttribute('aria-pressed') !== 'true'))
   const svara = el('button', 'knapp-liten', 'Svara')
   svara.id = 'mail-svara-knapp'
   svara.type = 'button'
-  svara.addEventListener('click', () => öppnaSkriv({ typ: 'svar', parent: senaste }))
+  svara.addEventListener('click', async () => {
+    await säkerställMinEpost()
+    öppnaSkriv({ typ: 'svar', parent: besvaras })
+  })
   const svaraAlla = el('button', 'knapp-liten', 'Svara alla')
   svaraAlla.type = 'button'
   svaraAlla.addEventListener('click', async () => {
     await säkerställMinEpost()
-    öppnaSkriv({ typ: 'svar', parent: senaste, allaMottagare: true })
+    öppnaSkriv({ typ: 'svar', parent: besvaras, allaMottagare: true })
   })
   const vidare = el('button', 'knapp-liten', 'Vidarebefordra')
   vidare.type = 'button'
-  vidare.addEventListener('click', () => öppnaSkriv({ typ: 'vidarebefordran', parent: senaste }))
+  vidare.addEventListener('click', () => öppnaSkriv({ typ: 'vidarebefordran', parent: besvaras }))
+  const skrivUt = el('button', 'knapp-liten', 'Skriv ut')
+  skrivUt.id = 'mail-skriv-ut'
+  skrivUt.type = 'button'
+  skrivUt.dataset.kontrast = '1'
+  skrivUt.addEventListener('click', () => {
+    // Hela tråden ska med på papperet, även brev som är hopfällda på skärmen.
+    for (const kort of läsareEl.querySelectorAll('.meddelande.hopfalld')) fällUt(kort)
+    läsareEl.querySelector('.lasare-visa-alla')?.remove()
+    window.print()
+  })
   const olästKnapp = el('button', 'knapp-liten', 'Markera som oläst')
   olästKnapp.type = 'button'
   olästKnapp.addEventListener('click', () => markeraOläst(senaste.trad))
@@ -409,7 +485,7 @@ function ritaLäsare(meddelanden) {
   skräp.addEventListener('click', () => ['skrap', 'skam'].includes(mapp)
     ? återställTråd(meddelanden[0].trad)
     : flyttaTillSkräp(meddelanden[0].trad))
-  åtgärder.append(stjärna, svara, svaraAlla, vidare, olästKnapp)
+  åtgärder.append(stjärna, svara, svaraAlla, vidare, olästKnapp, skrivUt)
   if (!['skrap', 'skam'].includes(mapp)) {
     const arkiv = el('button', 'knapp-liten', 'Arkivera')
     arkiv.type = 'button'
@@ -423,7 +499,7 @@ function ritaLäsare(meddelanden) {
     }
   }
   åtgärder.append(skräp)
-  if (senaste.mapp === 'utkast') {
+  if (senaste.mapp === 'utkast' && !senaste.skickas) {
     const fortsätt = el('button', 'knapp-liten', 'Fortsätt utkast')
     fortsätt.type = 'button'
     fortsätt.addEventListener('click', () => öppnaSkriv({ utkast: senaste }))
@@ -436,9 +512,41 @@ function ritaLäsare(meddelanden) {
   topp.append(rubrik, åtgärder)
   läsareEl.classList.add('öppen')
 
+  // Ett schemalagt brev: säg när det går i väg och låt användaren ändra sig.
+  let schemarad = null
+  if (senaste.mapp === 'utkast' && senaste.skickas) {
+    schemarad = el('div', 'lasare-schema')
+    const text = el('span', 'lasare-schema-text', schemaText(senaste.skickas))
+    text.dataset.kontrast = '1'
+    const avbryt = el('button', 'knapp-liten', 'Avbryt sändning')
+    avbryt.id = 'schema-avbryt'
+    avbryt.type = 'button'
+    avbryt.dataset.kontrast = '1'
+    avbryt.addEventListener('click', () => avbrytSchema(senaste))
+    const nu = el('button', 'knapp-liten', 'Skicka nu')
+    nu.id = 'schema-nu'
+    nu.type = 'button'
+    nu.dataset.kontrast = '1'
+    nu.addEventListener('click', () => skickaSchemalagtNu(senaste))
+    schemarad.append(text, avbryt, nu)
+  }
+
+  // Långa trådar: lästa brev fälls ihop till en rad. Det första brevet, det
+  // senaste, de nya och sökträffarna står öppna.
+  // En träff i ämnet gäller alla brev i tråden och pekar inte ut något.
+  const träffar = new Set(meddelanden.filter((post) => ärSökträff(post, sökord())).map((post) => post.id))
+  if (träffar.size === meddelanden.length) träffar.clear()
+  const sista = meddelanden.length - 1
+  const förstaNya = nya > 0 ? Math.max(0, meddelanden.length - nya) : -1
+  let målkort = null
   const lista = el('div', 'meddelanden')
-  for (const post of meddelanden) {
+  for (const [index, post] of meddelanden.entries()) {
     const kort = el('article', 'meddelande')
+    const träff = träffar.has(post.id)
+    const ny = förstaNya >= 0 && index >= förstaNya
+    if (träff) kort.classList.add('traff')
+    if (meddelanden.length > 3 && index !== 0 && index !== sista && !ny && !träff) kort.classList.add('hopfalld')
+    if (!målkort && (träff || (!träffar.size && index === förstaNya))) målkort = kort
     const huvud = el('header', 'meddelande-huvud')
     const av = el('div', 'meddelande-av')
     const avText = el('div', 'meddelande-av-text')
@@ -452,8 +560,14 @@ function ritaLäsare(meddelanden) {
     if (post.kopia?.length) {
       meta.append(el('span', 'meddelande-kopia', `Kopia: ${post.kopia.map((person) => person.namn || person.epost).join(', ')}`))
     }
-    const datum = el('span', '', formateraDatum(post.datum.slice(0, 10), { kort: true }))
+    const datum = el('time', 'meddelande-tid', tidpunkt(post.datum))
+    datum.dateTime = post.datum
     datum.dataset.dynamisk = '1'
+    if (träff) {
+      const märke = el('span', 'traff-marke', 'Sökträff')
+      märke.dataset.kontrast = '1'
+      meta.append(märke)
+    }
     if (post.kanal && post.kanal !== 'epost') meta.append(kanalChip(post.kanal))
     if (post.autosvar) meta.append(el('span', 'kanal-chip kanal-autosvar', 'Autosvar'))
     if (post.leverans === 'misslyckad') meta.append(el('span', 'kanal-chip kanal-fel', 'Ej levererat'))
@@ -461,7 +575,21 @@ function ritaLäsare(meddelanden) {
     huvud.append(av, meta)
     const kropp = el('div', 'meddelande-text')
     renderaSaneratHtml(kropp, post.text)
-    kort.append(huvud, kropp)
+    const utdrag = el('p', 'meddelande-utdrag', renText(post.text).slice(0, 140))
+    kort.append(huvud, utdrag, kropp)
+    if (kort.classList.contains('hopfalld')) {
+      huvud.setAttribute('role', 'button')
+      huvud.tabIndex = 0
+      huvud.setAttribute('aria-expanded', 'false')
+      huvud.setAttribute('aria-label', `Visa brevet från ${post.fran?.namn ?? 'okänd avsändare'}, ${tidpunkt(post.datum)}`)
+      kort.addEventListener('click', () => fällUt(kort))
+      huvud.addEventListener('keydown', (händelse) => {
+        if (händelse.key !== 'Enter' && händelse.key !== ' ') return
+        händelse.preventDefault()
+        händelse.stopPropagation()
+        fällUt(kort)
+      })
+    }
     if (post.bilagor?.length) {
       const bilagor = el('div', 'meddelande-bilagor')
       for (const bilaga of post.bilagor) {
@@ -479,19 +607,58 @@ function ritaLäsare(meddelanden) {
     }
     lista.append(kort)
   }
-  läsareEl.append(topp, lista)
+  const hopfällda = lista.querySelectorAll('.meddelande.hopfalld').length
+  if (hopfällda) {
+    const allaKnapp = el('button', 'knapp-liten lasare-visa-alla', `Visa alla ${meddelanden.length} brev`)
+    allaKnapp.type = 'button'
+    allaKnapp.addEventListener('click', () => {
+      for (const kort of lista.querySelectorAll('.meddelande.hopfalld')) fällUt(kort)
+      allaKnapp.remove()
+    })
+    topp.append(allaKnapp)
+  }
+  läsareEl.append(topp, ...(schemarad ? [schemarad] : []), lista)
 
   // Snabbsvar med AI-förslag när tråden väntar på oss.
-  const aktiva = meddelanden.filter((post) => post.mapp !== 'utkast')
-  const sista = aktiva[aktiva.length - 1]
-  if (sista?.mapp === 'inkorg') {
+  if (besvaras?.mapp === 'inkorg') {
     läsareEl.append(byggSnabbsvar({
-      trad: sista.trad,
-      senaste: sista,
+      trad: besvaras.trad,
+      senaste: besvaras,
       besked,
-      efterSkickat: () => öppnaTråd(sista.trad),
+      efterSkickat: () => öppnaTråd(besvaras.trad),
     }))
   }
+
+  // Börja vid sökträffen eller det första nya brevet; annars vid det senaste
+  // när tråden är lång. Rullningen görs i läsaren, inte i hela sidan.
+  målkort ??= meddelanden.length > 3 ? lista.lastElementChild : null
+  if (målkort) {
+    const rullare = getComputedStyle(läsareEl).overflowY === 'visible' ? document.scrollingElement : läsareEl
+    rullare.scrollTop += målkort.getBoundingClientRect().top - Math.max(0, läsareEl.getBoundingClientRect().top) - 8
+  } else {
+    läsareEl.scrollTop = 0
+  }
+}
+
+function ritaStjärnknapp(knapp, märkt) {
+  knapp.textContent = märkt ? '★' : '☆'
+  knapp.title = märkt ? 'Ta bort stjärna' : 'Stjärnmärk'
+  knapp.setAttribute('aria-label', knapp.title)
+  knapp.setAttribute('aria-pressed', String(märkt))
+}
+
+// Också när utskriften startas från webbläsarens meny ska hela tråden med.
+window.addEventListener('beforeprint', () => {
+  for (const kort of läsareEl.querySelectorAll('.meddelande.hopfalld')) fällUt(kort)
+})
+
+function fällUt(kort) {
+  kort.classList.remove('hopfalld')
+  const huvud = kort.querySelector('.meddelande-huvud')
+  huvud.removeAttribute('role')
+  huvud.removeAttribute('tabindex')
+  huvud.removeAttribute('aria-expanded')
+  huvud.removeAttribute('aria-label')
 }
 
 function läggTillFilOchDatum(fråga) {
@@ -509,9 +676,11 @@ function läggTillFilOchDatum(fråga) {
   }
 }
 
-async function ladda() {
+// tyst: läs om listan utan att tömma den, så att den står kvar där man var.
+async function ladda({ tyst = false } = {}) {
   const minSerie = ++laddSerie
-  visaLaddning(listaRaderEl, 'Läser mail…')
+  tyst &&= Boolean(listaRaderEl.querySelector('.mail-rad'))
+  if (!tyst) visaLaddning(listaRaderEl, 'Läser mail…')
   try {
     const fråga = new URLSearchParams()
     läggTillFilOchDatum(fråga)
@@ -526,7 +695,7 @@ async function ladda() {
     ])
     if (minSerie !== laddSerie) return
     if (!lista.svar.ok) {
-      visaFel(listaRaderEl, felmeddelande(lista.svar, lista.data), { försök: ladda })
+      if (!tyst) visaFel(listaRaderEl, felmeddelande(lista.svar, lista.data), { försök: ladda })
       return
     }
     trådar = lista.data.tradar ?? []
@@ -537,9 +706,13 @@ async function ladda() {
       etikettFärger = översikt.etikettFarger ?? {}
     }
     ritaNav()
+    const rullning = listaEl.scrollTop
     ritaLista()
+    if (tyst) listaEl.scrollTop = rullning
   } catch {
     if (minSerie !== laddSerie) return
+    // Ett misslyckat tyst försök lämnar den lista som redan visas.
+    if (tyst) return
     visaFel(listaRaderEl, 'Kunde inte läsa mailen.', { försök: ladda })
   }
 }
@@ -549,6 +722,8 @@ async function öppnaTråd(trad, markeraLäst = true) {
   for (const rad of listaEl.querySelectorAll('.mail-rad')) {
     rad.classList.toggle('vald', rad.dataset.trad === trad)
   }
+  // Antalet olästa före läsmarkeringen avgör vilka brev som är nya.
+  const nya = markeraLäst ? (trådar.find((tråd) => tråd.trad === trad)?.oläst ?? 0) : 0
   visaLaddning(läsareEl, 'Läser tråden…')
   try {
     // Läsmarkeringen returnerar tråden med uppdaterade utkastversioner.
@@ -560,23 +735,78 @@ async function öppnaTråd(trad, markeraLäst = true) {
       visaFel(läsareEl, felmeddelande(svar, data), { försök: () => öppnaTråd(trad) })
       return
     }
-    ritaLäsare(data.meddelanden)
-    if (markeraLäst) await ladda()
+    ritaLäsare(data.meddelanden, { nya })
+    if (markeraLäst) await ladda({ tyst: true })
   } catch {
     if (valdTråd !== trad) return
     visaFel(läsareEl, 'Kunde inte läsa tråden.', { försök: () => öppnaTråd(trad) })
   }
 }
 
-async function växlaStjärna(id) {
-  if (!id) return
-  const { svar, data } = await api(`/api/mail/meddelanden/${id}/stjarna`, jsonKropp({}, 'POST'))
+// Stjärnan gäller tråden: av tar bort den från alla brev i tråden.
+async function växlaStjärna(trad, på) {
+  if (!trad) return
+  const { svar, data } = await api(`/api/mail/tradar/${trad}/stjarna`, jsonKropp({ stjarna: på }, 'POST'))
   if (!svar.ok) {
     besked.visa(felmeddelande(svar, data))
     return
   }
-  if (valdTråd) await öppnaTråd(valdTråd)
-  else await ladda()
+  // Bara knappen ändras, så att läsaren står kvar där man var i tråden.
+  const knapp = valdTråd === trad ? document.querySelector('#mail-stjarna-knapp') : null
+  if (knapp) ritaStjärnknapp(knapp, data.meddelanden.some((post) => post.stjarna))
+  await ladda({ tyst: true })
+}
+
+async function avbrytSchema(post) {
+  const { svar, data } = await api(`/api/mail/meddelanden/${post.id}/angra`, jsonKropp({ version: post.version }, 'POST'))
+  if (!svar.ok) {
+    besked.visa(felmeddelande(svar, data))
+    if (svar.status === 409 && valdTråd) öppnaTråd(valdTråd, false)
+    return
+  }
+  valdTråd = null
+  ritaLäsareTom()
+  besked.visa('Sändningen avbröts. Brevet ligger bland utkasten.')
+  await ladda()
+}
+
+async function skickaSchemalagtNu(post) {
+  const { svar, data } = await api(`/api/mail/meddelanden/${post.id}/skicka`, jsonKropp({ version: post.version }, 'POST'))
+  if (!svar.ok) {
+    besked.visa(felmeddelande(svar, data))
+    if (svar.status === 409 && valdTråd) öppnaTråd(valdTråd, false)
+    return
+  }
+  valdTråd = null
+  ritaLäsareTom()
+  visaSkickat(data)
+  await ladda()
+}
+
+// Beskedet efter en sändning. Den som skickade kan ta tillbaka brevet en
+// kort stund; servern avgör hur länge.
+function visaSkickat(data) {
+  const brev = data.meddelande
+  besked.visa('Mailet skickades i den lokala postlådan', {
+    text: 'Ångra',
+    kör: async () => {
+      const { svar, data: ångrat } = await api(`/api/mail/meddelanden/${brev.id}/angra`, jsonKropp({ version: brev.version }, 'POST'))
+      if (!svar.ok) {
+        besked.visa(felmeddelande(svar, ångrat))
+        return
+      }
+      if (valdTråd === brev.trad) {
+        valdTråd = null
+        ritaLäsareTom()
+      }
+      if (skriv) besked.visa('Sändningen ångrades. Brevet ligger bland utkasten.')
+      else {
+        öppnaSkriv({ utkast: ångrat.meddelande })
+        besked.visa('Sändningen ångrades')
+      }
+      await ladda({ tyst: true })
+    },
+  })
 }
 
 async function flyttaTillSkräp(trad) {
@@ -588,7 +818,7 @@ async function flyttaTillSkräp(trad) {
   valdTråd = null
   ritaLäsareTom()
   besked.visa('Tråden flyttades till papperskorgen')
-  await ladda()
+  await ladda({ tyst: true })
 }
 
 async function markeraSomSkräppost(trad) {
@@ -600,7 +830,7 @@ async function markeraSomSkräppost(trad) {
   valdTråd = null
   ritaLäsareTom()
   besked.visa('Tråden markerades som skräppost')
-  await ladda()
+  await ladda({ tyst: true })
 }
 
 async function återställTråd(trad) {
@@ -614,7 +844,7 @@ async function återställTråd(trad) {
     ritaLäsareTom()
   }
   besked.visa('Tråden återställdes')
-  await ladda()
+  await ladda({ tyst: true })
 }
 
 async function arkiveraTråd(trad) {
@@ -628,7 +858,7 @@ async function arkiveraTråd(trad) {
     ritaLäsareTom()
   }
   besked.visa('Tråden arkiverades')
-  await ladda()
+  await ladda({ tyst: true })
 }
 
 async function markeraOläst(trad) {
@@ -640,7 +870,7 @@ async function markeraOläst(trad) {
   valdTråd = null
   ritaLäsareTom()
   besked.visa('Markerad som oläst')
-  await ladda()
+  await ladda({ tyst: true })
 }
 
 function skrivStatusText(text) {
@@ -939,7 +1169,7 @@ function öppnaSkriv({ typ = 'ny', parent = null, utkast = null, allaMottagare =
     const delar = parent
       ? [
         ...(signatur ? [signatur] : []),
-        `--- ${formateraDatum(String(parent.datum).slice(0, 10), { kort: true })} skrev ${parent.fran?.namn ?? ''}:\n${citatRaden(parent.text)}`,
+        `--- ${tidpunkt(parent.datum)} skrev ${parent.fran?.namn ?? ''}:\n${citatRaden(parent.text)}`,
       ]
       : (signatur ? [signatur] : [])
     skrivText.innerHTML = delar.length ? radTillHtml(`\n\n${delar.join('\n\n')}`) : ''
@@ -949,7 +1179,9 @@ function öppnaSkriv({ typ = 'ny', parent = null, utkast = null, allaMottagare =
       tillVäljare.sätt(till)
       kopiaVäljare.sätt(kopia)
     } else {
-      tillVäljare.sätt(typ === 'svar' && parent?.fran ? [parent.fran] : [])
+      // Ett svar på mitt eget brev går till dem jag skrev till, inte till mig.
+      const eget = Boolean(minEpost) && parent?.fran?.epost === minEpost
+      tillVäljare.sätt(typ !== 'svar' ? [] : eget ? (parent.till ?? []) : parent?.fran ? [parent.fran] : [])
       kopiaVäljare.töm()
     }
     skrivStatusText(typ === 'ny' ? '' : 'Utkast')
@@ -971,17 +1203,30 @@ function stängSkriv() {
 }
 
 skrivKnapp.addEventListener('click', () => öppnaSkriv())
-skrivSignatur.addEventListener('click', async () => {
-  const ny = await fråga({
-    titel: 'Signatur',
-    etikett: 'Läggs till i botten av nya mail',
-    standardvärde: hämtaSignatur(),
-    bekräftaText: 'Spara',
-  })
-  if (ny === null) return
-  if (ny) localStorage.setItem(SIGNATUR_NYCKEL, ny)
-  else localStorage.removeItem(SIGNATUR_NYCKEL)
-  besked.visa('Signaturen sparades')
+// En signatur har oftast flera rader (namn, titel, telefon), så den skrivs
+// i en textruta och inte i ett enradigt fält.
+const signaturdialog = document.querySelector('#signaturdialog')
+const signaturText = document.querySelector('#signatur-text')
+skrivSignatur.addEventListener('click', () => {
+  signaturText.value = hämtaSignatur()
+  if (!signaturdialog.open) {
+    signaturdialog.returnValue = ''
+    signaturdialog.showModal()
+  }
+  signaturText.focus()
+})
+document.querySelector('#signatur-spara').addEventListener('click', () => {
+  const ny = signaturText.value.replace(/\s+$/, '')
+  try {
+    if (ny) localStorage.setItem(SIGNATUR_NYCKEL, ny)
+    else localStorage.removeItem(SIGNATUR_NYCKEL)
+  } catch {
+    signaturdialog.close()
+    besked.visa('Signaturen kunde inte sparas i den här webbläsaren.')
+    return
+  }
+  signaturdialog.close()
+  besked.visa(ny ? 'Signaturen sparades. Den läggs i nästa brev.' : 'Signaturen togs bort')
 })
 for (const knapp of document.querySelectorAll('.skriv-formatrad [data-format]')) {
   knapp.addEventListener('click', () => {
@@ -998,8 +1243,8 @@ document.querySelector('#skriv-lank')?.addEventListener('click', async () => {
   schemaläggUtkast()
 })
 
-async function avslutaSkriv(åtgärd) {
-  if (!skriv || skrivPanel.inert) return
+async function avslutaSkriv(åtgärd, { skickas = null } = {}) {
+  if (!skriv || skrivPanel.inert) return false
   skrivPanel.inert = true
   clearTimeout(skriv.timer)
   try {
@@ -1013,14 +1258,18 @@ async function avslutaSkriv(åtgärd) {
       besked.visa('Utkastet togs bort')
     } else if (åtgärd === 'skicka') {
       const id = await sparaUtkast({ tyst: true })
-      if (!id) return
+      if (!id) return false
       const { svar, data } = await api(`/api/mail/meddelanden/${id}/skicka`, jsonKropp({
         version: skriv.version,
+        ...(skickas ? { skickas } : {}),
       }, 'POST'))
-      if (!svar.ok) return visSkrivFel(felmeddelande(svar, data))
-      mapp = 'skickat'
-      etikett = ''
-      besked.visa('Mailet skickades i den lokala postlådan')
+      if (!svar.ok) {
+        visSkrivFel(felmeddelande(svar, data))
+        return false
+      }
+      // Stanna i mappen man var i; brevet finns i Skickat eller Schemalagt.
+      if (skickas) besked.visa(`${schemaText(data.meddelande.skickas)}. Brevet väntar i Schemalagt.`)
+      else visaSkickat(data)
     } else if (skriv.sparar || skriv.ändrad) {
       await sparaUtkast({ tyst: true })
       if (skriv.ändrad) return
@@ -1031,12 +1280,202 @@ async function avslutaSkriv(åtgärd) {
     }
     stängSkriv()
     ladda()
+    return true
   } catch {
     visSkrivFel('Kunde inte slutföra åtgärden. Försök igen.')
+    return false
   } finally {
     skrivPanel.inert = false
   }
 }
+
+// --- Skicka senare -------------------------------------------------------
+
+const senaredialog = document.querySelector('#senaredialog')
+const senareFörslag = document.querySelector('#senare-forslag')
+const senareTid = document.querySelector('#senare-tid')
+const senareFel = document.querySelector('#senare-fel')
+
+function lokalTidsträng(datum) {
+  const två = (tal) => String(tal).padStart(2, '0')
+  return `${datum.getFullYear()}-${två(datum.getMonth() + 1)}-${två(datum.getDate())}T${två(datum.getHours())}:${två(datum.getMinutes())}`
+}
+
+// Färdiga tider räknade i läsarens lokala tid: om en timme, nästa morgon
+// och nästa måndag morgon (eller måndagen därpå om det är i morgon).
+function schemaförslag(nu = new Date()) {
+  const omEnTimme = new Date(nu.getTime() + 60 * 60 * 1000)
+  omEnTimme.setSeconds(0, 0)
+  const imorgon = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + 1, 8, 0)
+  const tillMåndag = ((8 - nu.getDay()) % 7) || 7
+  const måndag = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + (tillMåndag === 1 ? 8 : tillMåndag), 8, 0)
+  return [
+    { namn: 'Om en timme', tid: omEnTimme },
+    { namn: 'I morgon bitti', tid: imorgon },
+    { namn: tillMåndag === 1 ? 'Måndag om en vecka' : 'På måndag', tid: måndag },
+  ]
+}
+
+function visaSenareFel(text) {
+  senareFel.textContent = text
+  senareFel.hidden = !text
+}
+
+async function schemalägg(tid) {
+  if (!(tid instanceof Date) || Number.isNaN(tid.getTime())) return visaSenareFel('Välj datum och klockslag.')
+  if (tid.getTime() <= Date.now()) return visaSenareFel('Välj en tid som ligger framåt.')
+  visaSenareFel('')
+  senaredialog.close()
+  await avslutaSkriv('skicka', { skickas: tid.toISOString() })
+}
+
+document.querySelector('#skriv-senare').addEventListener('click', () => {
+  if (!skriv) return
+  if (!tillVäljare.värdet().length && !kopiaVäljare.värdet().length) {
+    visSkrivFel('Lägg till minst en mottagare.')
+    return
+  }
+  visSkrivFel('')
+  visaSenareFel('')
+  senareFörslag.replaceChildren()
+  for (const förslag of schemaförslag()) {
+    const knapp = el('button', 'senare-val')
+    knapp.type = 'button'
+    const namn = el('strong', '', förslag.namn)
+    const tid = el('span', '', tidpunkt(förslag.tid.toISOString(), { veckodag: true }))
+    namn.dataset.kontrast = tid.dataset.kontrast = '1'
+    knapp.append(namn, tid)
+    knapp.addEventListener('click', () => schemalägg(förslag.tid))
+    senareFörslag.append(knapp)
+  }
+  const standard = new Date()
+  standard.setDate(standard.getDate() + 1)
+  standard.setHours(8, 0, 0, 0)
+  senareTid.min = lokalTidsträng(new Date())
+  senareTid.value = lokalTidsträng(standard)
+  if (!senaredialog.open) {
+    senaredialog.returnValue = ''
+    senaredialog.showModal()
+  }
+})
+document.querySelector('#senare-ok').addEventListener('click', () => {
+  schemalägg(senareTid.value ? new Date(senareTid.value) : null)
+})
+
+// --- Mallar --------------------------------------------------------------
+
+const malldialog = document.querySelector('#malldialog')
+const mallLista = document.querySelector('#mall-lista')
+const mallNamn = document.querySelector('#mall-namn')
+const mallFel = document.querySelector('#mall-fel')
+
+function visaMallFel(text) {
+  mallFel.textContent = text
+  mallFel.hidden = !text
+}
+
+function kodaHtml(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function användMall(mall) {
+  if (!skriv) return
+  const mottagare = tillVäljare.värdet()[0]
+  // En ren adress har inget förnamn; då står platshållaren kvar att fylla i.
+  const förnamn = mottagare && mottagare.namn && !mottagare.namn.includes('@')
+    ? mottagare.namn.trim().split(/\s+/)[0]
+    : ''
+  let text = saneraHtml(mall.text)
+  if (förnamn) text = text.replace(/\{förnamn\}/gi, kodaHtml(förnamn))
+  // Mallen läggs först, före signatur och citat.
+  const befintlig = skrivTextTom() ? '' : skrivText.innerHTML
+  renderaSaneratHtml(skrivText, befintlig ? `${text}<br>${befintlig}` : text)
+  if (mall.amne && skriv.typ === 'ny' && !skrivAmne.value.trim()) skrivAmne.value = mall.amne
+  malldialog.close()
+  schemaläggUtkast()
+  skrivText.focus()
+}
+
+function ritaMallar(mallar) {
+  mallLista.replaceChildren()
+  if (!mallar.length) {
+    const tom = el('li', 'filterregel-tom', 'Inga mallar än. Skriv ett brev och spara det som mall här nedanför.')
+    tom.dataset.kontrast = '1'
+    mallLista.append(tom)
+    return
+  }
+  for (const mall of mallar) {
+    const rad = el('li', 'mall-rad')
+    const text = el('div', 'mall-text')
+    const namn = el('strong', 'mall-namn', mall.namn)
+    const utdrag = el('span', 'mall-utdrag', [mall.amne, renText(mall.text)].filter(Boolean).join(' · ').slice(0, 120))
+    namn.dataset.kontrast = utdrag.dataset.kontrast = '1'
+    text.append(namn, utdrag)
+    const använd = el('button', 'knapp-liten mall-anvand', 'Använd')
+    använd.type = 'button'
+    använd.setAttribute('aria-label', `Använd mallen ${mall.namn}`)
+    använd.addEventListener('click', () => användMall(mall))
+    const taBort = el('button', 'knapp-liten knapp-fara mall-ta-bort', 'Ta bort')
+    taBort.type = 'button'
+    taBort.setAttribute('aria-label', `Ta bort mallen ${mall.namn}`)
+    taBort.addEventListener('click', async () => {
+      const { svar, data } = await api(`/api/mail/mallar/${encodeURIComponent(mall.id)}`, { method: 'DELETE' })
+      if (!svar.ok) return visaMallFel(felmeddelande(svar, data))
+      visaMallFel('')
+      ritaMallar(data.mallar ?? [])
+    })
+    rad.append(text, använd, taBort)
+    mallLista.append(rad)
+  }
+}
+
+document.querySelector('#skriv-mallar').addEventListener('click', async () => {
+  if (!skriv) return
+  visaMallFel('')
+  mallNamn.value = ''
+  mallLista.replaceChildren(el('li', 'filterregel-tom', 'Läser mallar…'))
+  if (!malldialog.open) {
+    malldialog.returnValue = ''
+    malldialog.showModal()
+  }
+  try {
+    const { svar, data } = await api('/api/mail/mallar')
+    if (!svar.ok) throw new Error(felmeddelande(svar, data))
+    ritaMallar(data.mallar ?? [])
+  } catch {
+    mallLista.replaceChildren(el('li', 'filterregel-tom', 'Kunde inte läsa mallarna.'))
+  }
+})
+
+async function sparaSomMall() {
+  if (!skriv) return
+  const namn = mallNamn.value.trim()
+  if (!namn) return visaMallFel('Ge mallen ett namn.')
+  if (skrivTextTom()) return visaMallFel('Skriv en text i brevet först.')
+  const upptaget = [...mallLista.querySelectorAll('.mall-namn')]
+    .some((nod) => nod.textContent.toLowerCase() === namn.toLowerCase())
+  if (upptaget) return visaMallFel('Det finns redan en mall med det namnet.')
+  try {
+    const { svar, data } = await api('/api/mail/mallar', jsonKropp({
+      namn,
+      amne: skriv.typ === 'ny' ? skrivAmne.value.trim() : '',
+      text: saneraHtml(skrivText.innerHTML),
+    }, 'POST'))
+    if (!svar.ok) return visaMallFel(felmeddelande(svar, data))
+    visaMallFel('')
+    mallNamn.value = ''
+    ritaMallar(data.mallar ?? [])
+    besked.visa('Mallen sparades')
+  } catch {
+    visaMallFel('Kunde inte spara mallen.')
+  }
+}
+document.querySelector('#mall-spara').addEventListener('click', sparaSomMall)
+mallNamn.addEventListener('keydown', (händelse) => {
+  if (händelse.key !== 'Enter') return
+  händelse.preventDefault()
+  sparaSomMall()
+})
 
 skrivStang.addEventListener('click', () => avslutaSkriv('stäng'))
 skrivUtkast.addEventListener('click', () => sparaUtkast())
@@ -1089,7 +1528,7 @@ async function bulkKör(fn, bekräftelse) {
         ritaLäsareTom()
       }
     }
-    await ladda()
+    await ladda({ tyst: true })
     const missade = resultat.filter(ok => !ok).length
     if (missade) besked.visa(`Åtgärden misslyckades för ${missade} av ${trådIdn.length} trådar.`)
     else if (bekräftelse) besked.visa(bekräftelse)
@@ -1124,8 +1563,12 @@ bulkRensaKnapp.addEventListener('click', () => {
 function flyttaFokus(delta) {
   if (!trådar.length) return
   fokusIndex = Math.min(trådar.length - 1, Math.max(0, fokusIndex + delta))
-  ritaLista()
-  listaEl.querySelector('.mail-rad.fokus')?.scrollIntoView({ block: 'nearest' })
+  // Flytta bara markeringen; att rita om hundratals rader per tangenttryck
+  // gör listan seg.
+  listaEl.querySelector('.mail-rad.fokus')?.classList.remove('fokus')
+  const rad = listaEl.querySelectorAll('.mail-rad')[fokusIndex]
+  rad?.classList.add('fokus')
+  rad?.scrollIntoView({ block: 'nearest' })
 }
 
 kopplaSnabbkommandon({

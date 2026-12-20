@@ -31,7 +31,12 @@ test('ICS bevarar intervall, undantag, heldag och text, även med långa rader',
     }
     assert.ok(fil.split('\r\n').every(rad => Buffer.byteLength(rad) <= 75))
   }
-  assert.equal(läs('DTSTART:20260329\nRRULE:FREQ=DAILY;COUNT=4').förenklad, true)
+  // Varv claude-3: ett antal tillfällen (COUNT) bevaras nu i stället för att
+  // serien görs om till ett enda tillfälle. Regler utan motsvarighet förenklas.
+  const räknad = läs('DTSTART:20260329\nRRULE:FREQ=DAILY;COUNT=4')
+  assert.deepEqual([räknad.förenklad, räknad.upprepning.antal], [false, 4])
+  assert.equal(läs('DTSTART:20260329T100000\nRRULE:FREQ=HOURLY;COUNT=4').förenklad, true)
+  assert.equal(läs('DTSTART:20260329\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=-1').förenklad, true)
 })
 
 test('en äldre flik får inte radera en ändrad händelse', async () => {

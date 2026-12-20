@@ -82,6 +82,7 @@
     <section id="skriv-panel" class="skriv-panel" hidden aria-label="Skriv mail">
       <header class="skriv-topp">
         <h2 id="skriv-rubrik">Nytt mail</h2>
+        <button id="skriv-mallar" class="knapp-liten skriv-signatur" type="button" data-kontrast="1">Mallar…</button>
         <button id="skriv-signatur" class="knapp-liten skriv-signatur" type="button">Signatur…</button>
         <button id="skriv-stang" class="skriv-stang" type="button" aria-label="Stäng">×</button>
       </header>
@@ -127,6 +128,7 @@
         <span id="skriv-status" class="skriv-status"></span>
         <button id="skriv-släng" class="knapp-liten knapp-fara" type="button">Släng</button>
         <button id="skriv-utkast" class="knapp-liten" type="button">Spara utkast</button>
+        <button id="skriv-senare" class="knapp-liten" type="button" data-kontrast="1">Skicka senare…</button>
         <button id="skriv-skicka" class="knapp" type="button">Skicka</button>
       </footer>
     </section>
@@ -136,6 +138,53 @@
         <h2>Bifoga från Drive</h2>
         <input id="bilagasok" type="search" placeholder="Sök i Drive" aria-label="Sök i Drive" autocomplete="off" />
         <div id="bilagalista" class="bilagalista" aria-label="Filer i Drive"></div>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="signaturdialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2 data-kontrast="1">Signatur</h2>
+        <label class="senare-egen" data-kontrast="1">Läggs sist i nya brev och före citatet i svar
+          <textarea id="signatur-text" rows="5" maxlength="1000" placeholder="Vänliga hälsningar&#10;Namn&#10;Telefon"></textarea>
+        </label>
+        <p class="dialog-underrubrik" data-kontrast="1">Signaturen sparas i den här webbläsaren.</p>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Avbryt</button></form>
+          <button id="signatur-spara" type="button" class="knapp">Spara</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="senaredialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2 data-kontrast="1">Skicka senare</h2>
+        <p class="dialog-underrubrik" data-kontrast="1">Brevet väntar i Schemalagt tills tiden är inne. Där kan du avbryta eller skicka det direkt.</p>
+        <div id="senare-forslag" class="senare-forslag" role="group" aria-label="Förslag på tider"></div>
+        <label class="senare-egen" data-kontrast="1">Egen tid
+          <input id="senare-tid" type="datetime-local" />
+        </label>
+        <p id="senare-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Avbryt</button></form>
+          <button id="senare-ok" type="button" class="knapp">Schemalägg</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="malldialog" class="dialog">
+      <div class="dialog-innehall">
+        <h2 data-kontrast="1">Mallar</h2>
+        <p class="dialog-underrubrik" data-kontrast="1">Färdiga texter som hela kontoret delar. Skriv {förnamn} i en mall så byts det mot mottagarens förnamn.</p>
+        <ul id="mall-lista" class="filterregel-lista mall-lista"></ul>
+        <h3 data-kontrast="1">Spara det här brevet som mall</h3>
+        <div class="filterregel-rad">
+          <input id="mall-namn" type="text" maxlength="80" placeholder="Mallens namn" aria-label="Mallens namn" autocomplete="off" />
+          <button id="mall-spara" type="button" class="knapp-liten" data-kontrast="1">Spara som mall</button>
+        </div>
+        <p id="mall-fel" class="dialog-fel" role="alert" hidden></p>
         <div class="dialog-knappar">
           <form method="dialog"><button type="submit">Stäng</button></form>
         </div>

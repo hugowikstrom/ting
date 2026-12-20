@@ -7,8 +7,19 @@
 // inbäddade <script>-taggar aldrig körs och resurser (bilder m.m.) aldrig
 // laddas, vilket gör det säkert att trädvandra även okänd/attackerande HTML.
 
-const TILLÅTNA_TAGGAR = new Set(['B', 'I', 'U', 'A', 'UL', 'LI', 'BR', 'P'])
-const DOLDA_INNEHÅLL_TAGGAR = new Set(['SCRIPT', 'STYLE'])
+const TILLÅTNA_TAGGAR = new Set(['B', 'I', 'U', 'A', 'UL', 'OL', 'LI', 'BR', 'P'])
+const DOLDA_INNEHÅLL_TAGGAR = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'TITLE', 'NOSCRIPT'])
+// Tillåtna taggar som själva börjar på ny rad.
+const EGNA_BLOCK = new Set(['UL', 'OL', 'LI', 'P'])
+// Blockelement som inte släpps igenom men som skiljer rader åt. Chrome
+// lägger varje ny rad i skrivfältet i en <div>; utan radbrytning i stället
+// för taggen flyter raderna ihop till en.
+const RADBLOCK = new Set([
+  'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TR', 'TABLE', 'HR',
+  'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'ADDRESS', 'DL', 'DT', 'DD', 'CENTER',
+  'FIGURE', 'FIGCAPTION', 'FORM', 'MAIN', 'NAV', 'ASIDE', 'FIELDSET', 'DETAILS', 'SUMMARY',
+])
+const CELLER = new Set(['TD', 'TH'])
 
 function säkerUrl(href) {
   try {
@@ -19,18 +30,36 @@ function säkerUrl(href) {
   }
 }
 
-function saneraNod(nod, mål) {
+function brytRad(mål, läge, { slut = false } = {}) {
+  läge.block = true
+  if (läge.radStart) return
+  const br = document.createElement('br')
+  mål.append(br)
+  läge.radStart = true
+  läge.slutBr = slut ? br : null
+}
+
+function saneraNod(nod, mål, läge) {
   if (nod.nodeType === Node.TEXT_NODE) {
+    // Blanktecken mellan två block (radbrytningar i källan) är inte innehåll.
+    if (!nod.textContent || (läge.radStart && läge.block && !nod.textContent.trim())) return
     mål.append(document.createTextNode(nod.textContent))
+    if (nod.textContent.trim()) {
+      läge.block = false
+      läge.radStart = false
+      läge.slutBr = null
+    }
     return
   }
   if (nod.nodeType !== Node.ELEMENT_NODE) return
 
-  if (DOLDA_INNEHÅLL_TAGGAR.has(nod.tagName)) return
+  // Element i svg och mathml har namn med små bokstäver.
+  const tagg = nod.tagName.toUpperCase()
+  if (DOLDA_INNEHÅLL_TAGGAR.has(tagg)) return
 
-  if (TILLÅTNA_TAGGAR.has(nod.tagName)) {
-    const ny = document.createElement(nod.tagName.toLowerCase())
-    if (nod.tagName === 'A') {
+  if (TILLÅTNA_TAGGAR.has(tagg)) {
+    const ny = document.createElement(tagg.toLowerCase())
+    if (tagg === 'A') {
       const href = säkerUrl(nod.getAttribute('href') ?? '')
       if (href) {
         ny.setAttribute('href', href)
@@ -38,21 +67,32 @@ function saneraNod(nod, mål) {
         ny.setAttribute('target', '_blank')
       }
     }
-    for (const barn of nod.childNodes) saneraNod(barn, ny)
+    const block = EGNA_BLOCK.has(tagg)
+    if (block) läge.radStart = true
+    for (const barn of nod.childNodes) saneraNod(barn, ny, läge)
     mål.append(ny)
+    if (block || tagg === 'BR') läge.radStart = true
+    läge.slutBr = null
     return
   }
 
   // Okänd/ej tillåten tagg: behåll barnens innehåll (t.ex. text), men inte
   // själva taggen eller dess attribut.
-  for (const barn of nod.childNodes) saneraNod(barn, mål)
+  const radblock = RADBLOCK.has(tagg)
+  if (radblock) brytRad(mål, läge)
+  if (CELLER.has(tagg) && !läge.radStart) mål.append(document.createTextNode(' '))
+  for (const barn of nod.childNodes) saneraNod(barn, mål, läge)
+  if (radblock) brytRad(mål, läge, { slut: true })
 }
 
 export function saneraHtml(html) {
   const parser = new DOMParser()
   const doc = parser.parseFromString(String(html ?? ''), 'text/html')
   const ut = document.createElement('div')
-  for (const barn of doc.body.childNodes) saneraNod(barn, ut)
+  const läge = { radStart: true, slutBr: null }
+  for (const barn of doc.body.childNodes) saneraNod(barn, ut, läge)
+  // Radbrytningen efter det sista blocket behövs inte.
+  if (läge.slutBr && läge.slutBr === ut.lastChild) läge.slutBr.remove()
   return ut.innerHTML
 }
 
