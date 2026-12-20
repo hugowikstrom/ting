@@ -205,8 +205,15 @@ async function main() {
         e2e.kolla('hela veckan syns', await mobil.locator('.vecka-post').count() === 32 &&
           await mobil.isVisible('.vecka-uppgift'))
       }
+      // En långsam modulhämtning får inte lämna en synlig men död knapp.
+      let släpp
+      const väntan = new Promise(klar => { släpp = klar })
+      await mobil.route('**/flytta/app.js', async rutt => { await väntan; await rutt.continue() })
       await mobil.click('#flytta')
       await mobil.waitForSelector('#app')
+      e2e.kolla('filval väntar på importmodulen', await mobil.isDisabled('#valj') && await mobil.isDisabled('#katalog'))
+      släpp()
+      await mobil.waitForSelector('#valj:enabled')
       const fil = {
         name: 'Öar.vcf', mimeType: 'text/vcard',
         buffer: Buffer.from('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Åsa Ö 🚀\r\nEMAIL:asa@example.org\r\nEND:VCARD\r\n'),
