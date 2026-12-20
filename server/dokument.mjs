@@ -301,7 +301,9 @@ function saneraBlock(block, djup = 0) {
     const rader = Array.isArray(block.rader) ? block.rader : []
     let celler = 0
     const renaRader = []
-    for (const rad of rader.slice(0, 500)) {
+    // Antalet celler begränsas av MAX_CELLER nedan. En tyst kapning vid 500
+    // rader tog tidigare bort slutet av långa tabeller utan besked.
+    for (const rad of rader) {
       if (!Array.isArray(rad)) continue
       const renaCeller = []
       for (const cell of rad.slice(0, 100)) {
@@ -569,7 +571,7 @@ export async function skapaDokument(dataDir, indata = {}, { författare = null }
 
 // Sparar en ny version. Klientens version måste matcha den på disk; annars
 // returneras { konflikt: true, aktuell } så anroparen kan svara 409.
-export function sparaDokument(dataDir, id, indata = {}, { författare = null } = {}) {
+export function sparaDokument(dataDir, id, indata = {}, { författare = null, nu = Date.now } = {}) {
   return serialisera(id, async () => {
     const befintlig = await lasDokument(dataDir, id)
     if (!befintlig) return { saknas: true }
@@ -589,8 +591,192 @@ export function sparaDokument(dataDir, id, indata = {}, { författare = null } =
       ...befintlig,
       ...ren,
       version: befintlig.version + 1,
-      andrad: new Date().toISOString(),
+      andrad: new Date(nu()).toISOString(),
     }
+    if (författare) dok.andradAv = String(författare).slice(0, 120)
+    else delete dok.andradAv
+    // Läget som skrivs över sparas som version, högst en gång per tio
+    // minuter. Historiken får aldrig stoppa själva sparningen.
+    try {
+      await sparaAutomatiskVersion(dataDir, befintlig, nu())
+    } catch (felVersion) {
+      console.error('dokument: kunde inte spara versionen:', felVersion.message)
+    }
+    await skrivDokument(dataDir, dok)
+    return { dokument: dok }
+  })
+}
+
+// --- Versionshistorik -------------------------------------------------
+//
+// Ögonblicksbilder av dokumentet ligger i dokument-versioner/<dokument-id>/
+// som en fil per version. Filnamnet är tidpunkten då bilden togs följt av
+// dokumentets versionsnummer, vilket ger både ordning och ett id som går att
+// kontrollera innan det blir en sökväg.
+
+// Samma form som rutterna godtar för dokument-id: inga punkter eller snedstreck.
+const DOK_ID = /^[a-z0-9-]{1,64}$/
+const VERSION_ID = /^\d{13}-\d{1,9}$/
+const VERSION_INTERVALL = 10 * 60_000
+const MAX_VERSIONER = 50
+const MAX_AUTOMATISK_STORLEK = 4 * 1024 * 1024
+const INNEHÅLLSFÄLT = ['titel', 'sida', 'stilar', 'block', 'sidhuvud', 'sidfot', 'kommentarer']
+
+function versionsMapp(dataDir, id) {
+  return join(dataDir, 'dokument-versioner', id)
+}
+
+async function versionsfiler(dataDir, id) {
+  if (!DOK_ID.test(id)) return []
+  try {
+    return (await readdir(versionsMapp(dataDir, id)))
+      .filter((fil) => fil.endsWith('.json') && VERSION_ID.test(fil.slice(0, -5)))
+      .map((fil) => fil.slice(0, -5))
+      .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
+  } catch (felLäs) {
+    if (felLäs.code === 'ENOENT') return []
+    throw felLäs
+  }
+}
+
+async function läsVersionsfil(dataDir, id, versionId) {
+  if (!DOK_ID.test(id) || !VERSION_ID.test(String(versionId))) return null
+  try {
+    return JSON.parse(await readFile(join(versionsMapp(dataDir, id), `${versionId}.json`), 'utf8'))
+  } catch (felLäs) {
+    if (felLäs.code === 'ENOENT' || felLäs instanceof SyntaxError) return null
+    throw felLäs
+  }
+}
+
+function versionsrad(post) {
+  return {
+    id: post.id,
+    tid: post.tid,
+    tagen: post.tagen,
+    version: post.version,
+    titel: post.titel,
+    av: post.av ?? null,
+    namn: post.namn ?? null,
+    ord: post.ord ?? 0,
+  }
+}
+
+function räknaOrd(dok) {
+  return (dok.block ?? []).reduce(
+    (summa, block) => summa + (blockText(block).match(/\S+/g) ?? []).length, 0)
+}
+
+async function skrivVersion(dataDir, dok, { tidpunkt, namn = null, av = null }) {
+  const mapp = versionsMapp(dataDir, dok.id)
+  await mkdir(mapp, { recursive: true })
+  const befintliga = await versionsfiler(dataDir, dok.id)
+  // Två bilder samma millisekund av samma version får inte skriva över varandra.
+  let ms = Math.trunc(tidpunkt)
+  let versionId = `${String(ms).padStart(13, '0')}-${dok.version}`
+  while (befintliga.includes(versionId)) versionId = `${String(++ms).padStart(13, '0')}-${dok.version}`
+
+  const innehall = {}
+  for (const fält of INNEHÅLLSFÄLT) if (dok[fält] !== undefined) innehall[fält] = dok[fält]
+  const post = {
+    id: versionId,
+    tid: dok.andrad ?? new Date(tidpunkt).toISOString(),
+    tagen: new Date(tidpunkt).toISOString(),
+    version: dok.version,
+    titel: dok.titel ?? '',
+    av,
+    namn,
+    ord: räknaOrd(dok),
+    innehall,
+  }
+  const fil = join(mapp, `${versionId}.json`)
+  const tmp = `${fil}.${randomUUID()}.tmp`
+  await writeFile(tmp, `${JSON.stringify(post)}\n`, 'utf8')
+  await rename(tmp, fil)
+  await gallraVersioner(dataDir, dok.id)
+  return versionsrad(post)
+}
+
+// Äldsta automatiska versionerna tas bort först; namngivna sparas längst.
+async function gallraVersioner(dataDir, id) {
+  const alla = await versionsfiler(dataDir, id)
+  let över = alla.length - MAX_VERSIONER
+  if (över <= 0) return
+  const äldstFörst = [...alla].reverse()
+  const namngivna = new Set()
+  for (const versionId of äldstFörst) {
+    if ((await läsVersionsfil(dataDir, id, versionId))?.namn) namngivna.add(versionId)
+  }
+  const ordning = [
+    ...äldstFörst.filter((versionId) => !namngivna.has(versionId)),
+    ...äldstFörst.filter((versionId) => namngivna.has(versionId)),
+  ]
+  for (const versionId of ordning) {
+    if (över <= 0) break
+    await rm(join(versionsMapp(dataDir, id), `${versionId}.json`), { force: true })
+    över -= 1
+  }
+}
+
+async function sparaAutomatiskVersion(dataDir, befintlig, tidpunkt) {
+  const [senaste] = await versionsfiler(dataDir, befintlig.id)
+  if (senaste) {
+    const tagen = Number(senaste.split('-')[0])
+    if (tidpunkt - tagen < VERSION_INTERVALL && tidpunkt >= tagen) return
+  }
+  if (JSON.stringify(befintlig).length > MAX_AUTOMATISK_STORLEK) return
+  await skrivVersion(dataDir, befintlig, { tidpunkt, av: befintlig.andradAv ?? null })
+}
+
+export async function listaVersioner(dataDir, id) {
+  const ut = []
+  for (const versionId of await versionsfiler(dataDir, id)) {
+    const post = await läsVersionsfil(dataDir, id, versionId)
+    if (post) ut.push(versionsrad({ ...post, id: versionId }))
+  }
+  return ut
+}
+
+// Ger versionens innehåll sanerat, så att en gammal eller skadad fil aldrig
+// når klienten eller dokumentet i annan form än ett vanligt dokument.
+export async function lasVersion(dataDir, id, versionId) {
+  const post = await läsVersionsfil(dataDir, id, versionId)
+  if (!post || typeof post.innehall !== 'object' || !post.innehall) return null
+  const ren = saneraDokument(post.innehall, { befintliga: post.innehall.kommentarer })
+  return { ...versionsrad({ ...post, id: String(versionId) }), ...ren }
+}
+
+// Sparar dokumentets nuvarande läge som en version, med valfritt namn.
+export function sparaVersion(dataDir, id, { namn = null, författare = null, nu = Date.now } = {}) {
+  return serialisera(id, async () => {
+    const dok = DOK_ID.test(id) ? await lasDokument(dataDir, id) : null
+    if (!dok) return null
+    const rentNamn = saneraText(namn ?? '', 80).replace(/\s+/g, ' ').trim()
+    return skrivVersion(dataDir, dok, {
+      tidpunkt: nu(),
+      namn: rentNamn || null,
+      av: författare ? String(författare).slice(0, 120) : null,
+    })
+  })
+}
+
+// Gör en äldre version till dokumentets nya läge. Läget som ersätts sparas
+// först, så att en återställning alltid går att ta tillbaka.
+export function aterstallVersion(dataDir, id, versionId, { författare = null, nu = Date.now } = {}) {
+  return serialisera(id, async () => {
+    const befintlig = DOK_ID.test(id) ? await lasDokument(dataDir, id) : null
+    const version = befintlig ? await lasVersion(dataDir, id, versionId) : null
+    if (!befintlig || !version) return { saknas: true }
+
+    await skrivVersion(dataDir, befintlig, {
+      tidpunkt: nu(),
+      namn: 'Före återställning',
+      av: författare ? String(författare).slice(0, 120) : null,
+    })
+    const dok = { ...befintlig, version: befintlig.version + 1, andrad: new Date(nu()).toISOString() }
+    for (const fält of INNEHÅLLSFÄLT) dok[fält] = version[fält]
+    if (författare) dok.andradAv = String(författare).slice(0, 120)
+    else delete dok.andradAv
     await skrivDokument(dataDir, dok)
     return { dokument: dok }
   })
@@ -600,6 +786,7 @@ export function taBortDokument(dataDir, id) {
   return serialisera(id, async () => {
     try {
       await rm(dokVag(dataDir, id))
+      if (DOK_ID.test(id)) await rm(versionsMapp(dataDir, id), { recursive: true, force: true })
       return true
     } catch (felBort) {
       if (felBort.code === 'ENOENT') return false

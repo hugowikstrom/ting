@@ -12,6 +12,7 @@ import {
   skapaWebbläsare,
   startaServer,
 } from './e2e/hjalp.mjs'
+import { testaClaude2 } from './e2e/dokument-claude2.mjs'
 
 const e2e = skapaE2E()
 
@@ -361,6 +362,8 @@ async function main() {
     andra.resolve()
     e2e.kolla('nästa sparning använder senaste bekräftade version', (await slut).ok())
     await page3.unroute(stig)
+
+    await testaClaude2({ e2e, browser, server })
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))

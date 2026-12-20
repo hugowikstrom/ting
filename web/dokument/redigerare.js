@@ -83,6 +83,7 @@ function stila(el, run) {
   if (run.markering) {
     el.style.backgroundColor = run.markering
     el.dataset.markering = run.markering
+    el.classList.add(ytklass(run.markering))
   }
   if (run.storlek) {
     el.style.fontSize = `${run.storlek}pt`
@@ -182,6 +183,21 @@ function cssJustering(justering) {
   if (justering === 'hoger') return 'right'
   if (justering === 'justera') return 'justify'
   return 'left'
+}
+
+// Text utan egen färg på en överstrykning eller färgad cell får bläck som
+// syns mot just den ytan. Annars blir ljus text på gul överstrykning oläslig
+// i mörkt läge, och mörk text på mörk yta oläslig i ljust.
+export function ytklass(färg) {
+  const tal = String(färg).match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i)
+    ?.slice(1).map((hex) => parseInt(hex, 16)) ??
+    String(färg).match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [255, 255, 255]
+  const [r, g, b] = tal.map((värde) => {
+    const c = värde / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const ljushet = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return ljushet > 0.18 ? 'dok-ljus-yta' : 'dok-mork-yta'
 }
 
 export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = () => {} }) {
@@ -303,31 +319,30 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       return
     }
 
-    const intervall = window.getSelection()?.getRangeAt(0)
+    const sel = window.getSelection()
+    const intervall = sel?.rangeCount ? sel.getRangeAt(0) : null
     if (!intervall) return
-    const start = offsetInom(info.el, intervall.startContainer, intervall.startOffset)
-    const slut = offsetInom(info.el, intervall.endContainer, intervall.endOffset)
 
-    // Ersätt en markering med den inklistrade texten.
-    const block = läsBlock(info)
-    if (!block) return
-    if (slut > start) {
-      if (block.typ === 'lista') {
-        const punkt = block.punkter[info.punktIndex]
-        if (punkt) {
-          const före = punkt.runs.map((run) => run.text).join('').slice(0, start)
-          const efter = punkt.runs.map((run) => run.text).join('').slice(slut)
-          punkt.runs = normaliseraRuns([{ text: före + efter }])
-        }
-      } else {
-        const textFöre = (block.runs ?? []).map((run) => run.text).join('').slice(0, start)
-        const textEfter = (block.runs ?? []).map((run) => run.text).join('').slice(slut)
-        block.runs = normaliseraRuns([{ text: textFöre + textEfter }])
-      }
-      modell.sättBlock(info.blockIndex, block, null)
+    // En markering över flera stycken tas bort först; texten hamnar där
+    // markeringen började.
+    const delar = urval()
+    const flera = new Set(delar.map((del) => `${del.blockIndex}:${del.punktIndex ?? ''}`)).size > 1
+    if (flera) {
+      const plats = modell.raderaUrval(delar)
+      if (!plats) return
+      const fokus = modell.infogaText(plats.blockIndex, plats.punktIndex, plats.offset, text)
+      rita()
+      if (fokus) fokusera(fokus.blockIndex, fokus.punktIndex, fokus.offset)
+      påÄndring('struktur', urval())
+      return
     }
 
-    const fokus = modell.infogaText(info.blockIndex, info.punktIndex, start, text)
+    const start = offsetInom(info.el, intervall.startContainer, intervall.startOffset)
+    const slut = Math.max(start, offsetInom(info.el, intervall.endContainer, intervall.endOffset))
+
+    // Modellen ersätter bara de markerade tecknen. Formatering och länkar i
+    // resten av stycket ligger kvar, och inklistringen blir ett ångra-steg.
+    const fokus = modell.infogaText(info.blockIndex, info.punktIndex, start, text, slut)
     rita()
     if (fokus) fokusera(fokus.blockIndex, fokus.punktIndex, fokus.offset)
     påÄndring('struktur', urval())
@@ -351,14 +366,16 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
         händelse.preventDefault()
         const index = redigerbara.indexOf(info)
         const steg = händelse.shiftKey ? -1 : 1
-        let nästa = index + steg
-        while (nästa >= 0 && nästa < redigerbara.length) {
-          const post = redigerbara[nästa]
-          if (post.cell) {
-            fokusera(post.blockIndex, post.punktIndex, 0, post.cell)
-            break
-          }
-          nästa += steg
+        // Tab håller sig inom tabellen. I sista cellen läggs en ny rad
+        // till, så att en tabell kan fyllas i utan att lämna tangentbordet.
+        const granne = redigerbara[index + steg]
+        if (granne?.cell && granne.blockIndex === info.blockIndex) {
+          fokusera(granne.blockIndex, granne.punktIndex, 0, granne.cell)
+        } else if (steg === 1) {
+          modell.infogaTabellRad(info.blockIndex, info.cell.rad, false)
+          rita()
+          fokusera(info.blockIndex, null, 0, { rad: info.cell.rad + 1, kol: 0 })
+          påÄndring('struktur', urval())
         }
         return
       }
@@ -670,7 +687,10 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
           const td = document.createElement('td')
           if (rowSpan > 1) td.rowSpan = rowSpan
           if (Number(cell.spridning) > 1) td.colSpan = Math.round(cell.spridning)
-          if (cell.bakgrund) td.style.backgroundColor = cell.bakgrund
+          if (cell.bakgrund) {
+            td.style.backgroundColor = cell.bakgrund
+            td.classList.add(ytklass(cell.bakgrund))
+          }
           if (cell.ram) {
             const färg = cell.ramfarg ?? '#5f6368'
             if (cell.ram.topp) td.style.borderTop = `1px solid ${färg}`
@@ -771,28 +791,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       box.append(rubrik)
       const lista = document.createElement('div')
       lista.className = 'dok-toc-lista'
-      const rubriker = data.block
-        .map((b, i) => ({ b, i }))
-        .filter(({ b }) => b.typ === 'rubrik')
-      if (!rubriker.length) {
-        const tom = document.createElement('p')
-        tom.className = 'dok-toc-tom'
-        tom.textContent = 'Inga rubriker än.'
-        lista.append(tom)
-      }
-      for (const { b, i } of rubriker) {
-        const rad = document.createElement('div')
-        rad.className = `dok-toc-rad dok-toc-niva-${b.niva}`
-        rad.dataset.tocMal = String(i)
-        const text = document.createElement('span')
-        text.className = 'dok-toc-text'
-        text.textContent = (b.runs ?? []).map((r) => r.text).join('') || '(tom rubrik)'
-        const sidnr = document.createElement('span')
-        sidnr.className = 'dok-toc-sida'
-        sidnr.textContent = '…'
-        rad.append(text, sidnr)
-        lista.append(rad)
-      }
+      fyllFörteckning(lista, data)
       box.append(lista)
       return box
     }
@@ -801,6 +800,53 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     brytning.className = 'dok-sidbrytning'
     brytning.textContent = '— sidbrytning —'
     return brytning
+  }
+
+  // Raderna är knappar: de går att nå med Tab och leder till rubriken.
+  function fyllFörteckning(lista, data) {
+    const rubriker = data.block
+      .map((b, i) => ({ b, i }))
+      .filter(({ b }) => b.typ === 'rubrik')
+    const nycklar = rubriker.map(({ b, i }) =>
+      `${i}:${b.niva}:${(b.runs ?? []).map((r) => r.text).join('')}`).join('\n')
+    if (lista.dataset.nycklar === nycklar) return false
+    lista.dataset.nycklar = nycklar
+    lista.replaceChildren()
+    if (!rubriker.length) {
+      const tom = document.createElement('p')
+      tom.className = 'dok-toc-tom'
+      tom.textContent = 'Inga rubriker än.'
+      lista.append(tom)
+    }
+    for (const { b, i } of rubriker) {
+      const rad = document.createElement('button')
+      rad.type = 'button'
+      rad.className = `dok-toc-rad dok-toc-niva-${b.niva}`
+      rad.dataset.tocMal = String(i)
+      const text = document.createElement('span')
+      text.className = 'dok-toc-text'
+      text.textContent = (b.runs ?? []).map((r) => r.text).join('') || '(tom rubrik)'
+      const sidnr = document.createElement('span')
+      sidnr.className = 'dok-toc-sida'
+      sidnr.textContent = '…'
+      rad.append(text, sidnr)
+      rad.addEventListener('click', () => {
+        rot.querySelector(`[data-block="${i}"]`)?.scrollIntoView({ block: 'center' })
+        fokusera(i, null, 0)
+      })
+      lista.append(rad)
+    }
+    return true
+  }
+
+  // Håller förteckningarna i takt med rubrikerna medan man skriver, utan att
+  // rita om dokumentet. Returnerar true om något ändrades.
+  function uppdateraFörteckningar() {
+    let ändrad = false
+    for (const lista of rot.querySelectorAll('.dok-toc-lista')) {
+      if (fyllFörteckning(lista, modell.data())) ändrad = true
+    }
+    return ändrad
   }
 
   document.addEventListener('selectionchange', () => {
@@ -839,6 +885,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     senasteUrval: () => senasteUrval,
     aktuell,
     formateringVidUrval,
+    uppdateraFörteckningar,
     fokusera,
     återställUrval,
     textLängd,

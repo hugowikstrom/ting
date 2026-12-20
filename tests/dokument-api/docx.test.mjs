@@ -30,7 +30,9 @@ test('docx-import skapar dokument, bild i Drive och export', async () => {
     })
     assert.equal(importerad.status, 201)
     const dok = await importerad.json()
-    assert.equal(dok.titel, 'Importerad.docx')
+    // Titeln är filnamnet utan ändelse. Med ändelsen kvar hette nedladdningen
+    // "Importerad.docx.docx".
+    assert.equal(dok.titel, 'Importerad')
     assert.ok(dok.block.some((block) => block.typ === 'tabell'))
     assert.ok(dok.block.some((block) => block.typ === 'bild'))
     assert.ok(dok.block.some((block) => block.typ === 'lista'))
@@ -84,6 +86,53 @@ test('trasig docx och okänt dokument ger tydliga fel', async () => {
 
     const saknas = await fetch(`${s.bas}/api/dokument/00000000-0000-4000-8000-000000000000/docx`)
     assert.equal(saknas.status, 404)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('nedladdningen behåller å, ä och ö i filnamnet', async () => {
+  const s = await starta()
+  try {
+    const skapad = await fetch(`${s.bas}/api/dokument`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ titel: 'Årsrapport för "Östra" kontoret/2026' }),
+    })
+    const dok = await skapad.json()
+    const svar = await fetch(`${s.bas}/api/dokument/${dok.id}/docx`)
+    await svar.arrayBuffer()
+    const huvud = svar.headers.get('content-disposition')
+    assert.match(huvud, /^attachment; filename="[\x20-\x7e]+\.docx"; filename\*=UTF-8''/)
+    const namn = decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(huvud)[1])
+    assert.equal(namn, 'Årsrapport för -Östra- kontoret-2026.docx')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('en lång tabell importeras hel och en för stor avvisas i stället för att kapas', async () => {
+  const s = await starta()
+  try {
+    const cell = (text) => ({ block: [{ typ: 'stycke', runs: [{ text }] }] })
+    const tabell = (rader) => ({
+      typ: 'tabell',
+      rader: Array.from({ length: rader }, (_, rad) => [cell(`r${rad}`), cell('x'), cell('y')]),
+    })
+    const skapa = (block) => fetch(`${s.bas}/api/dokument`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ titel: 'Tabell', block }),
+    })
+    const lång = await skapa([tabell(1200)])
+    assert.equal(lång.status, 201)
+    const dok = await lång.json()
+    assert.equal(dok.block[0].rader.length, 1200)
+    assert.equal(dok.block[0].rader.at(-1)[0].block[0].runs[0].text, 'r1199')
+
+    const förStor = await skapa([tabell(4000)])
+    assert.equal(förStor.status, 413)
+    await förStor.arrayBuffer()
   } finally {
     await s.stäng()
   }

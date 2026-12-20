@@ -60,6 +60,20 @@ function mm(pt) {
   return (Number(pt) * 25.4) / 72
 }
 
+// Sidans storlek och marginaler skiljer sig mellan dokument och måste sättas
+// från skript. Sidans säkerhetspolicy (style-src 'self') stoppar ett
+// <style>-element, så reglerna läggs i ett stilark som byggs här.
+let sidstil = null
+
+function sättSidstil(css) {
+  if (!sidstil) {
+    if (!css) return
+    sidstil = new CSSStyleSheet()
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sidstil]
+  }
+  sidstil.replaceSync(css)
+}
+
 export function skrivUt(sida = null) {
   const rot = document.querySelector('#dok-innehall')
   const sidhuvud = document.querySelector('#sidhuvud')
@@ -123,14 +137,12 @@ export function skrivUt(sida = null) {
   })
 
   document.querySelector('#dok-utskrift')?.remove()
-  document.querySelector('#dok-utskrift-storlek')?.remove()
+  sättSidstil('')
   if (sida) {
     const bredd = mm(sida.bredd)
     const höjd = mm(sida.hojd)
     const m = sida.marginal ?? {}
-    const stil = document.createElement('style')
-    stil.id = 'dok-utskrift-storlek'
-    stil.textContent = `
+    sättSidstil(`
       @page { size: ${bredd.toFixed(2)}mm ${höjd.toFixed(2)}mm; margin: 0; }
       @media print {
         .dok-utskrift-sida {
@@ -140,14 +152,13 @@ export function skrivUt(sida = null) {
             ${mm(m.botten ?? 72).toFixed(2)}mm ${mm(m.vanster ?? 72).toFixed(2)}mm;
         }
       }
-    `
-    document.head.append(stil)
+    `)
   }
   document.body.append(box)
   document.body.classList.add('dok-utskrift-aktiv')
   const rensa = () => {
     box.remove()
-    document.querySelector('#dok-utskrift-storlek')?.remove()
+    sättSidstil('')
     document.body.classList.remove('dok-utskrift-aktiv')
   }
   window.addEventListener('afterprint', rensa, { once: true })

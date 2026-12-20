@@ -584,6 +584,14 @@
     min-height: 297mm;
     box-sizing: border-box;
     padding: 25mm 20mm;
+    /* Papperets egna färger: innehållet ska inte ärva gränssnittets tema
+       eller mörka läge när det skrivs ut. */
+    --ark: #fff;
+    --bleck: #000;
+    --damp: #555;
+    --linje: #999;
+    --linje-stark: #777;
+    color-scheme: light;
     background: #fff;
     color: #000;
     page-break-after: always;
@@ -670,8 +678,15 @@
     border: 0;
   }
 
+  /* Markeringen är en hjälp på skärmen. På papper finns bara sidbytet. */
   .dok-sidbrytning {
     break-after: page;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
 
   /* Stycken och listor får delas över en sidgräns; tabeller och bilder
@@ -1060,7 +1075,10 @@
   padding: 0.8em 1em;
   border: 1px solid var(--linje);
   border-radius: 8px;
-  background: var(--g-surface-1, #f8f9fa);
+  /* Plattan hör till papperet och följer dess färger. Med gränssnittets
+     yta blev den mörk med mörk text när ett mörkt läge skrevs ut. */
+  background: color-mix(in srgb, var(--bleck) 6%, var(--ark));
+  color: var(--bleck);
 }
 
 .dok-toc-rubrik {
@@ -1085,7 +1103,24 @@
   display: flex;
   justify-content: space-between;
   gap: 1em;
-  padding: 2px 0;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dok-toc-rad:hover .dok-toc-text {
+  text-decoration: underline;
+}
+
+.dok-toc-rad:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .dok-toc-text {
@@ -1100,11 +1135,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dok-toc-niva-2 { padding-left: 1rem; font-size: 0.95em; }
-.dok-toc-niva-3 { padding-left: 1.5rem; font-size: 0.9em; }
-.dok-toc-niva-4 { padding-left: 2rem; font-size: 0.85em; }
-.dok-toc-niva-5 { padding-left: 2.5rem; font-size: 0.8em; }
-.dok-toc-niva-6 { padding-left: 3rem; font-size: 0.8em; }
+.dok-toc-rad.dok-toc-niva-2 { padding-left: 1rem; font-size: 0.95em; }
+.dok-toc-rad.dok-toc-niva-3 { padding-left: 1.5rem; font-size: 0.9em; }
+.dok-toc-rad.dok-toc-niva-4 { padding-left: 2rem; font-size: 0.85em; }
+.dok-toc-rad.dok-toc-niva-5 { padding-left: 2.5rem; font-size: 0.8em; }
+.dok-toc-rad.dok-toc-niva-6 { padding-left: 3rem; font-size: 0.8em; }
 
 /* Marginal-dialogens kryssrad ------------------------------------------ */
 
@@ -1219,4 +1254,248 @@ body.dokument-app .kommentarspanel {
 
 #ersatt-form .dialog-knappar {
   flex-wrap: wrap;
+}
+
+/* Dialogernas knappar --------------------------------------------------- */
+
+/* Utan egen yta får knapparna webbläsarens grå standardyta, och temats
+   accentfärg på den blir svårläst i mörkt läge. */
+body.dokument-app .dialog-knappar button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: var(--linjebredd, 1px) solid var(--g-outline);
+  border-radius: var(--knappradie, 6px);
+  background: var(--g-surface);
+  color: var(--g-primary);
+  cursor: pointer;
+}
+
+body.dokument-app .dialog-knappar button:hover:not(:disabled) {
+  background: var(--g-primary-soft);
+}
+
+body.dokument-app .dialog-knappar button:disabled {
+  color: var(--g-text-secondary);
+  cursor: default;
+}
+
+/* Bläck på överstrykning och färgade celler ---------------------------- */
+
+/* Text utan egen färg ska synas mot ytan användaren valt, oavsett ljust
+   eller mörkt läge. Text med egen färg (data-farg) rörs inte. */
+.dok-sida .dok-ljus-yta { color: #202124; }
+.dok-sida .dok-mork-yta { color: #f1f3f4; }
+
+/* Konfliktraden -------------------------------------------------------- */
+
+.konflikt {
+  flex-wrap: wrap;
+}
+
+/* Statusradens ordräknare är en knapp som öppnar Ordräkning. */
+.status-knapp {
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.status-knapp:hover {
+  text-decoration: underline;
+}
+
+.status-knapp:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Ordräkning ----------------------------------------------------------- */
+
+.dialog-not {
+  margin: 0.6em 0 0;
+  color: var(--damp);
+  font-size: 0.85rem;
+}
+
+.ordrakning-tabell {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ordrakning-tabell th,
+.ordrakning-tabell td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--linje);
+  text-align: right;
+}
+
+.ordrakning-tabell tbody th {
+  font-weight: normal;
+  text-align: left;
+}
+
+.ordrakning-tabell thead th {
+  color: var(--damp);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Versionshistorik ----------------------------------------------------- */
+
+.versionsdialog {
+  width: min(880px, calc(100vw - 24px));
+  max-width: none;
+}
+
+.versioner-ytor {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  gap: 12px;
+  height: min(52vh, 460px);
+  margin-top: 10px;
+}
+
+.versioner-lista {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--linje);
+  border-radius: 8px;
+}
+
+.versioner-rad {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--linje);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.versioner-rad:hover {
+  background: var(--accent-mjuk);
+}
+
+.versioner-rad[aria-pressed="true"] {
+  background: var(--accent-mjuk);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.versioner-rad:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.versioner-tid {
+  font-weight: 600;
+}
+
+.versioner-detalj {
+  color: var(--damp);
+  font-size: 0.82rem;
+}
+
+/* Förhandsvisningen är ett papper, som dokumentsidan: samma bläck och
+   ark, så att användarens färger återges som i dokumentet. */
+.versioner-visning {
+  --ark: light-dark(#fff, #292a2d);
+  --bleck: light-dark(#202124, #e8eaed);
+  overflow: auto;
+  padding: 16px 20px;
+  border: 1px solid var(--linje);
+  border-radius: 8px;
+  background: var(--ark);
+  color: var(--bleck);
+  font-family: "Liberation Serif", serif;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.versioner-visning p {
+  margin: 0 0 0.5em;
+}
+
+.versioner-visning .dok-ljus-yta { color: #202124; }
+.versioner-visning .dok-mork-yta { color: #f1f3f4; }
+
+.versioner-titel {
+  color: var(--damp);
+  font-family: system-ui, sans-serif;
+  font-size: 0.8rem;
+}
+
+.versioner-rubrik {
+  font-weight: bold;
+}
+
+.versioner-rubrik-1 { font-size: 1.5em; }
+.versioner-rubrik-2 { font-size: 1.3em; }
+.versioner-rubrik-3 { font-size: 1.15em; }
+
+.versioner-lank {
+  text-decoration: underline;
+}
+
+.versioner-checklista {
+  padding-left: 0.4em;
+  list-style: none;
+}
+
+.versioner-tabell {
+  border-collapse: collapse;
+  margin: 0 0 0.6em;
+}
+
+.versioner-tabell td {
+  padding: 3px 6px;
+  border: 1px solid var(--linje);
+  vertical-align: top;
+}
+
+.versioner-plats {
+  color: var(--damp);
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.versionsdialog .dialog-knappar {
+  flex-wrap: wrap;
+}
+
+.versionsdialog .dialog-knappar form {
+  display: contents;
+}
+
+@media (max-width: 640px) {
+  .versioner-ytor {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(110px, 32%) 1fr;
+    height: 58vh;
+  }
+
+  .konflikt {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media print {
+  .dok-toc-rad {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }
