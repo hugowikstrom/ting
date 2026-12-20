@@ -692,6 +692,10 @@ export async function listaTrådar(dataDir, {
       valda = alla.filter((post) => post.stjarna && !['skrap', 'skam'].includes(post.mapp))
     } else if (mapp === 'inkorg') {
       valda = alla.filter((post) => post.mapp === 'inkorg' && !post.arkiverad)
+    } else if (mapp === 'arkiv') {
+      // Samma senaste brev som avgör om arkiveraTråd tar ut tråden.
+      if (!sorteraTråd(alla, trad).at(-1).arkiverad) continue
+      valda = alla.filter(post => !['skrap', 'skam'].includes(post.mapp))
     } else if (mapp === 'planerat') {
       valda = alla.filter((post) => post.mapp === 'utkast' && post.skickas)
     } else if (mapp === 'utkast') {

@@ -167,6 +167,10 @@ async function fel({ e2e, page, bas }) {
   })
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForSelector('.mail-rad')
+  for (const antal of [100, 150]) {
+    await page.click('.mail-fler')
+    await page.waitForFunction(n => document.querySelectorAll('.mail-rad').length === n, antal)
+  }
   const rad = page.locator('.mail-rad:has-text("Massbrev 20")').first()
   await rad.scrollIntoViewIfNeeded()
   const före = await page.evaluate(() => document.querySelector('#mail-lista').scrollTop)
@@ -236,6 +240,7 @@ async function fel({ e2e, page, bas }) {
   e2e.kolla('Enter öppnar ett hopfällt brev',
     await page.evaluate(() => !document.querySelectorAll('.meddelande')[1].classList.contains('hopfalld')))
   await page.fill('#mail-sok', '')
+  await page.click('.mail-fler')
   await page.waitForFunction(() => document.querySelectorAll('.mail-rad').length > 50)
 }
 
@@ -432,6 +437,7 @@ async function mallar({ e2e, page }) {
   await page.waitForSelector('#skriv-panel', { state: 'hidden' })
 
   // Använd mallen i ett svar: texten läggs före citatet och ämnet rörs inte.
+  await page.fill('#mail-sok', 'Vinklar')
   await öppnaRad(page, 'Vinklar')
   await page.click('#mail-svara-knapp')
   await page.waitForSelector('#skriv-panel:not([hidden])')
@@ -487,6 +493,7 @@ async function signatur({ e2e, page }) {
     nytt.endsWith('Vänliga hälsningar\nTest Hugo\n070-123 45 67 <växel>'), JSON.stringify(nytt))
   await page.click('#skriv-släng')
   await page.waitForSelector('#skriv-panel', { state: 'hidden' })
+  await page.fill('#mail-sok', 'Vinklar')
   await öppnaRad(page, 'Vinklar')
   await page.click('#mail-svara-knapp')
   await page.waitForSelector('#skriv-panel:not([hidden])')
@@ -547,6 +554,7 @@ async function träffOchUtskrift({ e2e, page }) {
     !papper.nav && !papper.lista && !papper.åtgärder && !papper.skal && !papper.snabbsvar && !papper.ai &&
     papper.brev === 31 && papper.sista && papper.rubrik && papper.klipps === 'visible', JSON.stringify(papper))
   await page.fill('#mail-sok', '')
+  await page.click('.mail-fler')
   await page.waitForFunction(() => document.querySelectorAll('.mail-rad').length > 50)
 }
 
@@ -617,6 +625,13 @@ async function mobilOchTeman({ e2e, page }) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     for (const tema of TEMAN) {
       await page.evaluate((id) => window.valjTema(id), tema)
+      // Mapparna rullar i sidled på telefon.
+      const arkiv = await page.evaluate(() => {
+        const knapp = document.querySelector('[data-mapp=arkiv]')
+        knapp.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' })
+        return knapp.getBoundingClientRect().toJSON()
+      })
+      if (!arkiv || arkiv.x < 0 || arkiv.x + arkiv.width > 390) lägen.push(tema + ' Arkiv ryms inte')
       // Listan med schemamärket.
       let funna = await page.evaluate(mät)
       // Läsaren med schemaraden.

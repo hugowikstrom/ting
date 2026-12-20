@@ -9,12 +9,16 @@ import {
 } from './e2e/hjalp.mjs'
 import { körClaude3, stubbaAI } from './e2e/mail-claude3.mjs'
 
+import { readFile, writeFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { skapaMeddelande, mailMapp } from '../server/mail.mjs'
+
 const e2e = skapaE2E()
 
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-mail-')
   const browser = await skapaWebbläsare()
-  const server = await startaServer(dataDir)
+  let server = await startaServer(dataDir)
   const { page, kontext } = await e2e.nySida(browser)
   await stubbaAI(kontext)
   try {
@@ -290,6 +294,86 @@ async function main() {
       e2e.sidfel.length === 0,
       e2e.sidfel.join(' | '),
     )
+
+    // Isolera väntade nätfel från de ordinarie sidfelskontrollerna.
+    const prov = await browser.newContext({ serviceWorkers: 'block' })
+    await stubbaAI(prov)
+    const sida = await prov.newPage()
+    const fel = []
+    sida.on('pageerror', e => fel.push(e.message))
+    for (let i = 0; i < 245; i++) {
+      await skapaMeddelande(dataDir, { mapp: 'inkorg', amne: i === 0 ? 'Uniktbrev' : 'Skalbrev ' + i, text: 'Åäö 📨' })
+    }
+    await sida.goto(server.bas + '/mail', { waitUntil: 'networkidle' })
+    e2e.kolla('bara 50 trådar på första sidan', await sida.locator('.mail-rad').count() === 50)
+    await sida.locator('.mail-kryss').first().check()
+    await sida.evaluate(() => document.activeElement.blur())
+    for (let i = 0; i < 51; i++) await sida.keyboard.press('j')
+    await sida.waitForSelector('.mail-rad:nth-of-type(52).fokus')
+    await sida.keyboard.press('k')
+    await sida.keyboard.press('j')
+    await sida.keyboard.press('Enter')
+    await sida.waitForSelector('.mail-rad.fokus.vald:not(.olast)')
+    await sida.click('.mail-rad.fokus .mail-stjarna')
+    await sida.waitForSelector('.mail-rad.fokus .mail-stjarna.aktiv')
+    e2e.kolla('J/K, Enter, läst, stjärna och markering över sidgränsen',
+      await sida.locator('.mail-kryss').first().isChecked())
+    for (const antal of [150, 200, 245]) {
+      await sida.click('.mail-fler')
+      await sida.waitForFunction(n => document.querySelectorAll('.mail-rad').length >= n, antal)
+    }
+    let insatt = false
+    await sida.route('**/tradar?*offset=200*', async route => {
+      await skapaMeddelande(dataDir, { mapp: 'inkorg', amne: 'Inkommet under uppdatering', text: 'Nytt' })
+      insatt = true
+      await route.continue()
+    }, { times: 1 })
+    const stjärnId = await sida.locator('.mail-rad').nth(210).getAttribute('data-trad')
+    await sida.locator('.mail-stjarna').nth(210).click()
+    await sida.waitForSelector(`.mail-rad[data-trad="${stjärnId}"] .mail-stjarna.aktiv`)
+    const idn = await sida.locator('.mail-rad').evaluateAll(rader => rader.map(rad => rad.dataset.trad))
+    e2e.kolla('inga dubbla rader vid inkommande brev under uppdatering', insatt && new Set(idn).size === idn.length)
+    await sida.fill('#mail-sok', 'Uniktbrev')
+    await sida.waitForFunction(() => document.querySelectorAll('.mail-rad').length === 1)
+    await sida.waitForSelector('.mail-rad:has-text("Uniktbrev")')
+    await sida.locator('.mail-rad-knapp').first().click()
+    await sida.locator('#mail-lasare').getByRole('button', { name: 'Arkivera', exact: true }).click()
+    await sida.waitForSelector('.mail-rad', { state: 'detached' })
+    await sida.click('[data-mapp=arkiv]')
+    await sida.click('.mail-rad-knapp')
+    await sida.locator('#mail-lasare').getByRole('button', { name: 'Ta ur arkivet' }).click()
+    await sida.waitForSelector('.mail-rad', { state: 'detached' })
+    await sida.click('[data-mapp=inkorg]')
+    await sida.waitForSelector('.mail-rad')
+    e2e.kolla('sök i hela mappen, arkivera och ta ur arkivet', await sida.locator('.mail-rad').count() === 1)
+
+    await sida.click('#skriv-knapp')
+    await sida.fill('#skriv-amne', 'Räddat utkast')
+    const sparat = sida.waitForResponse(r => r.url().endsWith('/meddelanden') && r.request().method() === 'POST')
+    await sida.click('#skriv-utkast')
+    const id = (await (await sparat).json()).meddelande.id
+    const fil = mailMapp(dataDir) + '/' + id + '.json'
+    const original = await readFile(fil)
+    await writeFile(fil, '{')
+    await sida.fill('#skriv-text', 'Återställ 📨')
+    await sida.click('#skriv-stang')
+    await sida.waitForSelector('#skriv-fel:not([hidden])')
+    e2e.kolla('skadad fil ger råd och lämnar brevet öppet', /skadad/.test(await sida.textContent('#skriv-fel')) &&
+      await sida.textContent('#skriv-text') === 'Återställ 📨' && await readFile(fil, 'utf8') === '{')
+    await writeFile(fil, original)
+    await sida.route('**/meddelanden/' + id, async route => {
+      const stopp = once(server.barn, 'exit')
+      server.barn.kill('SIGTERM')
+      await stopp
+      await route.continue()
+    }, { times: 1 })
+    await sida.click('#skriv-utkast')
+    await sida.waitForFunction(() => /Försök igen/.test(document.querySelector('#skriv-fel').textContent))
+    server = await startaServer(dataDir, { miljö: { TING_PORT: String(server.port) } })
+    await sida.click('#skriv-utkast')
+    await sida.waitForFunction(() => document.querySelector('#skriv-status').textContent === 'Utkast sparat')
+    e2e.kolla('omstart vid sparning, försök igen i samma flik', JSON.parse(await readFile(fil)).text.includes('Återställ 📨') && !fel.length, fel.join(' | '))
+    await prov.close()
   } finally {
     await e2e.stäng(browser, server, dataDir)
   }

@@ -11,6 +11,7 @@ import { byggSnabbsvar, kanalChip, kanalNamn, kopplaInkorgDialog } from './inkor
 const MAPPAR = [
   { id: 'inkorg', namn: 'Inkorg', antal: 'inkorg' },
   { id: 'stjarna', namn: 'Stjärnmärkta', antal: 'stjarna' },
+  { id: 'arkiv', namn: 'Arkiv' },
   { id: 'skickat', namn: 'Skickat', antal: 'skickat' },
   { id: 'utkast', namn: 'Utkast', antal: 'utkast' },
   // Visas bara när något väntar på att skickas.
@@ -69,6 +70,9 @@ let etikett = ''
 let kanal = ''
 let sok = ''
 let trådar = []
+const sidstorlek = 50
+let nästaSida = null
+let hämtarFler = false
 let valdTråd = null
 let översikt = null
 let etiketter = []
@@ -342,6 +346,7 @@ function uppdateraBulk() {
   bulkEl.hidden = valda.size === 0
   bulkAntalEl.textContent = `${valda.size} markerade`
   bulkTaBortKnapp.textContent = ['skrap', 'skam'].includes(mapp) ? 'Återställ' : 'Ta bort'
+  bulkArkiveraKnapp.textContent = mapp === 'arkiv' ? 'Ta ur arkivet' : 'Arkivera'
   bulkArkiveraKnapp.hidden = ['skrap', 'skam'].includes(mapp)
 }
 
@@ -353,7 +358,12 @@ function ritaLista() {
     visaTomt(listaRaderEl, 'Inga mail', etikett || sok || olästa.checked || medBilaga.checked || filFilter.value || frånFilter.value || tillFilter.value ? 'Inget matchar filtret.' : 'Välj Skriv för att skicka ett nytt mail.')
     return
   }
-  for (const [index, tråd] of trådar.entries()) {
+  ritaRader(0)
+}
+
+function ritaRader(start) {
+  for (let index = start; index < trådar.length; index++) {
+    const tråd = trådar[index]
     const rad = el('div', 'mail-rad')
     rad.dataset.trad = tråd.trad
     if (tråd.trad === valdTråd) rad.classList.add('vald')
@@ -417,6 +427,12 @@ function ritaLista() {
     knapp.append(avatar(radAvsändarPerson(tråd)), text)
     rad.append(kryss, stjärna, knapp)
     listaRaderEl.append(rad)
+  }
+  if (nästaSida) {
+    const fler = el('button', 'knapp-liten mail-fler', 'Visa fler (' + trådar.length + ' av ' + nästaSida.totalt + ')')
+    fler.type = 'button'
+    fler.addEventListener('click', () => visaFler(false))
+    listaRaderEl.append(fler)
   }
 }
 
@@ -487,7 +503,7 @@ function ritaLäsare(meddelanden, { nya = 0 } = {}) {
     : flyttaTillSkräp(meddelanden[0].trad))
   åtgärder.append(stjärna, svara, svaraAlla, vidare, olästKnapp, skrivUt)
   if (!['skrap', 'skam'].includes(mapp)) {
-    const arkiv = el('button', 'knapp-liten', 'Arkivera')
+    const arkiv = el('button', 'knapp-liten', senaste.arkiverad ? 'Ta ur arkivet' : 'Arkivera')
     arkiv.type = 'button'
     arkiv.addEventListener('click', () => arkiveraTråd(meddelanden[0].trad))
     åtgärder.append(arkiv)
@@ -676,11 +692,51 @@ function läggTillFilOchDatum(fråga) {
   }
 }
 
-// tyst: läs om listan utan att tömma den, så att den står kvar där man var.
+async function visaFler(medTangent) {
+  if (!nästaSida || hämtarFler) return
+  const serie = laddSerie
+  const start = trådar.length
+  const knapp = listaRaderEl.querySelector('.mail-fler')
+  hämtarFler = true
+  knapp.disabled = true
+  try {
+    const { svar, data } = await api('/api/mail/tradar?' + nästaSida.fråga)
+    if (serie !== laddSerie) return
+    if (!svar.ok) return besked.visa(felmeddelande(svar, data))
+    // Nya brev kan ha kommit in mellan anropen.
+    const redanVisade = new Set(trådar.map(t => t.trad))
+    trådar.push(...data.tradar.filter(t => !redanVisade.has(t.trad)))
+    nästaSida = fortsättning(nästaSida.fråga, data)
+    knapp.remove()
+    ritaRader(start)
+    if (medTangent && fokusIndex === start - 1) flyttaFokus(1)
+    if (!medTangent) listaEl.querySelectorAll('.mail-rad-knapp')[start]?.focus({ preventScroll: true })
+  } catch {
+    if (serie === laddSerie) besked.visa('Kunde inte läsa fler brev. Försök igen.')
+  } finally {
+    if (serie === laddSerie) hämtarFler = false
+    knapp.disabled = false
+  }
+}
+
+function fortsättning(fråga, data) {
+  if (!data.harFler) return null
+  fråga.set('offset', Number(fråga.get('offset')) + data.tradar.length)
+  fråga.set('limit', sidstorlek)
+  return { fråga, totalt: data.totalt }
+}
+
+// Läs om listan tyst utan att tömma den, så att den står kvar där man var.
 async function ladda({ tyst = false } = {}) {
   const minSerie = ++laddSerie
   tyst &&= Boolean(listaRaderEl.querySelector('.mail-rad'))
-  if (!tyst) visaLaddning(listaRaderEl, 'Läser mail…')
+  hämtarFler = true
+  if (!tyst) {
+    nästaSida = null
+    trådar = []
+    fokusIndex = -1
+    visaLaddning(listaRaderEl, 'Läser mail…')
+  }
   try {
     const fråga = new URLSearchParams()
     läggTillFilOchDatum(fråga)
@@ -689,6 +745,9 @@ async function ladda({ tyst = false } = {}) {
     if (sökning) fråga.set('q', sökning)
     if (etikett) fråga.set('etikett', etikett)
     if (kanal && mapp === 'inkorg') fråga.set('kanal', kanal)
+    // Efter en läsmarkering eller stjärna, uppdatera bara den öppnade delen.
+    const antal = tyst ? Math.max(sidstorlek, trådar.length) : sidstorlek
+    fråga.set('limit', Math.min(200, antal))
     const [lista, översiktsSvar] = await Promise.all([
       api(`/api/mail/tradar?${fråga}`),
       api('/api/mail/oversikt'),
@@ -698,7 +757,21 @@ async function ladda({ tyst = false } = {}) {
       if (!tyst) visaFel(listaRaderEl, felmeddelande(lista.svar, lista.data), { försök: ladda })
       return
     }
-    trådar = lista.data.tradar ?? []
+    const nya = lista.data.tradar
+    let nästa = fortsättning(fråga, lista.data)
+    while (nästa && nya.length < antal) {
+      fråga.set('limit', Math.min(200, antal - nya.length))
+      const { svar, data } = await api('/api/mail/tradar?' + fråga)
+      if (minSerie !== laddSerie || !svar.ok) return
+      nya.push(...data.tradar)
+      nästa = fortsättning(fråga, data)
+    }
+    nästaSida = nästa
+    const fokus = trådar[fokusIndex]?.trad
+    // Om inkorgen växer mellan två sidfrågor kan en tråd återkomma.
+    trådar = [...new Map(nya.map(t => [t.trad, t])).values()]
+    const nyttIndex = trådar.findIndex(t => t.trad === fokus)
+    if (nyttIndex >= 0) fokusIndex = nyttIndex
     if (fokusIndex >= trådar.length) fokusIndex = trådar.length - 1
     if (översiktsSvar.svar.ok) {
       översikt = översiktsSvar.data.oversikt
@@ -714,6 +787,12 @@ async function ladda({ tyst = false } = {}) {
     // Ett misslyckat tyst försök lämnar den lista som redan visas.
     if (tyst) return
     visaFel(listaRaderEl, 'Kunde inte läsa mailen.', { försök: ladda })
+  } finally {
+    if (minSerie === laddSerie) {
+      hämtarFler = false
+      const knapp = listaRaderEl.querySelector('.mail-fler')
+      if (knapp) knapp.disabled = false
+    }
   }
 }
 
@@ -857,7 +936,7 @@ async function arkiveraTråd(trad) {
     valdTråd = null
     ritaLäsareTom()
   }
-  besked.visa('Tråden arkiverades')
+  besked.visa(data.meddelanden.at(-1).arkiverad ? 'Tråden arkiverades' : 'Tråden togs ur arkivet')
   await ladda({ tyst: true })
 }
 
@@ -1007,7 +1086,7 @@ async function sparaVersion(slutspara) {
     visSkrivFel('')
     return skriv.id
   } catch {
-    visSkrivFel('Kunde inte spara utkastet.')
+    visSkrivFel('Kunde inte spara. Texten är kvar här. Försök igen med Spara utkast.')
     skrivStatusText('')
     return null
   }
@@ -1545,7 +1624,7 @@ bulkOläsKnapp.addEventListener('click', () => bulkKör(
 ))
 bulkArkiveraKnapp.addEventListener('click', async () => {
   await bulkKör((trad) => api(`/api/mail/tradar/${trad}/arkivera`, jsonKropp({}, 'POST')),
-    'Trådarna arkiverades')
+    mapp === 'arkiv' ? 'Trådarna togs ur arkivet' : 'Trådarna arkiverades')
 })
 bulkTaBortKnapp.addEventListener('click', async () => {
   const målMapp = ['skrap', 'skam'].includes(mapp) ? null : 'skrap'
@@ -1562,6 +1641,7 @@ bulkRensaKnapp.addEventListener('click', () => {
 
 function flyttaFokus(delta) {
   if (!trådar.length) return
+  if (delta > 0 && fokusIndex === trådar.length - 1 && nästaSida) return visaFler(true)
   fokusIndex = Math.min(trådar.length - 1, Math.max(0, fokusIndex + delta))
   // Flytta bara markeringen; att rita om hundratals rader per tangenttryck
   // gör listan seg.

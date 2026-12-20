@@ -1335,3 +1335,5 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
     transition: none;
   }
 }
+
+.mail-fler { margin: 12px auto; display: block; }
