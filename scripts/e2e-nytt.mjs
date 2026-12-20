@@ -33,6 +33,34 @@ async function main() {
     await page.waitForSelector('.nytt-post')
     e2e.kolla('skrivbordet länkar till Nytt i ting', new URL(page.url()).pathname === '/nytt')
 
+    // Rutan på skrivbordet ska ha samma form som de andra apparna och ligga
+    // sist i rutnätet. Det får bara finnas ett ställe som leder till /nytt.
+    await page.goto(server.bas + '/', { waitUntil: 'networkidle' })
+    await page.waitForSelector('.kontor-lankar a[href="/nytt"]')
+    const ruta = await page.evaluate(() => {
+      const länkar = [...document.querySelectorAll('.kontor-lankar > a')]
+      const nytt = länkar.at(-1)
+      const form = (nod) => {
+        const låda = nod.getBoundingClientRect()
+        const stil = getComputedStyle(nod)
+        return [Math.round(låda.width), Math.round(låda.height), stil.display,
+          stil.borderRadius, stil.boxShadow, stil.gridAutoFlow].join('|')
+      }
+      return {
+        sist: nytt?.getAttribute('href'),
+        // Skalets egen rad räknas inte: den hör till appväxlaren, inte sidan.
+        länkar: [...document.querySelectorAll('a[href="/nytt"]')]
+          .filter((nod) => !nod.closest('#ting-skal')).length,
+        ikon: nytt?.querySelector('svg use')?.getAttribute('href'),
+        svgMått: form(nytt.querySelector('svg')) === form(länkar[0].querySelector('svg')),
+        samma: form(nytt) === form(länkar[0]),
+      }
+    })
+    e2e.kolla('Nytt i ting är en ruta sist i rutnätet', ruta.sist === '/nytt', ruta.sist)
+    e2e.kolla('rutan har samma form och storlek som de andra', ruta.samma && ruta.svgMått)
+    e2e.kolla('rutan har en egen ikon i appar.svg', ruta.ikon === '/kontor/appar.svg#nytt', ruta.ikon)
+    e2e.kolla('skrivbordet leder till Nytt i ting på ett enda ställe', ruta.länkar === 1, `${ruta.länkar} länkar`)
+
     await page.goto(server.bas + '/kontakter', { waitUntil: 'networkidle' })
     await page.click('#ting-skal .skal-appar')
     await page.click('#ting-skal .skal-panel .skal-nytt')
@@ -154,6 +182,113 @@ async function main() {
     })
     e2e.kolla('fokus syns på filterknappen', fokusring)
     await page.click('.nytt-val[data-typ="alla"]')
+
+    // Nyhetsmärket: en liten ring med antalet nyheter sedan senaste besöket.
+    // Tjänstearbetaren hämtar datafilen förbi page.route, så antalen provas i
+    // en egen flik utan tjänstearbetare.
+    const märkeKontext = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
+    const märke = await märkeKontext.newPage()
+    e2e.sidor.push({ kontext: märkeKontext, page: märke })
+    märke.on('pageerror', (fel) => e2e.sidfel.push(fel.message))
+    const falska = (antal) => Array.from({ length: antal }, (_, i) => ({
+      datum: '2026-12-20', typ: 'funktion', app: 'ting', rubrik: `Nyhet ${i + 1}`, text: `Text ${i + 1}.`,
+    }))
+    const nyhetsfil = (antal) => märke.route('**/nytt/nytt.json', (rutt) => rutt.fulfill({
+      contentType: 'application/json', body: JSON.stringify(falska(antal)),
+    }))
+    const sättBesök = (dag, antal) => märke.evaluate(([d, a]) => {
+      localStorage.setItem('ting-nytt-besok', JSON.stringify({ tid: '2026-01-01T00:00:00.000Z', dag: d, antal: a }))
+    }, [dag, antal])
+    const märkenPå = (väljare) => märke.locator(väljare + ' .nytt-marke').allTextContents()
+    const allaMärken = () => märke.locator('.nytt-marke').count()
+    const laddaStart = async () => {
+      await märke.reload({ waitUntil: 'networkidle' })
+      await märke.waitForSelector('.kontor-lankar a[href="/nytt"]')
+    }
+
+    await nyhetsfil(7)
+    await märke.goto(server.bas + '/', { waitUntil: 'networkidle' })
+    await märke.waitForSelector('.kontor-lankar a[href="/nytt"]')
+    await märke.waitForFunction(() => localStorage.getItem('ting-nytt-besok') !== null)
+    e2e.kolla('första besöket räknas som läst och visar inget märke', await allaMärken() === 0,
+      (await märke.locator('.nytt-marke').allTextContents()).join())
+
+    await sättBesök('2026-12-19', 0)
+    await laddaStart()
+    await märke.waitForSelector('.kontor-lankar .nytt-marke')
+    const sju = {
+      ruta: await märkenPå('.kontor-lankar a[href="/nytt"]'),
+      knapp: await märkenPå('.skal-appar'),
+      rad: await märkenPå('.skal-panel .skal-nytt'),
+    }
+    e2e.kolla('märket visar antalet på rutan, i växlaren och på växlarknappen',
+      [sju.ruta, sju.knapp, sju.rad].every((värden) => värden.join() === '7'), JSON.stringify(sju))
+    e2e.kolla('märket är runt och följer temat', await märke.evaluate(() => {
+      const stil = getComputedStyle(document.querySelector('.kontor-lankar .nytt-marke'))
+      const prov = document.createElement('i')
+      prov.style.color = 'var(--accent)'
+      document.body.append(prov)
+      const accent = getComputedStyle(prov).color
+      prov.remove()
+      return parseFloat(stil.borderRadius) >= 9 && stil.backgroundColor === accent
+    }))
+    e2e.kolla('siffran läses begripligt av skärmläsare',
+      await märke.getAttribute('.kontor-lankar a[href="/nytt"]', 'aria-label') ===
+        'Nytt i ting, 7 nyheter sedan ditt senaste besök' &&
+      (await märke.getAttribute('.skal-panel .skal-nytt', 'aria-label') ?? '').includes('7 nyheter') &&
+      (await märke.getAttribute('.skal-appar', 'aria-label') ?? '').includes('7 nyheter') &&
+      await märke.locator('.nytt-marke:not([aria-hidden="true"])').count() === 0,
+      await märke.getAttribute('.skal-appar', 'aria-label'))
+
+    // Poster som läggs till samma dag som besöket räknas från antalet då.
+    await sättBesök('2026-12-20', 5)
+    await laddaStart()
+    await märke.waitForSelector('.kontor-lankar .nytt-marke')
+    e2e.kolla('poster samma dag som besöket räknas från antalet då',
+      (await märkenPå('.kontor-lankar a[href="/nytt"]')).join() === '2')
+
+    await märke.unroute('**/nytt/nytt.json')
+    await nyhetsfil(140)
+    await sättBesök('2026-12-19', 0)
+    await laddaStart()
+    await märke.waitForSelector('.kontor-lankar .nytt-marke')
+    e2e.kolla('fler än 99 nyheter visas som 99+',
+      (await märkenPå('.kontor-lankar a[href="/nytt"]')).join() === '99+')
+
+    await sättBesök('2027-01-01', 0)
+    await laddaStart()
+    e2e.kolla('inget märke alls när antalet är noll',
+      await allaMärken() === 0 &&
+      await märke.getAttribute('.skal-appar', 'aria-label') === 'Appar' &&
+      await märke.getAttribute('.kontor-lankar a[href="/nytt"]', 'aria-label') === null)
+
+    // Märket följer med till alla appar och nollställs av ett besök på sidan.
+    await sättBesök('2026-12-19', 0)
+    await märke.goto(server.bas + '/kontakter', { waitUntil: 'networkidle' })
+    await märke.waitForSelector('.skal-appar .nytt-marke')
+    e2e.kolla('märket syns i skalet i andra appar', (await märkenPå('.skal-appar')).join() === '99+')
+    await märke.setViewportSize({ width: 390, height: 844 })
+    await märke.reload({ waitUntil: 'networkidle' })
+    await märke.waitForSelector('.mobilrad .nytt-marke')
+    const mobilMärke = await märke.evaluate(() => {
+      const rad = document.querySelector('.mobilrad').getBoundingClientRect()
+      const nod = document.querySelector('.mobilrad .nytt-marke').getBoundingClientRect()
+      return { inom: nod.top >= rad.top && nod.right <= rad.right && nod.bottom <= rad.bottom, höjd: nod.height }
+    })
+    e2e.kolla('mobil: knappen Mer bär märket utan att trängas',
+      mobilMärke.inom && mobilMärke.höjd >= 16 &&
+      await märke.getByRole('button', { name: 'Mer', exact: true }).count() === 1,
+      JSON.stringify(mobilMärke))
+    await märke.setViewportSize({ width: 1280, height: 800 })
+
+    await märke.goto(server.bas + '/nytt', { waitUntil: 'networkidle' })
+    await märke.waitForSelector('.nytt-post')
+    e2e.kolla('nyhetssidan själv visar inget märke', await allaMärken() === 0)
+    await märke.goto(server.bas + '/kontakter', { waitUntil: 'networkidle' })
+    await märke.waitForSelector('.skal-appar')
+    e2e.kolla('ett besök på sidan nollställer märket', await allaMärken() === 0,
+      (await märke.locator('.nytt-marke').allTextContents()).join())
+    await märke.unroute('**/nytt/nytt.json')
 
     // Posttext får aldrig tolkas som HTML, och en trasig fil ska ge ett begripligt fel.
     // Tjänstearbetaren hämtar datafilen själv, förbi page.route, så de här

@@ -52,17 +52,50 @@ Lägg nya poster överst i filen. Inom en dag visas posterna i den ordning de
 står, så sätt det viktigaste först. Sidan sorterar själv dagarna med den
 senaste överst, så en post som hamnat fel i filen visas ändå under rätt dag.
 
+## Nyhetsmärket
+
+Nytt i ting är en vanlig appruta sist i rutnätet på skrivbordet och en rad i
+appväxlaren. När det har kommit poster sedan användarens senaste besök på
+`/nytt` visas antalet som en liten ring med siffran i, uppe till höger på
+rutan, på raden i appväxlaren och på själva appväxlarknappen i skalet. Märket
+syns alltså från vilken app som helst. Vid fler än 99 står det `99+`. Vid noll
+visas inget märke alls. Logiken ligger i `web/nytt/marke.js`; skalet sätter
+märket och `web/nytt/app.js` nollställer det.
+
+**Vad som räknas.** Posterna bär bara ett datum, inte en tidpunkt. Besöket
+sparas därför som den nyaste dagen i listan vid besöket plus hur många poster
+den dagen hade då. En post räknas som ny om dess datum är senare än den dagen,
+eller om den ligger på samma dag och antalet poster den dagen har vuxit. Så
+räknas även poster som läggs till senare samma dag, utan att dagens redan
+lästa poster dyker upp igen.
+
+**Första besöket.** Finns ingen sparad tidpunkt räknas allt som läst fram till
+nu: den första laddningen efter att märket infördes sparar läget som det är
+och visar inget märke. Hela listan ska inte möta en användare som olästa
+nyheter.
+
+**Per enhet.** Tidpunkten sparas i `localStorage` under `ting-nytt-besok`. Den
+gäller per webbläsare och enhet, följer inte användarkontot och kräver ingen
+serveränring. Är lagringen spärrad visas inget märke. Den lokala varianten
+under `/lokalt/` har en egen nyckel.
+
+**Skärmläsare.** Siffran är `aria-hidden`; antalet står i stället i etiketten
+på länken eller knappen, till exempel ”Nytt i ting, 7 nyheter sedan ditt
+senaste besök”. Knappen Mer i mobilraden behåller sitt namn och får antalet
+som beskrivning. Märket bärs av form och siffra, inte av färg, och fungerar
+därför även i Svartvit.
+
 ## Kontroll
 
 ```sh
 node --test tests/nytt/format.test.mjs   # formatet: fält, datum, typer, appar, längder, ordning
-npm run e2e:nytt                         # sidan i Chrome: poster, filter, sökning, mobil, teman
+npm run e2e:nytt                         # sidan i Chrome: poster, filter, sökning, märket, mobil, teman
 ```
 
 Formattestet fäller filen om ett fält saknas, är felstavat eller för långt.
 Kör det efter varje påfyllning. Lägger du till en ny app eller typ ska den in
 i `TYPER` eller `APPAR` i `web/nytt/app.js` och i testet.
 
-Ändras `web/nytt/app.js` eller `web/nytt/nytt.css` ska cachenamnet i
-`web/service-worker.js` höjas. För enbart nya poster behövs det inte:
+Ändras `web/nytt/app.js`, `web/nytt/marke.js` eller `web/nytt/nytt.css` ska
+cachenamnet i `web/service-worker.js` höjas. För enbart nya poster behövs det inte:
 tjänstearbetaren hämtar alltid filen från nätet först.

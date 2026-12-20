@@ -3,6 +3,7 @@
 // docs/utveckling/nytt.md. All text sätts med textContent.
 
 import { visaFel, visaLaddning, visaTomt } from '/kontor/tillstand.js'
+import { sparaBesök } from '/nytt/marke.js'
 
 export const TYPER = {
   funktion: 'Ny funktion',
@@ -231,6 +232,9 @@ async function ladda() {
   läsAdress()
   visaKontroller()
   rita()
+  // Besöket nollställer nyhetsmärket i skalet och på skrivbordet.
+  sparaBesök(poster)
+  document.dispatchEvent(new Event('nytt-besokt'))
 }
 
 typFilter.addEventListener('click', (händelse) => {
