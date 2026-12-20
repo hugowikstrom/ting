@@ -1,3 +1,4 @@
+import { api } from '../kontor/api.js'
 import { beräknaMarginal } from './kritisklinje.js'
 import { idagIso, lägestext, projektläge, ärFörsenad } from './lage.js'
 import { bekräfta } from '../kontor/bekraftelse.js'
@@ -123,8 +124,54 @@ export function kopplaUppföljning({ hämta, ändra, öppna, historik, sparat })
     }
   })
 
+  // Hämtas på begäran. Andra projekts uppgifter följer inte med i brevet.
+  const jämförProjekt = dialog.querySelector('#jamfor-projekt')
+  const andra = dialog.querySelector('#andra-bokningar')
+  let jämförelse = 0
+  jämförProjekt.addEventListener('click', async () => {
+    const nr = ++jämförelse
+    jämförProjekt.disabled = true
+    andra.textContent = 'Jämför bokningar…'
+    try {
+      const { svar, data } = await api('/api/projekt?bokningar=1')
+      if (nr !== jämförelse) return
+      if (!svar.ok) throw new Error()
+      const eget = hämta()
+      const egna = new Map(beläggning(eget.uppgifter).map(rad =>
+        [rad.person.epost?.toLowerCase() || rad.person.id, rad]))
+      andra.replaceChildren()
+      for (const projekt of data.projekt) {
+        if (projekt.id === eget.id) continue
+        for (const bokning of projekt.bokningar) {
+          for (const nyckel of new Set(bokning.personer)) {
+            const resurs = egna.get(nyckel)
+            if (!resurs) continue
+            const träff = resurs.arbeten.find(u => u.start <= bokning.slut && bokning.start <= u.slut &&
+              !(u.uppgiftId && u.uppgiftId === bokning.uppgiftId))
+            if (!träff) continue
+            const länk = document.createElement('a')
+            länk.href = '/projekt?id=' + encodeURIComponent(projekt.id)
+            länk.textContent = [resurs.person.namn, projekt.titel, bokning.titel,
+              bokning.start + ' – ' + bokning.slut].join(' · ')
+            const rad = document.createElement('p')
+            rad.append(länk)
+            andra.append(rad)
+          }
+        }
+      }
+      if (!andra.childElementCount) andra.textContent = 'Inga överlapp med andra projekt.'
+    } catch {
+      if (nr === jämförelse) andra.textContent = 'Kunde inte jämföra alla projekt. Försök igen.'
+    } finally {
+      if (nr === jämförelse) jämförProjekt.disabled = false
+    }
+  })
+
   function rita() {
     if (!dialog.open) return
+    jämförelse++
+    jämförProjekt.disabled = false
+    andra.replaceChildren()
     const { uppgifter, baslinje } = hämta()
     const resurser = dialog.querySelector('#resurser')
     const mål = dialog.querySelector('#milstolpar')

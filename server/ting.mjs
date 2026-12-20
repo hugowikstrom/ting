@@ -945,7 +945,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       // Projekt — projektplanering med gnattschema.
       if (stig === '/api/projekt' && req.method === 'GET') {
-        return svara(res, 200, { projekt: await listaProjekt(data) })
+        return svara(res, 200, { projekt: await listaProjekt(data, { bokningar: url.searchParams.get('bokningar') === '1' }) })
       }
 
       if (stig === '/api/projekt' && req.method === 'POST') {

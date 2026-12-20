@@ -738,6 +738,17 @@ async function varvKontroller(browser, server, page) {
       const krockar = await mobil.locator('#konflikter button').allTextContents()
       e2e.kolla('konflikter pekar ut båda arbetena utan milstolpen', krockar.length === 2 &&
         krockar.some(r => r.includes('Bygg')) && krockar.some(r => r.includes('Granska')))
+      const annat = await skapa({ titel: 'Andra projektet', uppgifter: [
+        { titel: 'Montera', start: isoPlus(5), slut: isoPlus(9), tilldelad },
+        { titel: 'Färdigt', start: isoPlus(5), slut: isoPlus(9), status: 'klar', tilldelad },
+      ] })
+      await mobil.press('#jamfor-projekt', 'Enter')
+      const andra = mobil.locator('#andra-bokningar a', { hasText: 'Montera' })
+      await andra.waitFor({ timeout: 5000 })
+      e2e.kolla('samma person i ett annat projekt, bara öppna arbeten',
+        await andra.getAttribute('href') === '/projekt?id=' + annat.id &&
+        !(await mobil.textContent('#andra-bokningar')).includes('Färdigt') &&
+        !(await mobil.textContent('#rapport-text')).includes('Montera'))
       const vecka = await mobil.textContent('#aterblick')
       e2e.kolla('återblicken minns flytt och avslut', vecka.includes('Bygg · Flyttad') && vecka.includes('Leverans · Klar'), vecka)
       await mobil.evaluate(() => { window.print = () => { window.utskriven = true } })

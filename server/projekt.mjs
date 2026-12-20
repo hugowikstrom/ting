@@ -310,7 +310,7 @@ export async function lasProjekt(dataDir, id) {
   }
 }
 
-export async function listaProjekt(dataDir) {
+export async function listaProjekt(dataDir, { bokningar = false } = {}) {
   let filer = []
   try {
     filer = await readdir(mapp(dataDir))
@@ -332,12 +332,22 @@ export async function listaProjekt(dataDir) {
         skapad: projekt.skapad,
         andrad: projekt.andrad,
         antalUppgifter: projekt.uppgifter.length,
+        ...(bokningar && {
+          bokningar: projekt.uppgifter
+            .filter(u => u.status !== 'klar' && u.typ !== 'milstolpe' && u.tilldelad?.length)
+            .map(({ titel, start, slut, tilldelad, uppgiftId }) => ({
+              titel, start, slut, uppgiftId,
+              personer: tilldelad.map(p => p.epost?.toLowerCase() || p.id),
+            })),
+        }),
         klara: läge.klara,
         framsteg: läge.framsteg,
         forsenade: läge.forsenade,
         slut: läge.slut,
       })
-    } catch {
+    } catch (fel) {
+      // Visa aldrig en ofullständig jämförelse som om alla var lediga.
+      if (bokningar) throw fel
       // En trasig fil stoppar inte listan.
     }
   }
