@@ -814,21 +814,33 @@ function omradestext(o) {
   return `${kolTillText(o.start.kol)}${o.start.rad}:${kolTillText(o.slut.kol)}${o.slut.rad}`
 }
 
-function oppnaSammanstallning() {
-  const val = modell.sammanstallningsval()
+const pivotAxel = document.querySelector('#pivot-axel')
+function oppnaSammanstallning(pivot = false) {
+  const sparad = pivot && modell.aktuelltBlad().pivot
+  const val = modell.sammanstallningsval(pivot)
   if (!val) {
     visaBesked('Markera en tabell med rubrikrad och minst en rad data.')
     return
   }
-  // Behåll det valda området även om markeringen flyttas medan dialogen är öppen.
-  modell.angeUrval(
-    { blad: val.omrade.blad, ...val.omrade.start },
-    { blad: val.omrade.blad, ...val.omrade.slut },
-  )
-  interaktion.efterUrval({ scroll: false })
-  const ettBlad = modell.aktuelltBlad()
+  if (!sparad) {
+    modell.angeUrval(
+      { blad: val.omrade.blad, ...val.omrade.start },
+      { blad: val.omrade.blad, ...val.omrade.slut },
+    )
+    interaktion.efterUrval({ scroll: false })
+  }
+  document.querySelector('#sammanstall-rubrik').textContent = pivot ? 'Pivottabell' : 'Sammanställning'
+  document.querySelector('#pivot-axel-rad').hidden = !pivot
+  document.querySelector('#pivot-hjalp').hidden = !pivot
+  document.querySelector('#sammanstall-hjalp').hidden = pivot
+  document.querySelector('#pivot-fel').textContent = ''
+  document.querySelector('#sammanstall-skapa').textContent = sparad ? 'Ersätt bladet' : 'Skapa'
+  document.querySelector('#pivot-hjalp').textContent = sparad
+    ? 'Hela detta blad ersätts med en ny beräkning från samma område. Du kan ångra ändringen.'
+    : 'Grupperna blir rader på ett nytt blad. Välj Data → Pivottabell på det bladet för att ändra fält eller uppdatera värden från samma område.'
+  const ettBlad = modell.blad(val.omrade.blad)
   const arTal = (kol) => typeof ettBlad.celler[`${kolTillText(kol)}${val.omrade.start.rad + 1}`]?.v === 'number'
-  for (const lista of [sammanstallGrupp, sammanstallVarde]) {
+  for (const lista of [sammanstallGrupp, sammanstallVarde, pivotAxel]) {
     lista.replaceChildren(...val.kolumner.map((kolumn) => {
       const alternativ = document.createElement('option')
       alternativ.value = String(kolumn.kol)
@@ -839,10 +851,12 @@ function oppnaSammanstallning() {
   // Rimligt förval: gruppera efter första textkolumnen, räkna på första talkolumnen.
   const grupp = val.kolumner.find((k) => !arTal(k.kol)) ?? val.kolumner[0]
   const varde = val.kolumner.find((k) => arTal(k.kol) && k.kol !== grupp.kol) ?? val.kolumner.at(-1)
-  sammanstallGrupp.value = String(grupp.kol)
-  sammanstallVarde.value = String(varde.kol)
-  sammanstallFunktion.value = 'summa'
-  document.querySelector('#sammanstall-varde-rad').hidden = false
+  const axel = val.kolumner.find((k) => k.kol !== grupp.kol && k.kol !== varde.kol) ?? varde
+  sammanstallGrupp.value = String(sparad?.gruppKol ?? grupp.kol)
+  pivotAxel.value = String(sparad?.axelKol ?? axel.kol)
+  sammanstallVarde.value = String(sparad?.vardeKol ?? varde.kol)
+  sammanstallFunktion.value = sparad?.funktion ?? 'summa'
+  document.querySelector('#sammanstall-varde-rad').hidden = sammanstallFunktion.value === 'antal'
   document.querySelector('#sammanstall-omrade').textContent =
     `Tabellen ${omradestext(val.omrade)} på ${val.omrade.blad}. Första raden är rubriker.`
   sammanstalldialog.showModal()
@@ -906,6 +920,57 @@ function öppnaAutofilter() {
   filterdialog.showModal()
 }
 
+const diagramserier = document.querySelector('#diagramserier')
+const diagramfel = document.querySelector('#diagramfel')
+let redigeratDiagram = null
+
+function oppnaDiagram(spec = null) {
+  if (modell.aktuelltBlad().skyddat) return visaBesked('Bladet är skyddat.')
+  if (!spec && modell.aktuelltBlad().diagram.length >= 50) {
+    return visaBesked('Ett blad kan ha högst 50 diagram.')
+  }
+  const { start, slut } = spec?.omrade ?? modell.urval().omrade
+  if (slut.rad - start.rad >= 5000 || slut.kol - start.kol >= 100 ||
+      (start.rad === slut.rad && start.kol === slut.kol)) {
+    visaBesked('Markera minst två celler, högst 5 000 rader och 100 kolumner.')
+    return
+  }
+  redigeratDiagram = spec?.id ?? null
+  diagramtitel.value = spec?.titel ?? ''
+  diagramtyp.value = spec?.typ ?? 'stapel'
+  diagramfel.textContent = ''
+  document.querySelector('#diagramdialog-rubrik').textContent = spec ? 'Redigera diagram' : 'Infoga diagram'
+  document.querySelector('#diagram-skapa').textContent = spec ? 'Spara' : 'Infoga'
+  const legend = document.createElement('legend')
+  legend.textContent = 'Serier'
+  diagramserier.replaceChildren(legend)
+  const fran = Math.min(start.kol + 1, slut.kol)
+  for (let kol = start.kol; kol <= slut.kol; kol++) {
+    const serie = spec?.serier?.find(s => s.kol === kol)
+    if (kol < fran && !serie) continue
+    const rad = document.createElement('div')
+    rad.className = 'dialog-falt'
+    const etikett = document.createElement('label')
+    const val = document.createElement('input')
+    val.type = 'checkbox'
+    val.value = String(kol)
+    val.checked = spec?.serier ? Boolean(serie) : kol < fran + (spec ? 1 : 8)
+    const bokstav = talTillKol(kol)
+    etikett.append(val, bokstav)
+    const namn = document.createElement('input')
+    namn.type = 'text'
+    namn.maxLength = 80
+    namn.setAttribute('aria-label', 'Serienamn för kolumn ' + bokstav)
+    const rubrik = modell.aktuelltBlad().celler[bokstav + start.rad]?.v
+    namn.placeholder = typeof rubrik === 'string' ? rubrik : 'Kolumn ' + bokstav
+    namn.value = serie?.namn ?? ''
+    rad.append(etikett, namn)
+    diagramserier.append(rad)
+  }
+  diagramdialog.showModal()
+  diagramtitel.focus()
+}
+
 function kopplaDialoger() {
   sokdialog.addEventListener('close', () => {
     sokresultat.value = ''
@@ -932,7 +997,10 @@ function kopplaDialoger() {
   })
   document.querySelector('#sammanstall-skapa').addEventListener('click', () => {
     try {
-      const resultat = modell.sammanstall({
+      const pivot = !document.querySelector('#pivot-axel-rad').hidden
+      const skapa = pivot ? modell.pivot : modell.sammanstall
+      const resultat = skapa({
+        axelKol: Number(pivotAxel.value),
         gruppKol: Number(sammanstallGrupp.value),
         vardeKol: Number(sammanstallVarde.value),
         funktion: sammanstallFunktion.value,
@@ -940,10 +1008,10 @@ function kopplaDialoger() {
       sammanstalldialog.close()
       efterArkkommando()
       interaktion.fokusera()
+      if (pivot) return visaBesked(`Pivottabellen finns på bladet ${resultat.blad}.`)
       visaBesked(`Sammanställningen har ${resultat.grupper} ${resultat.grupper === 1 ? 'grupp' : 'grupper'} och ligger på bladet ${resultat.blad}.`)
     } catch (fel) {
-      sammanstalldialog.close()
-      visaBesked(fel.message)
+      document.querySelector('#pivot-fel').textContent = fel.message
     }
   })
   document.querySelector('#dubblett-ta-bort').addEventListener('click', () => {
@@ -963,15 +1031,17 @@ function kopplaDialoger() {
   })
 
   document.querySelector('#diagram-skapa').addEventListener('click', () => {
-    const u = modell.urval()
-    if (u.omrade.start.rad === u.omrade.slut.rad && u.omrade.start.kol === u.omrade.slut.kol) {
-      visaBesked('Markera ett område med etiketter och värden först.')
+    const serier = Array.from(diagramserier.querySelectorAll('input:checked'), val => ({
+      kol: Number(val.value),
+      namn: val.parentElement.nextElementSibling.value.trim(),
+    }))
+    if (serier.length < 1 || serier.length > 8) {
+      diagramfel.textContent = 'Välj mellan en och åtta serier.'
       return
     }
-    modell.laggTillDiagram({
-      typ: diagramtyp.value,
-      titel: diagramtitel.value.trim(),
-    })
+    const spec = { typ: diagramtyp.value, titel: diagramtitel.value.trim(), serier }
+    if (redigeratDiagram !== null) modell.andraDiagram(redigeratDiagram, spec)
+    else modell.laggTillDiagram(spec)
     diagramdialog.close()
     rutnat.rita()
   })
@@ -1051,14 +1121,15 @@ function kopplaDialoger() {
   document.querySelector('#namn-spara').addEventListener('click', () => {
     const namn = namnnamn.value.trim()
     const delar = namnomrade.value.trim().toUpperCase().split(':')
-    if (!namn || !delar[0] || delar.length > 2) {
-      visaBesked('Ange ett namn och ett område, till exempel A1:B10.')
+    const fel = document.querySelector('#namn-fel')
+    if (!namn || delar.some((ref) => !tolkaReferens(ref)) || delar.length > 2) {
+      fel.textContent = 'Ange ett namn och ett område, till exempel A1:B10.'
       return
     }
     const start = delar[0]
     const slut = delar[1] ?? delar[0]
     if (!modell.namnge(namn, start, slut)) {
-      visaBesked('Namnet är ogiltigt eller upptaget.')
+      fel.textContent = 'Namnet är ogiltigt eller upptaget.'
       return
     }
     namndialog.close()
@@ -1122,7 +1193,7 @@ async function startaKalkylark(id) {
   rutnatRot.hidden = false
   titelFalt.value = data.titel ?? ''
 
-  rutnat = skapaRutnat(rutnatRot, { modell })
+  rutnat = skapaRutnat(rutnatRot, { modell, oppnaDiagram })
   interaktion = skapaInteraktion({
     rot: rutnatRot,
     rutnat,
@@ -1274,12 +1345,9 @@ async function startaKalkylark(id) {
       },
       sok: oppnaSokdialog,
       sammanstall: oppnaSammanstallning,
+      pivot: () => oppnaSammanstallning(true),
       'ta-bort-dubbletter': oppnaDubbletter,
-      diagram: () => {
-        diagramtitel.value = ''
-        diagramdialog.showModal()
-        diagramtitel.focus()
-      },
+      diagram: () => oppnaDiagram(),
       villkor: () => {
         villkordialog.showModal()
         villkorvarde.focus()
@@ -1315,6 +1383,7 @@ async function startaKalkylark(id) {
       namnge: () => {
         const o = markering()
         namnnamn.value = ''
+        document.querySelector('#namn-fel').textContent = ''
         namnomrade.value = `${kolTillText(o.start.kol)}${o.start.rad}` +
           (o.start.rad === o.slut.rad && o.start.kol === o.slut.kol
             ? ''
@@ -1431,6 +1500,10 @@ async function startaKalkylark(id) {
   kommentarer?.rita()
   verktyg.uppdatera()
   interaktion.efterUrval({ scroll: false })
+  const sokparametrar = new URLSearchParams(location.search)
+  const sokblad = sokparametrar.get('blad')
+  const sokcell = sokparametrar.get('cell')
+  if (sokblad && modell.blad(sokblad) && tolkaReferens(sokcell)) väljOmråde(sokblad, sokcell)
   interaktion.fokusera()
   sparatFalt.textContent = data.andrad
     ? `Sparat ${klockslag(data.andrad)}`
@@ -1485,10 +1558,20 @@ function fyllPanel() {
     knapp.textContent = namn
     knapp.title = varde
     knapp.addEventListener('click', () => {
-      const traff = /^'?(.+?)'?!(.+)$/.exec(String(varde))
-      if (traff) väljOmråde(traff[1], traff[2].replace(/\$/g, ''))
+      const mal = modell.namnomrade(namn)
+      if (mal) väljOmråde(mal.blad, mal.adress)
     })
-    namnlista.append(knapp)
+    const taBort = document.createElement('button')
+    taBort.type = 'button'
+    taBort.textContent = 'Ta bort'
+    taBort.setAttribute('aria-label', 'Ta bort namnet ' + namn)
+    taBort.addEventListener('click', () => {
+      modell.taBortNamn(namn)
+      fyllPanel()
+    })
+    const rad = document.createElement('div')
+    rad.append(knapp, taBort)
+    namnlista.append(rad)
   }
 
   villkorlista.replaceChildren()

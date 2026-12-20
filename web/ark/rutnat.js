@@ -12,10 +12,14 @@ const RAD_HOJD = 24
 const KOL_BREDD = 100
 const MAX_RADER = 1_048_576
 
-export function skapaRutnat(rot, { modell }) {
+export function skapaRutnat(rot, { modell, oppnaDiagram }) {
   // Färgskalornas gränser per blad och område, tömd vid varje ändring.
   const skalcache = new Map()
-  modell.paAndring?.(() => skalcache.clear())
+  let diagramversion = 0
+  modell.paAndring?.(handelse => {
+    skalcache.clear()
+    if (handelse !== 'urval') diagramversion++
+  })
   rot.innerHTML = ''
 
   const horn = document.createElement('div')
@@ -485,30 +489,32 @@ export function skapaRutnat(rot, { modell }) {
 
   function diagramdata(ettBlad, spec) {
     const etiketter = []
-    const varden = []
     const s = spec.omrade.start
     const t = spec.omrade.slut
-    const fleraKolumner = t.kol > s.kol
-
-    let förstaRad = Math.min(s.rad, t.rad)
-    const sistaRad = Math.max(s.rad, t.rad)
-    // Hoppa över en rubrikrad där värdekolumnen inte innehåller ett tal.
-    if (fleraKolumner && sistaRad > förstaRad) {
-      const rubrik = ettBlad.celler[`${talTillKol(s.kol + 1)}${förstaRad}`]
-      if (typeof rubrik?.v !== 'number') förstaRad += 1
-    }
-
-    for (let rad = förstaRad; rad <= sistaRad; rad += 1) {
-      const etikettRef = `${talTillKol(s.kol)}${rad}`
-      const etikettCell = ettBlad.celler[etikettRef]
+    const fran = Math.min(s.rad, t.rad)
+    const till = Math.max(s.rad, t.rad)
+    if (till - fran >= 5000) return { fel: 'Markera högst 5 000 rader' }
+    // Äldre diagram har bara en värdekolumn.
+    const valda = spec.serier ?? [{ kol: t.kol > s.kol ? s.kol + 1 : s.kol }]
+    const serier = valda.map(({ kol, namn }) => {
+      const bokstav = talTillKol(kol)
+      const rubrik = ettBlad.celler[bokstav + fran]?.v
+      return {
+        bokstav, varden: [],
+        namn: namn || (typeof rubrik === 'string' && rubrik) || 'Kolumn ' + bokstav,
+      }
+    })
+    const harRubrik = till > fran && serier.every(serie =>
+      typeof ettBlad.celler[serie.bokstav + fran]?.v !== 'number')
+    for (let rad = fran + Number(harRubrik); rad <= till; rad++) {
+      const etikettCell = ettBlad.celler[talTillKol(s.kol) + rad]
       etiketter.push(etikettCell ? cellText(etikettCell, null) : String(rad))
-
-      const vardeKol = fleraKolumner ? s.kol + 1 : s.kol
-      const vardeCell = ettBlad.celler[`${talTillKol(vardeKol)}${rad}`]
-      const varde = Number(vardeCell?.v)
-      varden.push(Number.isFinite(varde) ? varde : null)
+      for (const serie of serier) {
+        const varde = ettBlad.celler[serie.bokstav + rad]?.v
+        serie.varden.push(Number.isFinite(varde) ? varde : null)
+      }
     }
-    return { etiketter, varden }
+    return { etiketter, serier }
   }
 
   function ritaDiagramlager(m, ettBlad) {
@@ -531,15 +537,20 @@ export function skapaRutnat(rot, { modell }) {
       element.style.left = `${vänster + 8}px`
       element.style.top = `${topp}px`
 
+      sedda.add(spec.id)
+      // Skrollning och ändrat urval behöver bara positionera diagrammet.
+      if (element.__diagramversion === diagramversion) continue
+      element.__diagramversion = diagramversion
       const data = diagramdata(ettBlad, spec)
-      const signatur = JSON.stringify({ spec, data })
+      const signatur = JSON.stringify({ spec, data, skyddat: ettBlad.skyddat })
       if (element.__signatur !== signatur) {
         element.__signatur = signatur
         ritaDiagram(element, spec, data, {
+          skyddat: ettBlad.skyddat,
+          paRedigera: () => oppnaDiagram(spec),
           paTaBort: (id) => modell.taBortDiagram(id),
         })
       }
-      sedda.add(spec.id)
     }
 
     for (const [id, element] of diagramElement) {

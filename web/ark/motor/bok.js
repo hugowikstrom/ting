@@ -68,6 +68,10 @@ function referensKolumn(kol) {
 // bladens celler och lämnar tillbaka beräknade värden.
 export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngivna = {} } = {}) {
   const bladKarta = new Map()
+  const namnregister = new Map(Object.entries(namngivna).map(([namn, text]) => [namn.toUpperCase(), text]))
+  function namntext(namn) {
+    return Object.hasOwn(namngivna, namn) ? namngivna[namn] : namnregister.get(namn.toUpperCase())
+  }
 
   for (const ettBlad of blad) {
     const celler = Object.create(null)
@@ -300,15 +304,15 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       case 'kolumn': {
         // Ett namn som råkar se ut som en kolumn (t.ex. "Tal") vinner över
         // kolumntolkningen när det finns i namnregistret.
-        if (nod.namn && Object.hasOwn(namngivna, nod.namn)) {
-          return utvardera(parsaFormelText(namngivna[nod.namn]), blad, cell)
+        if (nod.namn && namntext(nod.namn)) {
+          return utvardera(parsaFormelText(namntext(nod.namn)), blad, cell)
         }
         return omradeVarden({ ...nod, start: nod, slut: nod }, blad)
       }
       case 'omrade':
         return omradeVarden(nod, blad)
       case 'namn': {
-        const text = Object.hasOwn(namngivna, nod.namn) ? namngivna[nod.namn] : null
+        const text = namntext(nod.namn)
         if (typeof text !== 'string' || !text) return fel(FEL.NAMN)
         return utvardera(parsaFormelText(text), blad, cell)
       }
@@ -538,9 +542,9 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
 
   function omradeAv(nod, blad) {
     if (!nod) return null
-    if (nod.typ === 'namn' || (nod.typ === 'kolumn' && nod.namn && Object.hasOwn(namngivna, nod.namn))) {
-      if (!Object.hasOwn(namngivna, nod.namn)) return null
-      return omradeAv(parsaFormelText(namngivna[nod.namn]), blad)
+    if (nod.typ === 'namn' || (nod.typ === 'kolumn' && nod.namn && namntext(nod.namn))) {
+      if (!namntext(nod.namn)) return null
+      return omradeAv(parsaFormelText(namntext(nod.namn)), blad)
     }
     if (nod.typ === 'ref') {
       return { blad: nod.blad ?? blad, franRad: nod.rad, tillRad: nod.rad, franKol: nod.kol, tillKol: nod.kol }
@@ -613,7 +617,7 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
           laggTill(bladNamn, ref)
         }
       } else if (nod.typ === 'namn') {
-        const text = namngivna[nod.namn]
+        const text = namntext(nod.namn)
         if (text) {
           for (const nästa of samlaReferenser(parsaFormelText(text))) {
             if (nästa.typ === 'ref') laggTill(nästa.blad ?? namn, cellReferens(nästa))

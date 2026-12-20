@@ -35,8 +35,10 @@ export function translatera(formel, fran, till) {
 // Justerar referenser när rader eller kolumner infogas/ tas bort.
 // `malBlad` är bladet som ändras; `egetBlad` är bladet formeln står på.
 // Referenser utan bladnamn hör till egetBlad.
-export function justeraVidInfogning(formel, { axel, vid, antal, malBlad, egetBlad }) {
+export function justeraVidInfogning(formel, { axel, vid, antal, malBlad, egetBlad, namngivna }) {
   return justeraFormel(formel, (nod) => {
+    if (nod.typ === 'kolumn' && nod.namn && namngivna &&
+        Object.keys(namngivna).some((n) => n.toUpperCase() === nod.namn.toUpperCase())) return nod
     if (!skaJusteras(nod, malBlad, egetBlad)) return nod
     return justeraKoordinat(nod, axel, (varde) => (varde >= vid ? varde + antal : varde))
   })

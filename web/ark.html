@@ -114,6 +114,7 @@
             <button type="button" data-kommando="sok">Sök och ersätt…</button>
             <button type="button" data-kommando="autofilter">Autofilter (denna kolumn)…</button>
             <button type="button" data-kommando="rensa-filter">Rensa alla filter</button>
+            <button type="button" data-kommando="pivot">Pivottabell…</button>
             <button type="button" data-kommando="sammanstall">Sammanställning…</button>
             <button type="button" data-kommando="ta-bort-dubbletter">Ta bort dubbletter…</button>
             <button type="button" data-kommando="datavalidering">Datavalidering (lista)…</button>
@@ -350,16 +351,20 @@
           <select id="diagramtyp">
             <option value="stapel">Staplar</option>
             <option value="linje">Linje</option>
+            <option value="yta">Yta</option>
             <option value="cirkel">Cirkel</option>
+            <option value="ring">Ring</option>
           </select>
         </label>
         <label class="dialog-falt">Titel
-          <input id="diagramtitel" type="text" autocomplete="off" placeholder="Diagram" />
+          <input id="diagramtitel" maxlength="200" type="text" autocomplete="off" placeholder="Diagram" />
         </label>
         <p class="dialog-hjalp">
-          Första kolumnen blir etiketter, andra kolumnen värden. Markera
-          området innan du infogar diagrammet.
+          Första kolumnen ger etiketter. Välj upp till åtta serier och ange
+          egna namn vid behov. Cirkel och ring visar positiva tal i första valda serien.
         </p>
+        <fieldset id="diagramserier"></fieldset>
+        <div id="diagramfel" role="alert"></div>
         <div class="dialog-knappar">
           <button type="button" id="diagram-skapa" class="knapp">Infoga</button>
           <button type="submit" value="stang" class="knapp knapp-lugn">Avbryt</button>
@@ -429,6 +434,9 @@
         <label class="dialog-falt">Gruppera efter
           <select id="sammanstall-grupp"></select>
         </label>
+        <label id="pivot-axel-rad" class="dialog-falt" hidden>Kolumner
+          <select id="pivot-axel"></select>
+        </label>
         <label class="dialog-falt">Räkna ut
           <select id="sammanstall-funktion">
             <option value="summa">Summa</option>
@@ -441,7 +449,9 @@
         <label class="dialog-falt" id="sammanstall-varde-rad">Av kolumnen
           <select id="sammanstall-varde"></select>
         </label>
-        <p class="dialog-hjalp">
+        <output role="alert" id="pivot-fel"></output>
+        <p id="pivot-hjalp" class="dialog-hjalp" hidden></p>
+        <p id="sammanstall-hjalp" class="dialog-hjalp">
           Resultatet hamnar på ett nytt blad och räknas om när tabellen ändras.
           Gör en ny sammanställning om det tillkommer grupper.
         </p>
@@ -486,6 +496,8 @@
     <dialog id="namndialog" class="dialog" aria-labelledby="namndialog-rubrik">
       <form method="dialog" class="dialog-innehall">
         <h3 id="namndialog-rubrik">Namnge område</h3>
+        <p class="dialog-hjalp">Använd namnet i en formel, till exempel =SUM(Budget_2027), eller skriv det i namnrutan för att gå till området.</p>
+        <output id="namn-fel" role="alert"></output>
         <label class="dialog-falt">Namn
           <input id="namnnamn" type="text" autocomplete="off" placeholder="Budget_2027" />
         </label>

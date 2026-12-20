@@ -1,3 +1,4 @@
+import { byggPivot } from './pivot.js'
 import { skapaBok } from './motor/bok.js'
 import {
   flyttaFormel,
@@ -164,6 +165,7 @@ export function skapaModell(indata, {
   historikCelltak = HISTORIK_CELLTAK,
 } = {}) {
   const data = kopia(indata)
+  data.namngivna ??= {}
 
   // Äldre importer kunde sakna likhetstecken framför formeln.
   for (const ettBlad of data.blad) {
@@ -989,6 +991,7 @@ export function skapaModell(indata, {
         for (const cell of Object.values(b.celler ?? {})) {
           if (cell?.f) cell.f = bytBladnamnIFormel(cell.f, gammalt, nytt)
         }
+        if (b.pivot?.blad === gammalt) b.pivot.blad = nytt
       }
       for (const [namn, varde] of Object.entries(data.namngivna ?? {})) {
         data.namngivna[namn] = bytBladnamnIFormel(varde, gammalt, nytt)
@@ -1008,6 +1011,7 @@ export function skapaModell(indata, {
     if (index === -1) return false
     transaktion(() => {
       data.blad.splice(index, 1)
+      for (const b of data.blad) if (b.pivot?.blad === namn) delete b.pivot
       if (data.aktivaBlad === namn) data.aktivaBlad = data.blad[Math.max(0, index - 1)].namn
       if (val.ankare.blad === namn) val.ankare.blad = data.aktivaBlad
       if (val.fokus.blad === namn) val.fokus.blad = data.aktivaBlad
@@ -1263,10 +1267,12 @@ export function skapaModell(indata, {
   }
 
   // Kolumnerna i dataområdet med rubriken i första raden, för dialogen.
-  function sammanstallningsval() {
-    const o = dataomrade()
+  function sammanstallningsval(pivot = false) {
+    const sparad = pivot && aktuelltBlad().pivot
+    const o = sparad || dataomrade()
     if (!o || o.slut.rad <= o.start.rad) return null
-    const ettBlad = aktuelltBlad()
+    const ettBlad = sparad ? blad(o.blad) : aktuelltBlad()
+    if (!ettBlad) throw new Error('Källbladet saknas. Skapa en ny pivottabell.')
     const kolumner = []
     for (let kol = o.start.kol; kol <= o.slut.kol; kol += 1) {
       const rubrik = ettBlad.celler[`${talTillKol(kol)}${o.start.rad}`]?.v
@@ -1276,6 +1282,32 @@ export function skapaModell(indata, {
       kolumner.push({ kol, rubrik: text })
     }
     return { omrade: o, kolumner }
+  }
+
+  function pivot({ gruppKol, axelKol, vardeKol, funktion }) {
+    const tabell = sammanstallningsval(true)
+    const mal = aktuelltBlad().pivot ? aktuelltBlad() : null
+    if (mal?.skyddat) throw new Error('Pivottabellens blad är skyddat.')
+    if (!tabell || !Object.hasOwn(SAMMANSTALLNINGAR, funktion) ||
+        ![gruppKol, axelKol, vardeKol].every((kol) => tabell.kolumner.some((k) => k.kol === kol))) {
+      throw new Error('Välj kolumner i den markerade tabellen.')
+    }
+    if (gruppKol === axelKol) throw new Error('Välj olika fält för rader och kolumner.')
+    const { blad: kallnamn, start, slut } = tabell.omrade
+    const val = { blad: kallnamn, start, slut, gruppKol, axelKol, vardeKol, funktion }
+    let namn = mal?.namn ?? 'Pivottabell'
+    for (let i = 2; !mal && blad(namn); i++) namn = 'Pivottabell ' + i
+    transaktion(() => {
+      const resultat = byggPivot(blad(kallnamn), val, jamforelsenyckel, internaStil({ fet: true }))
+      const nytt = {
+        namn, ...resultat, pivot: val, kolumnbredder: { A: 180 }, radhojder: {},
+        fruset: { rader: 1, kolumner: 1 }, sammanfogade: [], diagram: [], villkor: [],
+      }
+      if (mal) data.blad[data.blad.indexOf(mal)] = nytt
+      else data.blad.push(nytt)
+    })
+    bytBlad(namn)
+    return { blad: namn }
   }
 
   // Sammanställning: ett nytt blad med en rad per grupp och formler som
@@ -1513,6 +1545,23 @@ export function skapaModell(indata, {
       return { start: s, slut: t }
     }
 
+    for (const b of data.blad) {
+      const p = b.pivot
+      if (p?.blad !== ettBlad.namn) continue
+      const spann = justera(p.start[k], p.slut[k])
+      const falt = ['gruppKol', 'axelKol', 'vardeKol']
+      if (!spann || (k === 'rad' && (spann.start === spann.slut ||
+          (bort && vid <= p.start.rad && vid + antal > p.start.rad))) ||
+          (k === 'kol' && falt.some((f) => !justera(p[f], p[f])))) {
+        // Källfält saknas. Behåll de senast beräknade värdena som vanligt blad.
+        delete b.pivot
+        continue
+      }
+      p.start[k] = spann.start
+      p.slut[k] = spann.slut
+      if (k === 'kol') for (const f of falt) p[f] = justera(p[f], p[f]).start
+    }
+
     const sammanfogade = []
     for (const m of ettBlad.sammanfogade ?? []) {
       const ms = punktAvRef(m.fran, ettBlad.namn)
@@ -1550,7 +1599,15 @@ export function skapaModell(indata, {
       if (!just) continue
       start[k] = just.start
       slut[k] = just.slut
-      diagram.push({ ...d, omrade: { start, slut } })
+      const nytt = { ...d, omrade: { start, slut } }
+      if (k === 'kol' && d.serier) {
+        nytt.serier = d.serier.flatMap(serie => {
+          const flytt = justera(serie.kol, serie.kol)
+          return flytt ? [{ ...serie, kol: flytt.start }] : []
+        })
+        if (!nytt.serier.length) continue
+      }
+      diagram.push(nytt)
     }
     ettBlad.diagram = diagram
   }
@@ -1562,7 +1619,9 @@ export function skapaModell(indata, {
         cell.f = fn(cell.f, ettBlad.namn)
       }
     }
-    void malBlad
+    for (const [namn, adress] of Object.entries(data.namngivna)) {
+      data.namngivna[namn] = fn(adress, malBlad).replace(/^=/, '')
+    }
   }
 
   function skiftaMarkering(axel, vid, antal, bort) {
@@ -1587,6 +1646,7 @@ export function skapaModell(indata, {
       skiftaCeller(ettBlad, axel, vid, n, false)
       justeraAllaFormler(ettBlad.namn, (f, eget) =>
         justeraVidInfogning(f, {
+          namngivna: data.namngivna,
           axel,
           vid,
           antal: n,
@@ -1658,7 +1718,10 @@ export function skapaModell(indata, {
   function namnge(namn, start = null, slut = null) {
     const namnText = String(namn).trim()
     if (!/^[A-Za-zÅÄÖåäö_][A-Za-zÅÄÖåäö0-9_.]*$/.test(namnText)) return false
-    if (tolkaReferens(namnText)) return false
+    if (tolkaReferens(namnText) || namnText.length > 255 ||
+        /^(sant|true|falskt|false|__proto__|constructor|prototype)$/i.test(namnText) ||
+        Object.keys(data.namngivna).some((n) => n.toUpperCase() === namnText.toUpperCase())) return false
+    if ([start, slut].some((p) => typeof p === 'string' && !tolkaReferens(p))) return false
     const ettBlad = aktuelltBlad()
     if (!ettBlad) return false
     const u = urval()
@@ -1673,6 +1736,16 @@ export function skapaModell(indata, {
       data.namngivna[namnText] = `${bladText}!$${talTillKol(o.start.kol)}$${o.start.rad}:$${talTillKol(o.slut.kol)}$${o.slut.rad}`
     })
     return true
+  }
+
+  function namnomrade(namn) {
+    const post = Object.entries(data.namngivna).find(([n]) => n.toUpperCase() === namn.toUpperCase())
+    if (!post) return null
+    const traff = /^'?(.*?)'?!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/i.exec(post[1])
+    if (!traff) return null
+    const bladnamn = traff[1].replace(/''/g, "'")
+    if (!blad(bladnamn) || !traff[2].split(':').every(tolkaReferens)) return null
+    return { blad: bladnamn, adress: traff[2].replace(/\$/g, '') }
   }
 
   function taBortNamn(namn) {
@@ -1864,14 +1937,15 @@ export function skapaModell(indata, {
     return true
   }
 
-  function laggTillDiagram({ typ = 'stapel', titel = '' } = {}) {
+  function laggTillDiagram({ typ = 'stapel', titel = '', serier } = {}) {
     const ettBlad = aktuelltBlad()
-    if (!ettBlad) return null
+    if (!ettBlad || ettBlad.skyddat || ettBlad.diagram.length >= 50) return null
     const u = urval()
     const id = globalThis.crypto?.randomUUID?.() ?? `d${Date.now()}`
     transaktion(() => {
       ettBlad.diagram = ettBlad.diagram ?? []
       ettBlad.diagram.push({
+        ...(serier ? { serier } : {}),
         id,
         typ,
         titel,
@@ -1884,9 +1958,16 @@ export function skapaModell(indata, {
     return id
   }
 
+  function andraDiagram(id, { typ, titel, serier }) {
+    const diagram = aktuelltBlad()?.diagram.find(d => d.id === id)
+    if (!diagram || aktuelltBlad().skyddat) return false
+    transaktion(() => Object.assign(diagram, { typ, titel, serier }))
+    return true
+  }
+
   function taBortDiagram(id) {
     const ettBlad = aktuelltBlad()
-    if (!ettBlad) return false
+    if (!ettBlad || ettBlad.skyddat) return false
     transaktion(() => {
       ettBlad.diagram = (ettBlad.diagram ?? []).filter((d) => d.id !== id)
     })
@@ -1958,6 +2039,7 @@ export function skapaModell(indata, {
     dataomrade,
     taBortDubbletter,
     sammanstallningsval,
+    pivot,
     sammanstall,
     sattVarde,
     taEmotBlad(blad) {
@@ -1993,6 +2075,7 @@ export function skapaModell(indata, {
     infogaKolumner,
     taBortKolumner,
     namnge,
+    namnomrade,
     taBortNamn,
     sattVillkor,
     taBortVillkor,
@@ -2009,6 +2092,7 @@ export function skapaModell(indata, {
     sattCellkommentar,
     sattSkydd,
     laggTillDiagram,
+    andraDiagram,
     taBortDiagram,
     omrakna,
     senasteFel,

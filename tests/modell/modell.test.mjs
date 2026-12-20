@@ -438,3 +438,52 @@ test('ett formaterat tal som skrivs tillbaka som det visas förblir samma tal me
   modell.skriv('A1', '1\u00a0234\u00a0000,89', { typ: 'auto' })
   assert.equal(modell.hamtaCell('A1').v, 1234000.89)
 })
+
+test('namn följer infogning och borttagning och skiljer inte på versaler', () => {
+  const m = skapaModell(tomBok())
+  m.skriv('A1', '10')
+  m.skriv('A2', '20')
+  assert.equal(m.namnge('Årets_pris', 'A1', 'A2'), true)
+  m.skriv('B1', '=SUM(ÅRETS_PRIS)')
+  assert.equal(m.hamtaCell('B1').v, 30)
+  m.infogaRader(2)
+  m.skriv('A2', '5')
+  assert.equal(m.hamtaCell('B1').v, 35)
+  m.taBortRader(1, 1)
+  m.skriv('B1', '=SUM(årets_pris)')
+  assert.equal(m.hamtaCell('B1').v, 25)
+  m.infogaKolumner(1)
+  assert.equal(m.hamtaCell('C1').v, 25)
+})
+
+test('namndialogens ogiltiga adresser, dubbletter och reserverade ord avvisas', () => {
+  const m = skapaModell(tomBok())
+  assert.equal(m.namnge('Tal', 'A1', 'nej'), false)
+  assert.equal(m.namnge('Tal', 'A1', 'A2'), true)
+  for (const namn of ['Tal', 'TAL', 'Sant', 'TRUE', 'A1', '__proto__', 'x'.repeat(256)]) {
+    assert.equal(m.namnge(namn, 'A1', 'A1'), false)
+  }
+  m.skriv('A1', '5')
+  m.skriv('B1', '=SUM(tal)')
+  m.infogaKolumner(1)
+  assert.equal(m.hamtaCell('C1').v, 5)
+})
+
+test('pivottabell har två axlar och viktade totaler, kan uppdateras och ångras', () => {
+  const m = skapaModell(tomBok())
+  for (const [i, rad] of [['Ort','År','Pris'],['Åmål',2025,2],['Åmål',2025,4],['Öre',2026,6]].entries()) {
+    rad.forEach((v, j) => m.skriv('ABC'[j] + (i + 1), String(v)))
+  }
+  m.angeUrval('A1','C4')
+  m.pivot({ gruppKol: 1, axelKol: 2, vardeKol: 3, funktion: 'medel' })
+  assert.equal(m.hamtaCell('B2').v, 3)
+  assert.equal(m.hamtaCell('D4').v, 4)
+  assert.equal(m.hamtaCell('C3').v, 6)
+  m.bytBlad('Blad1')
+  m.skriv('C4', '12')
+  m.bytBlad('Pivottabell')
+  m.pivot(m.aktuelltBlad().pivot)
+  assert.equal(m.hamtaCell('D4').v, 6)
+  m.angra()
+  assert.equal(m.hamtaCell('D4').v, 4)
+})

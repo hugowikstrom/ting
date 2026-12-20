@@ -21,7 +21,7 @@ function kortEtikett(text, max = 12) {
   return ren.length > max ? `${ren.slice(0, max - 1)}…` : ren
 }
 
-export function ritaDiagram(element, spec, data, { paTaBort } = {}) {
+export function ritaDiagram(element, spec, data, { paTaBort, paRedigera, skyddat } = {}) {
   element.replaceChildren()
 
   const ram = document.createElement('div')
@@ -41,7 +41,13 @@ export function ritaDiagram(element, spec, data, { paTaBort } = {}) {
     handelse.stopPropagation()
     paTaBort?.(spec.id)
   })
-  huvud.append(titel, stang)
+  const redigera = document.createElement('button')
+  redigera.type = 'button'
+  redigera.className = 'diagram-redigera'
+  redigera.textContent = 'Redigera'
+  redigera.addEventListener('click', paRedigera)
+  huvud.append(titel)
+  if (!skyddat) huvud.append(redigera, stang)
 
   const bredd = 420
   const höjd = 240
@@ -53,27 +59,22 @@ export function ritaDiagram(element, spec, data, { paTaBort } = {}) {
     'aria-label': spec.titel || 'Diagram',
   })
 
-  const etiketter = data.etiketter
-  const varden = data.varden
-  const alla = varden.filter((v) => typeof v === 'number' && Number.isFinite(v))
-
-  if (spec.typ === 'cirkel') {
-    ritaCirkel(svg, etiketter, varden, bredd, höjd)
-  } else if (spec.typ === 'linje') {
-    ritaLinje(svg, etiketter, varden, bredd, höjd)
-  } else {
-    ritaStapel(svg, etiketter, varden, bredd, höjd)
-  }
-
-  if (!alla.length) {
+  const rund = spec.typ === 'cirkel' || spec.typ === 'ring'
+  if (data.fel || (rund
+    ? !data.serier[0].varden.some(v => v > 0)
+    : !data.serier.some(serie => serie.varden.some(Number.isFinite)))) {
     const text = svgElement('text', {
       x: bredd / 2,
       y: höjd / 2,
       'text-anchor': 'middle',
       class: 'diagram-tom',
     })
-    text.textContent = 'Inga tal i området'
+    text.textContent = data.fel || (rund ? 'Inga positiva tal i serien' : 'Inga tal i området')
     svg.append(text)
+  } else if (rund) {
+    ritaCirkel(svg, data.etiketter, data.serier[0].varden, bredd, höjd, spec.typ === 'ring')
+  } else {
+    ritaSerier(svg, spec.typ, data, bredd, höjd)
   }
 
   ram.append(huvud, svg)
@@ -81,111 +82,83 @@ export function ritaDiagram(element, spec, data, { paTaBort } = {}) {
   element.hidden = false
 }
 
-function ritaStapel(svg, etiketter, varden, bredd, höjd) {
-  const vänster = 42
-  const höger = 14
+function axeltext(svg, x, y, innehall, ankare = 'middle') {
+  const etikett = svgElement('text', { x, y, 'text-anchor': ankare, class: 'diagram-axel' })
+  etikett.textContent = innehall
+  svg.append(etikett)
+}
+
+// Gemensam skala även när serierna skiljer sig mycket i storlek.
+function ritaSerier(svg, typ, { etiketter, serier }, bredd, höjd) {
+  const vänster = 48
   const topp = 14
-  const botten = 42
-  const inBredd = bredd - vänster - höger
-  const inHöjd = höjd - topp - botten
-  const tal = varden.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
+  const botten = höjd - 26 - Math.ceil(serier.length / 4) * 17
+  const steg = (bredd - vänster - 16) / etiketter.length
+  const tal = serier.flatMap(s => s.varden).filter(Number.isFinite)
   const max = Math.max(...tal, 0)
   const min = Math.min(...tal, 0)
-  const spann = max - min || 1
-  const nollY = topp + (max / spann) * inHöjd
-
+  const y = v => topp + (max - v) / (max - min || 1) * (botten - topp)
+  const x = i => vänster + (i + 0.5) * steg
   svg.append(svgElement('line', {
-    x1: vänster, y1: nollY, x2: bredd - höger, y2: nollY,
-    stroke: '#9aa0a6', 'stroke-width': 1,
+    x1: vänster, y1: y(0), x2: bredd - 16, y2: y(0), stroke: '#9aa0a6',
   }))
-
-  const n = Math.max(1, tal.length)
-  const steg = inBredd / n
-  const barBredd = Math.max(2, Math.min(46, steg * 0.62))
-
-  const maxText = svgElement('text', {
-    x: vänster - 6, y: topp + 4, 'text-anchor': 'end', class: 'diagram-axel',
-  })
-  maxText.textContent = String(avrundaTal(max))
-  const minText = svgElement('text', {
-    x: vänster - 6, y: topp + inHöjd, 'text-anchor': 'end', class: 'diagram-axel',
-  })
-  minText.textContent = String(avrundaTal(min))
-  svg.append(maxText, minText)
-
-  tal.forEach((varde, index) => {
-    const x = vänster + index * steg + (steg - barBredd) / 2
-    const höjdB = (Math.abs(varde) / spann) * inHöjd
-    const y = varde >= 0 ? nollY - höjdB : nollY
-    const stapel = svgElement('rect', {
-      x, y, width: barBredd, height: Math.max(0, höjdB),
-      fill: FARGER[index % FARGER.length],
-      rx: 1,
-    })
-    const tips = svgElement('title')
-    tips.textContent = `${etiketter[index] ?? ''}: ${avrundaTal(varde)}`
-    stapel.append(tips)
-    svg.append(stapel)
-
-    if (n <= 14) {
-      const etikett = svgElement('text', {
-        x: x + barBredd / 2,
-        y: höjd - botten + 14,
-        'text-anchor': 'end',
-        transform: `rotate(-35 ${x + barBredd / 2} ${höjd - botten + 14})`,
-        class: 'diagram-axel',
-      })
-      etikett.textContent = kortEtikett(etiketter[index] ?? index + 1, 10)
-      svg.append(etikett)
+  axeltext(svg, vänster - 6, topp + 4, avrundaTal(max), 'end')
+  axeltext(svg, vänster - 6, botten, avrundaTal(min), 'end')
+  etiketter.forEach((text, i) => {
+    if (i % Math.ceil(etiketter.length / 8) === 0) {
+      axeltext(svg, x(i), botten + 14, kortEtikett(text, 7))
     }
   })
-}
 
-function ritaLinje(svg, etiketter, varden, bredd, höjd) {
-  const vänster = 42
-  const höger = 14
-  const topp = 14
-  const botten = 34
-  const inBredd = bredd - vänster - höger
-  const inHöjd = höjd - topp - botten
-  const tal = varden.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
-  const max = Math.max(...tal, 0)
-  const min = Math.min(...tal, 0)
-  const spann = max - min || 1
-  const n = Math.max(1, tal.length)
+  serier.forEach(({ varden, namn }, nr) => {
+    const farg = FARGER[nr]
+    const vx = 6 + nr % 4 * 103
+    const vy = botten + 34 + Math.floor(nr / 4) * 17
+    svg.append(svgElement('rect', { x: vx, y: vy - 8, width: 9, height: 9, fill: farg }))
+    axeltext(svg, vx + 13, vy, kortEtikett(namn, 13), 'start')
 
-  const punkter = tal.map((varde, index) => {
-    const x = vänster + (n === 1 ? inBredd / 2 : (index / (n - 1)) * inBredd)
-    const y = topp + ((max - varde) / spann) * inHöjd
-    return [x, y]
-  })
+    const breddB = Math.min(46, steg * 0.8 / serier.length)
+    let punkter = []
+    function avslutaLinje() {
+      if (!punkter.length) return
+      const yta = typ === 'yta'
+      if (yta) {
+        punkter.unshift([punkter[0][0], y(0)])
+        punkter.push([punkter.at(-1)[0], y(0)])
+      }
+      svg.append(svgElement(yta ? 'polygon' : 'polyline', {
+        points: punkter.map(p => p.join(',')).join(' '),
+        fill: yta ? farg : 'none', 'fill-opacity': 0.3,
+        stroke: farg, 'stroke-width': 2, 'pointer-events': 'none',
+      }))
+      punkter = []
+    }
 
-  svg.append(svgElement('polyline', {
-    points: punkter.map(([x, y]) => `${x},${y}`).join(' '),
-    fill: 'none',
-    stroke: FARGER[0],
-    'stroke-width': 2,
-    'stroke-linejoin': 'round',
-  }))
-
-  for (const [x, y] of punkter) {
-    svg.append(svgElement('circle', { cx: x, cy: y, r: 2.5, fill: FARGER[0] }))
-  }
-
-  const steg = inBredd / Math.max(1, n - 1)
-  if (n <= 14) {
-    punkter.forEach(([x], index) => {
-      const etikett = svgElement('text', {
-        x, y: höjd - 12, 'text-anchor': 'middle', class: 'diagram-axel',
-      })
-      etikett.textContent = kortEtikett(etiketter[index] ?? index + 1, 10)
-      svg.append(etikett)
+    varden.forEach((v, i) => {
+      if (v === null) {
+        avslutaLinje()
+        return
+      }
+      let marke
+      if (typ === 'stapel') {
+        marke = svgElement('rect', {
+          x: x(i) + (nr - serier.length / 2) * breddB, y: Math.min(y(v), y(0)),
+          width: breddB, height: Math.abs(y(v) - y(0)), fill: farg,
+        })
+      } else {
+        punkter.push([x(i), y(v)])
+        marke = svgElement('circle', { cx: x(i), cy: y(v), r: 2.5, fill: farg })
+      }
+      const tips = svgElement('title')
+      tips.textContent = `${namn} · ${etiketter[i]}: ${avrundaTal(v)}`
+      marke.append(tips)
+      svg.append(marke)
     })
-  }
-  void steg
+    avslutaLinje()
+  })
 }
 
-function ritaCirkel(svg, etiketter, varden, bredd, höjd) {
+function ritaCirkel(svg, etiketter, varden, bredd, höjd, ring) {
   const positiva = varden.map((v) => (typeof v === 'number' && v > 0 ? v : 0))
   const summa = positiva.reduce((a, b) => a + b, 0)
   const cx = bredd * 0.34
@@ -198,7 +171,8 @@ function ritaCirkel(svg, etiketter, varden, bredd, höjd) {
   positiva.forEach((varde, index) => {
     if (varde <= 0) return
     const del = (varde / summa) * Math.PI * 2
-    const slut = vinkel + del
+    // En hel cirkel måste ha skilda start- och slutpunkter i en SVG-båge.
+    const slut = vinkel + Math.min(del, Math.PI * 2 - 0.000001)
     const x1 = cx + radie * Math.cos(vinkel)
     const y1 = cy + radie * Math.sin(vinkel)
     const x2 = cx + radie * Math.cos(slut)
@@ -217,9 +191,14 @@ function ritaCirkel(svg, etiketter, varden, bredd, höjd) {
     vinkel = slut
   })
 
+  if (ring) {
+    svg.append(svgElement('circle', { cx, cy, r: radie * 0.57, fill: 'var(--bakgrund)' }))
+    axeltext(svg, cx, cy + 4, avrundaTal(summa))
+  }
+
   let y = 24
   positiva.forEach((varde, index) => {
-    if (varde <= 0) return
+    if (varde <= 0 || y > höjd - 12) return
     svg.append(svgElement('rect', {
       x: bredd * 0.68, y: y - 8, width: 10, height: 10,
       fill: FARGER[index % FARGER.length], rx: 1,
@@ -230,12 +209,12 @@ function ritaCirkel(svg, etiketter, varden, bredd, höjd) {
     text.textContent = `${kortEtikett(etiketter[index] ?? index + 1, 14)} (${avrundaTal(varde)})`
     svg.append(text)
     y += 17
-    if (y > höjd - 12) y = 24
   })
 }
 
+const talformat = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 })
+
 function avrundaTal(varde) {
   if (!Number.isFinite(varde)) return '0'
-  const avrundat = Math.round(varde * 100) / 100
-  return new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 }).format(avrundat)
+  return talformat.format(varde)
 }

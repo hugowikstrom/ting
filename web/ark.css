@@ -512,8 +512,8 @@ select {
 
 .diagram {
   position: absolute;
-  width: 420px;
-  height: 280px;
+  width: min(420px, 80vw);
+  height: min(280px, 60vw);
   pointer-events: auto;
   background: var(--bakgrund);
   border: 1px solid var(--panel-kant);
@@ -545,6 +545,42 @@ select {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.diagram-redigera {
+  margin-left: auto;
+  padding: 4px;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+  border: none;
+}
+
+#diagramserier {
+  max-height: 28vh;
+  overflow: auto;
+  min-width: 0;
+  border: 1px solid var(--panel-kant);
+  border-radius: 6px;
+}
+
+#diagramserier .dialog-falt {
+  flex-direction: row;
+  align-items: center;
+  margin: 4px 0;
+}
+
+#diagramserier label {
+  display: flex;
+  align-items: center;
+  min-width: 4em;
+}
+
+#diagramserier input[type=text] {
+  flex: 1;
+  min-width: 0;
+}
+
+#diagramfel:empty { display: none; }
 
 .diagram-stang {
   border: 0;
@@ -1037,3 +1073,8 @@ select {
   gap: 8px;
   font-size: 13px;
 }
+
+#sammanstalldialog [hidden], #pivot-fel:empty, #namn-fel:empty { display: none; }
+#sammanstalldialog select { max-width: 100%; }
+#sammanstalldialog .dialog-hjalp, #namnlista button { overflow-wrap: anywhere; }
+#namnlista > div { display: flex; justify-content: space-between; }

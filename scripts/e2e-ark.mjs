@@ -577,6 +577,7 @@ async function main() {
   const fel = []
 
   try {
+    await provaAnalys(browser, bas)
     await provaSparfel(browser, bas, dataDir)
     const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const page = await kontext.newPage()
@@ -821,3 +822,88 @@ main().catch((fel) => {
   console.error(fel)
   process.exitCode = 1
 })
+
+async function provaAnalys(browser, bas) {
+  const page = await browser.newPage({ serviceWorkers: 'block' })
+  page.setDefaultTimeout(4500)
+  page.on('pageerror', e => console.error(e.message))
+  await nyttArk(page, bas)
+  await (await cell(page, 1, 1)).click()
+  await klistraIn(page, 'Ort\tÅr\tPris\nÅmål\t2025\t10\nÖrebro\t2026\t20\nÅmål\t2026\t30')
+  const gaTill = async text => {
+    await page.fill('#namnruta', text)
+    await page.press('#namnruta', 'Enter')
+  }
+  await gaTill('C2:C4')
+  await meny(page, 'Infoga', 'namnge')
+  await page.fill('#namnnamn', 'Årets_pris')
+  await page.fill('#namnomrade', 'C2:nej')
+  await page.click('#namn-spara')
+  kolla('felaktig adress förklaras i namndialogen', !!await page.textContent('#namn-fel'))
+  await page.fill('#namnomrade', 'C2:C4')
+  await page.click('#namn-spara')
+  await gaTill('D1')
+  await klistraIn(page, '=SUM(årets_pris)')
+  kolla('formel med områdesnamn oavsett versaler', await text(page, 1, 4) === '60')
+  await gaTill('A1:C4')
+  await meny(page, 'Data', 'pivot')
+  await page.selectOption('#pivot-axel', '2')
+  await page.selectOption('#sammanstall-varde', '3')
+  await page.click('#sammanstall-skapa')
+  await page.waitForSelector('.flik.aktiv:has-text("Pivottabell")')
+  kolla('pivottabellen visar rad-, kolumn- och totalsumma',
+    await text(page, 2, 4) === '40' && await text(page, 4, 3) === '50' && await text(page, 4, 4) === '60')
+  await page.keyboard.press('Control+s')
+  await sparat(page)
+  await page.reload()
+  await page.waitForSelector('.cell')
+  await flik(page, 'Pivottabell')
+  await meny(page, 'Data', 'pivot')
+  kolla('fält och källa bevaras efter omladdning', await page.textContent('#sammanstall-skapa') === 'Ersätt bladet')
+  await page.selectOption('#sammanstall-funktion', 'antal')
+  await page.click('#sammanstall-skapa')
+  await vanta(100)
+  kolla('pivottabellen kan räknas om med andra fält', await text(page, 4, 4) === '3')
+  await gaTill('ÅRETS_PRIS')
+  kolla('namnrutan byter blad och markerar området', await page.inputValue('#namnruta') === 'C2:C4')
+  await gaTill('A1:C4')
+  await meny(page, 'Infoga', 'diagram')
+  await page.selectOption('#diagramtyp', 'yta')
+  await page.click('#diagram-skapa')
+  await page.waitForSelector('.diagram-redigera')
+  kolla('två ytor i samma diagram', await page.locator('.diagram svg polygon').count() === 2)
+  await page.click('.diagram-redigera')
+  await page.selectOption('#diagramtyp', 'ring')
+  await page.locator('#diagramserier input[type=checkbox]').first().uncheck()
+  await page.locator('#diagramserier input[type=text]').last().fill('Belopp')
+  await page.click('#diagram-skapa')
+  await page.keyboard.press('Control+s')
+  await sparat(page)
+  await page.goto(page.url() + '&blad=Blad1&cell=C2')
+  await page.reload()
+  await page.waitForSelector('.diagram-redigera')
+  kolla('sökträff väljer rätt cell', await page.inputValue('#namnruta') === 'C2')
+  await page.click('.diagram-redigera')
+  kolla('redigerad serie och diagramtyp sparas', await page.inputValue('#diagramtyp') === 'ring' &&
+    await page.locator('#diagramserier input[type=text]').last().inputValue() === 'Belopp' &&
+    await page.locator('#diagramserier input:checked').count() === 1)
+  await page.keyboard.press('Escape')
+  await gaTill('A1:C4')
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme })
+      for (const kommando of ['pivot', 'diagram', 'namnge']) {
+        await page.evaluate(k => document.querySelector('.meny [data-kommando="' + k + '"]').click(), kommando)
+        const ok = await page.evaluate(teman => teman.every(tema => {
+          document.documentElement.dataset.tema = tema
+          const d = document.querySelector('dialog[open]')
+          return d && d.scrollWidth <= d.clientWidth + 1 && d.offsetWidth <= innerWidth
+        }), TEMAN)
+        kolla(kommando + ' i alla teman ' + width + ' ' + colorScheme, ok)
+        await page.keyboard.press('Escape')
+      }
+    }
+  }
+  await page.close()
+}

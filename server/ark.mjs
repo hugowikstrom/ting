@@ -29,7 +29,7 @@ const VILLKORSTYPER = new Set([
   'storre', 'mindre', 'lika', 'mellan', 'textInnehaller', 'tom', 'inteTom',
   'storreLika', 'mindreLika', 'inteLika', 'fargskala',
 ])
-const DIAGRAMTYPER = new Set(['stapel', 'linje', 'cirkel'])
+const DIAGRAMTYPER = new Set(['stapel', 'linje', 'cirkel', 'yta', 'ring'])
 const FARG = /^#[0-9a-fA-F]{6}$/
 
 // Spara och radera samma kalkylark serialiseras per id. Utan kön kan två
@@ -334,7 +334,17 @@ function rensaBlad(blad, index) {
       ) {
         continue
       }
+      const serier = []
+      const fran = Math.min(start.kol, slut.kol)
+      const till = Math.max(start.kol, slut.kol)
+      if (Array.isArray(d.serier)) {
+        for (const serie of d.serier.slice(0, 8)) {
+          if (!arHeltal(serie?.kol, fran, till) || serier.some(s => s.kol === serie.kol)) continue
+          serier.push({ kol: serie.kol, namn: arText(serie.namn, 80) ? serie.namn : '' })
+        }
+      }
       diagram.push({
+        ...(serier.length ? { serier } : {}),
         id: arText(d.id, 64) ? d.id : `d${diagram.length + 1}`,
         typ: d.typ,
         titel: arText(d.titel, 200) ? d.titel : '',
@@ -360,12 +370,26 @@ function rensaBlad(blad, index) {
     sammanfogade,
     villkor,
     diagram,
+    ...saneraPivot(blad.pivot),
     doldaRader,
     doldaKolumner,
     autofilter,
     utskriftsomrade,
     skyddat,
   }
+}
+
+function saneraPivot(val) {
+  if (!val || !arText(val.blad, MAX_BLAD)) return {}
+  const { blad, start, slut, gruppKol, axelKol, vardeKol, funktion } = val
+  if (!arHeltal(start?.rad, 1, 1_048_575) || !arHeltal(slut?.rad, start.rad + 1, 1_048_576) ||
+      !arHeltal(start?.kol, 1, 16_384) || !arHeltal(slut?.kol, start.kol, 16_384) ||
+      ![gruppKol, axelKol, vardeKol].every((k) => arHeltal(k, start.kol, slut.kol)) ||
+      !['antal', 'summa', 'medel', 'minst', 'storst'].includes(funktion)) return {}
+  return { pivot: {
+    blad, gruppKol, axelKol, vardeKol, funktion,
+    start: { rad: start.rad, kol: start.kol }, slut: { rad: slut.rad, kol: slut.kol },
+  } }
 }
 
 // Tar emot ett dokument från klienten och returnerar en sanerad kopia.

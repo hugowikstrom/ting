@@ -326,8 +326,11 @@ export function skapaInteraktion({
   namnruta.addEventListener('keydown', (handelse) => {
     if (handelse.key !== 'Enter') return
     handelse.preventDefault()
-    const text = namnruta.value.trim().toUpperCase()
-    if (!text) return
+    const inmatning = namnruta.value.trim().toUpperCase()
+    const mal = modell.namnomrade(inmatning)
+    const text = mal?.adress ?? inmatning
+    if (!text || text.split(':').length > 2 || !text.split(':').every(tolkaReferens)) return
+    if (mal && mal.blad !== modell.data.aktivaBlad) modell.bytBlad(mal.blad)
     if (text.includes(':')) {
       const [start, slut] = text.split(':')
       modell.angeUrval(start, slut)
