@@ -1,7 +1,7 @@
 import { api, jsonKropp, felmeddelande } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
-import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
+import { fältfel, visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
 import { skapaPersonvaljare } from '../kontor/personvaljare.js'
 import { kopplaSnabbkommandon } from '../kontor/snabbkommandon.js'
 import { bekräfta } from '../kontor/bekraftelse.js'
@@ -1235,32 +1235,26 @@ kopiera.addEventListener('click', () => {
 
 fält.heldag.addEventListener('change', växlaTider)
 
+const visaFältfel = fältfel(form, fält.fel)
+
 form.addEventListener('submit', async (händelse) => {
   händelse.preventDefault()
   fält.fel.hidden = true
   const titel = fält.titel.value.trim()
   if (!titel) {
-    fält.fel.textContent = 'Titeln saknas.'
-    fält.fel.hidden = false
-    return
+    return visaFältfel(fält.titel, 'Titeln saknas.')
   }
   if (!fält.startdatum.value) {
-    fält.fel.textContent = 'Startdatum saknas.'
-    fält.fel.hidden = false
-    return
+    return visaFältfel(fält.startdatum, 'Startdatum saknas.')
   }
   const slutdatum = fält.slutdatum.value || fält.startdatum.value
   if (slutdatum < fält.startdatum.value) {
-    fält.fel.textContent = 'Slutdatum ligger före startdatum.'
-    fält.fel.hidden = false
-    return
+    return visaFältfel(fält.slutdatum, 'Slutdatum ligger före startdatum.')
   }
   if (!fält.heldag.checked && slutdatum === fält.startdatum.value &&
       fält.sluttid.value && fält.starttid.value &&
       fält.sluttid.value <= fält.starttid.value) {
-    fält.fel.textContent = 'Sluttiden måste ligga efter starttiden.'
-    fält.fel.hidden = false
-    return
+    return visaFältfel(fält.sluttid, 'Sluttiden måste ligga efter starttiden.')
   }
 
   const id = fält.id.value

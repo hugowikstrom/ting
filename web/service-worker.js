@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Endast statiska skalresurser cachas;
 // API-svar och inloggade sidor går alltid över nätet.
-const CACHE = 'ting-skal-v37'
+const CACHE = 'ting-skal-v38'
 const SKAL = [
   '/teman.js',
   '/teman.css',

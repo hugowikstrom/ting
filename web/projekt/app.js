@@ -1,3 +1,4 @@
+import { fältfel } from '../kontor/tillstand.js'
 import { api, jsonKropp } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
@@ -881,26 +882,22 @@ function öppnaUppgiftDialog(id) {
   uppgiftDialog.showModal()
 }
 
+const visaFältfel = fältfel(uppgiftForm, uf.fel)
+
 uppgiftForm.addEventListener('submit', (händelse) => {
   händelse.preventDefault()
   const titel = uf.titel.value.trim()
   if (!titel) {
-    uf.fel.textContent = 'Uppgiften behöver en titel.'
-    uf.fel.hidden = false
-    return
+    return visaFältfel(uf.titel, 'Uppgiften behöver en titel.')
   }
   if (uf.slut.value < uf.start.value) {
-    uf.fel.textContent = 'Slutdatumet kan inte ligga före startdatumet.'
-    uf.fel.hidden = false
-    return
+    return visaFältfel(uf.slut, 'Slutdatumet kan inte ligga före startdatumet.')
   }
 
   const milstolpe = uf.milstolpe.checked
   const längd = (Date.parse(`${uf.slut.value}T00:00:00Z`) - Date.parse(`${uf.start.value}T00:00:00Z`)) / 86_400_000
   if (!Number.isFinite(längd) || (!milstolpe && längd > MAX_DAGAR)) {
-    uf.fel.textContent = 'En uppgift kan vara högst tre år lång. Kontrollera årtalen.'
-    uf.fel.hidden = false
-    return
+    return visaFältfel(uf.slut, 'En uppgift kan vara högst tre år lång. Kontrollera årtalen.')
   }
   const indata = {
     titel,

@@ -65,3 +65,27 @@ export function visaFel(rot, fel, { försök = null } = {}) {
   }
   rot.append(box)
 }
+
+// Ett valideringsfel åt gången. Ta bort kopplingen även när dialogen
+// stängs utan att användaren rättat värdet.
+export function fältfel(form, besked) {
+  let aktivt
+  function rensa() {
+    if (!aktivt) return
+    aktivt.removeAttribute('aria-invalid')
+    aktivt.removeAttribute('aria-describedby')
+    aktivt = null
+    besked.hidden = true
+  }
+  form.addEventListener('input', rensa)
+  form.closest('dialog')?.addEventListener('close', rensa)
+  return (fält, text) => {
+    rensa()
+    aktivt = fält
+    besked.textContent = text
+    besked.hidden = false
+    fält.setAttribute('aria-invalid', 'true')
+    fält.setAttribute('aria-describedby', besked.id)
+    fält.focus()
+  }
+}

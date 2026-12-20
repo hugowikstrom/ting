@@ -224,6 +224,10 @@ async function main() {
     await page.fill('#handelse-titel', 'Midnatt')
     await page.fill('#handelse-starttid', '23:00')
     await page.fill('#handelse-sluttid', '00:00')
+    await page.fill('#handelse-slutdatum', '2026-03-15')
+    await page.click('#handelse-spara')
+    e2e.kolla('felaktigt slutdatum får fokus och kopplat besked',
+      await page.isVisible('#handelse-slutdatum:focus[aria-invalid="true"][aria-describedby="handelse-fel"]'))
     await page.fill('#handelse-slutdatum', '2026-03-17')
     await page.click('#handelse-spara')
     const natt = page.locator('.vecka-handelse').filter({ hasText: 'Midnatt' })

@@ -36,6 +36,11 @@ async function main() {
     const två = await sidaFör('hugo')
     const tre = await sidaFör('anna')
     await ett.page.goto(`${server.bas}/meet`, { waitUntil: 'networkidle' })
+    await ett.page.press('#lobby-ga-med-kod', 'Enter')
+    await ett.page.waitForSelector('#rum-kod:focus[aria-describedby="lobby-fel"][aria-invalid="true"]')
+    e2e.kolla('tom möteskod ger besked vid fältet', await ett.page.isVisible('#lobby-fel'))
+    await ett.page.fill('#rum-kod', 'rum')
+    e2e.kolla('ny inmatning rensar kodfelet', await ett.page.isHidden('#lobby-fel'))
     const rum = await ett.page.evaluate(async () => {
       const svar = await fetch('/api/moten', {
         method: 'POST',

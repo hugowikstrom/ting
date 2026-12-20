@@ -995,6 +995,7 @@ function frågaText({ rubrik, etikett, värde = '', ok = 'Spara', spara }) {
   document.querySelector('#textdialog-etikett').textContent = etikett
   const fel = document.querySelector('#textdialog-fel')
   fel.hidden = true
+  fel.textContent = ''
   textForm.querySelector('button[value="ok"]').textContent = ok
   textFalt.value = värde
 
@@ -1012,7 +1013,11 @@ function frågaText({ rubrik, etikett, värde = '', ok = 'Spara', spara }) {
       händelse.preventDefault()
       const namn = textFalt.value.trim()
       if (textFalt.readOnly) return
-      if (!namn) return textFalt.focus()
+      if (!namn) {
+        fel.textContent = 'Skriv ett namn.'
+        fel.hidden = false
+        return textFalt.focus()
+      }
       fel.hidden = true
       textFalt.readOnly = true
       for (const knapp of textForm.querySelectorAll('button')) knapp.disabled = true

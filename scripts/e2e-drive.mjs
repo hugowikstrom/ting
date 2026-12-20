@@ -520,6 +520,7 @@ async function återhämtning(browser) {
     await page.press('#textdialog-falt', 'Enter')
     await page.waitForSelector('#textdialog-fel', { timeout: 3000 }).catch(() => {})
     await rename(katalog + '-paus', katalog)
+    e2e.kolla('felbeskedet beskriver namnfältet', await page.isVisible('#textdialog-falt:focus[aria-describedby="textdialog-fel"]'))
     const lista = (await api(page, '/api/drive')).data.objekt
     e2e.kolla('misslyckat namnbyte syns inte i indexet', lista[0].namn === 'Före' && lista[0].version === 1)
     if (e2e.kolla('namnet kan rättas och sparas igen', await page.isVisible('#textdialog-fel') &&

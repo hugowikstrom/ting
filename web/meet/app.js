@@ -1765,6 +1765,7 @@ omrostningsform.addEventListener('skapad', () => {
 function lobbyVal(åtgärd) {
   return async () => {
     if (lobby.inert || lobby.hidden) return
+    rensaKodfel()
     lobby.inert = true
     try {
       await åtgärd()
@@ -1794,9 +1795,27 @@ document.querySelector('#lobby-skapa').addEventListener('click', lobbyVal(async 
 
 document.querySelector('#lobby-ga-med').addEventListener('click', gåMed)
 
+function rensaKodfel() {
+  if (!rumKod.hasAttribute('aria-invalid')) return
+  rumKod.removeAttribute('aria-invalid')
+  rumKod.removeAttribute('aria-describedby')
+  visaFel(lobbyFel, '')
+}
+
+function visaKodfel(text) {
+  visaFel(lobbyFel, text)
+  rumKod.setAttribute('aria-invalid', 'true')
+  rumKod.setAttribute('aria-describedby', lobbyFel.id)
+  // Lobbyn är inert tills lobbyVal har slutfört anropet.
+  requestAnimationFrame(() => {
+    if (rumKod.hasAttribute('aria-invalid')) rumKod.focus()
+  })
+}
+
+rumKod.addEventListener('input', rensaKodfel)
 document.querySelector('#lobby-ga-med-kod').addEventListener('click', lobbyVal(async () => {
   const text = rumKod.value.trim()
-  if (!text) return
+  if (!text) return visaKodfel('Ange en möteslänk eller ett rum-id.')
   let id = text
   try {
     const url = new URL(text, window.location.origin)
@@ -1805,11 +1824,12 @@ document.querySelector('#lobby-ga-med-kod').addEventListener('click', lobbyVal(a
     // Använd texten som id.
   }
   if (!id) {
-    visaFel(lobbyFel, 'Kunde inte läsa möteslänken.')
+    visaKodfel('Kunde inte läsa möteslänken.')
     return
   }
   const hittat = await laddaRum(id)
   if (hittat) gåMed()
+  else visaKodfel(lobbyFel.textContent)
 }))
 
 async function start() {

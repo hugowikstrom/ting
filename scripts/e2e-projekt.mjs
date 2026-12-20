@@ -402,6 +402,8 @@ async function varvKontroller(browser, server, page) {
       'dialogen stoppar en uppgift som är orimligt lång',
       (await page.locator('#uppgift-dialog[open]').count()) === 1 && /år/.test(await page.textContent('#uppgift-fel')),
     )
+    e2e.kolla('för lång uppgift kopplar felet till slutdatum',
+      await page.isVisible('#uppgift-slut:focus[aria-invalid="true"][aria-describedby="uppgift-fel"]'))
     await page.fill('#uppgift-slut', '2026-12-10')
     await page.click('#uppgift-form button[type="submit"]')
     await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
