@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Ritningar: en vektorbaserad ritapp (som LibreOffice Draw) med flera sidor,
 // former, frihandspenna, text och bilder. Samma lagrings- och
 // sanering/versionsmönster som presentationerna — se presentation.mjs,
@@ -244,6 +245,7 @@ async function skriv(dataDir, ritning) {
   const tmp = `${fil}.${randomUUID()}.tmp`
   await writeFile(tmp, `${JSON.stringify(ritning, null, 2)}\n`, 'utf8')
   await rename(tmp, fil)
+  filÄndrad(fil)
 }
 
 export async function lasRitning(dataDir, id) {
@@ -342,6 +344,7 @@ export function taBortRitning(dataDir, id) {
   return serialisera(id, async () => {
     try {
       await rm(vag(dataDir, id))
+      filÄndrad(vag(dataDir, id))
       return true
     } catch (felBort) {
       if (felBort.code === 'ENOENT') return false

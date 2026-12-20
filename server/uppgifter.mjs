@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Uppgifter (TDL): listor och uppgifter i en gemensam arbetsyta. Servern äger
 // id, version, klar-datum och ansvarigvalidering.
 
@@ -496,6 +497,7 @@ export async function sparaUppgift(dataDir, id, indata) {
       const nästa = await lasJson(fil)
       if (nästa && nästa.version !== 1) fel(409, 'Nästa förekomst har ändrats')
       await rm(fil, { force: true })
+      filÄndrad(fil)
       delete uppgift.nastaId
     }
     await skrivJson(join(uppgiftMapp(dataDir), `${id}.json`), uppgift)
@@ -518,6 +520,7 @@ export async function taBortUppgift(dataDir, id, villkor) {
     }
     const fil = join(uppgiftMapp(dataDir), `${id}.json`)
     await rm(fil, { force: true })
+    filÄndrad(fil)
     if (villkor) {
       städaBorttagna()
       if (borttagna.size >= 100) borttagna.delete(borttagna.keys().next().value)

@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Presentationer: bilder med absolut positionerade textelement, former och
 // bilder. Samma enkla lagring som skrivaren: en JSON-fil per presentation,
 // versionerade sparningar och en server som äger saneringen.
@@ -262,6 +263,7 @@ async function skriv(dataDir, presentation) {
   const tmp = `${fil}.${randomUUID()}.tmp`
   await writeFile(tmp, `${JSON.stringify(presentation, null, 2)}\n`, 'utf8')
   await rename(tmp, fil)
+  filÄndrad(fil)
 }
 
 export async function lasPresentation(dataDir, id) {
@@ -361,6 +363,7 @@ export function taBortPresentation(dataDir, id) {
   return serialisera(id, async () => {
     try {
       await rm(vag(dataDir, id))
+      filÄndrad(vag(dataDir, id))
       return true
     } catch (felBort) {
       if (felBort.code === 'ENOENT') return false

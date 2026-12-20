@@ -1,3 +1,4 @@
+import { skapaSökindex } from './sok.mjs'
 import { kontrolleraOrigin } from './origin.mjs'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
@@ -140,7 +141,8 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
   }
 
   const tillåtetUrsprung = auth?.kontrolleraOrigin ?? kontrolleraOrigin
-  return createServer(async (req, res) => {
+  const sökindex = skapaSökindex(data, driv)
+  const server = createServer(async (req, res) => {
     try {
       if (!tillåtetUrsprung(req)) return svara(res, 403, { fel: 'Ogiltig origin' })
       const url = new URL(req.url, 'http://ting.invalid')
@@ -203,6 +205,12 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       // och en färg per person, så säkra att de alltid finns här.
       if (!aktuell.initialer) aktuell = { ...aktuell, initialer: initialer(aktuell.namn) }
       if (!aktuell.farg) aktuell = { ...aktuell, farg: personfarg(aktuell.epost || aktuell.id) }
+
+      if (stig.startsWith('/api/sok/') && req.method === 'GET') {
+        const app = stig.slice('/api/sok/'.length)
+        const träffar = await sökindex.sök(app, url.searchParams.get('q') ?? '', Number(url.searchParams.get('dagar')))
+        return svara(res, 200, { träffar })
+      }
 
       // Dokument — det första steget i ting.
       if (stig === '/api/dokument' && req.method === 'GET') {
@@ -1334,4 +1342,6 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       }
     }
   })
+  server.once?.('close', sökindex.stäng)
+  return server
 }

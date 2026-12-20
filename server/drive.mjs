@@ -1483,6 +1483,17 @@ export function skapaDrive({
 
   return {
     init: säkerställ,
+    synligtMål(typ, id) {
+      const länk = objekt.get(nativeNycklar.get(typ + ':' + id))
+      return !länk || !iKorgen(länk)
+    },
+    async sökFilnamn(ord, sedan) {
+      await säkerställ()
+      return [...objekt.values()].filter(p => p.slag === 'binar' && p.andrad >= sedan &&
+        ord.every(o => p.namn.normalize().toLowerCase().includes(o)) && !iKorgen(p))
+        .sort((a, b) => b.andrad.localeCompare(a.andrad)).slice(0, 11)
+        .map(({ id, namn }) => ({ id, namn }))
+    },
     synkaNative: iTur(synkaNative),
     lista,
     senaste,

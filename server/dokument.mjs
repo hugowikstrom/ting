@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Dokument: blockbaserad ordbehandling. En fil per dokument, versionerade
 // sparningar och en server som äger saneringen.
 //
@@ -510,6 +511,7 @@ async function skrivDokument(dataDir, dok) {
   const tmp = `${fil}.${randomUUID()}.tmp`
   await writeFile(tmp, `${JSON.stringify(dok, null, 2)}\n`, 'utf8')
   await rename(tmp, fil)
+  filÄndrad(fil)
 }
 
 export async function lasDokument(dataDir, id) {
@@ -790,6 +792,7 @@ export function taBortDokument(dataDir, id) {
   return serialisera(id, async () => {
     try {
       await rm(dokVag(dataDir, id))
+      filÄndrad(dokVag(dataDir, id))
       if (DOK_ID.test(id)) await rm(versionsMapp(dataDir, id), { recursive: true, force: true })
       return true
     } catch (felBort) {

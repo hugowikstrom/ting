@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 import { readFile, writeFile, readdir, mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -508,6 +509,7 @@ async function skrivArk(dataDir, bok) {
   const tmp = `${fil}.${randomUUID()}.tmp`
   await writeFile(tmp, JSON.stringify(bok, null, 2), 'utf8')
   await rename(tmp, fil)
+  filÄndrad(fil)
 }
 
 export async function skapaArk(dataDir, indata = {}, { författare = null } = {}) {
@@ -548,6 +550,7 @@ export async function sparaArk(dataDir, id, indata = {}, { författare = null } 
 export async function taBortArk(dataDir, id) {
   try {
     await rm(arkVag(dataDir, id))
+    filÄndrad(arkVag(dataDir, id))
     return true
   } catch (fel) {
     if (fel.code === 'ENOENT') return false

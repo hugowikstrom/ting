@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Gemensam JSON-lagring för de nya kontorsapparna. Samma mönster som
 // dokument/ark/presentation: en fil per objekt, atomisk skrivning och en
 // kö per nyckel så att samtidiga sparningar inte korsar varandra.
@@ -53,6 +54,7 @@ export async function skrivJson(fil, objekt) {
       flush: true,
     })
     await rename(temp, fil)
+    filÄndrad(fil)
   } catch (fel) {
     await rm(temp, { force: true }).catch(() => {})
     throw fel

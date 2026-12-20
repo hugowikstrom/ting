@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Gemensam katalog för användare och externa kontakter. Användare är konton
 // med lösenordshash; kontakter är personer utanför arbetsytan. Båda används av
 // mail, kalender, uppgifter och Meet, och alla inloggade ser samma katalog.
@@ -360,6 +361,7 @@ export async function hanteraPapperskorg(dataDir, id, version, radera) {
     const fil = join(kontaktMapp(dataDir), `${id}.json`)
     if (radera) {
       await rm(fil)
+      filÄndrad(fil)
       return
     }
     if (await epostUpptagen(dataDir, post.epost)) fel(409, 'En annan person har samma e-postadress. Ändra den först.')

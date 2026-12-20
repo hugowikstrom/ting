@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Projekt: enkel projektplanering med gnattschema. Varje projekt äger en
 // lista uppgifter (med start/slut/framsteg/beroenden/tilldelade personer) så
 // att gnattvyn kan rendera alla rader utan att fråga flera filer. Samma
@@ -249,6 +250,7 @@ async function skriv(dataDir, projekt) {
   const tmp = `${fil}.${randomUUID()}.tmp`
   await writeFile(tmp, `${JSON.stringify(projekt, null, 2)}\n`, 'utf8')
   await rename(tmp, fil)
+  filÄndrad(fil)
 }
 
 export async function lasProjekt(dataDir, id) {
@@ -361,6 +363,7 @@ export function taBortProjekt(dataDir, id) {
   return serialisera(id, async () => {
     try {
       await rm(vag(dataDir, id))
+      filÄndrad(vag(dataDir, id))
       return true
     } catch (felBort) {
       if (felBort.code === 'ENOENT') return false

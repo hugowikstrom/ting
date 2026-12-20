@@ -1,3 +1,4 @@
+import { filÄndrad } from './soksignal.mjs'
 // Kalender: händelser i lokal tid utan tidszoner. Deltagare
 // löses mot den gemensamma katalogen och sparas som en läsbar ögonblicksbild.
 
@@ -469,6 +470,7 @@ export async function taBortHändelse(dataDir, id, version = null) {
     if (version !== null && version !== befintlig.version) fel(409, 'Händelsen har ändrats. Läs in kalendern igen.')
     const { rm } = await import('node:fs/promises')
     await rm(join(kalenderMapp(dataDir), `${id}.json`), { force: true })
+    filÄndrad(join(kalenderMapp(dataDir), `${id}.json`))
     return true
   })
 }
