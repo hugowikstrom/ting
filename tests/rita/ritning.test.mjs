@@ -43,3 +43,13 @@ test('Kopplingar finns bara mellan två olika objekt på samma sida', () => {
   assert.equal(ren.underlag, 'dolt')
   assert.throws(() => saneraRitning({ sidor: [{ element, kopplingar: Array(1001).fill([a,b]) }] }), { status: 413 })
 })
+
+test('formbibliotekets former överlever saneringen', () => {
+  const nya = ['romb', 'hexagon', 'parallellogram', 'chevron', 'plus', 'dubbelpil']
+  const element = spara(nya.map((form) => ({ typ: 'form', form, x: 0, y: 0, bredd: 100, hojd: 60 })))
+  assert.deepEqual(element.map((el) => el.form), nya)
+})
+
+test('en okänd form blir fortfarande en rektangel', () => {
+  assert.equal(spara([{ typ: 'form', form: 'moln', x: 0, y: 0, bredd: 10, hojd: 10 }])[0].form, 'rektangel')
+})

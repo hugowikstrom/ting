@@ -34,7 +34,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const STANDARD_STORLEK = Object.freeze({ bredd: 960, hojd: 540 })
 
-const FORMER = new Set(['rektangel', 'rundad-rektangel', 'ellips', 'linje', 'pil', 'triangel', 'stjärna'])
+const FORMER = new Set([
+  'rektangel', 'rundad-rektangel', 'ellips', 'linje', 'pil', 'triangel', 'stjärna',
+  // Formbiblioteket: flödesschemats vanligaste figurer.
+  'romb', 'hexagon', 'parallellogram', 'chevron', 'plus', 'dubbelpil',
+])
 const LINJESTILAR = new Set(['streckad', 'punktad'])
 
 function fel(status, meddelande) {

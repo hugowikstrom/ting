@@ -372,6 +372,12 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
   else if (geom === 'rightArrow' || geom === 'leftArrow') form = 'pil'
   else if (geom === 'triangle') form = 'triangel'
   else if (geom === 'star5' || geom === 'star4' || geom === 'star6') form = 'stjärna'
+  else if (geom === 'diamond' || geom === 'flowChartDecision') form = 'romb'
+  else if (geom === 'hexagon' || geom === 'flowChartPreparation') form = 'hexagon'
+  else if (geom === 'parallelogram' || geom === 'flowChartInputOutput') form = 'parallellogram'
+  else if (geom === 'chevron' || geom === 'homePlate') form = 'chevron'
+  else if (geom === 'mathPlus' || geom === 'plus') form = 'plus'
+  else if (geom === 'leftRightArrow') form = 'dubbelpil'
 
   const ärLinje = form === 'linje'
   const harForm = Boolean(fyllning) || (linjeFarg && linjeBredd > 0) || ärLinje || geom !== 'rect'

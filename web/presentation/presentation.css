@@ -1104,6 +1104,32 @@
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
 
+/* Formbiblioteket: flödesschemats vanligaste figurer. Samma teknik som
+   pilen, triangeln och stjärnan ovan. */
+.p-form-romb {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.p-form-hexagon {
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+.p-form-parallellogram {
+  clip-path: polygon(22% 0, 100% 0, 78% 100%, 0 100%);
+}
+
+.p-form-chevron {
+  clip-path: polygon(0 0, 78% 0, 100% 50%, 78% 100%, 0 100%, 22% 50%);
+}
+
+.p-form-plus {
+  clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%);
+}
+
+.p-form-dubbelpil {
+  clip-path: polygon(0 50%, 22% 0, 22% 30%, 78% 30%, 78% 0, 100% 50%, 78% 100%, 78% 70%, 22% 70%, 22% 100%);
+}
+
 #sokdialog {
   width: 32rem;
 }

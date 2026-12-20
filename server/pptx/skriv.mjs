@@ -50,6 +50,12 @@ function prst(form) {
   if (form === 'pil') return 'rightArrow'
   if (form === 'triangel') return 'triangle'
   if (form === 'stjärna') return 'star5'
+  if (form === 'romb') return 'diamond'
+  if (form === 'hexagon') return 'hexagon'
+  if (form === 'parallellogram') return 'parallelogram'
+  if (form === 'chevron') return 'chevron'
+  if (form === 'plus') return 'mathPlus'
+  if (form === 'dubbelpil') return 'leftRightArrow'
   return 'rect'
 }
 

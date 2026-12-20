@@ -236,3 +236,17 @@ test('en bild utan övergång får ingen transition i filen', async () => {
   assert.doesNotMatch(slide1, /p:transition/)
   assert.equal(lasPptx(skrivPptx(källa, new Map())).slides[0].övergång, 'ingen')
 })
+
+test('formbibliotekets former skrivs som riktiga pptx-former och läses tillbaka', async () => {
+  const källa = await läs('former.pptx')
+  const nya = ['romb', 'hexagon', 'parallellogram', 'chevron', 'plus', 'dubbelpil']
+  källa.slides[0].element = nya.map((form, i) => ({
+    typ: 'form', form, x: 20 + i * 40, y: 20, bredd: 30, hojd: 30,
+    fyllning: '#e8f0fe', linje: { farg: '#1a73e8', bredd: 2, stil: 'heldragen' }, runs: [],
+  }))
+  const buffer = skrivPptx(källa, new Map())
+  const slide1 = new TextDecoder().decode(lasZip(buffer).get('ppt/slides/slide1.xml'))
+  assert.doesNotMatch(slide1, /prst="rect"/, 'ingen form faller tillbaka på rektangel')
+  const igen = lasPptx(buffer, { titel: 'former.pptx' })
+  assert.deepEqual(igen.slides[0].element.map((el) => el.form), nya)
+})
