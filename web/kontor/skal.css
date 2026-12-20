@@ -85,15 +85,16 @@
 }
 
 .skal-panel,
+.skal-teman,
 .skal-konto {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 120;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 12px;
+  border: var(--linjebredd, 1px) solid var(--linje);
+  border-radius: var(--radie);
   background: var(--g-surface, var(--ark, #fff));
-  box-shadow: 0 12px 36px rgb(0 0 0 / 0.2);
+  box-shadow: var(--g-shadow-2);
 }
 
 .skal-panel {
@@ -103,9 +104,66 @@
   padding: 10px;
 }
 
+.skal-teman[hidden],
 .skal-panel[hidden],
 .skal-konto[hidden] {
   display: none;
+}
+
+.skal-temaknapp {
+  color: var(--accent);
+}
+
+.skal-teman {
+  width: min(216px, 90vw);
+  max-height: 65dvh;
+  overflow: auto;
+  padding: 6px;
+}
+
+.skal-temaval {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  min-height: max(40px, var(--g-control-h));
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--g-radius-sm);
+  background: transparent;
+  color: var(--bleck);
+  font: inherit;
+  cursor: pointer;
+}
+
+.skal-temaval[aria-checked="true"] {
+  background: var(--accent-mjuk);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.skal-temaval[aria-checked="true"]::after {
+  content: '';
+  margin-left: auto;
+  width: 5px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.skal-temaval:hover,
+.skal-temaval:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.skal-färgprov {
+  width: 24px;
+  height: 20px;
+  border: 1px solid var(--linje-stark);
+  border-radius: min(10px, var(--radie));
+  background: linear-gradient(120deg, var(--accent) 55%, var(--accent-mjuk) 55%);
 }
 
 .skal-app {
@@ -113,7 +171,7 @@
   justify-items: center;
   gap: 5px;
   padding: 9px 6px;
-  border-radius: 9px;
+  border-radius: var(--g-radius-sm);
   color: var(--g-text, var(--bleck, #202124));
   text-decoration: none;
   font-size: 11px;
@@ -130,7 +188,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radie);
   background: var(--accent-mjuk);
   color: var(--accent);
 }
@@ -171,7 +229,7 @@
   display: inline-block;
   margin: 4px;
   padding: 7px 12px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border: var(--linjebredd, 1px) solid var(--linje);
   border-radius: 16px;
   background: transparent;
   color: var(--g-text, var(--bleck, #202124));
@@ -187,6 +245,15 @@
 }
 
 @media (max-width: 640px) {
+  /* På smala skärmar kan skalet hamna mitt i en rad. */
+  .skal-panel,
+  .skal-konto,
+  .skal-teman {
+    position: fixed;
+    top: 56px;
+    right: 10px;
+  }
+
   .skal-panel {
     grid-template-columns: repeat(3, 80px);
   }

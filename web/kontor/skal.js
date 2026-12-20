@@ -1,4 +1,4 @@
-// Gemensamt skal: appväxlare och användarmeny. Modulen monterar sig i
+// Gemensamt skal: teman, appväxlare och användarmeny. Modulen monterar sig i
 // #ting-skal (eller i toppraden) och kräver en session; annars skickas
 // användaren till inloggningen.
 
@@ -24,22 +24,85 @@ function el(tagg, klass = '', text = '') {
 }
 
 function stängAlla(skal) {
-  for (const panel of skal.querySelectorAll('.skal-panel, .skal-konto')) panel.hidden = true
+  for (const panel of skal.querySelectorAll('.skal-panel, .skal-konto, .skal-teman')) panel.hidden = true
   for (const knapp of skal.querySelectorAll('[aria-expanded]')) knapp.setAttribute('aria-expanded', 'false')
 }
 
 function växla(knapp, panel) {
   const varÖppen = !panel.hidden
-  for (const annan of knapp.closest('.skal').querySelectorAll('.skal-panel, .skal-konto')) {
-    annan.hidden = true
-  }
-  for (const annan of knapp.closest('.skal').querySelectorAll('[aria-expanded]')) {
-    annan.setAttribute('aria-expanded', 'false')
-  }
+  stängAlla(knapp.closest('.skal'))
   if (!varÖppen) {
     panel.hidden = false
     knapp.setAttribute('aria-expanded', 'true')
   }
+}
+
+function temaväljare(skal) {
+  if (!window.tingTeman) return []
+
+  const knapp = el('button', 'skal-knapp skal-temaknapp')
+  knapp.id = 'temaknapp'
+  knapp.type = 'button'
+  knapp.title = 'Välj tema'
+  knapp.setAttribute('aria-label', knapp.title)
+  knapp.setAttribute('aria-haspopup', 'menu')
+  knapp.setAttribute('aria-expanded', 'false')
+  knapp.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2.5a9.5 9.5 0 0 0 0 19c4 0 0-5.5 4-5.5h1.5c2.5 0 4-2 4-5C21.5 6 17 2.5 12 2.5Z"
+      fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <g fill="currentColor"><circle cx="7" cy="12" r="1.5"/><circle cx="10" cy="7.5" r="1.5"/>
+      <circle cx="16" cy="9" r="1.5"/></g></svg>`
+
+  const meny = el('div', 'skal-teman')
+  meny.hidden = true
+  meny.setAttribute('role', 'menu')
+  meny.setAttribute('aria-label', 'Tema')
+  for (const [id, namn] of Object.entries(window.tingTeman)) {
+    const val = el('button', 'skal-temaval')
+    val.type = 'button'
+    val.tabIndex = -1
+    val.dataset.temaval = id
+    val.setAttribute('role', 'menuitemradio')
+    const prov = el('span', 'skal-färgprov')
+    prov.dataset.tema = id
+    val.append(prov, namn)
+    val.addEventListener('click', () => {
+      window.valjTema(id)
+      stängAlla(skal)
+      knapp.focus()
+    })
+    meny.append(val)
+  }
+  // Låt t.ex. Mail lämna Enter åt knappen även om en tråd är markerad.
+  knapp.addEventListener('keydown', (händelse) => {
+    if (händelse.key === 'Enter' || händelse.key === ' ') händelse.stopPropagation()
+  })
+  knapp.addEventListener('click', () => {
+    växla(knapp, meny)
+    if (meny.hidden) return
+    for (const val of meny.children) {
+      val.setAttribute('aria-checked', val.dataset.temaval === document.documentElement.dataset.tema)
+    }
+    meny.querySelector('[aria-checked="true"]').focus()
+  })
+  meny.addEventListener('keydown', (händelse) => {
+    händelse.stopPropagation()
+    const val = händelse.target
+    switch (händelse.key) {
+      case 'ArrowDown': (val.nextElementSibling ?? meny.firstElementChild).focus(); break
+      case 'ArrowUp': (val.previousElementSibling ?? meny.lastElementChild).focus(); break
+      case 'Home': meny.firstElementChild.focus(); break
+      case 'End': meny.lastElementChild.focus(); break
+      case 'Escape': stängAlla(skal); knapp.focus(); break
+      default: return
+    }
+    händelse.preventDefault()
+  })
+  document.addEventListener('focusin', (händelse) => {
+    if (meny.hidden || meny.contains(händelse.target) || händelse.target === knapp) return
+    stängAlla(skal)
+  })
+  return [knapp, meny]
 }
 
 async function loggaUt() {
@@ -141,7 +204,7 @@ async function start() {
   kontoPanel.append(kontaktLänk, utKnapp)
 
   const höger = el('div', 'skal-höger')
-  höger.append(filmKnapp, apparKnapp, appPanel, kontoKnapp, kontoPanel)
+  höger.append(filmKnapp, ...temaväljare(skal), apparKnapp, appPanel, kontoKnapp, kontoPanel)
   skal.append(höger)
 
   apparKnapp.addEventListener('click', () => växla(apparKnapp, appPanel))
