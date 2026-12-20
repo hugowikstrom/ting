@@ -119,12 +119,15 @@ async function visaStart() {
   startvy.hidden = false
   rutnatRot.hidden = true
   titelFalt.value = ''
-  const { svar, data } = await api('/api/ark')
-  if (!svar.ok) {
-    arklista.replaceChildren(Object.assign(document.createElement('p'), {
-      className: 'tom-lista',
-      textContent: 'Kunde inte läsa listan.',
-    }))
+  arklista.textContent = 'Läser kalkylark…'
+  const { svar, data } = await api('/api/ark').catch(() => ({}))
+  if (!svar?.ok || !Array.isArray(data?.ark)) {
+    const igen = document.createElement('button')
+    igen.type = 'button'
+    igen.className = 'knapp'
+    igen.textContent = 'Försök igen'
+    igen.addEventListener('click', visaStart)
+    arklista.replaceChildren('Kunde inte läsa listan över kalkylark. ', igen)
     return
   }
   ritaArklista(data.ark)
@@ -326,13 +329,41 @@ function visaKonflikt(namn) {
   sparatFalt.classList.add('fel')
 }
 
+const sparfel = document.querySelector('#sparfel')
+const försökSpara = document.querySelector('#forsok-spara')
+försökSpara.addEventListener('click', async () => {
+  försökSpara.disabled = true
+  try {
+    await spara()
+  } finally {
+    försökSpara.disabled = false
+  }
+})
+document.querySelector('#forsok-oppna').addEventListener('click', () => location.reload())
+
+document.querySelector('#radda-ark').addEventListener('click', () => {
+  if (interaktion.harUtkast() && !interaktion.avslutaRedigering()) return
+  const fil = new Blob([JSON.stringify(modell.tillJson())], { type: 'application/json' })
+  const länk = document.createElement('a')
+  länk.download = (titelFalt.value.trim().slice(0, 60) || 'Kalkylark') + '.tingark'
+  länk.href = URL.createObjectURL(fil)
+  länk.click()
+  setTimeout(() => URL.revokeObjectURL(länk.href), 30000)
+})
+
 const autosparning = skapaAutosparning({
   data: () => ({ lokal: modell.tillJson(), nummer: andringsnummer }),
   spara: async ({ lokal, nummer }, slutspara) => {
     if (harKonflikt) return { svar: { status: 409 } }
-    const skicka = data => api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
-      ...jsonKropp({ ...data, version: bok.version }), slutspara,
-    })
+    const skicka = async data => {
+      const resultat = await api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
+        ...jsonKropp({ ...data, version: bok.version }), slutspara,
+      })
+      if (resultat.svar.ok && (resultat.data?.id !== bok.id || !Number.isInteger(resultat.data.version))) {
+        throw new Error('Saknar bekräftelse från servern.')
+      }
+      return resultat
+    }
     const resultat = await skicka(lokal)
     const annan = resultat.data?.aktuell
     if (resultat.svar.status !== 409 || !annan || slutspara ||
@@ -348,6 +379,7 @@ const autosparning = skapaAutosparning({
   påKonflikt: () => visaKonflikt(),
   påStatus({ typ, data, fel }) {
     if (harKonflikt) return
+    sparfel.hidden = typ !== 'fel'
     if (typ === 'sparat') {
       bok = data
       if (autosparning.harVäntande()) return
@@ -356,7 +388,7 @@ const autosparning = skapaAutosparning({
     } else if (typ === 'sparar') {
       sparatFalt.textContent = 'Sparar…'
     } else if (typ === 'fel') {
-      sparatFalt.textContent = `Kunde inte spara: ${fel.message}`
+      sparatFalt.textContent = fel instanceof TypeError ? 'Kunde inte nå servern' : `Kunde inte spara: ${fel.message}`
     }
     sparatFalt.classList.toggle('fel', typ === 'fel')
   },
@@ -445,8 +477,19 @@ async function skapaTomt() {
   window.location.href = `/ark?id=${encodeURIComponent(data.id)}`
 }
 
+async function importeraKopia(fil) {
+  if (fil.size > 64 * 1024 * 1024) return visaBesked('Kopian är större än 64 MB.')
+  const kopia = JSON.parse(await fil.text())
+  if (kopia?.typ !== 'ark' || !Array.isArray(kopia.blad)) return visaBesked('Ogiltig kalkylarkskopia.')
+  kopia.titel = 'Kopia av ' + (kopia.titel || 'Namnlöst kalkylark')
+  const { svar, data } = await api('/api/ark', jsonKropp(kopia, 'POST'))
+  if (!svar.ok || !data?.id) return visaBesked(data?.fel ?? 'Kunde inte läsa kopian.')
+  window.location.href = '/ark?id=' + encodeURIComponent(data.id)
+}
+
 async function importera(fil) {
   if (!fil) return
+  if (/\.tingark$/i.test(fil.name)) return importeraKopia(fil)
   sparatFalt.textContent = 'Importerar…'
   const namn = fil.name.replace(/\.xlsx$/i, '')
   const svar = await fetch(
@@ -1057,13 +1100,17 @@ function kopplaModell() {
 }
 
 async function startaKalkylark(id) {
-  const { svar, data } = await api(`/api/ark/${encodeURIComponent(id)}`)
-  if (!svar.ok || !data) {
-    visaStart()
+  const { svar, data } = await api(`/api/ark/${encodeURIComponent(id)}`).catch(() => ({}))
+  if (svar?.status === 404) {
+    await visaStart()
     visaBesked('Kalkylarket finns inte.')
     return
   }
 
+  if (!svar?.ok || !data?.blad?.length) {
+    document.querySelector('#oppningsfel').hidden = false
+    return
+  }
   bok = data
   const svensktLage = localStorage.getItem('ting-sprak') === 'sv'
   modell = skapaModell(data, { sprak: svensktLage ? 'sv' : 'en' })
@@ -1500,7 +1547,12 @@ document.querySelector('#ladda-om').addEventListener('click', () => {
 filvaljare.addEventListener('change', async () => {
   const fil = filvaljare.files?.[0]
   filvaljare.value = ''
-  if (fil) await importera(fil)
+  try {
+    if (fil) await importera(fil)
+  } catch {
+    sparatFalt.textContent = 'Import misslyckades'
+    visaBesked('Kunde inte importera. Kontrollera filen och anslutningen.')
+  }
 })
 
 async function start() {

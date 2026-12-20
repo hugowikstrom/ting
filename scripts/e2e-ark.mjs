@@ -9,7 +9,7 @@ import { testaArkMeny, testaUtskrift } from './e2e/ark-meny.mjs'
 // någon annanstans än i fishy).
 
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -499,6 +499,74 @@ async function claude2(kontext, bas, dataDir) {
   await page.close()
 }
 
+async function provaSparfel(browser, bas, dataDir) {
+  const sida = await browser.newPage({ serviceWorkers: 'block' })
+  const id = await nyttArk(sida, bas)
+  const fil = join(dataDir, 'ark', id + '.json')
+  // Ett ark som ryms vid ordinarie sparning ska också gå att rädda som kopia
+  // när det passerat den gamla gränsen på åtta MiB för nya ark.
+  const bok = JSON.parse(await readFile(fil, 'utf8'))
+  const långText = 'å'.repeat(5000)
+  for (let rad = 1; rad <= 900; rad++) bok.blad[0].celler['Z' + rad] = { v: långText }
+  const original = JSON.stringify(bok)
+  await writeFile(fil, original)
+  await sida.reload()
+  await sida.waitForSelector('.cell')
+  const stig = '**/api/ark/' + id + '?*'
+  await sida.route(stig, route => route.fulfill({ status: 200, body: '' }))
+  await klistraIn(sida, 'Åäö 🌱\t=10+2')
+  await sida.keyboard.press('Control+s')
+  await sida.waitForSelector('#forsok-spara', { timeout: 8000 })
+  kolla('tomt sparbesked kvitterar inte ändringar', await sida.isVisible('#forsok-spara'))
+  await sida.unroute(stig)
+  await writeFile(fil, '{')
+  const annan = await browser.newPage()
+  await annan.goto(sida.url())
+  await annan.waitForSelector('#forsok-oppna')
+  kolla('trasig fil skiljs från saknad fil', await annan.isVisible('#forsok-oppna'))
+  const avslag = sida.waitForResponse(svar => svar.request().method() === 'PUT' && svar.status() === 500)
+  await sida.click('#forsok-spara')
+  await avslag
+  await sida.waitForSelector('#forsok-spara:enabled', { timeout: 3000 })
+  kolla('trasig fil lämnas kvar och celler kan räddas',
+    await readFile(fil, 'utf8') === '{' && await text(sida, 1, 1) === 'Åäö 🌱')
+  for (const width of [390, 1280]) {
+    await sida.setViewportSize({ width, height: 800 })
+    for (const colorScheme of ['light', 'dark']) {
+      await sida.emulateMedia({ colorScheme })
+      for (const tema of TEMAN) {
+        await sida.evaluate(t => document.documentElement.dataset.tema = t, tema)
+        const ruta = await sida.locator('#radda-ark').boundingBox()
+        if (!ruta || ruta.x < 0 || ruta.x + ruta.width > width) throw Error('Räddningsknappen ryms inte i ' + tema)
+      }
+    }
+  }
+  const hämtning = sida.waitForEvent('download')
+  await sida.click('#radda-ark')
+  const kopia = await hämtning
+  await writeFile(fil, original)
+  await annan.click('#forsok-oppna')
+  await annan.waitForSelector('.cell')
+  await annan.setInputFiles('#filvaljare', {
+    name: kopia.suggestedFilename(), mimeType: 'application/json', buffer: await readFile(await kopia.path()),
+  })
+  await annan.waitForURL(url => url.searchParams.get('id') !== id)
+  await annan.waitForSelector('.cell')
+  const kopieId = new URL(annan.url()).searchParams.get('id')
+  const återläst = JSON.parse(await readFile(join(dataDir, 'ark', kopieId + '.json'), 'utf8'))
+  kolla('kopia över åtta MiB bevarar formeln och sista långa cellen',
+    återläst.blad[0].celler.B1.f === '=10+2' && återläst.blad[0].celler.Z900.v === långText)
+  kolla('räddningskopian öppnas separat med text och formel',
+    await text(annan, 1, 1) === 'Åäö 🌱' && await text(annan, 1, 2) === '12')
+  await sida.click('#forsok-spara')
+  await sparat(sida)
+  await sida.reload()
+  await sida.waitForSelector('.cell')
+  kolla('nytt försök sparar originalet utan mer inmatning', await text(sida, 1, 1) === 'Åäö 🌱')
+  await sida.close()
+  await annan.close()
+}
+
 async function main() {
   const dataDir = await mkdtemp(join(tmpdir(), 'ting-e2e-'))
   const { chromium } = await import(playwrightCore)
@@ -509,6 +577,7 @@ async function main() {
   const fel = []
 
   try {
+    await provaSparfel(browser, bas, dataDir)
     const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const page = await kontext.newPage()
     sidor.push(page)
@@ -644,7 +713,10 @@ async function main() {
     const page3 = await kontext.newPage()
     sidor.push(page3)
     page3.on('pageerror', (e) => fel.push(e.message))
+    await page3.route('**/api/ark', r => r.fulfill({ status: 200, body: '' }), { times: 1 })
     await page3.goto(`${bas}/ark`)
+    await page3.getByRole('button', { name: 'Försök igen' }).click()
+    await page3.waitForSelector('#arklista .arkrad')
     await page3.waitForSelector('#startvy:not([hidden])')
     kolla(
       'startvyn listar kalkylark',

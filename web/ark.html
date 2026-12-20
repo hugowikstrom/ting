@@ -31,7 +31,7 @@
           <div class="meny-lista">
             <button type="button" data-kommando="nytt-ark">Nytt kalkylark</button>
             <button type="button" data-kommando="oppna">Öppna…</button>
-            <button type="button" data-kommando="importera">Importera .xlsx…</button>
+            <button type="button" data-kommando="importera">Importera .xlsx eller .tingark…</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner .xlsx</button>
             <button type="button" data-kommando="skriv-ut">Skriv ut / PDF</button>
             <button type="button" data-kommando="markera-utskriftsomrade">Markera utskriftsområde</button>
@@ -258,7 +258,7 @@
         <div class="startvy-knappar">
           <button type="button" class="knapp" data-kommando="nytt-ark">Nytt kalkylark</button>
           <button type="button" class="knapp knapp-lugn" data-kommando="importera">
-            Importera .xlsx
+            Importera .xlsx eller .tingark
           </button>
         </div>
         <div id="arklista" class="arklista" aria-label="Sparade kalkylark"></div>
@@ -298,7 +298,19 @@
       </div>
     </footer>
 
-    <input id="filvaljare" type="file" accept=".xlsx" hidden />
+    <input id="filvaljare" type="file" accept=".xlsx,.tingark" hidden />
+
+    <div id="oppningsfel" class="konflikt" role="alert" hidden>
+      <span>Kunde inte läsa kalkylarket. Försök igen eller kontakta den som sköter ting.</span>
+      <button type="button" id="forsok-oppna" class="knapp">Försök igen</button>
+      <a href="/ark">Till kalkylarken</a>
+    </div>
+
+    <div id="sparfel" class="konflikt" role="alert" hidden>
+      <span>Ändringarna är inte bekräftade. Håll fliken öppen eller hämta en kopia som du kan importera senare.</span>
+      <button type="button" id="forsok-spara" class="knapp">Försök spara igen</button>
+      <button type="button" id="radda-ark" class="knapp">Hämta kopia (.tingark)</button>
+    </div>
 
     <div id="konflikt" class="konflikt" role="alert" hidden>
       <span id="konflikt-text">Kalkylarket har ändrats i en annan flik.</span>
