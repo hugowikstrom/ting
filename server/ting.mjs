@@ -120,7 +120,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
   return createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, 'http://ting.local')
+      const url = new URL(req.url, 'http://ting.invalid')
       let stig
       try {
         stig = decodeURIComponent(url.pathname)

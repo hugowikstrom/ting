@@ -22,7 +22,7 @@ async function main() {
     // Skapa ett inkommande mail i den lokala postlådan.
     await page.evaluate(async () => {
       const användare = await (await fetch('/api/anvandare')).json()
-      const hugo = användare.anvandare.find((post) => post.epost === 'test-hugo@ting.local')
+      const hugo = användare.anvandare.find((post) => post.epost === 'test-hugo@example.org')
       await fetch('/api/mail/meddelanden', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

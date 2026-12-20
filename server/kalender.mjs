@@ -411,7 +411,7 @@ function icsStämpel() {
 export function genereraICS(handelse) {
   if (!handelse) return ''
   let kort = 'BEGIN:VEVENT\r\n'
-  kort += `UID:${handelse.id}@ting.local\r\n`
+  kort += `UID:${handelse.id}@ting\r\n`
   kort += `DTSTAMP:${icsStämpel()}\r\n`
   if (handelse.helaDagen) {
     kort += `DTSTART;VALUE=DATE:${handelse.startDatum.replace(/-/g, '')}\r\n`

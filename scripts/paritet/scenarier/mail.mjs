@@ -13,7 +13,7 @@ export const scenarier = [
         await öppna(ctx.page, ctx.bas, '/mail')
         await ctx.page.evaluate(async () => {
           const användare = await (await fetch('/api/anvandare')).json()
-          const hugo = användare.anvandare.find((post) => post.epost === 'test-hugo@ting.local')
+          const hugo = användare.anvandare.find((post) => post.epost === 'test-hugo@example.org')
           await fetch('/api/mail/meddelanden', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },

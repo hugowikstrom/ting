@@ -484,7 +484,7 @@ async function main() {
   })
   const server = await startaServer(dataDir, {
     tidsgräns: 30_000,
-    miljö: { TING_SEEDA: 'demo', TING_TEST_ANVANDARE: 'hugo@ting.local' },
+    miljö: { TING_SEEDA: 'demo', TING_TEST_ANVANDARE: 'hugo@example.org' },
   })
   await mkdir(UT, { recursive: true })
   const misslyckade = []

@@ -34,7 +34,7 @@ export async function startaAuth({ demo = false, ai = {}, skicka = undefined, au
     return { svar, data }
   }
 
-  async function loggaIn(epost = 'test-hugo@ting.local', losenord = 'test1234') {
+  async function loggaIn(epost = 'test-hugo@example.org', losenord = 'test1234') {
     const svar = await fetch(`${bas}/api/autentisering/logga-in`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

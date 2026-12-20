@@ -152,7 +152,7 @@ async function öppna({ host, port, säker, användare, lösenord, timeout }) {
   await väntaPå(socket, säker === 'tls' ? 'secureConnect' : 'connect')
   let läsare = skapaLäsare(socket)
   await kommando(socket, läsare, null, 220, 'anslutningen')
-  let ehlo = await kommando(socket, läsare, `EHLO ${hostname() || 'ting.local'}`, 250, 'EHLO')
+  let ehlo = await kommando(socket, läsare, `EHLO ${hostname() || 'localhost'}`, 250, 'EHLO')
 
   if (säker === 'starttls') {
     await kommando(socket, läsare, 'STARTTLS', 220, 'STARTTLS')
@@ -162,7 +162,7 @@ async function öppna({ host, port, säker, användare, lösenord, timeout }) {
     await väntaPå(krypterad, 'secureConnect')
     socket = krypterad
     läsare = skapaLäsare(socket)
-    ehlo = await kommando(socket, läsare, `EHLO ${hostname() || 'ting.local'}`, 250, 'EHLO')
+    ehlo = await kommando(socket, läsare, `EHLO ${hostname() || 'localhost'}`, 250, 'EHLO')
   }
 
   if (användare) {

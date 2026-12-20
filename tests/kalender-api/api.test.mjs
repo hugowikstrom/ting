@@ -12,7 +12,7 @@ test('kalenderhändelser kan skapas, listas och ändras', async () => {
   try {
     const hugo = await medKonto(s)
     const anvandare = await s.json('/api/anvandare', { headers: hugo.headers })
-    const anna = anvandare.data.anvandare.find((post) => post.epost === 'test-anna@ting.local')
+    const anna = anvandare.data.anvandare.find((post) => post.epost === 'test-anna@example.org')
 
     const skapad = await s.json('/api/kalender', {
       ...jsonInit({
@@ -29,7 +29,7 @@ test('kalenderhändelser kan skapas, listas och ändras', async () => {
     })
     assert.equal(skapad.svar.status, 201)
     assert.equal(skapad.data.handelse.deltagare.length, 1)
-    assert.equal(skapad.data.handelse.deltagare[0].epost, 'test-anna@ting.local')
+    assert.equal(skapad.data.handelse.deltagare[0].epost, 'test-anna@example.org')
     assert.equal(skapad.data.handelse.moteLank, null)
     assert.equal(skapad.data.handelse.skapadAv, hugo.data.anvandare.id)
 

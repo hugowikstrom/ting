@@ -21,7 +21,7 @@ const DEMO_VERSION = 2
 const DEMO_ANVANDARE = [
   {
     namn: 'Hugo Lind',
-    epost: 'hugo@ting.local',
+    epost: 'hugo@example.org',
     titel: 'Kontorsledare',
     avdelning: 'Kontoret',
     telefon: '070-000 00 01',
@@ -30,7 +30,7 @@ const DEMO_ANVANDARE = [
   },
   {
     namn: 'Anna Berg',
-    epost: 'anna@ting.local',
+    epost: 'anna@example.org',
     titel: 'Projektledare',
     avdelning: 'Produkt',
     telefon: '070-000 00 02',
@@ -39,7 +39,7 @@ const DEMO_ANVANDARE = [
   },
   {
     namn: 'Erik Sjöberg',
-    epost: 'erik@ting.local',
+    epost: 'erik@example.org',
     titel: 'Utvecklare',
     avdelning: 'Teknik',
     telefon: '070-000 00 03',
@@ -48,7 +48,7 @@ const DEMO_ANVANDARE = [
   },
   {
     namn: 'Maria Ek',
-    epost: 'maria@ting.local',
+    epost: 'maria@example.org',
     titel: 'Ekonomi',
     avdelning: 'Administration',
     telefon: '070-000 00 04',
@@ -57,7 +57,7 @@ const DEMO_ANVANDARE = [
   },
   {
     namn: 'Rasmus',
-    epost: 'rasmus@ting.local',
+    epost: 'rasmus@example.org',
     titel: 'Medarbetare',
     avdelning: 'Kontoret',
     telefon: '',
@@ -113,7 +113,7 @@ const DEMO_EXTRA_ANVANDARE = [
   'Thomas', 'Robert', 'Henrik', 'Micke',
 ].map((namn) => ({
   namn,
-  epost: `${namn.toLowerCase()}@ting.local`,
+  epost: `${namn.toLowerCase()}@example.org`,
   titel: 'Medarbetare',
   avdelning: 'Kontoret',
   telefon: '',
@@ -123,7 +123,7 @@ const DEMO_EXTRA_ANVANDARE = [
 
 DEMO_EXTRA_ANVANDARE.push({
   namn: 'Johan',
-  epost: 'johan@ting.local',
+  epost: 'johan@example.org',
   titel: 'Medarbetare',
   avdelning: 'Kontoret',
   telefon: '',
@@ -134,7 +134,7 @@ DEMO_EXTRA_ANVANDARE.push({
 const TEST_ANVANDARE = [
   {
     namn: 'Test Hugo',
-    epost: 'test-hugo@ting.local',
+    epost: 'test-hugo@example.org',
     titel: 'Test',
     avdelning: 'Test',
     roll: 'admin',
@@ -142,7 +142,7 @@ const TEST_ANVANDARE = [
   },
   {
     namn: 'Test Anna',
-    epost: 'test-anna@ting.local',
+    epost: 'test-anna@example.org',
     titel: 'Test',
     avdelning: 'Test',
     roll: 'medlem',
@@ -186,10 +186,10 @@ function datum(antal = 0) {
 }
 
 async function skapaDemodata(dataDir) {
-  const hugo = await hittaAnvandareViaEpost(dataDir, 'hugo@ting.local')
-  const anna = await hittaAnvandareViaEpost(dataDir, 'anna@ting.local')
-  const erik = await hittaAnvandareViaEpost(dataDir, 'erik@ting.local')
-  const maria = await hittaAnvandareViaEpost(dataDir, 'maria@ting.local')
+  const hugo = await hittaAnvandareViaEpost(dataDir, 'hugo@example.org')
+  const anna = await hittaAnvandareViaEpost(dataDir, 'anna@example.org')
+  const erik = await hittaAnvandareViaEpost(dataDir, 'erik@example.org')
+  const maria = await hittaAnvandareViaEpost(dataDir, 'maria@example.org')
   const kontakter = await listaKontakter(dataDir)
   const lars = kontakter.find((post) => post.epost === 'lars.holm@example.com')
   const sara = kontakter.find((post) => post.epost === 'sara.lindqvist@example.org')

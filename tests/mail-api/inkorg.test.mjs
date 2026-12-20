@@ -187,7 +187,7 @@ test('autosvar skickas bara när läget är auto och modellen bedömer det ofarl
 test('bara admin får sätta utgående adress, och exempel rankas efter likhet', async () => {
   const s = await startaAuth()
   try {
-    const anna = await s.loggaIn('test-anna@ting.local')
+    const anna = await s.loggaIn('test-anna@example.org')
     const headers = { 'content-type': 'application/json', cookie: anna.cookie }
     const svar = await s.json('/api/mail/inkorg/installningar', {
       ...jsonInit({ kanaler: { sms: { lage: 'manuellt', utUrl: 'http://example.com/ut' } } }),

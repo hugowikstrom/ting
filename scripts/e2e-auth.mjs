@@ -28,7 +28,7 @@ async function main() {
       await page.locator('#inloggningsform').isVisible(),
     )
 
-    await page.fill('#epost', 'test-hugo@ting.local')
+    await page.fill('#epost', 'test-hugo@example.org')
     await page.fill('#losenord', 'fel-lösenord')
     await page.click('#inloggningsknapp')
     await page.waitForSelector('#inloggningsfel:not([hidden])')
@@ -60,7 +60,7 @@ async function main() {
       'djup länk sparas som nasta',
       new URL(nySida.page.url()).searchParams.get('nasta') === '/drive',
     )
-    await nySida.page.fill('#epost', 'test-anna@ting.local')
+    await nySida.page.fill('#epost', 'test-anna@example.org')
     await nySida.page.fill('#losenord', 'test1234')
     await nySida.page.click('#inloggningsknapp')
     await nySida.page.waitForURL((url) => url.pathname === '/drive')

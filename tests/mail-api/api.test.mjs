@@ -12,7 +12,7 @@ test('utkast, skicka, trådar, sökning och stjärna', async () => {
   try {
     const hugo = await medKonto(s)
     const användare = await s.json('/api/anvandare', { headers: hugo.headers })
-    const anna = användare.data.anvandare.find((post) => post.epost === 'test-anna@ting.local')
+    const anna = användare.data.anvandare.find((post) => post.epost === 'test-anna@example.org')
 
     const utkast = await s.json('/api/mail/meddelanden', {
       ...jsonInit({
@@ -26,9 +26,9 @@ test('utkast, skicka, trådar, sökning och stjärna', async () => {
     assert.equal(utkast.svar.status, 201)
     assert.equal(utkast.data.meddelande.mapp, 'utkast')
     assert.equal(utkast.data.meddelande.till.length, 2)
-    assert.equal(utkast.data.meddelande.till[0].epost, 'test-anna@ting.local')
+    assert.equal(utkast.data.meddelande.till[0].epost, 'test-anna@example.org')
     assert.equal(utkast.data.meddelande.till[1].epost, 'extern@example.com')
-    assert.equal(utkast.data.meddelande.fran.epost, 'test-hugo@ting.local')
+    assert.equal(utkast.data.meddelande.fran.epost, 'test-hugo@example.org')
     const id = utkast.data.meddelande.id
 
     const utkastlista = await s.json('/api/mail/tradar?mapp=utkast', { headers: hugo.headers })
@@ -97,7 +97,7 @@ test('inkorg, oläst, flytt, återställning och översikt', async () => {
   try {
     const hugo = await medKonto(s)
     const användare = await s.json('/api/anvandare', { headers: hugo.headers })
-    const anna = användare.data.anvandare.find((post) => post.epost === 'test-anna@ting.local')
+    const anna = användare.data.anvandare.find((post) => post.epost === 'test-anna@example.org')
 
     const inkommet = await s.json('/api/mail/meddelanden', {
       ...jsonInit({

@@ -82,9 +82,9 @@ test('okänd domän får samma svar men inget mejl och inget konto', async () =>
     assert.equal(låda.brev.length, 0)
 
     // Ett befintligt konto får alltid en länk, oavsett domän.
-    const känd = await s.json('/api/autentisering/lank/begar', jsonInit({ epost: 'test-anna@ting.local' }, 'POST'))
+    const känd = await s.json('/api/autentisering/lank/begar', jsonInit({ epost: 'test-anna@example.org' }, 'POST'))
     assert.equal(känd.svar.status, 200)
-    assert.equal(känd.data.meddelande, begär.data.meddelande.replace('vem@example.com', 'test-anna@ting.local'))
+    assert.equal(känd.data.meddelande, begär.data.meddelande.replace('vem@example.com', 'test-anna@example.org'))
     assert.equal(låda.brev.length, 1)
     const inne = await s.json('/api/autentisering/lank/bekrafta', jsonInit({ token: tokenUr(låda.brev[0]) }, 'POST'))
     assert.equal(inne.data.ny, false)
@@ -111,7 +111,7 @@ test('interna adresser får inget nytt konto och andra domäner får ett tydligt
   const låda = brevlåda()
   const s = await startaAuth({ skicka: låda.skicka })
   try {
-    const intern = await s.json('/api/autentisering/lank/begar', jsonInit({ epost: 'ny@ting.local' }, 'POST'))
+    const intern = await s.json('/api/autentisering/lank/begar', jsonInit({ epost: 'ny@intern.invalid' }, 'POST'))
     assert.equal(intern.svar.status, 400)
     assert.match(intern.data.fel, /intern adress/)
     const annan = await s.json('/api/autentisering/lank/begar', jsonInit({ epost: 'nagon@example.com' }, 'POST'))
@@ -224,10 +224,10 @@ test('det gemensamma lösenordet loggar in direkt, och länken kräver inget lö
     assert.equal(status.data.inloggad, true)
 
     // Ett befintligt konto kommer också in med det gemensamma lösenordet.
-    const in2 = await posta('/api/autentisering/logga-in', { epost: 'test-anna@ting.local', losenord: 'kontorets-test' })
+    const in2 = await posta('/api/autentisering/logga-in', { epost: 'test-anna@example.org', losenord: 'kontorets-test' })
     assert.equal(in2.svar.status, 200)
     // Men en intern adress får inget nytt konto.
-    const intern = await posta('/api/autentisering/logga-in', { epost: 'pahitt@ting.local', losenord: 'kontorets-test' })
+    const intern = await posta('/api/autentisering/logga-in', { epost: 'pahitt@intern.invalid', losenord: 'kontorets-test' })
     assert.equal(intern.svar.status, 400)
   } finally {
     await s.stäng()

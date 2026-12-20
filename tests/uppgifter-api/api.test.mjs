@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { jsonInit, startaAuth } from '../auth-api/hjalp.mjs'
 
-async function medKonto(s, epost = 'test-hugo@ting.local') {
+async function medKonto(s, epost = 'test-hugo@example.org') {
   const inloggad = await s.loggaIn(epost)
   return { ...inloggad, headers: { cookie: inloggad.cookie } }
 }
@@ -24,7 +24,7 @@ test('listor och uppgifter kan skapas, läsas och filtreras', async () => {
     assert.equal(arbete.data.lista.namn, 'Arbete')
 
     const användare = await s.json('/api/anvandare', { headers: hugo.headers })
-    const anna = användare.data.anvandare.find((post) => post.epost === 'test-anna@ting.local')
+    const anna = användare.data.anvandare.find((post) => post.epost === 'test-anna@example.org')
 
     const skapad = await s.json('/api/uppgifter/uppgifter', {
       ...jsonInit({
@@ -39,7 +39,7 @@ test('listor och uppgifter kan skapas, läsas och filtreras', async () => {
     assert.equal(skapad.svar.status, 201)
     assert.equal(skapad.data.uppgift.klar, false)
     assert.equal(skapad.data.uppgift.klarDatum, null)
-    assert.equal(skapad.data.uppgift.ansvarig.epost, 'test-anna@ting.local')
+    assert.equal(skapad.data.uppgift.ansvarig.epost, 'test-anna@example.org')
     assert.equal(skapad.data.uppgift.skapadAv, hugo.data.anvandare.id)
 
     const andra = await s.json('/api/uppgifter/uppgifter', {

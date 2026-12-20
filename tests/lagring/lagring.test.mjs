@@ -104,7 +104,7 @@ test('saneraText tar bort kontrolltecken och begränsar längden', () => {
 })
 
 test('validering av e-post, datum, tid och id', () => {
-  assert.equal(normaliseraEpost(' Anna@Ting.Local '), 'anna@ting.local')
+  assert.equal(normaliseraEpost(' Anna@Example.Org '), 'anna@example.org')
   assert.equal(normaliseraEpost('inte-en-adress'), null)
   assert.equal(normaliseraEpost('a@b'), null)
 
@@ -127,6 +127,6 @@ test('initialer och personfärg är stabila', () => {
   assert.equal(initialer('Anna Berg'), 'AB')
   assert.equal(initialer('hugo'), 'HU')
   assert.equal(initialer(''), '?')
-  assert.equal(personfarg('anna@ting.local'), personfarg('anna@ting.local'))
-  assert.match(personfarg('anna@ting.local'), /^#[0-9a-f]{6}$/)
+  assert.equal(personfarg('anna@example.org'), personfarg('anna@example.org'))
+  assert.match(personfarg('anna@example.org'), /^#[0-9a-f]{6}$/)
 })

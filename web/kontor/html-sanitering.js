@@ -12,7 +12,7 @@ const DOLDA_INNEHÅLL_TAGGAR = new Set(['SCRIPT', 'STYLE'])
 
 function säkerUrl(href) {
   try {
-    const url = new URL(href, 'http://ting.local')
+    const url = new URL(href, 'http://ting.invalid')
     return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? href : null
   } catch {
     return null

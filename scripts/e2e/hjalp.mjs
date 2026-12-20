@@ -31,7 +31,7 @@ export async function startaServer(dataDir, {
   const testmiljö = inloggning === 'test'
     ? {
       TING_TEST_LAGE: '1',
-      TING_TEST_ANVANDARE: 'test-hugo@ting.local',
+      TING_TEST_ANVANDARE: 'test-hugo@example.org',
     }
     : {
       TING_TEST_LAGE: '',
@@ -75,7 +75,7 @@ export async function skapaDataKatalog(prefix = 'ting-e2e-') {
   return mkdtemp(join(tmpdir(), prefix))
 }
 
-export async function loggaInKonto(bas, epost = 'test-hugo@ting.local', losenord = 'test1234') {
+export async function loggaInKonto(bas, epost = 'test-hugo@example.org', losenord = 'test1234') {
   const svar = await fetch(`${bas}/api/autentisering/logga-in`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -99,7 +99,7 @@ export async function loggaInKonto(bas, epost = 'test-hugo@ting.local', losenord
   }
 }
 
-export async function loggaInSida(page, bas, epost = 'test-hugo@ting.local', losenord = 'test1234') {
+export async function loggaInSida(page, bas, epost = 'test-hugo@example.org', losenord = 'test1234') {
   await page.goto(`${bas}/inloggning`, { waitUntil: 'networkidle' })
   await page.fill('#epost', epost)
   await page.fill('#losenord', losenord)

@@ -39,14 +39,14 @@ test('anonyma sidor omdirigeras och API ger 401', async () => {
 test('fel lösenord ger 401 och rätt lösenord en HttpOnly-cookie', async () => {
   const s = await startaAuth()
   try {
-    const fel = await s.loggaIn('test-hugo@ting.local', 'fel-lösenord')
+    const fel = await s.loggaIn('test-hugo@example.org', 'fel-lösenord')
     assert.equal(fel.svar.status, 401)
     assert.equal(fel.data.fel, 'Fel e-post eller lösenord')
     assert.equal(fel.svar.headers.get('set-cookie'), null)
 
     const ok = await s.loggaIn()
     assert.equal(ok.svar.status, 200)
-    assert.equal(ok.data.anvandare.epost, 'test-hugo@ting.local')
+    assert.equal(ok.data.anvandare.epost, 'test-hugo@example.org')
     assert.equal(ok.data.anvandare.losenordHash, undefined)
     const cookie = ok.svar.headers.get('set-cookie')
     assert.match(cookie, /HttpOnly/)
@@ -81,7 +81,7 @@ test('för många inloggningsförsök ger 429', async () => {
   try {
     let sista = null
     for (let försök = 0; försök < 9; försök += 1) {
-      sista = await s.loggaIn('okand@ting.local', 'fel')
+      sista = await s.loggaIn('okand@example.org', 'fel')
     }
     assert.equal(sista.svar.status, 429)
     assert.ok(Number(sista.svar.headers.get('retry-after')) > 0)
@@ -100,7 +100,7 @@ test('origin-kontroll stoppar främmande POST', async () => {
         origin: 'http://frammande.example',
       },
       body: JSON.stringify({
-        epost: 'test-hugo@ting.local',
+        epost: 'test-hugo@example.org',
         losenord: 'test1234',
       }),
     })
@@ -113,7 +113,7 @@ test('origin-kontroll stoppar främmande POST', async () => {
         origin: s.bas,
       },
       body: JSON.stringify({
-        epost: 'test-hugo@ting.local',
+        epost: 'test-hugo@example.org',
         losenord: 'test1234',
       }),
     })
@@ -126,8 +126,8 @@ test('origin-kontroll stoppar främmande POST', async () => {
 test('nya kommentarer stämplas med sessionens användare och gamla bevaras', async () => {
   const s = await startaAuth()
   try {
-    const hugo = await s.loggaIn('test-hugo@ting.local')
-    const anna = await s.loggaIn('test-anna@ting.local')
+    const hugo = await s.loggaIn('test-hugo@example.org')
+    const anna = await s.loggaIn('test-anna@example.org')
 
     const skapat = await s.json('/api/dokument', {
       ...jsonInit({ titel: 'Kommentarer' }, 'POST'),

@@ -16,7 +16,7 @@ test('katalogen listar användare utan lösenordshash och söker', async () => {
 
     const träff = await s.json('/api/personer?q=anna', { headers })
     assert.equal(träff.data.personer.length, 1)
-    assert.equal(träff.data.personer[0].epost, 'test-anna@ting.local')
+    assert.equal(träff.data.personer[0].epost, 'test-anna@example.org')
 
     const anvandare = await s.json('/api/anvandare', { headers })
     assert.equal(anvandare.svar.status, 200)
@@ -89,14 +89,14 @@ test('kontakter kan skapas, ändras, sökas och tas bort med version', async () 
 test('medlem får bara ändra sig själv och admin får ändra alla', async () => {
   const s = await startaAuth()
   try {
-    const hugo = await s.loggaIn('test-hugo@ting.local')
-    const anna = await s.loggaIn('test-anna@ting.local')
+    const hugo = await s.loggaIn('test-hugo@example.org')
+    const anna = await s.loggaIn('test-anna@example.org')
     const alla = await s.json('/api/anvandare', { headers: { cookie: hugo.cookie } })
-    const hugoId = alla.data.anvandare.find((post) => post.epost === 'test-hugo@ting.local').id
-    const annaId = alla.data.anvandare.find((post) => post.epost === 'test-anna@ting.local').id
+    const hugoId = alla.data.anvandare.find((post) => post.epost === 'test-hugo@example.org').id
+    const annaId = alla.data.anvandare.find((post) => post.epost === 'test-anna@example.org').id
 
     const nekad = await s.json(`/api/anvandare/${hugoId}`, {
-      ...jsonInit({ version: 1, namn: 'Kapat', epost: 'test-hugo@ting.local' }),
+      ...jsonInit({ version: 1, namn: 'Kapat', epost: 'test-hugo@example.org' }),
       headers: { 'content-type': 'application/json', cookie: anna.cookie },
     })
     assert.equal(nekad.svar.status, 403)
@@ -106,7 +106,7 @@ test('medlem får bara ändra sig själv och admin får ändra alla', async () =
       ...jsonInit({
         version: 1,
         namn: 'Anna Berg',
-        epost: 'test-anna@ting.local',
+        epost: 'test-anna@example.org',
         titel: 'Projektledare',
         roll: 'admin',
       }),
@@ -120,7 +120,7 @@ test('medlem får bara ändra sig själv och admin får ändra alla', async () =
       ...jsonInit({
         version: 2,
         namn: 'Anna Berg',
-        epost: 'test-anna@ting.local',
+        epost: 'test-anna@example.org',
         roll: 'admin',
       }),
       headers: { 'content-type': 'application/json', cookie: hugo.cookie },
@@ -132,7 +132,7 @@ test('medlem får bara ändra sig själv och admin får ändra alla', async () =
       ...jsonInit({
         version: 3,
         namn: 'Anna Berg',
-        epost: 'test-anna@ting.local',
+        epost: 'test-anna@example.org',
         roll: 'medlem',
       }),
       headers: { 'content-type': 'application/json', cookie: hugo.cookie },

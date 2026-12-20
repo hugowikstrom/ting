@@ -31,7 +31,7 @@ async function startaServer(dataDir) {
       TING_DATA: dataDir,
       TING_SEEDA: 'test',
       TING_TEST_LAGE: '1',
-      TING_TEST_ANVANDARE: 'test-hugo@ting.local',
+      TING_TEST_ANVANDARE: 'test-hugo@example.org',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

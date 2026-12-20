@@ -165,7 +165,7 @@ async function main() {
     )
     e2e.kolla(
       'den interna tilldelningen är en läsbar ögonblicksbild',
-      påDisk.uppgifter[0].tilldelad.some((p) => p.epost === 'test-anna@ting.local' && p.typ === 'anvandare'),
+      påDisk.uppgifter[0].tilldelad.some((p) => p.epost === 'test-anna@example.org' && p.typ === 'anvandare'),
     )
     e2e.kolla(
       'den externa inbjudan sparas med typ epost',

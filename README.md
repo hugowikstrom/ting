@@ -21,11 +21,11 @@ npm start         # http://127.0.0.1:8195 (kräver en provisionerad användare)
 npm run dev       # samma, med omstart vid ändring
 ```
 
-Demokopian har baskontona `hugo@ting.local`, `anna@ting.local`,
-`erik@ting.local`, `maria@ting.local` och `rasmus@ting.local` med lösenordet
+Demokopian har baskontona `hugo@example.org`, `anna@example.org`,
+`erik@example.org`, `maria@example.org` och `rasmus@example.org` med lösenordet
 `demo1234`. Dessutom finns `jim`, `joakim`, `johannes`, `lasse`, `nizo`,
 `thomas`, `robert`, `henrik`, `micke` och `johan` (samma prefix,
-`@ting.local`) med samma lösenord. Kontona är påhittade och finns bara i
+`@example.org`) med samma lösenord. Kontona är påhittade och finns bara i
 demokopian. Logga in i Chrome på
 <http://127.0.0.1:8198/inloggning>.
 För en egen instans provisioneras första användaren med:
