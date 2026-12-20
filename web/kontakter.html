@@ -46,16 +46,27 @@
         <button type="button" class="nav-val aktiv" data-typ="alla">Alla</button>
         <button type="button" class="nav-val" data-typ="anvandare">Användare</button>
         <button type="button" class="nav-val" data-typ="kontakt">Kontakter</button>
+        <button type="button" class="nav-val" data-typ="foretag">Företag</button>
         <button type="button" class="nav-val" data-typ="fodelsedagar">Födelsedagar</button>
         <button type="button" class="nav-val" data-typ="papperskorg">Papperskorg</button>
         <button type="button" class="knapp-liten" id="skriv-lista">Skriv ut listan</button>
+        <button type="button" class="knapp-liten" id="valj-flera" aria-pressed="false">Markera flera</button>
         <div id="grupp-filter" class="grupp-filter" aria-label="Filtrera på grupp"></div>
         <p id="katalog-antal" class="katalog-antal"></p>
       </aside>
 
-      <div class="katalog-lista-wrap">
-        <section id="katalog-lista" class="katalog-lista" aria-label="Personer"></section>
-        <nav id="az-skena" class="az-skena" aria-label="Hoppa till bokstav"></nav>
+      <div class="katalog-mitt">
+        <div id="urval" class="urval" hidden>
+          <span id="urval-antal" role="status"></span>
+          <button type="button" class="knapp-liten" id="urval-alla">Markera alla</button>
+          <button type="button" class="knapp-liten" id="urval-grupp">Sätt grupp…</button>
+          <button type="button" class="knapp-liten" id="urval-export">Exportera</button>
+          <button type="button" class="knapp-liten knapp-fara" id="urval-ta-bort">Ta bort</button>
+        </div>
+        <div class="katalog-lista-wrap">
+          <section id="katalog-lista" class="katalog-lista" aria-label="Personer"></section>
+          <nav id="az-skena" class="az-skena" aria-label="Hoppa till bokstav"></nav>
+        </div>
       </div>
       <section id="katalog-detalj" class="katalog-detalj" aria-live="polite"></section>
     </main>

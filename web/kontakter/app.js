@@ -1,7 +1,7 @@
 import { api, jsonKropp, felmeddelande } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
-import { bekräfta } from '../kontor/bekraftelse.js'
+import { bekräfta, fråga as frågaDialog } from '../kontor/bekraftelse.js'
 import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
 
 const lista = document.querySelector('#katalog-lista')
@@ -56,6 +56,19 @@ let laddNr = 0
 let laddarFler = false
 let färgVald = false
 const väntandeFavoriter = new Set()
+// Företagsvyn: utan valt företag listas företagen, med valt företag listas
+// personerna där. Urvalet är flervalsläget i listan.
+let valtForetag = ''
+let foretagslista = []
+let urvalsläge = false
+const urval = new Set()
+const urvalRad = document.querySelector('#urval')
+const urvalAntal = document.querySelector('#urval-antal')
+const urvalAlla = document.querySelector('#urval-alla')
+const urvalGrupp = document.querySelector('#urval-grupp')
+const urvalExport = document.querySelector('#urval-export')
+const urvalTaBort = document.querySelector('#urval-ta-bort')
+const väljFleraKnapp = document.querySelector('#valj-flera')
 const SIDSTORLEK = 50
 const FÖDELSEDAGSFÖNSTER = 60
 const STANDARDFÄRG = '#06605b'
@@ -152,9 +165,66 @@ function födelsedagsrad(post) {
   return delar.join(' · ')
 }
 
+// Företagen i katalogen, med antal och en väg in till personerna.
+function ritaForetagslista() {
+  lista.replaceChildren()
+  lista.classList.remove('fodelsedagar')
+  azSkena.replaceChildren()
+  const sök = sokText.toLowerCase()
+  const synliga = foretagslista.filter((post) => !sök || post.namn.toLowerCase().includes(sök))
+  antal.textContent = `${synliga.length} ${synliga.length === 1 ? 'företag' : 'företag'}`
+  if (!synliga.length) {
+    visaTomt(
+      lista,
+      sök ? 'Inga företag' : 'Inga företag än',
+      sök
+        ? 'Sökningen gav inga träffar.'
+        : 'Skriv ett företag på en kontakt så samlas alla som arbetar där här.',
+      sök ? { text: 'Rensa sökning', fn: rensaSökning } : null,
+    )
+    return
+  }
+  for (const post of synliga) {
+    const rad = el('div', 'katalog-rad foretagsrad')
+    const knapp = el('button', 'katalog-person')
+    knapp.type = 'button'
+    const text = el('span', 'katalog-rad-text')
+    text.append(
+      el('span', 'katalog-rad-namn', post.namn),
+      el('span', 'katalog-rad-meta', `${post.antal} ${post.antal === 1 ? 'person' : 'personer'}`),
+    )
+    knapp.append(text)
+    rad.append(knapp)
+    rad.addEventListener('click', () => {
+      valtForetag = post.namn
+      valj(null, { historik: 'ersätt' })
+      ladda()
+    })
+    lista.append(rad)
+  }
+}
+
+function ritaForetagshuvud() {
+  const huvud = el('div', 'foretag-huvud')
+  const tillbaka = el('button', 'knapp-liten', '← Alla företag')
+  tillbaka.type = 'button'
+  tillbaka.addEventListener('click', () => {
+    valtForetag = ''
+    valj(null, { historik: 'ersätt' })
+    ladda()
+  })
+  huvud.append(tillbaka, el('span', 'foretag-namn', valtForetag))
+  lista.prepend(huvud)
+}
+
 function ritaLista() {
+  if (aktivTyp === 'foretag' && !valtForetag) {
+    ritaForetagslista()
+    return
+  }
   lista.replaceChildren()
   lista.classList.toggle('fodelsedagar', aktivTyp === 'fodelsedagar')
+  if (aktivTyp === 'foretag') ritaForetagshuvud()
   const synliga = personer
   const födelsedagar = aktivTyp === 'fodelsedagar'
   antal.textContent = harFlerPersoner && totalt > synliga.length
@@ -177,6 +247,8 @@ function ritaLista() {
         sokText || aktivGrupp ? { text: 'Rensa sökning', fn: rensaSökning } : null,
       )
     }
+    // visaTomt tömmer listan: vägen tillbaka från ett företag ritas om.
+    if (aktivTyp === 'foretag') ritaForetagshuvud()
     azSkena.replaceChildren()
     return
   }
@@ -213,6 +285,25 @@ function ritaLista() {
     if (födelsedagar && person.födelsedag) meta = födelsedagsrad(person.födelsedag)
     text.append(namnRad, el('span', 'katalog-rad-meta', meta))
     öppna.append(avatar(person), text)
+    if (urvalsläge) {
+      // Bara kontakter kan markeras: användarkonton tas inte bort eller
+      // grupperas härifrån.
+      const kryss = document.createElement('input')
+      kryss.type = 'checkbox'
+      kryss.className = 'katalog-kryss'
+      kryss.checked = urval.has(person.id)
+      kryss.disabled = person.typ !== 'kontakt' || person.borttagen
+      kryss.setAttribute('aria-label', `Markera ${person.namn}`)
+      kryss.addEventListener('click', (händelse) => händelse.stopPropagation())
+      kryss.addEventListener('change', () => {
+        if (kryss.checked) urval.add(person.id)
+        else urval.delete(person.id)
+        rad.classList.toggle('markerad', kryss.checked)
+        ritaUrvalsrad()
+      })
+      if (kryss.checked) rad.classList.add('markerad')
+      rad.prepend(kryss)
+    }
     rad.append(öppna)
     if (person.typ === 'kontakt' && !person.borttagen) rad.append(stjärnKnapp(person))
     rad.addEventListener('click', () => valj(person.id, { historik: person.borttagen ? 'ersätt' : 'lägg' }))
@@ -476,6 +567,28 @@ async function laddaAktivitet(person, profil) {
     sektion.append(el('span', 'detalj-etikett', 'Gemensamma kommande möten'), lista)
   }
 
+  // Tidslinjen: brev och möten i en följd, senast först. Riktningen står i
+  // ord, så att den syns utan färg och utan ikon.
+  if (data.tidslinje?.length) {
+    const rader = el('ol', 'detalj-tidslinje')
+    for (const post of data.tidslinje) {
+      const rad = el('li', `tidslinje-post tidslinje-${post.typ}`)
+      const ord = { 'brev-ut': 'Skickat', 'brev-in': 'Mottaget', mote: 'Möte' }[post.typ]
+      rad.append(el('span', 'tidslinje-slag', ord))
+      const länk = el('a', 'tidslinje-titel', post.titel)
+      // Kalendern öppnas på mötets dag, Mail på brevets tråd.
+      länk.href = post.typ === 'mote'
+        ? `/kalender?vy=dag&datum=${encodeURIComponent(post.startDatum)}`
+        : `/mail?trad=${encodeURIComponent(post.id)}`
+      rad.append(länk)
+      const tid = new Date(post.datum)
+      rad.append(el('span', 'tidslinje-tid',
+        Number.isNaN(tid.getTime()) ? '' : AKTIVITET_DATUM.format(tid)))
+      rader.append(rad)
+    }
+    sektion.append(el('span', 'detalj-etikett', 'Tidslinje'), rader)
+  }
+
   detalj.append(sektion)
 }
 
@@ -544,10 +657,130 @@ async function öppnaFrånAdress() {
 }
 
 function listfråga(offset, limit = SIDSTORLEK) {
-  const fråga = new URLSearchParams({ typ: aktivTyp, offset: String(offset), limit: String(limit) })
+  // Företagsvyn hämtar vanliga personer, bara avgränsade till ett företag.
+  const typ = aktivTyp === 'foretag' ? 'alla' : aktivTyp
+  const fråga = new URLSearchParams({ typ, offset: String(offset), limit: String(limit) })
   if (sokText) fråga.set('q', sokText)
   if (aktivGrupp) fråga.set('grupp', aktivGrupp)
+  if (aktivTyp === 'foretag' && valtForetag) fråga.set('foretag', valtForetag)
   return `/api/personer?${fråga}`
+}
+
+async function läsForetag() {
+  const { svar, data } = await api('/api/personer/foretag')
+  if (svar.ok) foretagslista = data.foretag ?? []
+  return { svar, data: { personer: [], totalt: 0, harFler: false } }
+}
+
+// --- Markera flera ------------------------------------------------------
+// Urvalet lever bara i den här vyn. Det töms när listan läses om, så att
+// inget försvinner som användaren inte längre ser.
+
+function ritaUrvalsrad() {
+  // Markering hör hemma där det finns kontakter att markera: inte i
+  // födelsedagar, papperskorgen eller företagslistan.
+  väljFleraKnapp.hidden = ['fodelsedagar', 'papperskorg'].includes(aktivTyp) ||
+    (aktivTyp === 'foretag' && !valtForetag)
+  if (väljFleraKnapp.hidden && urvalsläge) {
+    urvalsläge = false
+    urval.clear()
+  }
+  urvalRad.hidden = !urvalsläge
+  väljFleraKnapp.classList.toggle('aktiv', urvalsläge)
+  väljFleraKnapp.setAttribute('aria-pressed', String(urvalsläge))
+  väljFleraKnapp.textContent = urvalsläge ? 'Avsluta markering' : 'Markera flera'
+  if (!urvalsläge) return
+  urvalAntal.textContent = urval.size === 0
+    ? 'Ingen markerad'
+    : `${urval.size} ${urval.size === 1 ? 'markerad' : 'markerade'}`
+  for (const knapp of [urvalGrupp, urvalExport, urvalTaBort]) knapp.disabled = urval.size === 0
+}
+
+function markerbara() {
+  return personer.filter((post) => post.typ === 'kontakt' && !post.borttagen)
+}
+
+väljFleraKnapp.addEventListener('click', () => {
+  urvalsläge = !urvalsläge
+  urval.clear()
+  ritaUrvalsrad()
+  ritaLista()
+})
+
+urvalAlla.addEventListener('click', () => {
+  const alla = markerbara()
+  const allaValda = alla.length > 0 && alla.every((post) => urval.has(post.id))
+  urval.clear()
+  if (!allaValda) for (const post of alla) urval.add(post.id)
+  ritaUrvalsrad()
+  ritaLista()
+})
+
+urvalExport.addEventListener('click', () => {
+  // Samma vCard-väg som Exportera alla, men bara för de markerade.
+  const fråga = new URLSearchParams()
+  for (const id of urval) fråga.append('id', id)
+  const länk = document.createElement('a')
+  länk.href = `/api/personer/vcard?${fråga}`
+  länk.download = 'kontakter.vcf'
+  document.body.append(länk)
+  länk.click()
+  länk.remove()
+  besked.visa(`${urval.size} ${urval.size === 1 ? 'kontakt' : 'kontakter'} exporterade`)
+})
+
+urvalGrupp.addEventListener('click', async () => {
+  const namn = await frågaDialog({
+    titel: 'Sätt grupp',
+    etikett: `Grupp för ${urval.size} ${urval.size === 1 ? 'kontakt' : 'kontakter'}`,
+    bekräftaText: 'Sätt grupp',
+  })
+  if (namn === null) return
+  await ändraUrval(async (person) => {
+    const { svar, data } = await api(`/api/kontakter/${person.id}`, jsonKropp({
+      ...person, grupp: namn.trim(), version: person.version,
+    }, 'PUT'))
+    return { svar, data }
+  }, namn.trim() ? `Gruppen sattes till ${namn.trim()}` : 'Gruppen rensades')
+})
+
+urvalTaBort.addEventListener('click', async () => {
+  const ok = await bekräfta({
+    titel: 'Ta bort kontakter',
+    text: `Flytta ${urval.size} ${urval.size === 1 ? 'kontakt' : 'kontakter'} till papperskorgen?`,
+    bekräftaText: 'Ta bort',
+    fara: true,
+  })
+  if (!ok) return
+  await ändraUrval(async (person) => {
+    const { svar, data } = await api(`/api/kontakter/${person.id}?version=${person.version}`,
+      { method: 'DELETE' })
+    return { svar, data }
+  }, 'Kontakterna flyttades till papperskorgen')
+})
+
+// Kör en ändring på varje markerad kontakt, en i taget: servern är
+// versionsstyrd och tål inte att samma katalog skrivs parallellt. Det som
+// misslyckas räknas och redovisas i stället för att tyst försvinna.
+async function ändraUrval(gör, klartext) {
+  const valda = personer.filter((post) => urval.has(post.id))
+  let lyckade = 0
+  const misslyckade = []
+  for (const knapp of [urvalAlla, urvalGrupp, urvalExport, urvalTaBort]) knapp.disabled = true
+  for (const person of valda) {
+    try {
+      const { svar } = await gör(person)
+      if (svar.ok) lyckade += 1
+      else misslyckade.push(person.namn)
+    } catch {
+      misslyckade.push(person.namn)
+    }
+  }
+  urval.clear()
+  besked.visa(misslyckade.length === 0
+    ? `${klartext} (${lyckade})`
+    : `${lyckade} ändrades, ${misslyckade.length} misslyckades: ${misslyckade.slice(0, 3).join(', ')}`)
+  await ladda()
 }
 
 async function läsFödelsedagar() {
@@ -567,7 +800,9 @@ async function ladda() {
   try {
     const { svar, data } = aktivTyp === 'fodelsedagar'
       ? await läsFödelsedagar()
-      : await api(listfråga(0))
+      : aktivTyp === 'foretag' && !valtForetag
+        ? await läsForetag()
+        : await api(listfråga(0))
     if (nr !== laddNr) return
     if (!svar.ok) {
       visaFel(lista, felmeddelande(svar, data), { försök: ladda })
@@ -576,6 +811,9 @@ async function ladda() {
     personer = data.personer ?? []
     harFlerPersoner = Boolean(data.harFler)
     totalt = data.totalt ?? personer.length
+    // Urvalet gäller de rader som just nu finns: en omläsning tömmer det.
+    urval.clear()
+    ritaUrvalsrad()
     // Före första valet rörs inte adressen: en länk till en person längre
     // ned i katalogen öppnas av öppnaFrånAdress när listan är läst.
     if (valdId && !personer.some((post) => post.id === valdId)) valj(null, { historik: 'ersätt' })
@@ -778,6 +1016,8 @@ for (const knapp of navKnappar) {
     }
     gruppFilter.hidden = !['alla', 'kontakt'].includes(aktivTyp)
     nyKontakt.disabled = aktivTyp === 'papperskorg'
+    valtForetag = ''
+    ritaUrvalsrad()
     if (gruppFilter.hidden && aktivGrupp) {
       aktivGrupp = ''
       ritaGruppfilter()

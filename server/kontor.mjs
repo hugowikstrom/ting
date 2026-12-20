@@ -103,6 +103,7 @@ import {
   lasPerson,
   listaAllaPersoner,
   listaAnvandare,
+  listaForetag,
   listaGrupper,
   listaKontakter,
   publikAnvandare,
@@ -152,6 +153,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         q: url.searchParams.get('q') ?? '',
         typ: url.searchParams.get('typ') ?? '',
         grupp: url.searchParams.get('grupp') ?? '',
+        foretag: url.searchParams.get('foretag') ?? '',
         offset: Number(url.searchParams.get('offset')) || 0,
         limit: Number(url.searchParams.get('limit')) || 50,
       })
@@ -161,6 +163,11 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
 
     if (stig === '/api/personer/grupper' && req.method === 'GET') {
       svara(res, 200, { grupper: await listaGrupper(dataDir) })
+      return true
+    }
+
+    if (stig === '/api/personer/foretag' && req.method === 'GET') {
+      svara(res, 200, { foretag: await listaForetag(dataDir) })
       return true
     }
 
@@ -207,7 +214,38 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         .slice(0, 10)
         .map((h) => ({ id: h.id, titel: h.titel, startDatum: h.startDatum, startTid: h.startTid, helaDagen: h.helaDagen }))
 
-      svara(res, 200, { senastKontaktad, gemensammaMöten })
+      // Tidslinje: det som faktiskt hänt mellan oss, senast först. Brev och
+      // möten blandas i samma lista så att historiken går att läsa i ett
+      // svep i stället för app för app.
+      const tidslinje = []
+      for (const m of meddelanden) {
+        const frånMig = m.fran?.id === anvandare.id &&
+          (innehåller(m.till, id) || innehåller(m.kopia, id))
+        const tillMig = m.fran?.id === id &&
+          (innehåller(m.till, anvandare.id) || innehåller(m.kopia, anvandare.id))
+        if (!frånMig && !tillMig) continue
+        tidslinje.push({
+          // Tråden, inte brevet: det är tråden Mail kan öppna via adressen.
+          typ: frånMig ? 'brev-ut' : 'brev-in',
+          id: m.trad ?? m.id,
+          titel: m.amne || '(utan ämne)',
+          datum: m.datum,
+        })
+      }
+      for (const h of händelser) {
+        if (!innehåller(h.deltagare, id) || !innehåller(h.deltagare, anvandare.id)) continue
+        tidslinje.push({
+          typ: 'mote',
+          id: h.id,
+          startDatum: h.startDatum,
+          titel: h.titel,
+          datum: h.startTid ? `${h.startDatum}T${h.startTid}` : h.startDatum,
+          helaDagen: Boolean(h.helaDagen),
+        })
+      }
+      tidslinje.sort((a, b) => String(b.datum).localeCompare(String(a.datum)))
+
+      svara(res, 200, { senastKontaktad, gemensammaMöten, tidslinje: tidslinje.slice(0, 20) })
       return true
     }
 
@@ -225,7 +263,13 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
     }
 
     if (stig === '/api/personer/vcard' && req.method === 'GET') {
-      const text = genereraVCardKatalog(await listaAllaPersoner(dataDir))
+      // Utan id exporteras hela katalogen. Med id exporteras just de
+      // personerna, i katalogens ordning, så att ett urval kan tas med.
+      const valda = new Set(url.searchParams.getAll('id').filter(giltigtId))
+      const alla = await listaAllaPersoner(dataDir)
+      const text = genereraVCardKatalog(
+        valda.size ? alla.filter((person) => valda.has(person.id)) : alla,
+      )
       res.writeHead(200, {
         ...SÄKERHETS_HUVUDEN,
         'Content-Type': 'text/vcard; charset=utf-8',

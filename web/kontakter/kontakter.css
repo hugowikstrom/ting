@@ -668,3 +668,141 @@ a.detalj-varde {
   }
   #utskrift h2, #utskrift p { margin: 0; font-size: 11pt; }
 }
+
+/* --- Företagsvy och markera flera -------------------------------------- */
+
+/* Mellanspalten rymmer nu två saker under varandra: urvalsraden och listan
+   med sin A–Ö-skena. */
+.katalog-mitt {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.katalog-mitt .katalog-lista-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+.foretag-huvud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+}
+
+.foretag-namn {
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Företagsraden saknar avatar: namnet och antalet får hela bredden. */
+.foretagsrad .katalog-rad-namn {
+  font-weight: 600;
+}
+
+.urval {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  background: var(--g-surface-alt, #f8f9fa);
+  font-size: 12px;
+}
+
+#urval-antal {
+  margin-right: auto;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+}
+
+.katalog-kryss {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-left: 10px;
+  accent-color: var(--accent, #137333);
+}
+
+/* Markerad rad får både en fylld yta och en kant till vänster, så att
+   markeringen syns också när färgen är borta. */
+.katalog-rad.markerad {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.08));
+  box-shadow: inset 3px 0 0 var(--g-text, var(--bleck, #202124));
+}
+
+#valj-flera.aktiv {
+  border-width: calc(var(--linjebredd, 1px) * 2);
+  border-color: var(--g-text, var(--bleck, #202124));
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .urval {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .urval > * {
+    flex: 0 0 auto;
+  }
+  .katalog-kryss {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Tidslinjen i detaljpanelen: slag, ärende och datum i tre spalter. */
+.detalj-tidslinje {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tidslinje-post {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: var(--linjebredd, 1px) solid var(--g-border-ljus, rgb(0 0 0 / 0.06));
+  font-size: 12px;
+}
+
+/* Riktningen står i ord, inte i en färg eller en pil. */
+.tidslinje-slag {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.tidslinje-titel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--g-primary, var(--accent, #1a73e8));
+}
+
+.tidslinje-tid {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .tidslinje-post {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tidslinje-slag {
+    grid-column: 1 / -1;
+  }
+}

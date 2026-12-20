@@ -417,7 +417,9 @@ export async function lasPerson(dataDir, id) {
   return kontakt ? publikKontakt(kontakt) : null
 }
 
-export async function sökPersoner(dataDir, { q = '', typ = '', grupp = '', offset = 0, limit = 50 } = {}) {
+export async function sökPersoner(dataDir, {
+  q = '', typ = '', grupp = '', foretag = '', offset = 0, limit = 50,
+} = {}) {
   const text = saneraEnkelText(q, 100).toLowerCase()
   const siffror = /^[\d\s()+-]+$/.test(text) ? text.replace(/\D/g, '') : ''
   const papperskorg = typ === 'papperskorg'
@@ -427,7 +429,11 @@ export async function sökPersoner(dataDir, { q = '', typ = '', grupp = '', offs
     ...anvandare.map(publikAnvandare),
     ...kontakter.map(publikKontakt),
   ]
+  // Företagsnamn jämförs utan hänsyn till versaler: "Nattviken AB" och
+  // "nattviken ab" är samma arbetsplats i en importerad katalog.
+  const söktFöretag = saneraEnkelText(foretag, 120).toLowerCase()
   const träffar = alla.filter((post) => {
+    if (söktFöretag && String(post.foretag ?? '').toLowerCase() !== söktFöretag) return false
     if (grupp && !gruppnamn(post).includes(grupp)) return false
     if (!text) return true
     if ([post.namn, post.epost, post.foretag, post.titel, post.avdelning, ...gruppnamn(post),
@@ -491,6 +497,33 @@ export async function kommandeFodelsedagar(dataDir, { idag = '', dagar = 30 } = 
   }
   return poster.sort((a, b) => a.dagarKvar - b.dagarKvar ||
     String(a.person.namn).localeCompare(String(b.person.namn), 'sv'))
+}
+
+// Företagen i katalogen med antal personer på vart och ett, störst först.
+// Stavningen som används av flest får representera företaget, så att en
+// importerad katalog med "ACME ab" och "Acme AB" ändå visar ett namn.
+export async function listaForetag(dataDir) {
+  const personer = await listaAllaPersoner(dataDir)
+  const samlade = new Map()
+  for (const person of personer) {
+    const namn = String(person.foretag ?? '').trim()
+    if (!namn) continue
+    const nyckel = namn.toLowerCase()
+    const post = samlade.get(nyckel) ?? { namn, antal: 0, stavningar: new Map() }
+    post.antal += 1
+    post.stavningar.set(namn, (post.stavningar.get(namn) ?? 0) + 1)
+    samlade.set(nyckel, post)
+  }
+  return [...samlade.values()]
+    .map((post) => ({
+      // Flest förekomster vinner. Står det lika väljs den stavning som
+      // inleds med versal: "Nattviken AB" läser sig bättre än "nattviken ab".
+      namn: [...post.stavningar.entries()].sort((a, b) => b[1] - a[1] ||
+        Number(/^\p{Lu}/u.test(b[0])) - Number(/^\p{Lu}/u.test(a[0])) ||
+        a[0].localeCompare(b[0], 'sv'))[0][0],
+      antal: post.antal,
+    }))
+    .sort((a, b) => b.antal - a.antal || a.namn.localeCompare(b.namn, 'sv'))
 }
 
 export async function listaGrupper(dataDir) {
