@@ -1103,3 +1103,11 @@
 .vecka-handelse.kort > :is(.vecka-handelse-tid, .vecka-handelse-titel) { display: inline; }
 .vecka-handelse.kort .vecka-handelse-tid { margin-right: 4px; }
 @media print { .kalender-sektion { display: none; } }
+
+#upptagna-tider:not(:empty), #motesfiler:not([hidden]) {
+  display: grid;
+  gap: .4rem;
+  margin-block: .6rem;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}

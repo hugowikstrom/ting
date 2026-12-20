@@ -21,6 +21,7 @@ import {
 import {
   förhandsgranskaICS,
   genereraICSKatalog,
+  mötesfil,
   importeraICS,
   listaKalendrar,
   skapaKalender,
@@ -509,13 +510,14 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       const text = buffer.toString('utf8')
       // ?granska=1 visar vad importen skulle göra utan att spara något.
       if (url.searchParams.get('granska')) {
-        const poster = await förhandsgranskaICS(dataDir, text)
+        const poster = await förhandsgranskaICS(dataDir, text, anvandare)
         svara(res, 200, { poster: poster.slice(0, 500), totalt: poster.length })
         return true
       }
       // Den lokala varianten svarar undefined för en parameter som saknas.
       const valda = url.searchParams.get('valj') ?? null
       const resultat = await importeraICS(dataDir, text, {
+        jag: anvandare,
         skapadAv: anvandare?.id ?? null,
         välj: valda === null
           ? null
@@ -584,13 +586,15 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 404, { fel: 'Hittades inte' })
         return true
       }
+      const metod = url.searchParams.get('metod')
+      const fil = metod ? mötesfil(handelse, metod, anvandare) : genereraICSKatalog([handelse])
       res.writeHead(200, {
         ...SÄKERHETS_HUVUDEN,
-        'Content-Type': 'text/calendar; charset=utf-8',
+        'Content-Type': 'text/calendar; charset=utf-8' + (metod ? '; method=' + metod : ''),
         'Content-Disposition': dispositionHuvud('attachment', `${handelse.titel || 'handelse'}.ics`),
         'Cache-Control': 'no-store',
       })
-      res.end(genereraICSKatalog([handelse]))
+      res.end(fil)
       return true
     }
 

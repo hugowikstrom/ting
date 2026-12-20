@@ -954,7 +954,28 @@ const arbetsslut = document.querySelector('#arbetsslut')
 const tider = document.querySelector('#lediga-tider')
 let sökning = 0
 
+const upptagnaTider = document.querySelector('#upptagna-tider')
+
+function visaBokningar(bokningar, personer) {
+  upptagnaTider.replaceChildren()
+  if (!personer.length) return
+  upptagnaTider.append(el('strong', '', 'Fri/upptagen i ting'))
+  for (const person of personer) {
+    const tider = bokningar.filter(h => berör(h, person)).map(h =>
+      h.helaDagen ? 'Hela dagen' : tidstext(h, fält.startdatum.value))
+    upptagnaTider.append(el('div', '', (person.namn || person.epost) + ' · ' +
+      (tider.length ? 'Upptagen ' + tider.join(', ') : 'Inga kända bokningar')))
+  }
+  upptagnaTider.append(el('small', '', 'Förslagen tar hänsyn till synliga kalendrar och deltagarnas bokningar i ting. Externa kalendrar saknas.'))
+}
+
+function berör(h, person) {
+  return person.id && h.svar?.[person.id] !== 'nej' &&
+    (h.skapadAv === person.id || h.deltagare?.some(d => d.id === person.id))
+}
+
 function rensaTider() {
+  upptagnaTider.replaceChildren()
   sökning++
   tider.replaceChildren()
 }
@@ -986,7 +1007,10 @@ document.querySelector('#sok-tid').addEventListener('click', async () => {
     if (!svar.ok) throw new Error()
     // Formuläret redigerar seriens första händelse. Senare tillfällen
     // är egna bokningar, även när de har samma id.
-    const upptaget = data.handelser.filter(h => (h.id !== fält.id.value || h.virtuellInstans) && synlig(h)).map(h => [
+    const personer = personVäljare.värdet()
+    const bokningar = data.handelser.filter(h => h.id !== fält.id.value || h.virtuellInstans)
+    visaBokningar(bokningar, personer)
+    const upptaget = bokningar.filter(h => synlig(h) || personer.some(p => berör(h, p))).map(h => [
       h.helaDagen || h.startDatum < dag ? 0 : minuterFrånMidnatt(h.startTid),
       h.helaDagen || h.slutDatum > dag ? 1440 : minuterFrånMidnatt(h.slutTid),
     ])
@@ -1096,6 +1120,7 @@ function öppnaNy(datum, tid = '09:00') {
   fält.meet.checked = false
   fält.meetlank.hidden = true
   fält.taBort.hidden = true
+  document.querySelector('#motesfiler').hidden = true
   icsLänk.hidden = true
   fält.fel.hidden = true
   rubrik.textContent = 'Ny händelse'
@@ -1117,10 +1142,23 @@ function öppnaNy(datum, tid = '09:00') {
   visaDialog()
 }
 
+const mötesfiler = document.querySelector('#motesfiler')
+
 function uppdateraSvarKnappar(post) {
   const minSvar = post.svar?.[jag?.id] ?? null
   const ärDeltagare = (post.deltagare ?? []).some((d) => d.id === jag?.id)
   svarRad.hidden = !ärDeltagare
+  const länk = document.querySelector('#motesfil')
+  const svar = post.deltagare?.map(d => (d.namn || d.epost) + ' · ' + (post.svar?.[d.id] ?? 'Ej svarat')) ?? []
+  const inbjudan = post.inbjudan
+  const status = document.querySelector('#motesstatus')
+  status.replaceChildren(...svar.map(text => el('div', '', text)))
+  if (inbjudan) status.prepend(el('div', '', (inbjudan.vidarebefordrad ? 'Möjligen vidarebefordrad från ' : 'Inbjudan från ') + inbjudan.arrangör))
+  mötesfiler.hidden = !inbjudan && !svar.length
+  länk.hidden = !jag?.epost || post.skapadAv !== jag.id ||
+    (inbjudan ? !ärDeltagare || !minSvar : !post.deltagare?.some(d => d.epost))
+  länk.href = '/api/kalender/' + post.id + '/ics?metod=' + (inbjudan ? 'REPLY' : 'REQUEST')
+  länk.textContent = inbjudan ? 'Hämta svar (.ics)' : 'Hämta sparad inbjudan (.ics)'
   for (const knapp of svarGrupp.querySelectorAll('[data-svar]')) {
     knapp.setAttribute('aria-pressed', String(knapp.dataset.svar === minSvar))
   }
@@ -1227,7 +1265,7 @@ kopiera.addEventListener('click', () => {
   fyllMånadsregel(null)
   växlaUpprepningFält()
   minnsStart()
-  for (const del of [fält.taBort, kopiera, icsLänk, fält.meetlank, svarRad, fält.fel]) del.hidden = true
+  for (const del of [fält.taBort, kopiera, icsLänk, mötesfiler, fält.meetlank, svarRad, fält.fel]) del.hidden = true
   rubrik.textContent = 'Kopia av händelse'
   fält.titel.select()
   dialog.scrollTop = 0
@@ -1421,6 +1459,7 @@ personVäljare = skapaPersonvaljare({
   element: document.querySelector('#handelse-deltagare'),
   flera: true,
   platshållare: 'Lägg till deltagare',
+  påÄndring: rensaTider,
 })
 
 byggFärgsvatcher()
@@ -1472,8 +1511,8 @@ function visaImport(poster, totalt) {
     kryss.type = 'checkbox'
     kryss.value = String(post.index)
     kryss.disabled = Boolean(post.hoppaÖver)
-    kryss.checked = !post.hoppaÖver && !post.dubblett
-    kryss.dataset.ny = String(!post.hoppaÖver && !post.dubblett)
+    kryss.checked = !post.hoppaÖver && !post.dubblett && post.metod !== 'REPLY'
+    kryss.dataset.ny = String(kryss.checked)
     const text = el('span', 'import-text')
     text.append(el('span', 'import-titel', post.titel))
     const serie = post.upprepning ? beskrivSerie(post.upprepning) : ''
@@ -1482,7 +1521,9 @@ function visaImport(poster, totalt) {
     etikett.append(kryss, text)
     rad.append(etikett)
     const läge = post.hoppaÖver ? ['hoppas', `Hoppas över: ${post.hoppaÖver.toLowerCase()}`]
+      : post.metod === 'REPLY' ? ['svar', 'Mötessvar']
       : post.dubblett ? ['dubblett', 'Finns redan']
+        : post.metod === 'REQUEST' ? ['ny', 'Inbjudan']
         : post.förenklad ? ['forenklad', 'Blir ett enda tillfälle']
           : ['ny', 'Ny']
     rad.dataset.lage = läge[0]
@@ -1736,6 +1777,18 @@ window.addEventListener('beforeprint', () => {
 // Påminnelserna läses för i dag och i morgon oavsett vilken period som är
 // framme: ett möte om tio minuter ska märkas även när man bläddrar i juni.
 
+const systemnotis = document.querySelector('#systemnotis')
+systemnotis.hidden = !globalThis.Notification || Notification.permission !== 'default'
+systemnotis.addEventListener('click', async () => {
+  try {
+    const tillstånd = await Notification.requestPermission()
+    systemnotis.hidden = tillstånd !== 'default'
+    besked.visa(tillstånd === 'granted' ? 'Systemnotiser aktiverade medan Kalender är öppen.' : 'Systemnotiser är avstängda.')
+  } catch {
+    besked.visa('Kunde inte aktivera systemnotiser.')
+  }
+})
+
 const paminntFör = new Set()
 let påminnelseposter = []
 let påminnelserLästa = 0
@@ -1770,7 +1823,10 @@ function kontrolleraPåminnelser() {
       besked.visa(text)
       try {
         if (globalThis.Notification?.permission === 'granted' && document.hidden) {
-          new Notification('Kalender', { body: text, tag: nyckel })
+          const val = { body: text, tag: nyckel }
+          if (navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.ready.then(reg => reg.showNotification('Kalender', val)).catch(() => {})
+          } else new Notification('Kalender', val)
         }
       } catch {
         // Systemnotiser är ett tillägg; beskedet i appen räcker.

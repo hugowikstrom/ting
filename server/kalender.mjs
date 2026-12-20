@@ -311,7 +311,7 @@ async function rumFörHändelse(dataDir, indata, befintlig, skapadAv) {
   return befintlig?.moteRum ?? null
 }
 
-export async function skapaHändelse(dataDir, indata, { skapadAv = null } = {}) {
+export async function skapaHändelse(dataDir, indata, { skapadAv = null, inbjudan = null } = {}) {
   const deltagare = await lösDeltagare(dataDir, indata?.deltagare)
   const rum = await rumFörHändelse(dataDir, indata, null, skapadAv)
   const kalender = await giltigKalender(dataDir, indata?.kalender)
@@ -328,6 +328,7 @@ export async function skapaHändelse(dataDir, indata, { skapadAv = null } = {}) 
         deltagare,
       },
     )
+    if (inbjudan) händelse.inbjudan = inbjudan
     await skrivJson(join(kalenderMapp(dataDir), `${händelse.id}.json`), händelse)
     return medMöteslänk(händelse)
   })
@@ -379,6 +380,8 @@ export async function sparaHändelse(dataDir, id, indata) {
         deltagare,
       },
     )
+    if (befintlig.inbjudan) händelse.inbjudan = befintlig.inbjudan
+    else if (deltagare.length || befintlig.sekvens != null || befintlig.deltagare?.length) händelse.sekvens = (befintlig.sekvens ?? 0) + 1
     await skrivJson(join(kalenderMapp(dataDir), `${id}.json`), händelse)
     return medMöteslänk(händelse)
   })
@@ -458,6 +461,8 @@ export async function sparaDelAvSerie(dataDir, id, indata, { skapadAv = null } =
       svar: befintlig.svar,
     })
     await skrivJson(join(kalenderMapp(dataDir), `${händelse.id}.json`), händelse)
+    if (befintlig.inbjudan) serie.inbjudan = befintlig.inbjudan
+    else if (serie.deltagare.length) serie.sekvens = (befintlig.sekvens ?? 0) + 1
     await skrivJson(stig, serie)
     return { handelse: medMöteslänk(händelse), serie: medMöteslänk(serie) }
   })
@@ -475,12 +480,13 @@ export async function taBortHändelse(dataDir, id, version = null) {
   })
 }
 
-export async function sättSvar(dataDir, id, personId, svar) {
+export async function sättSvar(dataDir, id, personId, svar, frånFil = null) {
   if (!giltigtId(personId)) fel(400, 'Ogiltig person')
   if (!SVAR_VARDEN.has(svar) && svar !== null) fel(400, 'Ogiltigt svar')
   return serialisera(`kalender:${id}`, async () => {
     const befintlig = await lasJson(join(kalenderMapp(dataDir), `${id}.json`))
     if (befintlig?.typ !== 'handelse') fel(404, 'Händelsen finns inte')
+    if (frånFil && deltagareFörSvar(befintlig, frånFil.post, frånFil.jag)?.id !== personId) fel(400, 'Svaret matchar inte mötet')
     const ärDeltagare = (befintlig.deltagare ?? []).some((d) => d.id === personId)
     if (!ärDeltagare) fel(403, 'Du är inte inbjuden till händelsen')
     const svarKarta = { ...(befintlig.svar ?? {}) }
@@ -767,16 +773,32 @@ const MAX_UNDANTAG_I_FIL = 1000
 const MAX_HTML = 8000
 
 // Läser filens händelser en och en, utan att jämföra dem med varandra.
+const deltagarsvar = { ja: 'ACCEPTED', nej: 'DECLINED', kanske: 'TENTATIVE' }
+
+function adress(värde) {
+  const text = värde?.replace(/^mailto:/i, '').toLowerCase()
+  return /^[a-z0-9._+-]+@[a-z0-9.-]+$/.test(text ?? '') ? text : null
+}
+
+function deltagareFörSvar(möte, post, jag) {
+  if (!jag?.id || möte?.skapadAv !== jag.id || post.arrangör !== adress(jag.epost) ||
+      !post.arrangör || post.ändratTillfälle || post.uid !== möte.id + '@ting' ||
+      (post.sekvens ?? 0) !== (möte.sekvens ?? 0) || post.gäster?.length !== 1) return
+  const gäst = post.gäster[0]
+  if (gäst.svar) return möte.deltagare.find(d => adress(d.epost) === gäst.epost)
+}
+
 export function tolkaICS(text) {
   const rader = icsAvveckla(text)
   const händelser = []
   let aktuell = null
+  const metod = rader.find(rad => /^METHOD:/i.test(rad))?.trim().toUpperCase().slice(7)
   let regel, förenkla, felTid, djup, varaktighet, larm
 
   for (const rad of rader) {
     const märke = rad.trim().toUpperCase()
     if (märke === 'BEGIN:VEVENT' && !aktuell) {
-      aktuell = {}
+      aktuell = metod ? { metod } : {}
       regel = null
       förenkla = false
       felTid = false
@@ -786,7 +808,10 @@ export function tolkaICS(text) {
       continue
     }
     if (märke === 'END:VEVENT') {
-      if (aktuell?.titel && (aktuell.startDatum || felTid)) {
+      if (aktuell?.metod === 'REPLY') {
+        händelser.push(aktuell)
+        if (händelser.length >= MAX_TOLKADE) break
+      } else if (aktuell?.titel && (aktuell.startDatum || felTid)) {
         if (aktuell.startDatum && !aktuell.slutDatum && varaktighet) {
           if (aktuell.helaDagen) {
             aktuell.slutDatum = läggTillDagar(aktuell.startDatum, Math.max(0, Math.ceil(varaktighet / 1440) - 1))
@@ -834,7 +859,15 @@ export function tolkaICS(text) {
       continue
     }
 
-    if (nyckel === 'SUMMARY') aktuell.titel = icsUnescape(värde).slice(0, 300)
+    if (nyckel === 'ORGANIZER') aktuell.arrangör = adress(värde)
+    else if (nyckel === 'SEQUENCE') aktuell.sekvens = /^\d{1,9}$/.test(värde) ? Number(värde) : -1
+    else if (nyckel === 'ATTENDEE' && adress(värde)) {
+      const status = /;PARTSTAT=([A-Z-]+)/i.exec(nyckelDel)?.[1]?.toUpperCase()
+      const svar = Object.keys(deltagarsvar).find(k => deltagarsvar[k] === status)
+      aktuell.gäster ??= []
+      if (aktuell.gäster.length < 500) aktuell.gäster.push({ epost: adress(värde), svar })
+    }
+    else if (nyckel === 'SUMMARY') aktuell.titel = icsUnescape(värde).slice(0, 300)
     else if (nyckel === 'LOCATION') aktuell.plats = icsUnescape(värde).slice(0, 200)
     else if (nyckel === 'DESCRIPTION') aktuell.beskrivning = icsUnescape(värde).slice(0, 20000)
     else if (nyckel === 'UID') aktuell.uid = värde.trim().slice(0, 250)
@@ -886,6 +919,7 @@ export function granskaICS(text) {
     if (post.uid && post.upprepning && !post.ändratTillfälle) serier.set(post.uid, post)
   }
   for (const post of poster) {
+    if (post.metod === 'REPLY') continue
     if (post.ändratTillfälle) {
       const serie = serier.get(post.uid)
       if (serie && post.tillfälle) (serie.undantag ??= []).push(post.tillfälle)
@@ -893,7 +927,7 @@ export function granskaICS(text) {
       post.förenklad = false
     }
     if (post.felTid) post.hoppaÖver = 'Tiden gick inte att tolka'
-    else if (post.inställd) post.hoppaÖver = 'Inställd'
+    else if (post.inställd || post.metod === 'CANCEL') post.hoppaÖver = 'Inställd'
     else if (post.slutDatum && (post.slutDatum < post.startDatum ||
       (!post.helaDagen && post.slutDatum === post.startDatum && post.slutTid <= post.startTid))) {
       post.hoppaÖver = 'Slutet ligger före starten'
@@ -922,14 +956,21 @@ function innehållsnyckel(post) {
 
 // Vad en import skulle göra, utan att göra det. Varje post får ett index som
 // används för att välja vilka som ska importeras.
-export async function förhandsgranskaICS(dataDir, text) {
+export async function förhandsgranskaICS(dataDir, text, jag = null) {
   const poster = granskaICS(text)
   const befintliga = (await listaJson(kalenderMapp(dataDir))).filter((post) => post.typ === 'handelse')
   const ursprung = new Set(befintliga.map((post) => post.icsUid).filter(Boolean))
-  const egna = new Set(befintliga.map((post) => `${post.id}@ting`))
+  const egna = new Map(befintliga.map(post => [post.id + '@ting', post]))
   const innehåll = new Set(befintliga.map(innehållsnyckel))
   const sedda = new Set()
   return poster.map((post, index) => {
+    if (post.metod === 'REPLY') {
+      const möte = egna.get(post.uid)
+      const person = deltagareFörSvar(möte, post, jag)
+      return { index, metod: post.metod, titel: person ? möte.titel : 'Mötessvar',
+        plats: person ? `${person.epost} · ${post.gäster[0].svar} · Kontrollera avsändaren innan du godkänner` : '',
+        hoppaÖver: person ? null : 'Matchar ingen aktuell inbjudan från dig' }
+    }
     const nyckel = ursprungsnyckel(post)
     const iFilen = nyckel && sedda.has(nyckel)
     if (nyckel) sedda.add(nyckel)
@@ -948,7 +989,7 @@ const MAX_IMPORT = 200
 
 // Utan `välj` importeras allt som går att importera. Med `välj` (index från
 // förhandsgranskningen) importeras bara de valda.
-export async function importeraICS(dataDir, text, { skapadAv = null, välj = null, kalender = null } = {}) {
+export async function importeraICS(dataDir, text, { skapadAv = null, välj = null, kalender = null, jag = null } = {}) {
   const tolkade = granskaICS(text)
   let skapade = 0
   let förenklade = 0
@@ -959,7 +1000,23 @@ export async function importeraICS(dataDir, text, { skapadAv = null, välj = nul
     behandlade += 1
     if (h.hoppaÖver) continue
     try {
+      if (h.metod === 'REPLY') {
+        // Ett filbaserat svar kräver ett aktivt val av mötesägaren.
+        const id = h.uid?.replace(/@ting$/, '')
+        if (!välj || !giltigtId(id)) continue
+        const person = deltagareFörSvar(await lasHändelse(dataDir, id), h, jag)
+        if (!person) continue
+        await sättSvar(dataDir, id, person.id, h.gäster[0].svar, { post: h, jag })
+        skapade++
+        continue
+      }
+      const inbjudan = h.metod === 'REQUEST' && h.uid && h.arrangör && jag?.id &&
+        !h.ändratTillfälle && (h.sekvens ?? 0) >= 0 && h.arrangör !== adress(jag.epost)
+        ? { arrangör: h.arrangör, uid: h.uid, sekvens: h.sekvens ?? 0,
+            vidarebefordrad: !h.gäster?.some(g => g.epost === adress(jag.epost)) }
+        : null
       await skapaHändelse(dataDir, {
+        deltagare: inbjudan ? [jag.id] : [],
         titel: h.titel,
         upprepning: h.upprepning,
         undantag: h.undantag,
@@ -973,7 +1030,7 @@ export async function importeraICS(dataDir, text, { skapadAv = null, välj = nul
         paminnelseMinuter: h.paminnelseMinuter,
         icsUid: ursprungsnyckel(h),
         kalender,
-      }, { skapadAv })
+      }, { skapadAv, inbjudan })
       skapade += 1
       if (h.förenklad) förenklade += 1
     } catch (fel) {
@@ -1010,6 +1067,31 @@ function icsLarm(minuter) {
   if (!minuter) return ''
   const före = minuter % 1440 === 0 ? `P${minuter / 1440}D` : minuter % 60 === 0 ? `PT${minuter / 60}H` : `PT${minuter}M`
   return `BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Påminnelse\r\nTRIGGER:-${före}\r\nEND:VALARM\r\n`
+}
+
+export function mötesfil(post, metod, jag) {
+  const egen = adress(jag?.epost)
+  if (!egen || !jag.id) fel(403, 'E-postadress saknas')
+  const svar = post.svar?.[jag.id]
+  const inbjudan = post.inbjudan
+  let rader
+  if (metod === 'REQUEST' && !inbjudan && post.skapadAv === jag.id) {
+    const gäster = [...new Set(post.deltagare.map(d => adress(d.epost)).filter(Boolean))]
+    if (!gäster.length) fel(400, 'Deltagare med e-postadress saknas')
+    rader = [`ORGANIZER:mailto:${egen}`, ...gäster.map(e => `ATTENDEE;RSVP=TRUE:mailto:${e}`)]
+  } else if (metod === 'REPLY' && inbjudan && post.skapadAv === jag.id && svar &&
+      post.deltagare.some(d => d.id === jag.id)) {
+    rader = [`ORGANIZER:mailto:${inbjudan.arrangör}`, `ATTENDEE;PARTSTAT=${deltagarsvar[svar]}:mailto:${egen}`]
+  } else fel(403, 'Kan inte skapa mötesfilen')
+  const uid = inbjudan?.uid ?? post.id + '@ting'
+  rader.unshift('UID:' + uid, 'SEQUENCE:' + (inbjudan?.sekvens ?? post.sekvens ?? 0))
+  // Ett svar ska aldrig lämna ut lokala anteckningar eller andra gäster.
+  const kort = metod === 'REPLY'
+    ? ['BEGIN:VEVENT', 'DTSTAMP:' + icsStämpel(), ...rader, 'END:VEVENT', ''].map(vikRad).join('\r\n')
+    : genereraICS({ ...post, paminnelseMinuter: null })
+    .replace(/^UID:.*$/m, () => rader.map(vikRad).join('\r\n'))
+  return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ting//kalender//SV\r\nMETHOD:' + metod +
+    '\r\n' + kort + 'END:VCALENDAR\r\n'
 }
 
 export function genereraICS(handelse) {

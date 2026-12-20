@@ -131,6 +131,7 @@
             <label>Till <input id="arbetsslut" type="time" value="17:00" /></label>
             <button type="button" class="knapp-liten" id="sok-tid">Sök tider</button>
           </div>
+          <div id="upptagna-tider" aria-live="polite"></div>
           <div id="lediga-tider" role="status"></div>
         </details>
 
@@ -147,6 +148,10 @@
         <div class="faltrad">
           <span class="faltetikett">Deltagare</span>
           <div id="handelse-deltagare"></div>
+          <div id="motesfiler" hidden>
+            <div id="motesstatus"></div>
+            <a class="knapp-liten" id="motesfil" download hidden></a>
+          </div>
         </div>
 
         <div id="handelse-svar-rad" class="faltrad" hidden>
@@ -165,6 +170,7 @@
 
         <div class="faltrad">
           <label for="handelse-paminnelse">Påminnelse</label>
+          <button type="button" class="knapp-liten" id="systemnotis" hidden>Aktivera systemnotiser när Kalender är öppen</button>
           <select id="handelse-paminnelse">
             <option value="">Ingen</option>
             <option value="5">5 minuter innan</option>
