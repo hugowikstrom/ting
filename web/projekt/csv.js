@@ -1,14 +1,7 @@
 // CSV-export av ett projekts uppgifter. Ren funktion utan DOM.
 
-// Kalkylprogram tolkar celler som börjar med =, +, - eller @ som formler,
-// även när de kommer från en textfil. En apostrof först gör cellen till text.
-const FORMELSTART = /^[=+\-@\t\r]/
-
-export function csvFält(värde) {
-  let text = String(värde ?? '')
-  if (FORMELSTART.test(text)) text = `'${text}`
-  return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
+import { csvFält } from '../kontor/csv.js'
+export { csvFält }
 
 const STATUSNAMN = { 'ej-paborjad': 'Ej påbörjad', pagar: 'Pågår', klar: 'Klar' }
 

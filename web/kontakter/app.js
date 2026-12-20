@@ -1,3 +1,4 @@
+import { csvFält } from '../kontor/csv.js'
 import { api, jsonKropp, felmeddelande } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
@@ -66,6 +67,7 @@ const urvalRad = document.querySelector('#urval')
 const urvalAntal = document.querySelector('#urval-antal')
 const urvalAlla = document.querySelector('#urval-alla')
 const urvalGrupp = document.querySelector('#urval-grupp')
+const urvalCsv = document.querySelector('#urval-csv')
 const urvalExport = document.querySelector('#urval-export')
 const urvalTaBort = document.querySelector('#urval-ta-bort')
 const väljFleraKnapp = document.querySelector('#valj-flera')
@@ -690,10 +692,11 @@ function ritaUrvalsrad() {
   väljFleraKnapp.setAttribute('aria-pressed', String(urvalsläge))
   väljFleraKnapp.textContent = urvalsläge ? 'Avsluta markering' : 'Markera flera'
   if (!urvalsläge) return
+  urvalAlla.disabled = !personer.some(post => post.typ === 'kontakt' && !post.borttagen)
   urvalAntal.textContent = urval.size === 0
     ? 'Ingen markerad'
     : `${urval.size} ${urval.size === 1 ? 'markerad' : 'markerade'}`
-  for (const knapp of [urvalGrupp, urvalExport, urvalTaBort]) knapp.disabled = urval.size === 0
+  for (const knapp of [urvalGrupp, urvalExport, urvalCsv, urvalTaBort]) knapp.disabled = urval.size === 0
 }
 
 function markerbara() {
@@ -714,6 +717,21 @@ urvalAlla.addEventListener('click', () => {
   if (!allaValda) for (const post of alla) urval.add(post.id)
   ritaUrvalsrad()
   ritaLista()
+})
+
+urvalCsv.addEventListener('click', () => {
+  const rader = [['Namn', 'E-post', 'Telefon', 'Telefon extra', 'Företag', 'Titel',
+    'Grupp', 'Adress', 'Födelsedag', 'Anteckning']]
+  for (const p of markerbara()) {
+    if (urval.has(p.id)) rader.push([p.namn, p.epost, p.telefon, p.telefonExtra, p.foretag,
+      p.titel, p.grupp, p.adress, p.fodelsedag, p.anteckning])
+  }
+  const csv = rader.map(rad => rad.map(csvFält).join(',')).join('\r\n')
+  const länk = document.createElement('a')
+  länk.download = 'kontakter.csv'
+  länk.href = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }))
+  länk.click()
+  setTimeout(() => URL.revokeObjectURL(länk.href), 1000)
 })
 
 urvalExport.addEventListener('click', () => {
@@ -766,7 +784,7 @@ async function ändraUrval(gör, klartext) {
   const valda = personer.filter((post) => urval.has(post.id))
   let lyckade = 0
   const misslyckade = []
-  for (const knapp of [urvalAlla, urvalGrupp, urvalExport, urvalTaBort]) knapp.disabled = true
+  for (const knapp of [urvalAlla, urvalGrupp, urvalExport, urvalCsv, urvalTaBort]) knapp.disabled = true
   for (const person of valda) {
     try {
       const { svar } = await gör(person)
@@ -796,6 +814,10 @@ async function läsFödelsedagar() {
 async function ladda() {
   const nr = ++laddNr
   sidOffset = 0
+  // Inga åtgärder får avse rader som försvunnit, även vid läsfel.
+  personer = []
+  urval.clear()
+  ritaUrvalsrad()
   visaLaddning(lista, 'Läser katalogen…')
   try {
     const { svar, data } = aktivTyp === 'fodelsedagar'
@@ -811,8 +833,6 @@ async function ladda() {
     personer = data.personer ?? []
     harFlerPersoner = Boolean(data.harFler)
     totalt = data.totalt ?? personer.length
-    // Urvalet gäller de rader som just nu finns: en omläsning tömmer det.
-    urval.clear()
     ritaUrvalsrad()
     // Före första valet rörs inte adressen: en länk till en person längre
     // ned i katalogen öppnas av öppnaFrånAdress när listan är läst.

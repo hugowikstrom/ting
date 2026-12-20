@@ -368,6 +368,14 @@ async function genomgång(browser, server) {
     e2e.kolla('exporten innehåller bara de markerade',
       vcard.includes('Nora Nilsson') && vcard.includes('Olle Ek') && !vcard.includes('Pia Palm'))
 
+    const [tabell] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#urval-csv'),
+    ])
+    const csv = await readFile(await tabell.path(), 'utf8')
+    e2e.kolla('CSV har rubriker och bara de markerade',
+      csv.startsWith('\ufeffNamn,E-post,Telefon') && csv.includes('Nora Nilsson') &&
+      csv.includes('Olle Ek') && !csv.includes('Pia Palm'))
     await page.click('#urval-grupp')
     await page.waitForSelector('#fragadialog[open]')
     await page.fill('#fraga-falt', 'Leverantör')
@@ -380,6 +388,22 @@ async function genomgång(browser, server) {
     })
     e2e.kolla('gruppen sattes på båda de markerade', grupper.includes('Leverantör'),
       JSON.stringify(grupper))
+    e2e.kolla('markera alla fungerar efter gruppbyte', await page.isEnabled('#urval-alla'))
+    await page.locator('.katalog-kryss').first().click()
+    await page.evaluate(() => {
+      const begär = window.fetch
+      window.fetch = async (...args) => {
+        if (!String(args[0]).startsWith('/api/personer?')) return begär(...args)
+        window.fetch = begär
+        return Response.json({ fel: 'Simulerat läsfel' }, { status: 503 })
+      }
+    })
+    await page.fill('#sok', 'saknas')
+    await page.getByText('Simulerat läsfel').waitFor({ timeout: 3000 })
+    e2e.kolla('osynliga kontakter kan inte väljas eller raderas efter läsfel',
+      await page.isDisabled('#urval-ta-bort') && await page.isDisabled('#urval-export'))
+    await page.fill('#sok', '')
+    await page.waitForSelector('.katalog-rad')
     await page.click('#valj-flera')
     await page.waitForFunction(() => document.querySelector('#urval').hidden)
     // Lämna katalogen i utgångsläget åt kontrollerna som följer.
