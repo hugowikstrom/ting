@@ -3,7 +3,7 @@
 //
 //   npm run e2e:drive
 
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rename, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -496,6 +496,82 @@ async function granskning(browser, server, { text }) {
     sämst.värde >= 4.5, `${sämst.värde.toFixed(2)} i ${sämst.var}`)
 }
 
+async function återhämtning(browser) {
+  const dataDir = await skapaDataKatalog('ting-drive-fel-')
+  const katalog = join(dataDir, 'drive', 'objekt')
+  await mkdir(katalog, { recursive: true })
+  const skadad = join(katalog, 'trasig.json')
+  await writeFile(skadad, '{')
+  const server = await startaServer(dataDir)
+  try {
+    const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+    await page.goto(server.bas + '/drive')
+    await page.waitForSelector('#tomt:not([hidden])')
+    e2e.kolla('trasig metadata ger synlig varning och ligger kvar',
+      await page.isVisible('#drive-varning') && await readFile(skadad, 'utf8') === '{')
+    await api(page, '/api/drive/mappar', jsonPost({ namn: 'Före' }))
+    await page.reload()
+    await radMeny(page, 'Före', 'byt-namn')
+    const nytt = 'Återställ 🔧'
+    await page.fill('#textdialog-falt', nytt)
+    // Skrivningen ska misslyckas också som root.
+    await rename(katalog, katalog + '-paus')
+    const spara = '#textdialog-form button[value="ok"]'
+    await page.press('#textdialog-falt', 'Enter')
+    await page.waitForSelector('#textdialog-fel', { timeout: 3000 }).catch(() => {})
+    await rename(katalog + '-paus', katalog)
+    const lista = (await api(page, '/api/drive')).data.objekt
+    e2e.kolla('misslyckat namnbyte syns inte i indexet', lista[0].namn === 'Före' && lista[0].version === 1)
+    if (e2e.kolla('namnet kan rättas och sparas igen', await page.isVisible('#textdialog-fel') &&
+      await page.inputValue('#textdialog-falt') === nytt)) {
+      await page.click(spara)
+      await page.getByText(nytt, { exact: true }).waitFor()
+      e2e.kolla('nytt försök skriver till disk',
+        JSON.parse(await readFile(join(katalog, lista[0].id + '.json'), 'utf8')).namn === nytt)
+    }
+
+    const objekt = Array.from({ length: 205 }, (_, i) => ({ id: String(i), namn: 'Fil ' + i, slag: 'binar' }))
+    await page.route('**/api/drive', route => route.fulfill({ json: { objekt } }))
+    await page.reload()
+    await page.waitForSelector('.objekt')
+    if (e2e.kolla('stor katalog bygger bara första sidan', await page.locator('.objekt').count() === 100)) {
+      await page.locator('.objekt-val').first().check()
+      await page.locator('.objekt').last().focus()
+      await page.keyboard.press('ArrowDown')
+      e2e.kolla('pil ned passerar sidgränsen', await page.textContent('.objekt:focus .objekt-namn') === 'Fil 100')
+      await page.keyboard.press('ArrowUp')
+      e2e.kolla('pil upp hittar föregående sida med markering',
+        await page.textContent('.objekt:focus .objekt-namn') === 'Fil 99' && await page.locator('.objekt-val').first().isChecked())
+      await page.keyboard.press('Control+a')
+      await page.click('#vaxla-lage')
+      await page.selectOption('#drivesida', '2')
+      e2e.kolla('markera alla omfattar sista sidan i rutnät',
+        await page.textContent('#bulk-antal') === '205 markerade' && await page.locator('.rutnat .vald').count() === 5)
+      const brister = []
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 })
+        for (const colorScheme of ['light', 'dark']) {
+          await page.emulateMedia({ colorScheme })
+          for (const tema of TEMAN) {
+            await page.evaluate(id => document.documentElement.dataset.tema = id, tema)
+            await page.click('#drive-forra')
+            await page.click('#drive-nasta')
+            if (!await page.evaluate(() => [...document.querySelectorAll('#drivesidor > *')].every(el => {
+              const ruta = el.getBoundingClientRect()
+              return ruta.width > 0 && ruta.left >= 0 && ruta.right <= innerWidth
+            })) || await page.inputValue('#drivesida') !== '2') brister.push([width, colorScheme, tema])
+          }
+        }
+      }
+      e2e.kolla('sidvalet ryms och fungerar i alla 40 lägen', !brister.length, JSON.stringify(brister))
+    }
+    await page.close()
+  } finally {
+    server.barn.kill()
+    await rm(dataDir, { recursive: true, force: true })
+  }
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-drive-')
   const filDir = await mkdtemp(join(tmpdir(), 'ting-e2e-drive-filer-'))
@@ -510,6 +586,7 @@ async function main() {
   await writeFile(spoofVag, '<!doctype html><script>alert(1)</script>')
 
   try {
+    await återhämtning(browser)
     await page.goto(`${server.bas}/drive`)
     await page.waitForSelector('#tomt:not([hidden])')
     e2e.kolla('tom Drive-sida visas', (await page.textContent('#tomt-rubrik')).trim() === 'Här är tomt')

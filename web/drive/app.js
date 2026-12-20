@@ -337,7 +337,7 @@ const förhandsvisning = skapaFörhandsvisning({
 })
 
 function rita() {
-  katalog.rita(sorterade(poster))
+  katalog.rita(sorterade(poster), adressFör(nuvarandeTillstånd()) + ":" + sortering)
   uppdateraBulk()
   ritaBrödsmulor(brotEl, vagen, {
     påNavigera: (id) => gåTill(id ? { vy: 'mapp', mapp: id } : { vy: 'start' }),
@@ -425,6 +425,7 @@ async function ladda(mappId = mapp?.id ?? null) {
     return
   }
 
+  document.querySelector('#drive-varning').hidden = !data.oläsbara
   mapp = data.mapp ?? null
   vagen = data.vagen ?? []
   poster = data.objekt ?? []
@@ -598,26 +599,25 @@ function laddaNer(post) {
 }
 
 async function bytNamn(post) {
-  const namn = await frågaText({
+  let aktuell = post
+  const resultat = await frågaText({
     rubrik: 'Byt namn',
     etikett: 'Nytt namn',
     värde: post.namn,
-    ok: 'Spara',
+    spara: async namn => {
+      if (namn === aktuell.namn) return { svar: { ok: true }, data: aktuell }
+      const resultat = await api(`/api/drive/objekt/${post.id}`, {
+        ...jsonKropp({ namn, version: aktuell.version }), slutspara: true,
+      })
+      if (resultat.svar.status === 409 && resultat.data?.aktuell) {
+        aktuell = resultat.data.aktuell
+        if (namn === aktuell.namn) return { svar: { ok: true }, data: aktuell }
+        resultat.data.fel = `Objektet har ändrats och heter nu ”${aktuell.namn}”. Spara igen för att använda ditt namn.`
+      }
+      return resultat
+    },
   })
-  if (namn === null || namn === post.namn) return
-
-  const { svar, data } = await api(`/api/drive/objekt/${post.id}`, {
-    ...jsonKropp({ namn, version: post.version }), slutspara: true,
-  })
-  if (svar.status === 409) {
-    besked.visa('Objektet har ändrats i en annan flik. Laddar om…')
-    return laddaOm()
-  }
-  if (!svar.ok) {
-    besked.visa(data?.fel ?? `Kunde inte byta namn (${svar.status})`)
-    return
-  }
-  return laddaOm()
+  if (resultat || aktuell !== post) return laddaOm()
 }
 
 async function flytta(post) {
@@ -695,18 +695,12 @@ function körÅtgärd(åtgärd, post) {
 // --- Skapa -----------------------------------------------------------
 
 async function skapaMapp() {
-  const namn = await frågaText({ rubrik: 'Ny mapp', etikett: 'Namn', värde: '', ok: 'Skapa' })
-  if (namn === null) return
-
-  const { svar, data } = await api('/api/drive/mappar', jsonKropp({
-    namn,
-    foralder: mapp?.id ?? null,
-  }, 'POST'))
-  if (!svar.ok) {
-    besked.visa(data?.fel ?? `Kunde inte skapa mappen (${svar.status})`)
-    return
-  }
-  return laddaOm()
+  const foralder = mapp?.id ?? null
+  const resultat = await frågaText({
+    rubrik: 'Ny mapp', etikett: 'Namn', ok: 'Skapa',
+    spara: namn => api('/api/drive/mappar', jsonKropp({ namn, foralder }, 'POST')),
+  })
+  if (resultat) return laddaOm()
 }
 
 async function skapaNative(typ) {
@@ -715,7 +709,8 @@ async function skapaNative(typ) {
     : typ === 'presentation'
       ? 'Namnlös presentation'
       : 'Namnlöst dokument'
-  const titel = await frågaText({
+  const foralder = mapp?.id ?? null
+  const data = await frågaText({
     rubrik: typ === 'ark'
       ? 'Nytt kalkylark'
       : typ === 'presentation'
@@ -724,19 +719,9 @@ async function skapaNative(typ) {
     etikett: 'Titel',
     värde: standard,
     ok: 'Skapa',
+    spara: titel => api('/api/drive/skapa', jsonKropp({ typ, titel, foralder }, 'POST')),
   })
-  if (titel === null) return
-
-  const { svar, data } = await api('/api/drive/skapa', jsonKropp({
-    typ,
-    titel,
-    foralder: mapp?.id ?? null,
-  }, 'POST'))
-  if (!svar.ok) {
-    besked.visa(data?.fel ?? `Kunde inte skapa dokumentet (${svar.status})`)
-    return
-  }
-  window.location.href = appUrl(data.objekt)
+  if (data) window.location.href = appUrl(data.objekt)
 }
 
 // --- Uppladdning -----------------------------------------------------
@@ -964,33 +949,51 @@ const textDialog = document.querySelector('#textdialog')
 const textForm = document.querySelector('#textdialog-form')
 const textFalt = document.querySelector('#textdialog-falt')
 
-textForm.addEventListener('submit', (händelse) => {
-  if (händelse.submitter?.value === 'ok' && !textFalt.value.trim()) {
-    händelse.preventDefault()
-    textFalt.focus()
-  }
-})
+textForm.querySelector('button[value="avbryt"]').addEventListener('click', () => textDialog.close())
 
-function frågaText({ rubrik, etikett, värde = '', ok = 'Spara' }) {
+function frågaText({ rubrik, etikett, värde = '', ok = 'Spara', spara }) {
   document.querySelector('#textdialog-rubrik').textContent = rubrik
   document.querySelector('#textdialog-etikett').textContent = etikett
-  const okKnapp = textForm.querySelector('button[value="ok"]')
-  if (okKnapp) okKnapp.textContent = ok
+  const fel = document.querySelector('#textdialog-fel')
+  fel.hidden = true
+  textForm.querySelector('button[value="ok"]').textContent = ok
   textFalt.value = värde
 
-  return new Promise((klar) => {
-    const påStäng = () => {
-      textForm.removeEventListener('submit', vidBekräftelse)
-      textDialog.removeEventListener('close', påStäng)
-      klar(textDialog.returnValue === 'ok' ? textFalt.value.trim() : null)
+  return new Promise(klar => {
+    let resultat = null
+    textDialog.oncancel = händelse => {
+      if (textFalt.readOnly) händelse.preventDefault()
     }
-    // close kan komma först efter att användaren lämnat sidan.
-    function vidBekräftelse(händelse) {
-      if (!händelse.defaultPrevented && händelse.submitter?.value === 'ok') klar(textFalt.value.trim())
+    textDialog.onclose = () => {
+      textForm.onsubmit = textDialog.oncancel = textDialog.onclose = null
+      klar(resultat)
     }
-    textForm.addEventListener('submit', vidBekräftelse)
-    textDialog.addEventListener('close', påStäng)
-    textDialog.returnValue = ''
+    textForm.onsubmit = async händelse => {
+      if (händelse.submitter?.value !== 'ok') return
+      händelse.preventDefault()
+      const namn = textFalt.value.trim()
+      if (textFalt.readOnly) return
+      if (!namn) return textFalt.focus()
+      fel.hidden = true
+      textFalt.readOnly = true
+      for (const knapp of textForm.querySelectorAll('button')) knapp.disabled = true
+      try {
+        const { svar, data } = await spara(namn)
+        if (svar.ok && data) {
+          resultat = data
+          textDialog.close()
+          return
+        }
+        fel.textContent = svar.status >= 500 ? 'Kunde inte spara. Försök igen.' : data?.fel ?? 'Kunde inte bekräfta sparningen.'
+      } catch {
+        fel.textContent = 'Inget svar från Drive. Kontrollera anslutningen och försök igen.'
+      } finally {
+        textFalt.readOnly = false
+        for (const knapp of textForm.querySelectorAll('button')) knapp.disabled = false
+      }
+      fel.hidden = false
+      textFalt.focus()
+    }
     textDialog.showModal()
     textFalt.focus()
     textFalt.select()

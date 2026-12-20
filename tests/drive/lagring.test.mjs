@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
   normaliseraFilnamn,
+  skapaDrive,
   bestamMime,
   visasInline,
   giltigtUuid,
@@ -75,4 +77,22 @@ test('endast säkra typer visas inline', () => {
     visasInline('application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
     false,
   )
+})
+
+test('samtidigt namnbyte och stjärna bevaras både i vyn och efter omstart', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-drive-samtidigt-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  const drive = skapaDrive({ dataDir })
+  const { id, version } = await drive.skapaMapp({ namn: 'Före' })
+  const [svar] = await Promise.all([
+    drive.ändra(id, { namn: 'Efter', version }),
+    drive.växlaStjärna(id),
+  ])
+  assert.equal(svar.objekt.namn, 'Efter')
+  for (const tjänst of [drive, skapaDrive({ dataDir })]) {
+    const [post] = (await tjänst.lista()).objekt
+    assert.equal(post.namn, 'Efter')
+    assert.equal(post.stjarna, true)
+    assert.equal(post.version, version + 2)
+  }
 })

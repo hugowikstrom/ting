@@ -95,6 +95,12 @@
       </div>
 
       <div id="slappzon" class="slappzon" hidden>Släpp filerna här</div>
+      <p id="drive-varning" role="alert" hidden>Vissa objekt gick inte att läsa. Kontakta administratören för återställning.</p>
+      <nav id="drivesidor" class="bulk" aria-label="Bläddra bland filer" hidden>
+        <button id="drive-forra" type="button" class="knapp-liten">Föregående</button>
+        <select class="knapp-liten" id="drivesida" aria-label="Visa objekt"></select>
+        <button id="drive-nasta" type="button" class="knapp-liten">Nästa</button>
+      </nav>
       <div id="katalog" class="katalog lista" aria-live="polite"></div>
 
       <div id="tomt" class="kontor-tom" hidden>
@@ -129,12 +135,13 @@
     <dialog id="textdialog" class="dialog">
       <form id="textdialog-form" method="dialog" class="dialog-innehall">
         <h2 id="textdialog-rubrik">Byt namn</h2>
+        <p id="textdialog-fel" role="alert" hidden></p>
         <label class="dialog-falt">
           <span id="textdialog-etikett">Namn</span>
           <input id="textdialog-falt" type="text" autocomplete="off" />
         </label>
         <div class="dialog-knappar">
-          <button value="avbryt" type="submit">Avbryt</button>
+          <button value="avbryt" type="button">Avbryt</button>
           <button value="ok" type="submit">Spara</button>
         </div>
       </form>

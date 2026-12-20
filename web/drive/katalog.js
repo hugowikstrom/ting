@@ -233,17 +233,48 @@ export function skapaKatalog({
     return rad
   }
 
-  function rita(poster) {
-    element.replaceChildren()
-    const idn = new Set(poster.map((post) => post.id))
-    for (const id of [...valda]) if (!idn.has(id)) valda.delete(id)
+  const perSida = 100
+  const sidor = document.querySelector('#drivesidor')
+  const välj = document.querySelector('#drivesida')
+  const förra = document.querySelector('#drive-forra')
+  const nästa = document.querySelector('#drive-nasta')
+  let alla = []
+  let sida = 0
+  let senast
+
+  function visaSida(nummer) {
+    sida = nummer
+    välj.value = String(sida)
+    förra.disabled = sida === 0
+    nästa.disabled = (sida + 1) * perSida >= alla.length
+    const urval = alla.slice(sida * perSida, (sida + 1) * perSida)
+    element.replaceChildren(...urval.map(skapaObjekt))
+  }
+
+  välj.addEventListener('change', () => visaSida(Number(välj.value)))
+  förra.addEventListener('click', () => visaSida(sida - 1))
+  nästa.addEventListener('click', () => visaSida(sida + 1))
+
+  function rita(poster, vy) {
+    alla = poster
     postKarta = new Map(poster.map((post) => [post.id, post]))
-    for (const post of poster) element.append(skapaObjekt(post))
+    for (const id of valda) if (!postKarta.has(id)) valda.delete(id)
+    sidor.hidden = alla.length <= perSida
+    välj.replaceChildren()
+    const antal = Math.ceil(alla.length / perSida)
+    if (!sidor.hidden) {
+      for (let i = 0; i < antal; i++) {
+        const slut = Math.min(alla.length, (i + 1) * perSida)
+        välj.add(new Option(`${i * perSida + 1}–${slut} av ${alla.length}`, String(i)))
+      }
+    }
+    visaSida(vy === senast && antal ? Math.min(sida, antal - 1) : 0)
+    senast = vy
   }
 
   function markeraAlla() {
+    for (const id of postKarta.keys()) valda.add(id)
     for (const rad of element.querySelectorAll('.objekt')) {
-      valda.add(rad.dataset.id)
       rad.classList.add('vald')
       rad.querySelector('.objekt-val').checked = true
     }
@@ -288,10 +319,16 @@ export function skapaKatalog({
     const index = rader.indexOf(rad)
     if (händelse.key === 'ArrowDown') {
       händelse.preventDefault()
-      rader[Math.min(rader.length - 1, index + 1)]?.focus()
+      if (index === rader.length - 1 && !nästa.disabled) {
+        visaSida(sida + 1)
+        element.firstElementChild.focus()
+      } else rader[index + 1]?.focus()
     } else if (händelse.key === 'ArrowUp') {
       händelse.preventDefault()
-      rader[Math.max(0, index - 1)]?.focus()
+      if (index === 0 && sida > 0) {
+        visaSida(sida - 1)
+        element.lastElementChild.focus()
+      } else rader[index - 1]?.focus()
     } else if (händelse.key === 'Enter') {
       händelse.preventDefault()
       const post = postKarta.get(rad.dataset.id)

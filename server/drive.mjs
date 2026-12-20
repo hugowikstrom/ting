@@ -215,7 +215,7 @@ export function skapaDrive({
   const innehallMapp = join(dataDir, 'drive', 'innehall')
   const objekt = new Map()
   const nativeNycklar = new Map()
-  const öppningar = new Map()
+  let oläsbara = 0
   let använt = 0
   // Arbetstråden läser en ögonblicksbild och får aldrig synka eller ändra indexet.
   let init = zipIndex ? Promise.resolve() : null
@@ -288,9 +288,9 @@ export function skapaDrive({
     await rename(tmp, fil)
   }
 
-  function jämförNamn(a, b) {
-    return a.localeCompare(b, 'sv', { sensitivity: 'base' })
-  }
+  const jämförNamn = typeof Intl === 'undefined'
+    ? (a, b) => a.localeCompare(b)
+    : new Intl.Collator('sv', { sensitivity: 'base' }).compare
 
   function namnUpptaget(namn, foralder, utomId = null) {
     for (const annat of objekt.values()) {
@@ -502,12 +502,16 @@ export function skapaDrive({
       if (!fil.endsWith('.json')) continue
       try {
         const data = JSON.parse(await readFile(join(objektMapp, fil), 'utf8'))
-        if (!giltigtObjekt(data)) continue
+        if (!giltigtObjekt(data) || fil !== data.id + '.json') {
+          oläsbara++
+          continue
+        }
+        const bytes = versionsStorlek(data)
         registrera(data)
         if (data.blob) använt += Number(data.storlek) || 0
-        använt += versionsStorlek(data)
+        använt += bytes
       } catch {
-        // Trasiga objektfilerna hoppas över; de får inte stoppa starten.
+        oläsbara++
       }
     }
 
@@ -537,7 +541,7 @@ export function skapaDrive({
         return jämförNamn(a.namn, b.namn)
       })
 
-    return { objekt: poster, mapp, vagen: vagen(mapp?.id ?? null), kvot: kvot() }
+    return { objekt: poster, oläsbara, mapp, vagen: vagen(mapp?.id ?? null), kvot: kvot() }
   }
 
   function kategoriFörMime(mime) {
@@ -1000,18 +1004,6 @@ export function skapaDrive({
     }
   }
 
-  // Ett dubbelklick skickar två öppningar. De körs i tur och ordning, så att
-  // den andra hittar dokumentet som den första importerade.
-  function oppna(id) {
-    const före = öppningar.get(id) ?? Promise.resolve()
-    const nästa = före.catch(() => {}).then(() => oppnaEn(id))
-    const kö = nästa.catch(() => {}).finally(() => {
-      if (öppningar.get(id) === kö) öppningar.delete(id)
-    })
-    öppningar.set(id, kö)
-    return nästa
-  }
-
   // En trasig eller fientlig fil ska ge ett besked, inte ett internt fel.
   function tolkaImport(las) {
     try {
@@ -1023,7 +1015,7 @@ export function skapaDrive({
     }
   }
 
-  async function oppnaEn(id) {
+  async function oppna(id) {
     await säkerställ()
     const post = hämtaObjekt(id)
     if (post.slag !== 'binar') throw fel(409, 'Objektet är redan ett ting-dokument')
@@ -1142,7 +1134,8 @@ export function skapaDrive({
 
   async function ändra(id, ändringar = {}) {
     await säkerställ()
-    const post = hämtaObjekt(id)
+    const original = hämtaObjekt(id)
+    const post = { ...original }
 
     if (!Number.isInteger(ändringar.version)) throw fel(400, 'version krävs')
     if (ändringar.version !== post.version) {
@@ -1182,6 +1175,7 @@ export function skapaDrive({
     post.version += 1
     post.andrad = new Date().toISOString()
     await skrivObjekt(post)
+    Object.assign(original, post)
     return { objekt: post }
   }
 
@@ -1448,41 +1442,52 @@ export function skapaDrive({
     }
   }
 
+  // Ordna skrivningar mot samma index så att t.ex. en stjärna inte
+  // skriver över ett namnbyte som ännu inte hunnit flyttas till disk.
+  let ändringskö = Promise.resolve()
+  function iTur(åtgärd) {
+    return (...argumenten) => {
+      const svar = ändringskö.then(() => åtgärd(...argumenten))
+      ändringskö = svar.then(() => {}, () => {})
+      return svar
+    }
+  }
+
   return {
     init: säkerställ,
-    synkaNative,
+    synkaNative: iTur(synkaNative),
     lista,
     senaste,
     senastOppnade,
-    markeraOppnad,
+    markeraOppnad: iTur(markeraOppnad),
     kvot,
-    skapaMapp,
+    skapaMapp: iTur(skapaMapp),
     mappar,
-    laddaUpp,
-    kopieraObjekt,
+    laddaUpp: iTur(laddaUpp),
+    kopieraObjekt: iTur(kopieraObjekt),
     batchZip: zipIndex || !Worker ? batchZip : köaZip,
     versioner,
-    nyVersion,
+    nyVersion: iTur(nyVersion),
     versionInnehall,
-    återställVersion,
+    återställVersion: iTur(återställVersion),
     hämta: hämtaObjekt,
     innehall,
     läsInnehåll,
-    oppna,
-    skapaNative,
-    ändra,
-    skapaDelningslänk,
-    inaktiveraDelningslänk,
-    bjudInExtern,
-    återkallaInbjudan,
+    oppna: iTur(oppna),
+    skapaNative: iTur(skapaNative),
+    ändra: iTur(ändra),
+    skapaDelningslänk: iTur(skapaDelningslänk),
+    inaktiveraDelningslänk: iTur(inaktiveraDelningslänk),
+    bjudInExtern: iTur(bjudInExtern),
+    återkallaInbjudan: iTur(återkallaInbjudan),
     lösDelningstoken,
-    växlaStjärna,
+    växlaStjärna: iTur(växlaStjärna),
     stjärnmärkta,
-    tillPapperskorg,
+    tillPapperskorg: iTur(tillPapperskorg),
     papperskorg,
-    återställ,
+    återställ: iTur(återställ),
     kontrolleraRadering,
-    raderaPermanent,
+    raderaPermanent: iTur(raderaPermanent),
     sok,
     filTak,
     tak,
