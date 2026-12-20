@@ -1,7 +1,8 @@
-// E2E för Meet: två webbläsarkontexter med fejkad kamera/mikrofon, samma rum,
+// E2E för Meet: tre webbläsarkontexter med fejkad kamera/mikrofon, samma rum,
 // deltagarlista, fjärrvideo, mediastatus, chatt och lämna.
 
 import {
+  loggaInKonto,
   skapaDataKatalog,
   skapaE2E,
   skapaWebbläsare,
@@ -11,7 +12,8 @@ import {
 const e2e = skapaE2E()
 
 async function main() {
-  const dataDir = await skapaDataKatalog('ting-e2e-meet-')
+  const demo = process.env.MEET_DEMO === '1'
+  const dataDir = demo ? null : await skapaDataKatalog('ting-e2e-meet-')
   const browser = await skapaWebbläsare({
     args: [
       '--use-fake-ui-for-media-stream',
@@ -20,10 +22,16 @@ async function main() {
       '--disable-features=WebRtcHideLocalIpsWithMdns',
     ],
   })
-  const server = await startaServer(dataDir)
-  const ett = await e2e.nySida(browser)
-  const två = await e2e.nySida(browser)
+  const server = demo ? { bas: 'http://127.0.0.1:8297' } : await startaServer(dataDir, { inloggning: 'vanlig' })
   try {
+    async function sidaFör(namn) {
+      const { konto } = await loggaInKonto(server.bas, (demo ? '' : 'test-') + namn + '@example.org',
+        demo ? process.env.TING_DEMO_LOSENORD : 'test1234')
+      return e2e.nySida(browser, { konto })
+    }
+    const ett = await sidaFör('hugo')
+    const två = await sidaFör('hugo')
+    const tre = await sidaFör('anna')
     await ett.page.goto(`${server.bas}/meet`, { waitUntil: 'networkidle' })
     const rum = await ett.page.evaluate(async () => {
       const svar = await fetch('/api/moten', {
@@ -34,6 +42,15 @@ async function main() {
       return (await svar.json()).rum
     })
 
+    await ett.page.addInitScript(() => {
+      window.samtal = []
+      window.RTCPeerConnection = class extends RTCPeerConnection {
+        constructor(...args) {
+          super(...args)
+          window.samtal.push(this)
+        }
+      }
+    })
     let antalErbjudanden = 0
     for (const sida of [ett.page, två.page]) {
       sida.on('request', (begäran) => {
@@ -120,6 +137,120 @@ async function main() {
       null, { timeout: 5000 })
     e2e.kolla('chatten når tillbaka', true)
 
+    // Delning med avstängd kamera, både en befintlig och en nytillkommen mottagare.
+    await ett.page.click('#kontroll-kamera')
+    await ett.page.click('#kontroll-skarm')
+    await två.page.waitForFunction(() => document.querySelector('#deltagarlista').textContent.includes('Delar skärm'))
+    e2e.kolla('delad skärm syns även med kameran av', await två.page.evaluate(() =>
+      [...document.querySelectorAll('.video-tile')].some(t => t.textContent.includes('Delar skärm') &&
+        getComputedStyle(t.querySelector('video')).visibility === 'visible')))
+    await tre.page.goto(ett.page.url())
+    await tre.page.waitForFunction(() => document.querySelector('#lobby-video').videoWidth)
+    await tre.page.click('#lobby-ga-med')
+    await tre.page.waitForSelector('#vantrum-overlay:visible', { timeout: 5000 })
+    await ett.page.click('#vantandelista button:first-of-type')
+    await tre.page.waitForSelector('#vantrum-overlay', { state: 'hidden' })
+    for (const { page } of [ett, två, tre]) {
+      await page.waitForFunction(() => document.querySelector('#deltagarantal').textContent === '3' &&
+        [...document.querySelectorAll('.video-tile video')].filter(v => v.videoWidth > 0).length === 3,
+        null, { timeout: 15000 })
+    }
+    e2e.kolla('tre deltagare ser varandra efter väntrummet', true)
+    e2e.kolla('även den insläppta får skärmspåret i stället för kameran', await ett.page.evaluate(() => {
+      const delning = document.querySelector('.video-tile video').srcObject.getVideoTracks()[0]
+      return window.samtal.filter(pc => pc.getSenders().some(s => s.track === delning)).length === 2
+    }))
+    await ett.page.click('#kontroll-skarm')
+    await ett.page.click('#kontroll-kamera')
+    await tre.page.click('#kontroll-lamna')
+    await tre.page.click('#bekraftelsedialog button[value="ok"]')
+    await tre.page.waitForSelector('#lobby')
+    await ett.page.waitForFunction(() => document.querySelector('#deltagarantal').textContent === '2')
+    e2e.kolla('lämnad anslutning stängs', await ett.page.evaluate(() =>
+      window.samtal.some(pc => pc.connectionState === 'closed')))
+    await tre.page.goto(ett.page.url())
+    await tre.page.click('#lobby-ga-med')
+    await tre.page.waitForSelector('#vantrum-overlay:visible')
+    await ett.page.click('#vantandelista button:last-of-type')
+    await tre.page.waitForSelector('#lobby')
+    e2e.kolla('nekad gäst kommer tillbaka till lobbyn', true)
+
+    const fil = 'Mötesunderlag-' + rum.id + '.txt'
+    const uppladdad = await två.page.evaluate(async namn => {
+      const svar = await fetch('/api/drive/filer?namn=' + encodeURIComponent(namn), {
+        method: 'POST', body: 'Åäö 🎉'.repeat(250000),
+      })
+      return svar.ok
+    }, fil)
+    e2e.kolla('stort mötesunderlag i Drive', uppladdad)
+    await två.page.click('#chatt-bifoga')
+    await två.page.fill('#chattbilagasok', fil)
+    const bilaga = två.page.getByRole('button', { name: fil })
+    await bilaga.waitFor()
+    await två.kontext.setOffline(true)
+    const fel = två.page.waitForEvent('requestfailed', { predicate: r => r.url().endsWith('/chatt') })
+    await bilaga.click()
+    await fel
+    await två.kontext.setOffline(false)
+    e2e.kolla('kan försöka igen efter avbruten bilaga', await två.page.isVisible('#chattbilagadialog'))
+    if (await två.page.isVisible('#chattbilagadialog')) {
+      await bilaga.click()
+      await ett.page.waitForSelector('.chatt-bilaga')
+      e2e.kolla('bilagans namn når motparten', await ett.page.textContent('.chatt-bilaga') === '📎 ' + fil)
+    }
+
+    await två.kontext.setOffline(true)
+    await två.page.fill('#chattfalt', 'Test vid nätavbrott 🎉')
+    const misslyckad = två.page.waitForEvent('requestfailed', { predicate: r => r.url().endsWith('/chatt') })
+    await två.page.press('#chattfalt', 'Enter')
+    await misslyckad
+    await två.kontext.setOffline(false)
+    e2e.kolla('utkastet finns kvar vid nätavbrott', await två.page.inputValue('#chattfalt') === 'Test vid nätavbrott 🎉')
+
+    await två.page.press('#chattfalt', 'Enter')
+    e2e.kolla('kan skicka igen efter avbrottet', await ett.page.waitForFunction(() =>
+      document.querySelector('#chattlista').textContent.includes('Test vid nätavbrott'), null, {timeout:3000}).then(() => true, () => false))
+
+    const teman = await två.page.evaluate(() => Object.keys(window.tingTeman))
+    for (const width of [1280, 390]) {
+      await två.page.setViewportSize({ width, height: 844 })
+      for (const colorScheme of ['light', 'dark']) {
+        await två.page.emulateMedia({ colorScheme })
+        for (const tema of teman) {
+          await två.page.evaluate(id => window.valjTema(id), tema)
+          await två.page.fill('#chattsok', 'MÖTESUNDERLAG')
+          e2e.kolla(`chattfilter och spara ryms i ${tema} ${width} ${colorScheme}`, await två.page.evaluate(() => {
+            const panel = document.querySelector('#rum-panel')
+            return panel.scrollWidth <= panel.clientWidth &&
+              document.querySelectorAll('.chatt-meddelande').length === 1 &&
+              document.querySelector('.chatt-bilaga') && !document.querySelector('#spara-chatt').disabled
+          }))
+          await två.page.fill('#chattsok', '')
+        }
+      }
+      await två.page.keyboard.press('Control+Shift+h')
+      await ett.page.waitForSelector('.video-hand', { timeout: 5000 })
+      await två.page.keyboard.press('Control+Shift+h')
+      await ett.page.waitForSelector('.video-hand', { state: 'detached', timeout: 5000 })
+      e2e.kolla('kortkommando för handuppräckning ' + width, true)
+      await två.page.fill('#chattsok', 'saknas')
+      e2e.kolla('tomt urval kan inte sparas ' + width, await två.page.isDisabled('#spara-chatt'))
+      await två.page.fill('#chattsok', '🎉')
+      const sparat = två.page.waitForResponse('**/api/dokument')
+      await två.page.click('#spara-chatt')
+      const dok = await (await sparat).json()
+      e2e.kolla('bara synliga meddelanden sparas i dokumentet ' + width,
+        dok.block.length === 2 && dok.block[1].runs[0].text.includes('Test vid nätavbrott 🎉'))
+      const öppnat = två.page.waitForEvent('popup')
+      await två.page.click('#besked button')
+      const skrivaren = await öppnat
+      await skrivaren.waitForURL('**/dokument?id=' + dok.id)
+      await skrivaren.getByText('Test vid nätavbrott 🎉', { exact: false }).first().waitFor({ timeout: 10000 })
+      await skrivaren.close()
+      e2e.kolla('öppna anteckningarna i Skrivaren ' + width, true)
+      await två.page.fill('#chattsok', '')
+    }
+
     await två.page.setViewportSize({ width: 390, height: 844 })
     e2e.kolla('långt namn ryms i mötesrummet', await två.page.evaluate(() =>
       document.querySelector('.rum-topp').scrollWidth <= innerWidth))
@@ -189,6 +320,33 @@ async function main() {
     await två.page.evaluate(() => window.tillåt())
     e2e.kolla('sent tillstånd efter lämna stoppar spåren', await två.page.evaluate(() =>
       window.senStröm.getTracks().every(spår => spår.readyState === 'ended')))
+    // Två snabba klick innan första svaret kommer får bara skapa ett rum.
+    await tre.page.goto(server.bas + '/meet')
+    await tre.page.fill('#rum-namn', 'Dubbelt möte? 🌿')
+    let skapade = 0
+    await tre.page.route('**/api/moten', async route => {
+      if (route.request().method() === 'POST') {
+        skapade++
+        await new Promise(klar => setTimeout(klar, 250))
+      }
+      await route.continue()
+    })
+    await tre.page.dblclick('#lobby-skapa')
+    await tre.page.waitForSelector('#rum:visible')
+    await tre.page.waitForFunction(() => document.querySelector('#deltagarantal').textContent === '1')
+    e2e.kolla('dubbelklick skapar ett enda rum', skapade === 1, String(skapade))
+    await tre.page.click('#visa-chatt')
+    await tre.page.keyboard.type('Tillfalligt')
+    await tre.page.keyboard.press('Control+z')
+    e2e.kolla('ångra i chatten', !await tre.page.inputValue('#chattfalt'))
+    await tre.page.keyboard.press('Control+Shift+z')
+    e2e.kolla('gör om i chatten', await tre.page.inputValue('#chattfalt') === 'Tillfalligt')
+    await tre.page.reload()
+    await tre.page.waitForSelector('#lobby-rum:visible')
+    e2e.kolla('omladdning återgår till förhandsgranskning', await tre.page.isHidden('#rum'))
+    await tre.page.goBack()
+    await tre.page.waitForSelector('#lobby:visible')
+    e2e.kolla('bakåt återgår till lobbyn utan att gå med', await tre.page.isHidden('#rum'))
     const oväntade = e2e.sidfel.filter((text) =>
       !/Failed to load resource/.test(text) &&
       !/status of 401/.test(text))

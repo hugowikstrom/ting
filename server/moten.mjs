@@ -316,7 +316,7 @@ export function kopplaBort(id, klientId, svar) {
     broadcast(rum, 'vantande', { vantande: vantandeLista(rum) })
   }
   const post = rum.deltagare.get(klientId)
-  const värLämnar = Boolean(rum.skapadAv) && post?.anvandareId === rum.skapadAv
+  const värdLämnar = Boolean(rum.skapadAv) && post?.anvandareId === rum.skapadAv
   rum.deltagare.delete(klientId)
   broadcast(rum, 'deltagare', { deltagare: deltagareLista(rum) })
 
@@ -324,7 +324,7 @@ export function kopplaBort(id, klientId, svar) {
   // Lämnar värden utan att släppa in/neka de väntande skulle de annars
   // fastna permanent — släpp in dem automatiskt istället, samma väg som en
   // riktig insläppning.
-  if (värLämnar && rum.vantande.size) {
+  if (värdLämnar && rum.vantande.size && !värdÄrAnsluten(rum, rum.skapadAv)) {
     for (const [vid, väntare] of [...rum.vantande]) {
       rum.vantande.delete(vid)
       const { svar, ...resten } = väntare

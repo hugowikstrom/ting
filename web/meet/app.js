@@ -158,18 +158,18 @@ function sättVideo(id, ström) {
   tile.classList.toggle('har-video', harVideo)
   if (id !== KLIENT) {
     const medie = tile.querySelector('.video-medie')
-    if (harVideo) medie.textContent = ''
-    else if (!medie.textContent) medie.textContent = 'Ingen video'
+    if (!harVideo && !medie.textContent) medie.textContent = 'Ingen video'
   }
 }
 
 function uppdateraTile(id, person = {}) {
   const tile = säkerställTile(id, person)
   const video = tile.querySelector('video')
-  const kameraAv = person.kamera === false && id !== KLIENT
+  if (id === KLIENT) person = { ...person, skarm: skarmPå, handUppe }
+  const kameraAv = !person.skarm && (id === KLIENT ? !kameraPå : person.kamera === false)
+  tile.classList.toggle('delar-skarm', Boolean(person.skarm))
   tile.classList.toggle('kamera-av', kameraAv)
   if (id === KLIENT) {
-    tile.classList.toggle('kamera-av', !kameraPå)
     tile.querySelector('.video-namn').textContent = `Du (${anvandare?.namn ?? 'gäst'})`
   } else if (person.namn) {
     tile.querySelector('.video-namn').textContent = person.namn
@@ -261,14 +261,15 @@ function ritaDeltagare() {
   }
   for (const tile of [...videorutnat.querySelectorAll('.video-tile')]) {
     const id = tile.dataset.klient
-    if (id !== KLIENT && !deltagare.some((post) => post.id === id)) taBortTile(id)
+    if (id !== KLIENT && !deltagare.some((post) => post.id === id)) {
+      peerNät?.stäng(id)
+      taBortTile(id)
+    }
   }
 }
 
-let väntandeNu = []
-
 function ritaVäntande(lista) {
-  väntandeNu = lista
+  if (!anvandare?.id || anvandare.id !== rum?.skapadAv) lista = []
   vantandeSektion.hidden = lista.length === 0
   vantandeAntal.textContent = String(lista.length)
   vantandeLista.replaceChildren()
@@ -290,12 +291,32 @@ function ritaVäntande(lista) {
 
 async function svaraVäntande(till, åtgärd) {
   if (!rum) return
-  await api(`/api/moten/${rum.id}/${åtgärd}`, jsonKropp({ fran: KLIENT, till }, 'POST'))
+  try {
+    const { svar, data } = await api(`/api/moten/${rum.id}/${åtgärd}`, jsonKropp({ fran: KLIENT, till }, 'POST'))
+    if (!svar.ok) besked.visa(felmeddelande(svar, data))
+  } catch {
+    besked.visa('Kunde inte svara. Kontrollera anslutningen.')
+  }
+}
+
+const chattsök = document.querySelector('#chattsok')
+const sparaChatt = document.querySelector('#spara-chatt')
+let spararChatt = false
+
+function synligaMeddelanden() {
+  const fråga = chattsök.value.trim().toLocaleLowerCase('sv')
+  return chatt.filter(post => [post.av?.namn, post.text, post.bilaga?.namn]
+    .join(' ').toLocaleLowerCase('sv').includes(fråga))
 }
 
 function ritaChatt() {
   chattlista.replaceChildren()
-  for (const post of chatt.slice(-200)) {
+  const poster = synligaMeddelanden()
+  sparaChatt.disabled = spararChatt || !poster.length
+  sparaChatt.textContent = `Spara som dokument (${poster.length})`
+  if (!poster.length) chattlista.append(el('p', 'chatt-info',
+    chatt.length ? 'Inga träffar' : 'Inga meddelanden ännu'))
+  for (const post of poster) {
     const rad = el('div', 'chatt-meddelande')
     rad.append(
       el('span', 'chatt-namn', post.av?.namn ?? 'Deltagare'),
@@ -316,6 +337,35 @@ function ritaChatt() {
   chattlista.scrollTop = chattlista.scrollHeight
 }
 
+chattsök.addEventListener('input', ritaChatt)
+
+sparaChatt.addEventListener('click', async () => {
+  const poster = synligaMeddelanden()
+  if (!rum || !poster.length || spararChatt) return
+  spararChatt = true
+  sparaChatt.disabled = true
+  const titel = `Mötesanteckningar ${new Date().toLocaleDateString('sv-SE')} · ${rum.namn}`
+  const stycke = (text, stil = 'Normal') => ({ typ: 'stycke', stil, runs: [{ text }] })
+  const block = [stycke(rum.namn, 'Rubrik1'), ...poster.map(post => {
+    const tid = new Date(post.tid).toLocaleString('sv-SE')
+    const av = post.av?.namn ?? 'Deltagare'
+    const bilaga = post.bilaga ? `[Bilaga: ${post.bilaga.namn}]` : ''
+    return stycke([`${tid} · ${av}`, post.text, bilaga].filter(Boolean).join(' – '))
+  })]
+  try {
+    const { svar, data } = await api('/api/dokument', jsonKropp({ titel, block }, 'POST'))
+    if (!svar.ok) besked.visa(felmeddelande(svar, data))
+    else besked.visa('Mötesanteckningar sparade', {
+      text: 'Öppna', kör: () => window.open('/dokument?id=' + encodeURIComponent(data.id), '_blank', 'noopener'),
+    })
+  } catch {
+    besked.visa('Kunde inte bekräfta sparningen. Kontrollera Drive.')
+  } finally {
+    spararChatt = false
+    sparaChatt.disabled = !synligaMeddelanden().length
+  }
+})
+
 async function laddaSenaste() {
   const { svar, data } = await api('/api/moten')
   lobbySenaste.replaceChildren()
@@ -330,7 +380,7 @@ async function laddaSenaste() {
       el('span', 'senaste-namn', post.namn),
       el('span', 'senaste-meta', `${post.aktiva ?? 0} anslutna`),
     )
-    knapp.addEventListener('click', () => laddaRum(post.id))
+    knapp.addEventListener('click', lobbyVal(() => laddaRum(post.id)))
     lobbySenaste.append(knapp)
   }
 }
@@ -354,7 +404,7 @@ async function laddaRum(id) {
 }
 
 async function gåMed() {
-  if (!rum) return
+  if (!rum || !rumVy.hidden) return
   visaFel(lobbyFel, '')
   lobby.hidden = true
   sättAktiv(kontrollMikrofon, mikrofonPå)
@@ -435,12 +485,16 @@ function öppnaStröm() {
     rumStatus.textContent = 'Uppkopplad'
   }
   es.onerror = () => {
+    peerNät?.stängAlla()
     rumStatus.textContent = 'Återansluter…'
   }
   es.addEventListener('valkommen', (händelse) => {
     const data = JSON.parse(händelse.data)
     deltagare = data.deltagare ?? []
     chatt = data.chatt ?? []
+    vantrumOverlay.hidden = true
+    if (handUppe || skarmPå || deltagare.some(p => p.id === KLIENT &&
+        (p.mikrofon !== mikrofonPå || p.kamera !== kameraPå))) skickaMedia()
     ritaDeltagare()
     ritaChatt()
     if (data.vantande) ritaVäntande(data.vantande)
@@ -490,6 +544,7 @@ function öppnaStröm() {
   es.addEventListener('chatt', (händelse) => {
     const data = JSON.parse(händelse.data)
     chatt.push(data.meddelande)
+    if (chatt.length > 200) chatt.shift()
     ritaChatt()
   })
   es.addEventListener('reaktion', (händelse) => {
@@ -709,9 +764,10 @@ lobbyKamera.addEventListener('change', () => {
 
 document.addEventListener('keydown', (event) => {
   if (rumVy.hidden || event.defaultPrevented || event.isComposing ||
-      !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+      !(event.ctrlKey || event.metaKey) || event.altKey ||
       document.querySelector('dialog[open]')) return
-  const knapp = { KeyD: kontrollMikrofon, KeyE: kontrollKamera }[event.code]
+  const knappar = event.shiftKey ? { KeyH: kontrollHand } : { KeyD: kontrollMikrofon, KeyE: kontrollKamera }
+  const knapp = knappar[event.code]
   if (!knapp) return
   event.preventDefault()
   if (!event.repeat) knapp.click()
@@ -749,13 +805,19 @@ async function startaBakgrund(läge = 'oskarp') {
     return
   }
   if (skarmPå) await stoppaSkarm()
+  if (bakgrundPå) {
+    cancelAnimationFrame(bakgrundRaf)
+    bakgrundStröm?.getTracks().forEach(spår => spår.stop())
+  }
   bakgrundVideo?.pause?.()
   bakgrundVideo?.remove?.()
   bakgrundVideo = document.createElement('video')
   bakgrundVideo.muted = true
   bakgrundVideo.playsInline = true
   bakgrundVideo.srcObject = new MediaStream([kameraSpår])
+  const nät = peerNät
   await bakgrundVideo.play().catch(() => {})
+  if (!nät || nät !== peerNät) return
 
   const canvas = document.createElement('canvas')
   canvas.width = 640
@@ -860,9 +922,16 @@ kontrollSkarm.addEventListener('click', async () => {
     visaFel(rumFel, 'Skärmdelning stöds inte i den här webbläsaren.')
     return
   }
+  const nät = peerNät
+  kontrollSkarm.disabled = true
   try {
+    const delning = await navigator.mediaDevices.getDisplayMedia({ video: true })
+    if (!nät || peerNät !== nät) {
+      delning.getTracks().forEach(spår => spår.stop())
+      return
+    }
     if (bakgrundPå) await stoppaBakgrund()
-    skarmStröm = await navigator.mediaDevices.getDisplayMedia({ video: true })
+    skarmStröm = delning
     skarmPå = true
     sättAktiv(kontrollSkarm, true)
     kontrollSkarm.textContent = 'Stoppa delning'
@@ -875,7 +944,9 @@ kontrollSkarm.addEventListener('click', async () => {
     skarmStröm.getVideoTracks()[0].onended = stoppaSkarm
     await skickaMedia()
   } catch {
-    visaFel(rumFel, 'Skärmdelningen avbröts.')
+    if (peerNät === nät) visaFel(rumFel, 'Skärmdelningen avbröts.')
+  } finally {
+    kontrollSkarm.disabled = false
   }
 })
 
@@ -939,27 +1010,41 @@ chattform.addEventListener('submit', async (händelse) => {
   händelse.preventDefault()
   const text = chattfält.value.trim()
   if (!text || !rum) return
-  chattfält.value = ''
-  const { svar, data } = await api(`/api/moten/${rum.id}/chatt`, jsonKropp({
-    fran: KLIENT,
-    text,
-  }, 'POST'))
-  if (!svar.ok) {
-    visaFel(rumFel, felmeddelande(svar, data))
+  const nät = peerNät
+  const skicka = chattform.querySelector('[type=submit]')
+  if (skicka.disabled) return
+  skicka.disabled = true
+  try {
+    const { svar, data } = await api(`/api/moten/${rum.id}/chatt`, jsonKropp({
+      fran: KLIENT, text,
+    }, 'POST'))
+    if (peerNät !== nät) return
+    if (!svar.ok) besked.visa(felmeddelande(svar, data))
+    else if (chattfält.value.trim() === text) chattfält.value = ''
+  } catch {
+    if (peerNät === nät) besked.visa('Meddelandet kunde inte skickas. Försök igen.')
+  } finally {
+    skicka.disabled = false
   }
 })
 
+const bilagafel = document.querySelector('#bilagafel')
 let bilagasokTimer = null
+let sökning = 0
 
 async function fyllChattbilagor(text = '') {
   bilagaLista.replaceChildren(el('p', 'tom-lista', 'Läser filer…'))
-  const { svar, data } = await api(
+  visaFel(bilagafel, '')
+  const nummer = ++sökning
+  const resultat = await api(
     text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
-  )
-  if (!svar.ok) {
+  ).catch(() => null)
+  if (nummer !== sökning || !bilagaDialog.open) return
+  if (!resultat?.svar.ok) {
     bilagaLista.replaceChildren(el('p', 'tom-lista', 'Kunde inte läsa Drive.'))
     return
   }
+  const { data } = resultat
   const poster = (data.objekt ?? []).filter((post) => post.slag === 'binar')
   bilagaLista.replaceChildren()
   if (!poster.length) {
@@ -970,14 +1055,21 @@ async function fyllChattbilagor(text = '') {
     const knapp = el('button', 'bilaga-val', post.namn)
     knapp.type = 'button'
     knapp.addEventListener('click', async () => {
-      bilagaDialog.close()
-      if (!rum) return
-      const { svar, data } = await api(`/api/moten/${rum.id}/chatt`, jsonKropp({
-        fran: KLIENT,
-        text: '',
-        bilaga: { id: post.id, namn: post.namn, mime: post.mime ?? '' },
-      }, 'POST'))
-      if (!svar.ok) visaFel(rumFel, felmeddelande(svar, data))
+      if (!rum || bilagaLista.inert) return
+      bilagaLista.inert = true
+      try {
+        const { svar, data } = await api(`/api/moten/${rum.id}/chatt`, jsonKropp({
+          fran: KLIENT,
+          text: '',
+          bilaga: { id: post.id, namn: post.namn, mime: post.mime ?? '' },
+        }, 'POST'))
+        if (svar.ok) bilagaDialog.close()
+        else visaFel(bilagafel, felmeddelande(svar, data))
+      } catch {
+        visaFel(bilagafel, 'Bilagan kunde inte skickas. Försök igen.')
+      } finally {
+        bilagaLista.inert = false
+      }
     })
     bilagaLista.append(knapp)
   }
@@ -993,6 +1085,7 @@ chattBifogaKnapp?.addEventListener('click', () => {
   fyllChattbilagor()
 })
 bilagaSokFält?.addEventListener('input', () => {
+  sökning++
   clearTimeout(bilagasokTimer)
   bilagasokTimer = setTimeout(() => fyllChattbilagor(bilagaSokFält.value.trim()), 250)
 })
@@ -1047,6 +1140,9 @@ async function lämna() {
   chatt = []
   videorutnat.replaceChildren()
   rum = null
+  vantrumOverlay.hidden = true
+  ritaVäntande([])
+  ritaDeltagare()
   rumVy.hidden = true
   lobby.hidden = false
   lobbyRum.hidden = true
@@ -1054,7 +1150,8 @@ async function lämna() {
   rumNamn.value = ''
   rumKod.value = ''
   chattfält.value = ''
-  chattlista.replaceChildren()
+  chattsök.value = ''
+  ritaChatt()
   lobbyMikrofon.checked = mikrofonPå
   lobbyKamera.checked = kameraPå
   skarmPå = false
@@ -1095,7 +1192,22 @@ window.addEventListener('pagehide', () => {
   lobbyStröm?.getTracks().forEach((spår) => spår.stop())
 })
 
-document.querySelector('#lobby-skapa').addEventListener('click', async () => {
+// Bara ett rumsval åt gången. Annars kan ett sent svar byta rum mitt i samtalet.
+function lobbyVal(åtgärd) {
+  return async () => {
+    if (lobby.inert || lobby.hidden) return
+    lobby.inert = true
+    try {
+      await åtgärd()
+    } catch {
+      visaFel(lobbyFel, 'Kunde inte öppna mötet. Kontrollera anslutningen.')
+    } finally {
+      lobby.inert = false
+    }
+  }
+}
+
+document.querySelector('#lobby-skapa').addEventListener('click', lobbyVal(async () => {
   const namn = rumNamn.value.trim() || `Möte ${new Date().toLocaleDateString('sv-SE')}`
   const { svar, data } = await api('/api/moten', jsonKropp({ namn }, 'POST'))
   if (!svar.ok) {
@@ -1108,12 +1220,12 @@ document.querySelector('#lobby-skapa').addEventListener('click', async () => {
   const url = new URL(window.location.href)
   url.searchParams.set('rum', rum.id)
   window.history.replaceState(null, '', url)
-  await gåMed()
-})
+  gåMed()
+}))
 
 document.querySelector('#lobby-ga-med').addEventListener('click', gåMed)
 
-document.querySelector('#lobby-ga-med-kod').addEventListener('click', async () => {
+document.querySelector('#lobby-ga-med-kod').addEventListener('click', lobbyVal(async () => {
   const text = rumKod.value.trim()
   if (!text) return
   let id = text
@@ -1128,8 +1240,8 @@ document.querySelector('#lobby-ga-med-kod').addEventListener('click', async () =
     return
   }
   const hittat = await laddaRum(id)
-  if (hittat) await gåMed()
-})
+  if (hittat) gåMed()
+}))
 
 async function start() {
   try {
@@ -1150,5 +1262,5 @@ async function start() {
   }
 }
 
-start()
+lobbyVal(start)()
 initieraAI({ app: 'meet' })

@@ -10,7 +10,7 @@ export function skapaPeerNät({
   påStatus,
 }) {
   const peers = new Map()
-  let lokalStröm = null
+  const lokalStröm = new MediaStream()
 
   function skapa(remoteId) {
     if (peers.has(remoteId)) return peers.get(remoteId)
@@ -125,16 +125,21 @@ export function skapaPeerNät({
   }
 
   function sättLokalStröm(ström) {
-    lokalStröm = ström
+    for (const spår of ström.getTracks()) {
+      if (!lokalStröm.getTracks().some(s => s.kind === spår.kind)) lokalStröm.addTrack(spår)
+    }
     for (const post of peers.values()) {
       const redan = new Set(post.pc.getSenders().map((sändare) => sändare.track))
-      for (const spår of ström.getTracks()) {
-        if (!redan.has(spår)) post.pc.addTrack(spår, ström)
+      for (const spår of lokalStröm.getTracks()) {
+        if (!redan.has(spår)) post.pc.addTrack(spår, lokalStröm)
       }
     }
   }
 
   async function bytVideosspår(spår) {
+    // Sena deltagare ska få samma bild som de som redan är anslutna.
+    for (const tidigare of lokalStröm.getVideoTracks()) lokalStröm.removeTrack(tidigare)
+    if (spår) lokalStröm.addTrack(spår)
     for (const post of peers.values()) {
       const sändare = post.pc.getSenders().find((kandidat) => kandidat.track?.kind === 'video')
       if (sändare) await sändare.replaceTrack(spår)
