@@ -897,8 +897,48 @@ select {
 
 /* Utskrift: en enkel tabell över använt område i stället för den
    virtualiserade rutnätsvyn. */
+#ark-forhandsvisning {
+  width: min(840px, 94vw);
+  max-height: 92dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--ark);
+  color: var(--bleck);
+}
+
+#ark-forhandsvisning button { margin: 0 8px 12px 0; }
+
+#ark-forhandsvisning #utskrift {
+  overflow: auto;
+  padding: 12px;
+}
+
+#ark-forhandsvisning table { min-width: 680px; }
+
 #utskrift {
-  display: none;
+  color: #000;
+  background: #fff;
+  font: 11px/1.3 "Liberation Sans", Arial, sans-serif;
+}
+
+#utskrift h1 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.utskrift-tabell {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.utskrift-tabell td {
+  border: 1px solid #999;
+  padding: 2px 4px;
+  vertical-align: top;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media print {
@@ -908,29 +948,6 @@ select {
 
   body.utskrift-aktiv #utskrift {
     display: block !important;
-    color: #000;
-    background: #fff;
-    font: 11px/1.3 "Liberation Sans", Arial, sans-serif;
-  }
-
-  #utskrift h1 {
-    margin: 0 0 8px;
-    font-size: 16px;
-  }
-
-  .utskrift-tabell {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-  }
-
-  .utskrift-tabell td {
-    border: 1px solid #999;
-    padding: 2px 4px;
-    vertical-align: top;
-    overflow: hidden;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
   @page {

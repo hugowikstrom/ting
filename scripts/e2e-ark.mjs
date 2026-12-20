@@ -1,4 +1,4 @@
-import { testaArkMeny } from './e2e/ark-meny.mjs'
+import { testaArkMeny, testaUtskrift } from './e2e/ark-meny.mjs'
 // E2E mot en riktig ting-server. Skapar ett tillfälligt datakatalog, startar
 // servern på en ledig port och kör webbläsaren genom det viktigaste flödet:
 // skriv, formel, klistra in, ångra, ladda om, två sessioner, spara på disk.
@@ -540,6 +540,7 @@ async function main() {
     await skriv(page, 1, 4, '=B2*C2+B3*C3')
 
     kolla('formeln räknar', (await text(page, 1, 4)) === '40', await text(page, 1, 4))
+    await testaUtskrift(page, true)
 
     await (await cell(page, 1, 6)).click()
     await klistraIn(page, '1\t2\t3\n4\t5\t6\n7\t8\t9')

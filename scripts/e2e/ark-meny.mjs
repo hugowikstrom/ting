@@ -21,3 +21,25 @@ export async function testaArkMeny(page) {
   assert.equal(await fokus(), 'Ark')
   assert.equal(await page.locator('.meny[open]').count(), 0)
 }
+
+export async function testaUtskrift(page, skriv = false) {
+  await page.locator('.meny summary').first().click()
+  await page.click('[data-kommando="skriv-ut"]')
+  const dialog = page.locator('#ark-forhandsvisning')
+  await dialog.waitFor()
+  assert.match(await dialog.innerText(), /A1:D3/)
+  assert.equal(await dialog.locator('td').nth(3).textContent(), '40')
+  assert.ok(await dialog.evaluate(el => el.getBoundingClientRect().right <= innerWidth))
+  if (skriv) {
+    await page.evaluate(() => {
+      const skrivUt = window.print
+      window.print = () => {
+        window.utskrivet = document.querySelector('body.utskrift-aktiv > #utskrift')?.innerText
+        window.print = skrivUt
+      }
+    })
+    await dialog.getByText('Skriv ut / PDF').click()
+    assert.match(await page.evaluate(() => window.utskrivet), /40/)
+  } else await dialog.getByText('Avbryt').click()
+  await page.waitForSelector('#utskrift', { state: 'detached' })
+}

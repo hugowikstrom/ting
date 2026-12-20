@@ -10,7 +10,7 @@ import { kopplaVerktyg } from './verktygsrad.js'
 import { formateraVarde } from './motor/formatering.js'
 import { initieraKommentarer } from '../kontor/kommentarer.js'
 import { bekräfta, fråga } from '../kontor/bekraftelse.js'
-import { tolkaReferens } from './motor/referens.js'
+import { tolkaReferens, talTillKol } from './motor/referens.js'
 
 kopplaMeny(document)
 
@@ -489,17 +489,26 @@ function skrivUtKalkyl() {
   if (ettBlad.utskriftsomrade) {
     ;({ start: { rad: minRad, kol: minKol }, slut: { rad: maxRad, kol: maxKol } } = ettBlad.utskriftsomrade)
   } else {
-    const punkter = Object.keys(ettBlad.celler)
-      .map((ref) => tolkaReferens(ref))
-      .filter(Boolean)
-    if (!punkter.length) {
-      visaBesked('Kalkylarket är tomt.')
-      return
+    minRad = minKol = Infinity
+    maxRad = maxKol = 0
+    for (const adress of Object.keys(ettBlad.celler)) {
+      const punkt = tolkaReferens(adress)
+      if (!punkt) continue
+      minRad = Math.min(minRad, punkt.rad)
+      maxRad = Math.max(maxRad, punkt.rad)
+      minKol = Math.min(minKol, punkt.kol)
+      maxKol = Math.max(maxKol, punkt.kol)
     }
-    minRad = Math.min(...punkter.map((p) => p.rad))
-    maxRad = Math.min(Math.max(...punkter.map((p) => p.rad)), minRad + 499)
-    minKol = Math.min(...punkter.map((p) => p.kol))
-    maxKol = Math.min(Math.max(...punkter.map((p) => p.kol)), minKol + 49)
+    if (!maxRad) return visaBesked('Kalkylarket är tomt.')
+  }
+
+  const begränsat = !ettBlad.utskriftsomrade && (maxRad - minRad >= 500 || maxKol - minKol >= 50)
+  if (begränsat) {
+    maxRad = Math.min(maxRad, minRad + 499)
+    maxKol = Math.min(maxKol, minKol + 49)
+  }
+  if ((maxRad - minRad + 1) * (maxKol - minKol + 1) > 100_000) {
+    return visaBesked('Välj ett mindre utskriftsområde, högst 100 000 celler.')
   }
 
   const box = document.createElement('div')
@@ -532,16 +541,34 @@ function skrivUtKalkyl() {
   }
 
   box.append(rubrik, tabell)
-  document.querySelector('#utskrift')?.remove()
-  document.body.append(box)
-  document.body.classList.add('utskrift-aktiv')
-  const rensa = () => {
-    box.remove()
-    document.body.classList.remove('utskrift-aktiv')
+  const dialog = document.createElement('dialog')
+  dialog.id = 'ark-forhandsvisning'
+  dialog.setAttribute('aria-label', 'Förhandsgranska utskrift')
+  const område = document.createElement('p')
+  område.textContent = `Utskrift · ${talTillKol(minKol)}${minRad}:${talTillKol(maxKol)}${maxRad}`
+  if (begränsat) område.append(' · Bara en del av bladet visas. Markera ett utskriftsområde för ett annat urval.')
+  const skriv = document.createElement('button')
+  skriv.textContent = 'Skriv ut / PDF'
+  skriv.className = 'knapp'
+  const avbryt = document.createElement('button')
+  avbryt.textContent = 'Avbryt'
+  avbryt.className = 'knapp'
+  avbryt.onclick = () => dialog.close()
+  skriv.onclick = () => {
+    dialog.close()
+    document.body.append(box)
+    document.body.classList.add('utskrift-aktiv')
+    try {
+      window.print()
+    } finally {
+      box.remove()
+      document.body.classList.remove('utskrift-aktiv')
+    }
   }
-  window.addEventListener('afterprint', rensa, { once: true })
-  window.print()
-  setTimeout(rensa, 2000)
+  dialog.append(område, skriv, avbryt, box)
+  dialog.onclose = () => dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
 }
 
 function visaCell(ref) {
