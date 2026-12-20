@@ -54,9 +54,10 @@ async function fyll(dataDir) {
   return mapp.id
 }
 
-async function mät(browser, adress, väljare, api) {
+async function mät(browser, adress, väljare, api, läge = 'lista') {
   const sida = await browser.newPage({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
   try {
+    await sida.addInitScript(läge => localStorage.setItem('ting-drive-lage', läge), läge)
     await sida.addInitScript(väljare => {
       function leta() {
         const rad = document.querySelector(väljare)
@@ -115,6 +116,7 @@ async function provaMail(browser, bas) {
     const nästa = await (await sida.request.get(bas + '/api/mail/tradar?limit=50&offset=50')).json()
     for (let i = 0; i < 51; i++) await sida.keyboard.press('j')
     const fokus = sida.locator('.mail-rad.fokus')
+    await sida.waitForSelector(`.mail-rad.fokus[data-trad="${nästa.tradar[0].trad}"]`)
     assert.equal(await fokus.getAttribute('data-trad'), nästa.tradar[0].trad)
     await sida.keyboard.press('k')
     assert.equal(await fokus.getAttribute('data-trad'), tradar[49].trad)
@@ -138,15 +140,16 @@ try {
   server = await startaServer(dataDir)
   browser = await skapaWebbläsare()
   for (let i = 0; i < Number(process.argv[2] ?? 1); i++) {
-    for (const [vy, väljare, api] of [
+    for (const [vy, väljare, api, läge] of [
       ['mail', '.mail-rad', '/api/mail/tradar'],
       ['drive?mapp=' + mapp, '.objekt', '/api/drive'],
+      ['drive?mapp=' + mapp, '.objekt', '/api/drive', 'rutnat'],
       ['kalender?datum=2026-03-01&vy=manad', '.kalender-chip', '/api/kalender'],
       ['kalender?datum=2026-03-01&vy=agenda', '.agenda-rad', '/api/kalender'],
       ['uppgifter?vy=alla', '.uppgift-rad', '/api/uppgifter'],
       ['kontakter', '.katalog-rad', '/api/personer'],
     ]) {
-      console.log(vy.split('mapp=')[0], JSON.stringify(await mät(browser, server.bas + '/' + vy, väljare, api)))
+      console.log(vy.split('mapp=')[0] + (läge ?? ''), JSON.stringify(await mät(browser, server.bas + '/' + vy, väljare, api, läge)))
     }
   }
   await provaMail(browser, server.bas)
