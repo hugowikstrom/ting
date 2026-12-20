@@ -211,7 +211,7 @@ function ritaDetalj() {
   detalj.replaceChildren()
   const person = personer.find((post) => post.id === valdId)
   if (!person) {
-    visaTomt(detalj, 'Välj en person', 'Välj någon i listan för att se uppgifterna.')
+    visaTomt(detalj, 'Välj en person', 'Öppna en person i listan eller välj Ny kontakt.')
     return
   }
 

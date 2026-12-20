@@ -523,3 +523,10 @@ a.detalj-varde {
     flex-direction: column;
   }
 }
+
+@media (max-width: 600px) {
+  .kontakter-app .topprad > :is(button, a:not(.logga)) { order: 2; }
+  .kontakter-app #ny-kontakt { margin-left: 0; }
+  .kontakter-app .knapp-liten { padding-inline: 8px; }
+  .kontakter-nav { padding: 8px; }
+}
