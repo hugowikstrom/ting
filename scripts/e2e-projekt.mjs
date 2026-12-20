@@ -314,6 +314,66 @@ async function varvKontroller(browser, server, page) {
     await page.keyboard.press('Escape')
   })
 
+  await prova('uppföljning och pekskärm', async () => {
+    const tilldelad = [{ epost: 'test@example.org', namn: '🚀 Åsa Örn' }]
+    const nytt = await skapa({
+      faser: [{ namn: 'Fas' }],
+      uppgifter: [
+        { titel: 'Bygg', start: isoPlus(1), slut: isoPlus(5), tilldelad },
+        { titel: 'Granska', start: isoPlus(4), slut: isoPlus(6), tilldelad },
+        { titel: 'Leverans', start: isoPlus(6), typ: 'milstolpe', tilldelad },
+      ],
+    })
+    const mobil = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    try {
+      await öppna(mobil, nytt.id)
+      await mobil.waitForSelector('.gantt-stapel')
+      const fasfärg = () => mobil.locator('.fasrad').first().evaluate(n => getComputedStyle(n).backgroundColor)
+      const före = await fasfärg()
+      await mobil.evaluate(() => window.valjTema('svartvit'))
+      e2e.kolla('fasen följer tema', före !== await fasfärg())
+      e2e.kolla('kritisk linje har dubbel kant i Svartvit', await mobil.locator('.gantt-stapel.kritisk').evaluate(n =>
+        getComputedStyle(n).boxShadow !== 'none' && n.getAttribute('aria-label').includes('kritisk')))
+      e2e.kolla('initialer hoppar över emoji', await mobil.textContent('.uppgiftsrad-avatar') === 'ÅÖ')
+      e2e.kolla('mobilrader är lika höga i listan och schemat', await mobil.evaluate(() =>
+        ['.fasrad', '.uppgiftsrad', '.gantt-stapelrad'].every(s => document.querySelector(s).offsetHeight === 48)))
+      e2e.kolla('ej påbörjad stapel behåller kontrasten', await mobil.locator('.gantt-stapel').first().evaluate(n => getComputedStyle(n).opacity === '1'))
+      e2e.kolla('schemats former ryms inom sina rader på telefon', await mobil.evaluate(() =>
+        [...document.querySelectorAll('.gantt-stapel,.gantt-milstolpe')].every(n => {
+          const ram = n.parentElement.getBoundingClientRect()
+          const form = n.getBoundingClientRect()
+          return form.top >= ram.top && form.bottom <= ram.bottom
+        })))
+      await mobil.click('#visa-uppfoljning', { timeout: 2000 })
+      e2e.kolla('beläggning visar överlapp', (await mobil.textContent('#resurser')).includes('2 samtidigt'))
+      await mobil.click('#spara-baslinje')
+      await mobil.keyboard.press('Escape')
+      await sparat(mobil)
+      const session = await mobil.context().newCDPSession(mobil)
+      const ruta = await mobil.locator('.gantt-stapel').first().boundingBox()
+      const punkt = { x: ruta.x + ruta.width / 2, y: ruta.y + ruta.height / 2 }
+      for (const [type, dx] of [['touchStart', 0], ['touchMove', 32], ['touchMove', 64], ['touchEnd', 64]]) {
+        await session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ ...punkt, x: punkt.x + dx }] })
+      }
+      await mobil.waitForFunction(datum => document.querySelector('.uppgiftsrad-datum').textContent === datum, isoPlus(3), { timeout: 3000 })
+      await sparat(mobil)
+      await mobil.reload()
+      await mobil.click('#visa-uppfoljning')
+      e2e.kolla('pekdrag sparas och jämförs med baslinjen', (await mobil.textContent('#avvikelser')).includes('+2 dagar') &&
+        await mobil.locator('.gantt-baslinje').count() === 3)
+      await mobil.click('#milstolpar button')
+      await mobil.selectOption('#uppgift-status', 'klar')
+      await mobil.fill('#uppgift-klardatum', isoPlus(5))
+      await mobil.click('#uppgift-form button[type=submit]')
+      await sparat(mobil)
+      await mobil.reload()
+      await mobil.click('#visa-uppfoljning')
+      e2e.kolla('milstolpens utfall jämförs med baslinjen', (await mobil.textContent('#avvikelser')).includes('−1 dag'))
+    } finally {
+      await mobil.close()
+    }
+  })
+
   await prova('mobil: läge, Idag och tangentbord utan sidspill', async () => {
     for (const [tema, schema] of [['ting', 'light'], ['8-bit', 'dark'], ['svartvit', 'light']]) {
       const kontext = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: schema })

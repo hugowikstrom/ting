@@ -70,14 +70,15 @@
       </div>
       <div class="verktygsgrupp">
         <label class="falt-liten">Zoom
-          <select id="zoomval" aria-label="Zoomnivå för gnattschemat">
+          <select id="zoomval" aria-label="Zoomnivå för Gantt-schemat">
             <option value="vecka">Vecka</option>
             <option value="manad">Månad</option>
           </select>
         </label>
+        <button id="visa-uppfoljning" class="knapp-liten" type="button">Uppföljning</button>
         <button id="ga-till-idag" type="button" class="knapp-liten" title="Visa dagens datum i schemat">Idag</button>
       </div>
-      <div class="verktygsgrupp kritisk-linje-legend" title="Uppgifter som direkt avgör projektets sluttid — en försening här försenar hela projektet.">
+      <div class="verktygsgrupp kritisk-linje-legend" title="Dubbel ram markerar de längsta beroendekedjorna i arbetslängd, utan väntetid.">
         <span class="kritisk-linje-prick" aria-hidden="true"></span>
         <span>Kritisk linje</span>
       </div>
@@ -124,10 +125,25 @@
             <div id="uppgiftslista" class="uppgiftslista"></div>
           </aside>
 
-          <div id="gantt-rot" class="gantt-rot" aria-label="Gnattschema"></div>
+          <div id="gantt-rot" class="gantt-rot" aria-label="Gantt-schema"></div>
         </div>
       </section>
     </main>
+
+    <dialog id="uppfoljning" class="dialog" aria-labelledby="uppfoljning-rubrik">
+      <form class="dialog-innehall" method="dialog">
+        <h2 id="uppfoljning-rubrik">Uppföljning</h2>
+        <h3>Beläggning</h3>
+        <p>Flest samtidiga öppna uppgifter per person. Milstolpar räknas separat.</p>
+        <div id="resurser"></div>
+        <h3>Milstolpar</h3>
+        <div id="milstolpar"></div>
+        <h3>Baslinje och utfall</h3>
+        <button type="button" class="knapp-liten" id="spara-baslinje">Spara baslinje</button>
+        <div id="avvikelser" aria-live="polite"></div>
+        <div class="dialog-knappar"><button class="knapp" autofocus>Stäng</button></div>
+      </form>
+    </dialog>
 
     <dialog id="uppgift-dialog" class="dialog">
       <form id="uppgift-form" class="dialog-innehall" method="dialog">
@@ -175,6 +191,11 @@
               <option value="klar">Klar</option>
             </select>
           </div>
+        </div>
+
+        <div class="faltrad" id="klardatum-rad" hidden>
+          <label for="uppgift-klardatum">Faktiskt slutdatum</label>
+          <input id="uppgift-klardatum" type="date" min="0100-01-01" max="9999-12-31" />
         </div>
 
         <div class="faltrad" id="uppgift-framsteg-rad">

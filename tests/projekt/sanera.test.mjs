@@ -152,3 +152,22 @@ test('beroenden till bortsorterade uppgifter rensas och dubbla id:n skiljs åt',
   assert.deepEqual(uppgifter[0].beroenden, [])
   assert.notEqual(uppgifter[0].id, uppgifter[1].id)
 })
+
+test('dubbla fas-id visar inte samma uppgift två gånger', async () => {
+  const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+  const { faser } = await saneraProjekt('', { faser: [{ id, namn: 'A' }, { id, namn: 'B' }] })
+  assert.notEqual(faser[0].id, faser[1].id)
+})
+
+test('baslinjen behåller även borttagna uppgifter, faktiska datum kräver klar status', async () => {
+  const rad = { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', titel: 'Mål', start: '2026-03-01', slut: '2026-03-20' }
+  const plan = await saneraProjekt('', {
+    baslinje: { datum: rad.start, rader: [null, { ...rad, slut: '2026-02-31' }, rad, rad] },
+    uppgifter: [
+      { titel: 'Öppen', klardatum: rad.slut },
+      { titel: 'Klar', status: 'klar', klardatum: rad.start },
+    ],
+  })
+  assert.deepEqual(plan.baslinje.rader, [rad])
+  assert.deepEqual(plan.uppgifter.map(u => u.klardatum), [null, rad.start])
+})

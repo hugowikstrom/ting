@@ -105,17 +105,21 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
     return true
   }
 
-  function rita(rader, kritiska = new Set(), försenade = new Set()) {
+  function rita(rader, kritiska = new Set(), försenade = new Set(), baslinje = null) {
     // Schemat ritas om från grunden vid varje ändring. Den stapel som hade
     // fokus får tillbaka det, annars tappar tangentbordsanvändaren sin plats.
     const fokusId = element.contains(document.activeElement)
       ? document.activeElement.dataset.id
       : null
+    document.body.classList.remove('gantt-drar')
     element.replaceChildren()
+    const plan = new Map(baslinje?.rader.map(r => [r.id, r]))
     // På telefon är staplarna 44 px höga för att gå att träffa med ett finger.
     const radhöjd = window.matchMedia('(max-width: 640px)').matches ? 48 : RADHOJD
     const { dagbredd } = ZOOMER[zoom]
-    const { start, slut, avkortad = false } = beräknaIntervall(rader)
+    const intervall = beräknaIntervall(rader)
+    const medPlan = baslinje ? beräknaIntervall([...rader, ...baslinje.rader.map(uppgift => ({ typ: 'uppgift', uppgift }))]) : intervall
+    const { start, slut, avkortad = false } = medPlan.avkortad ? intervall : medPlan
     const antalDagar = Math.max(1, diffDagar(start, slut) + 1)
     const totalBredd = antalDagar * dagbredd
 
@@ -197,6 +201,10 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
     // som ett dagdelta först när man släpper, så inga avrundningsfel
     // ackumuleras under själva draget.
     function kopplaDrag(stapel, u) {
+      if (kritiska.has(u.id)) {
+        stapel.setAttribute('aria-label', stapel.getAttribute('aria-label') + ', kritisk linje')
+        stapel.title += ' · Kritisk linje'
+      }
       let dragTyp = null
       let startX = 0
       let flyttad = false
@@ -205,7 +213,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
 
       function börja(typ) {
         return (händelse) => {
-          if (händelse.button !== 0) return
+          if (händelse.button !== 0 || !händelse.isPrimary) return
           händelse.preventDefault()
           händelse.stopPropagation()
           dragTyp = typ
@@ -220,7 +228,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       }
 
       function pågår(händelse) {
-        if (!dragTyp) return
+        if (!dragTyp || !händelse.isPrimary) return
         const dx = händelse.clientX - startX
         if (Math.abs(dx) > 3) flyttad = true
         if (dragTyp === 'flytta') {
@@ -235,7 +243,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       }
 
       function släpp(händelse) {
-        if (!dragTyp) return
+        if (!dragTyp || !händelse.isPrimary) return
         const typ = dragTyp
         const dx = händelse.clientX - startX
         dragTyp = null
@@ -289,7 +297,8 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       stapel.addEventListener('pointerdown', börja('flytta'))
       stapel.addEventListener('pointermove', pågår)
       stapel.addEventListener('pointerup', släpp)
-      stapel.addEventListener('pointercancel', () => {
+      stapel.addEventListener('pointercancel', (händelse) => {
+        if (!dragTyp || !händelse.isPrimary) return
         dragTyp = null
         stapel.classList.remove('dras')
         document.body.classList.remove('gantt-drar')
@@ -306,7 +315,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
         header.className = 'gantt-faslinje'
         header.style.top = `${y}px`
         header.style.height = `${radhöjd}px`
-        header.style.background = rad.fas.farg
+        header.style.background = rad.färg
         kropp.append(header)
         return
       }
@@ -321,6 +330,20 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       stapelrad.style.top = `${y}px`
       stapelrad.style.height = `${radhöjd}px`
 
+      const ursprung = plan.get(u.id)
+      if (ursprung) {
+        const från = Math.max(0, diffDagar(start, ursprung.start))
+        const till = Math.min(antalDagar, diffDagar(start, ursprung.slut) + 1)
+        if (till > från) {
+          const linje = document.createElement('span')
+          linje.className = 'gantt-baslinje'
+          linje.style.left = från * dagbredd + 'px'
+          linje.style.width = (till - från) * dagbredd + 'px'
+          linje.title = 'Baslinje ' + ursprung.start + ' – ' + ursprung.slut
+          stapelrad.append(linje)
+        }
+      }
+      stapelrad.style.setProperty('--stapel-farg', rad.färg)
       if (u.typ === 'milstolpe') {
         // En milstolpe har ingen varaktighet — ritas som en romb mitt i sin
         // dag i stället för en stapel. Beroendepilar ankras i rombens

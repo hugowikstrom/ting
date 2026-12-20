@@ -1,4 +1,4 @@
-// Kritisk linje: den enskilt längsta beroendekedjan i projektet, mätt i
+// Kritisk linje: de längsta beroendekedjorna i projektet, mätt i
 // dagar. De uppgifterna är de som direkt avgör projektets sluttid — en
 // försening i någon av dem försenar hela projektet, till skillnad från en
 // uppgift med slack (marginal) som kan förskjutas utan att påverka slutet.
@@ -16,6 +16,7 @@ function tillDatum(iso) {
 }
 
 function varaktighetDagar(uppgift) {
+  if (uppgift.typ === 'milstolpe') return 0
   const dagar = Math.round((tillDatum(uppgift.slut) - tillDatum(uppgift.start)) / (24 * 60 * 60 * 1000)) + 1
   return Math.max(1, dagar)
 }
@@ -48,36 +49,23 @@ export function beräknaKritiskLinje(uppgifter) {
   if (ordning.length !== uppgifter.length) return new Set() // cykel — ge upp tyst
 
   const längstaVägHit = new Map()
-  const föregångare = new Map()
   for (const id of ordning) {
     const u = byId.get(id)
-    let bästFöregångare = null
-    let bästVärde = 0
-    for (const beroendeId of u.beroenden ?? []) {
-      const värde = längstaVägHit.get(beroendeId)
-      if (värde != null && värde > bästVärde) {
-        bästVärde = värde
-        bästFöregångare = beroendeId
-      }
-    }
-    längstaVägHit.set(id, bästVärde + varaktighetDagar(u))
-    föregångare.set(id, bästFöregångare)
+    const längstaFöre = Math.max(0, ...(u.beroenden ?? []).map(b => längstaVägHit.get(b) ?? 0))
+    längstaVägHit.set(id, längstaFöre + varaktighetDagar(u))
   }
 
-  let slutId = null
-  let bästTotal = -1
-  for (const [id, värde] of längstaVägHit) {
-    if (värde > bästTotal) {
-      bästTotal = värde
-      slutId = id
-    }
-  }
-
+  // Gå baklänges längs samtliga lika långa vägar, även genom milstolpar.
+  const längsta = Math.max(...längstaVägHit.values())
   const kritiska = new Set()
-  let steg = slutId
-  while (steg != null) {
-    kritiska.add(steg)
-    steg = föregångare.get(steg)
+  for (const id of ordning.reverse()) {
+    if (!kritiska.has(id) && längstaVägHit.get(id) !== längsta) continue
+    kritiska.add(id)
+    const u = byId.get(id)
+    const före = längstaVägHit.get(id) - varaktighetDagar(u)
+    for (const b of u.beroenden ?? []) {
+      if (längstaVägHit.get(b) === före) kritiska.add(b)
+    }
   }
   return kritiska
 }

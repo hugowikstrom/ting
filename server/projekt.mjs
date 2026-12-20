@@ -156,6 +156,7 @@ async function saneraUppgift(dataDir, uppgift, giltigaId, fasId) {
     beskrivning: saneraText(uppgift?.beskrivning, 5000).trim(),
     start,
     slut,
+    klardatum: uppgift?.status === 'klar' && arDatum(uppgift.klardatum) ? uppgift.klardatum : null,
     framsteg: heltal(uppgift?.framsteg, 0, 100, 0),
     fas: fasId.has(uppgift?.fas) ? uppgift.fas : null,
     tilldelad: await lösTilldelade(dataDir, uppgift?.tilldelad),
@@ -165,12 +166,29 @@ async function saneraUppgift(dataDir, uppgift, giltigaId, fasId) {
   }
 }
 
+function saneraBaslinje(plan) {
+  if (!arDatum(plan?.datum) || !Array.isArray(plan.rader)) return null
+  const rader = []
+  const sedda = new Set()
+  for (const rad of plan.rader.slice(0, MAX_UPPGIFTER)) {
+    if (typeof rad?.id !== 'string' || !UUID.test(rad.id) || sedda.has(rad.id)) continue
+    if (!arDatum(rad.start) || !arDatum(rad.slut) || rad.start > rad.slut) continue
+    sedda.add(rad.id)
+    rader.push({ id: rad.id, titel: saneraEnkelText(rad.titel, 200), start: rad.start, slut: rad.slut })
+  }
+  return rader.length ? { datum: plan.datum, rader } : null
+}
+
 export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = {}) {
   const källa = indata && typeof indata === 'object' ? indata : {}
   const faserKälla = Array.isArray(källa.faser) ? källa.faser : []
   if (faserKälla.length > MAX_FASER) throw fel(413, `Projektet har för många faser (högst ${MAX_FASER})`)
   const faser = faserKälla.map(saneraFas).filter(Boolean)
-  const fasId = new Set(faser.map((fas) => fas.id))
+  const fasId = new Set()
+  for (const fas of faser) {
+    if (fasId.has(fas.id)) fas.id = randomUUID()
+    fasId.add(fas.id)
+  }
 
   const uppgifterKälla = Array.isArray(källa.uppgifter) ? källa.uppgifter : []
   if (uppgifterKälla.length > MAX_UPPGIFTER) {
@@ -195,6 +213,7 @@ export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = 
     titel: saneraEnkelText(källa.titel, 300) || 'Namnlöst projekt',
     beskrivning: saneraText(källa.beskrivning, 5000).trim(),
     faser,
+    baslinje: saneraBaslinje(källa.baslinje),
     uppgifter,
     kommentarer: saneraKommentarer(källa.kommentarer, kommentarAlternativ),
   }
@@ -270,6 +289,7 @@ export async function skapaProjekt(dataDir, indata = {}, { författare = null } 
     titel: indata.titel,
     beskrivning: indata.beskrivning,
     faser: indata.faser,
+    baslinje: indata.baslinje,
     uppgifter: indata.uppgifter,
     kommentarer: indata.kommentarer,
   }, { författare })

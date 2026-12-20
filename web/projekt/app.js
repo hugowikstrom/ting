@@ -11,8 +11,7 @@ import { skapaGantt, MAX_DAGAR } from './gantt.js'
 import { byggCsv } from './csv.js'
 import { projektläge, lägestext, ärFörsenad, idagIso } from './lage.js'
 import { beräknaKritiskLinje } from './kritisklinje.js'
-
-const FASFARGER = ['#1a73e8', '#188038', '#f29900', '#9334e6', '#d93025', '#007b83', '#e8710a', '#137333']
+import { kopplaUppföljning } from './uppfoljning.js'
 
 const startvy = document.querySelector('#startvy')
 const projektlista = document.querySelector('#projektlista')
@@ -55,11 +54,17 @@ const gantt = skapaGantt({
   },
 })
 
+const ritaUppföljning = kopplaUppföljning({
+  hämta: () => modell.data(),
+  ändra: påÄndring,
+  öppna: öppnaUppgiftDialog,
+})
+
 function initialer(namn) {
-  const delar = String(namn ?? '').trim().split(/\s+/).filter(Boolean)
+  const delar = String(namn ?? '').normalize().match(/\p{L}+/gu) ?? []
   if (!delar.length) return '?'
-  if (delar.length === 1) return delar[0].slice(0, 2).toUpperCase()
-  return `${delar[0][0]}${delar[delar.length - 1][0]}`.toUpperCase()
+  const tecken = delar.length > 1 ? [[...delar[0]][0], [...delar.at(-1)][0]] : [...delar[0]].slice(0, 2)
+  return tecken.join('').toUpperCase()
 }
 
 function avatarfärg(seed) {
@@ -201,21 +206,18 @@ function läggTillDagarIso(iso, antal) {
 function byggRader() {
   const data = modell.data()
   const ut = []
-  const använda = new Set()
-  for (const fas of data.faser) {
-    ut.push({ typ: 'fas', fas })
-    for (const u of data.uppgifter) {
-      if (u.fas === fas.id) {
-        ut.push({ typ: 'uppgift', uppgift: u })
-        använda.add(u.id)
-      }
-    }
+  const grupper = new Map(data.faser.map(fas => [fas.id, []]))
+  const övriga = []
+  for (const u of data.uppgifter) (grupper.get(u.fas) ?? övriga).push(u)
+  function grupp(fas, uppgifter, färg) {
+    if (fas) ut.push({ typ: 'fas', fas, färg })
+    for (const uppgift of uppgifter) ut.push({ typ: 'uppgift', uppgift, färg })
   }
-  const övriga = data.uppgifter.filter((u) => !använda.has(u.id))
-  if (övriga.length) {
-    if (data.faser.length) ut.push({ typ: 'fas', fas: { id: null, namn: 'Utan fas', farg: '#5f6368' } })
-    for (const u of övriga) ut.push({ typ: 'uppgift', uppgift: u })
-  }
+  data.faser.forEach((fas, i) => {
+    const färg = 'color-mix(in srgb, var(--accent) ' + (100 - i % 4 * 23) + '%, var(--bleck))'
+    grupp(fas, grupper.get(fas.id), färg)
+  })
+  if (övriga.length) grupp(data.faser.length ? { id: null, namn: 'Utan fas' } : null, övriga, 'var(--damp)')
   return ut
 }
 
@@ -226,7 +228,7 @@ function ritaUppgiftslista() {
     if (rad.typ === 'fas') {
       const header = document.createElement('div')
       header.className = 'fasrad'
-      header.style.background = rad.fas.farg
+      header.style.setProperty('--fas', rad.färg)
       const prick = document.createElement('span')
       prick.className = 'fasrad-prick'
       const fasnamn = document.createElement('span')
@@ -316,7 +318,7 @@ function ritaGantt() {
   const uppgifter = modell?.data().uppgifter ?? []
   const idag = idagIso()
   const försenade = new Set(uppgifter.filter((u) => ärFörsenad(u, idag)).map((u) => u.id))
-  gantt.rita(rader, beräknaKritiskLinje(uppgifter), försenade)
+  gantt.rita(rader, beräknaKritiskLinje(uppgifter), försenade, modell.data().baslinje)
 }
 
 // Sammanfattningen ovanför schemat och det tomma läget följer modellen.
@@ -336,6 +338,7 @@ function ritaAllt() {
   ritaUppgiftslista()
   ritaGantt()
   ritaLäge()
+  ritaUppföljning()
 }
 
 function påÄndring() {
@@ -582,6 +585,16 @@ uf.status.addEventListener('change', () => {
   uf.framstegVärde.textContent = `${uf.framsteg.value} %`
 })
 
+const klardatum = document.querySelector('#uppgift-klardatum')
+function visaKlardatum() {
+  const klar = uf.status.value === 'klar'
+  klardatum.parentElement.hidden = !klar
+  klardatum.disabled = !klar
+  if (klar && !klardatum.value) klardatum.value = idagIso()
+}
+uf.framsteg.addEventListener('input', visaKlardatum)
+uf.status.addEventListener('change', visaKlardatum)
+
 uf.fargAuto.addEventListener('change', () => {
   uf.farg.disabled = uf.fargAuto.checked
 })
@@ -666,6 +679,8 @@ function öppnaUppgiftDialog(id) {
   uf.start.value = befintlig?.start ?? idagIso()
   uf.slut.value = befintlig?.slut ?? läggTillDagarIso(idagIso(), 7)
   uf.status.value = befintlig?.status ?? 'ej-paborjad'
+  visaKlardatum()
+  klardatum.value = befintlig?.klardatum ?? ''
   uf.framsteg.value = String(befintlig?.framsteg ?? 0)
   uf.framstegVärde.textContent = `${uf.framsteg.value} %`
   fyllFasVal(befintlig?.fas ?? '')
@@ -721,6 +736,7 @@ uppgiftForm.addEventListener('submit', (händelse) => {
     slut: milstolpe ? uf.start.value : uf.slut.value,
     fas: uf.fas.value || null,
     status: uf.status.value,
+    klardatum: uf.status.value === 'klar' && klardatum.value ? klardatum.value : null,
     framsteg: milstolpe ? (uf.status.value === 'klar' ? 100 : 0) : Number(uf.framsteg.value),
     tilldelad: personValjare?.värdet() ?? [],
     beroenden: [...uf.beroenden.selectedOptions].filter((o) => !o.disabled).map((o) => o.value),
@@ -754,8 +770,7 @@ async function nyFas() {
   if (!modell) return
   const namn = await fråga({ titel: 'Ny fas', etikett: 'Namn', platshållare: 'T.ex. Planering', bekräftaText: 'Lägg till' })
   if (!namn) return
-  const index = modell.data().faser.length
-  modell.läggTillFas(namn, FASFARGER[index % FASFARGER.length])
+  modell.läggTillFas(namn)
   påÄndring()
 }
 
@@ -818,6 +833,10 @@ titelFalt.addEventListener('input', () => {
   if (!modell) return
   modell.sättTitel(titelFalt.value)
   autosparning?.schemalägg()
+})
+
+window.matchMedia('(max-width: 640px)').addEventListener('change', () => {
+  if (modell) ritaGantt()
 })
 
 zoomval.addEventListener('change', () => {

@@ -11,6 +11,7 @@ function nyId() {
 export function skapaModell(data) {
   const projekt = {
     id: data.id,
+    baslinje: data.baslinje ?? null,
     titel: data.titel ?? '',
     beskrivning: data.beskrivning ?? '',
     faser: Array.isArray(data.faser) ? data.faser.map((f) => ({ ...f })) : [],
@@ -47,6 +48,7 @@ export function skapaModell(data) {
       start: indata.start,
       slut: indata.slut,
       framsteg: indata.framsteg ?? 0,
+      klardatum: indata.klardatum ?? null,
       fas: indata.fas ?? null,
       tilldelad: indata.tilldelad ?? [],
       beroenden: indata.beroenden ?? [],
@@ -107,6 +109,7 @@ export function skapaModell(data) {
       titel: projekt.titel,
       beskrivning: projekt.beskrivning,
       faser: projekt.faser,
+      baslinje: projekt.baslinje,
       uppgifter: projekt.uppgifter,
       kommentarer: projekt.kommentarer,
       version: projekt.version,

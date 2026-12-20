@@ -364,7 +364,8 @@
   border-bottom: 1px solid var(--g-border-ljus, #edf0f3);
   font-size: 12px;
   font-weight: 600;
-  color: #fff;
+  color: var(--bleck);
+  background: color-mix(in srgb, var(--fas) 10%, var(--ark));
 }
 
 .fasrad-prick {
@@ -374,7 +375,7 @@
   height: 8px;
   margin-right: 2px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--fas);
 }
 
 .fasrad-namn {
@@ -388,9 +389,9 @@
   margin-left: auto;
   padding: 2px 6px;
   border: none;
-  background: rgb(255 255 255 / 0.25);
+  background: var(--ark);
   border-radius: var(--kontrollradie, 6px);
-  color: #fff;
+  color: var(--bleck);
   font-size: 11px;
   cursor: pointer;
 }
@@ -507,7 +508,7 @@
   padding: 0 8px;
   border: none;
   border-radius: var(--kontrollradie, 5px);
-  background: var(--stapel-farg, #06605b);
+  background: color-mix(in srgb, var(--stapel-farg) 40%, #111);
   color: #fff;
   font-size: 11px;
   cursor: grab;
@@ -545,14 +546,6 @@ body.gantt-drar {
   user-select: none;
 }
 
-.gantt-stapel.status-ej-paborjad {
-  opacity: 0.55;
-}
-
-.gantt-stapel.status-klar {
-  opacity: 0.85;
-}
-
 .gantt-stapel.status-klar .gantt-stapeltext {
   text-decoration: line-through;
 }
@@ -565,6 +558,7 @@ body.gantt-drar {
 
 .gantt-stapeltext {
   position: relative;
+  z-index: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -574,13 +568,13 @@ body.gantt-drar {
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.28) 6px 9px);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.12) 6px 9px);
   pointer-events: none;
 }
 
 .gantt-milstolpe.forsenad {
   outline: 2px dashed var(--fel);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
 .gantt-avkortad {
@@ -599,8 +593,9 @@ body.gantt-drar {
   font-size: 12px;
 }
 
-.gantt-stapel.kritisk {
-  box-shadow: 0 0 0 2px var(--g-error, #d93025), 0 1px 2px rgb(0 0 0 / 0.15);
+.projekt-ram .gantt-stapelrad .kritisk,
+.projekt-app .kritisk-linje-prick {
+  box-shadow: 0 0 0 1px var(--ark), 0 0 0 3px var(--fel);
 }
 
 .gantt-milstolpe {
@@ -611,7 +606,7 @@ body.gantt-drar {
   padding: 0;
   border: none;
   border-radius: 3px;
-  background: var(--stapel-farg, #06605b);
+  background: var(--stapel-farg);
   box-shadow: var(--g-shadow-1);
   cursor: grab;
   touch-action: none;
@@ -622,14 +617,6 @@ body.gantt-drar {
   cursor: grabbing;
   box-shadow: var(--g-shadow-1);
   z-index: 4;
-}
-
-.gantt-milstolpe.status-klar {
-  opacity: 0.85;
-}
-
-.gantt-milstolpe.kritisk {
-  box-shadow: 0 0 0 2px var(--g-error, #d93025), 0 1px 2px rgb(0 0 0 / 0.15);
 }
 
 .gantt-milstolpetext {
@@ -656,7 +643,7 @@ body.gantt-drar {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--g-error, #d93025);
+  background: var(--bleck);
 }
 
 .gantt-pilar {
@@ -696,7 +683,7 @@ body.gantt-drar {
   gap: 1rem;
   padding: 0.6rem 1rem;
   border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
-  background: #fef7e0;
+  background: var(--accent-mjuk);
 }
 
 .konflikt[hidden] {
@@ -822,8 +809,94 @@ body.gantt-drar {
     padding-inline: 10px;
   }
 
-  /* Staplarna är 44 px höga på telefon (tryckyta); raderna är 48 px. */
-  .projekt-ram .gantt-stapel {
-    top: 2px;
+  .projekt-ram .uppgiftslista .uppgiftsrad,
+  .projekt-ram .fasrad {
+    height: 48px;
   }
+
+  /* Låt dagen bestämma bredden och håll romben inom raden även när
+     den roterats. Förläng träffytan ut till kanterna i höjdled. */
+  .projekt-ram :is(.gantt-milstolpe, .gantt-stapel) {
+    min-block-size: 0 !important;
+    min-inline-size: 0 !important;
+  }
+
+  .projekt-ram .gantt-milstolpe {
+    width: 25px;
+    height: 25px;
+  }
+
+  .projekt-ram .gantt-milstolpe::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    transform: rotate(-45deg);
+  }
+
+  .projekt-ram .gantt-milstolpetext {
+    margin-left: 12px;
+  }
+
+  .projekt-ram .gantt-stapelrad .gantt-stapel {
+    height: 36px;
+    padding-inline: 3px;
+    top: 6px;
+  }
+
+  .projekt-ram .gantt-handtag {
+    width: min(18px, 20%);
+  }
+
+}
+.gantt-baslinje {
+  position: absolute;
+  bottom: 0;
+  border-bottom: 2px dashed var(--bleck);
+}
+
+#uppfoljning {
+  width: 36rem;
+  overflow-wrap: anywhere;
+}
+
+#uppfoljning form {
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+}
+
+#uppfoljning :is(h2, h3, p) {
+  margin: 0;
+}
+
+#uppfoljning h3 {
+  font-size: 15px;
+  margin-top: 8px;
+}
+
+#uppfoljning :is(summary, button[type="button"]:not(.knapp-liten)) {
+  width: 100%;
+  text-align: left;
+  background: var(--ark);
+  border: none;
+  border-bottom: 1px solid var(--linje);
+  color: var(--accent);
+  font: inherit;
+  white-space: normal;
+  padding: 10px 4px;
+  cursor: pointer;
+}
+
+#uppfoljning :is(summary, button[type="button"]:not(.knapp-liten)):hover {
+  background: var(--accent-mjuk);
+}
+
+#uppfoljning .dialog-knappar {
+  position: sticky;
+  bottom: 0;
+  background: var(--ark);
+  padding-block: 4px;
+}
+
+#spara-baslinje {
+  justify-self: start;
 }
