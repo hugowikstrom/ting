@@ -623,6 +623,10 @@ function ritaLäsare(meddelanden, { nya = 0 } = {}) {
       }
       kort.append(bilagor)
     }
+    const hämta = el('a', 'mail-utbyte', 'Hämta brev som EML')
+    hämta.href = '/api/export?app=mail&brev=' + encodeURIComponent(post.id)
+    hämta.download = 'brev.eml'
+    kort.append(hämta)
     lista.append(kort)
   }
   const hopfällda = lista.querySelectorAll('.meddelande.hopfalld').length
@@ -1812,20 +1816,44 @@ const filterregelLista = document.querySelector('#filterregel-lista')
 const filterregelVillkor = document.querySelector('#filterregel-villkor')
 const filterregelEtikett = document.querySelector('#filterregel-etikett')
 
+const filterregelÄmne = document.querySelector('#filterregel-amne')
+const filterregelStjärna = document.querySelector('#filterregel-stjarna')
+const regelfel = document.querySelector('#filterregel-fel')
+
+async function hämtaRegler(stig = '', val) {
+  regelfel.hidden = true
+  const lista = filterreglerDialog.querySelectorAll('button[type="button"]')
+  for (const knapp of lista) knapp.disabled = true
+  try {
+    const { svar, data } = await api('/api/mail/filterregler' + stig, val)
+    if (!svar.ok || !Array.isArray(data?.regler)) throw new Error(felmeddelande(svar, data))
+    ritaFilterregler(data.regler)
+    return true
+  } catch (fel) {
+    regelfel.textContent = fel instanceof TypeError ? 'Kunde inte nå servern. Försök igen.' : fel.message
+    regelfel.hidden = false
+    return false
+  } finally {
+    for (const knapp of lista) knapp.disabled = false
+  }
+}
+
 function ritaFilterregler(regler) {
   filterregelLista.replaceChildren()
   for (const regel of regler) {
     const rad = document.createElement('li')
     const text = document.createElement('span')
-    text.textContent = `Avsändare innehåller "${regel.avsändareInnehåller}" → etikett "${regel.etikett}"`
+    const villkor = [
+      regel.avsändareInnehåller && `avsändare innehåller ”${regel.avsändareInnehåller}”`,
+      regel.ämneInnehåller && `ämne innehåller ”${regel.ämneInnehåller}”`,
+    ].filter(Boolean)
+    const åtgärder = [regel.etikett && `etikett ”${regel.etikett}”`, regel.stjarna && 'stjärna']
+    text.textContent = villkor.join(' och ') + ' → ' + åtgärder.filter(Boolean).join(' och ')
     const taBort = document.createElement('button')
     taBort.type = 'button'
     taBort.className = 'filterregel-ta-bort'
     taBort.textContent = 'Ta bort'
-    taBort.addEventListener('click', async () => {
-      const { data } = await api(`/api/mail/filterregler/${encodeURIComponent(regel.id)}`, { method: 'DELETE' })
-      ritaFilterregler(data?.regler ?? [])
-    })
+    taBort.addEventListener('click', () => hämtaRegler('/' + encodeURIComponent(regel.id), { method: 'DELETE' }))
     rad.append(text, taBort)
     filterregelLista.append(rad)
   }
@@ -1837,24 +1865,23 @@ function ritaFilterregler(regler) {
   }
 }
 
-document.querySelector('#filterregler-knapp')?.addEventListener('click', async () => {
-  const { data } = await api('/api/mail/filterregler')
-  ritaFilterregler(data?.regler ?? [])
+document.querySelector('#filterregler-knapp').addEventListener('click', () => {
   filterreglerDialog.showModal()
+  hämtaRegler()
 })
 
-document.querySelector('#filterregel-lagg-till')?.addEventListener('click', async () => {
-  const avsändareInnehåller = filterregelVillkor.value.trim()
-  const etikett = filterregelEtikett.value.trim()
-  if (!avsändareInnehåller || !etikett) return
-  const { svar, data } = await api('/api/mail/filterregler', jsonKropp({ avsändareInnehåller, etikett }, 'POST'))
-  if (!svar.ok) {
-    besked.visa(felmeddelande(svar, data))
-    return
+document.querySelector('#filterregel-lagg-till').addEventListener('click', async () => {
+  const regel = {
+    avsändareInnehåller: filterregelVillkor.value.trim(),
+    ämneInnehåller: filterregelÄmne.value.trim(),
+    etikett: filterregelEtikett.value.trim(),
+    stjarna: filterregelStjärna.checked,
   }
+  if (!await hämtaRegler('', jsonKropp(regel, 'POST'))) return
   filterregelVillkor.value = ''
+  filterregelÄmne.value = ''
   filterregelEtikett.value = ''
-  ritaFilterregler(data?.regler ?? [])
+  filterregelStjärna.checked = false
 })
 
 const inkorgDialog = kopplaInkorgDialog({

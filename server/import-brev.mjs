@@ -3,11 +3,15 @@
 import { createHash } from 'node:crypto'
 import { htmlTillText } from './mail-text.mjs'
 
-function avkoda(rå, kodning, teckenkodning = 'utf-8') {
+function avkodaBytes(rå, kodning) {
   if (/^quoted-printable$/i.test(kodning)) {
     rå = rå.replace(/=\r?\n/g, '').replace(/=([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
   }
-  const bytes = Buffer.from(rå, /^base64$/i.test(kodning) ? 'base64' : 'latin1')
+  return Buffer.from(rå, /^base64$/i.test(kodning) ? 'base64' : 'latin1')
+}
+
+function avkoda(rå, kodning, teckenkodning = 'utf-8') {
+  const bytes = avkodaBytes(rå, kodning)
   try { return new TextDecoder(teckenkodning).decode(bytes) } catch { return bytes.toString() }
 }
 
@@ -29,18 +33,51 @@ function dela(rå) {
   return { huvud, kropp: rå.slice(slut).replace(/^\r?\n\r?\n/, '') }
 }
 
-function lästext({ huvud, kropp }, djup = 0) {
-  if (!huvud || djup > 6 || /^attachment/i.test(huvud['content-disposition'])) return ''
+function adresser(rå = '') {
+  // Dela före avkodning, så att kodade kommatecken hör till namnet.
+  const delar = []
+  let start = 0
+  let citerad = false
+  for (let i = 0; i <= rå.length && delar.length < 50; i++) {
+    if (rå[i] === '"' && rå[i - 1] !== '\\') citerad = !citerad
+    if (i !== rå.length && (citerad || rå[i] !== ',')) continue
+    const del = rå.slice(start, i).trim()
+    start = i + 1
+    if (!del) continue
+    const epost = /<([^<>]+)>/.exec(del)?.[1] ?? del
+    const namn = rubrik(del.split('<')[0].trim()).replace(/^"|"$/g, '')
+    delar.push({ epost, namn: namn || epost })
+  }
+  return delar
+}
+
+const brevId = id => 'import-' + createHash('sha256').update(id).digest('hex')
+
+function lästext({ huvud, kropp }, bilagefiler, djup = 0) {
+  if (!huvud || djup > 6) return ''
+  const disposition = huvud['content-disposition'] ?? ''
+  if (/^attachment\b/i.test(disposition)) {
+    const kodat = /filename\*\s*=\s*utf-8''([^;\s]+)/i.exec(disposition)?.[1]
+    let namn = rubrik(/filename\s*=\s*"([^"]+)"/i.exec(disposition)?.[1] ??
+      /filename\s*=\s*([^;]+)/i.exec(disposition)?.[1]) || 'Bilaga'
+    try { if (kodat) namn = decodeURIComponent(kodat) } catch {}
+    if (bilagefiler.length < 10) bilagefiler.push({
+      namn: namn.replace(/[\\/]/g, '_'),
+      data: avkodaBytes(kropp, huvud['content-transfer-encoding']),
+    })
+    return ''
+  }
   const typ = huvud['content-type'] ?? 'text/plain'
   if (/^multipart\//i.test(typ)) {
     const gräns = /boundary\s*=\s*"?([^";\r\n]{1,100})/i.exec(typ)?.[1]?.trim()
     if (!gräns) return ''
+    let läsbar = ''
     for (const del of ('\n' + kropp).split('\n--' + gräns, 101).slice(1)) {
       if (del.startsWith('--')) break
-      const text = lästext(dela(del.replace(/^\r?\n/, '')), djup + 1)
-      if (text) return text
+      const text = lästext(dela(del.replace(/^\r?\n/, '').replace(/\r$/, '')), bilagefiler, djup + 1)
+      if (text && !läsbar) läsbar = text
     }
-    return ''
+    return läsbar
   }
   if (!/^text\/(plain|html)\b/i.test(typ)) return ''
   const text = avkoda(kropp, huvud['content-transfer-encoding'], /charset\s*=\s*"?([^";\s]+)/i.exec(typ)?.[1]).trim()
@@ -62,11 +99,17 @@ export function* tolkaBrev(bytes, mbox) {
     const epost = /<([^<>]+)>/.exec(från)?.[1] ?? från
     const namn = från.split('<')[0].trim().replace(/^"|"$/g, '')
     const id = h['message-id'] || källa.replaceAll('\r\n', '\n').trim()
-    const externId = 'import-' + createHash('sha256').update(id).digest('hex')
+    const externId = brevId(id)
+    const referenser = (h.references ?? '').match(/<[^<>\s]+>/g) ?? []
+    const förälder = /<[^<>\s]+>/.exec(h['in-reply-to'])?.[0] ?? referenser.at(-1)
+    const bilagefiler = []
     yield {
       kanal: 'epost', externId, datum: h.date, fran: { namn: namn || epost, epost },
       amne: rubrik(h.subject) || '(Inget ämne)',
-      text: lästext(brev) || 'Se originalbrevet i Drive.',
+      till: adresser(h.to), kopia: adresser(h.cc), bilagefiler,
+      externTrad: brevId(referenser[0] ?? förälder ?? id),
+      förälderId: förälder && brevId(förälder),
+      text: lästext(brev, bilagefiler) || 'Se originalbrevet i Drive.',
     }
   }
 }

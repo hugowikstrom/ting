@@ -185,8 +185,12 @@ export async function filterRegler(dataDir) {
 function saneraFilterRegel(indata) {
   const avsändareInnehåller = saneraEnkelText(indata?.avsändareInnehåller, 120).toLowerCase()
   const etikett = saneraEnkelText(indata?.etikett, 40)
-  if (!avsändareInnehåller || !etikett) fel(400, 'Regeln behöver både ett avsändarvillkor och en etikett')
-  return { id: skapaId(), avsändareInnehåller, etikett }
+  const ämneInnehåller = saneraEnkelText(indata?.ämneInnehåller, 120).toLowerCase()
+  const stjarna = indata?.stjarna === true
+  if (!(avsändareInnehåller || ämneInnehåller) || !(etikett || stjarna)) {
+    fel(400, 'Ange avsändare eller ämne och välj etikett eller stjärna.')
+  }
+  return { id: skapaId(), avsändareInnehåller, ämneInnehåller, etikett, stjarna }
 }
 
 export async function läggTillFilterRegel(dataDir, indata) {
@@ -262,10 +266,14 @@ async function tillämpaFilterRegler(dataDir, meddelande) {
   if (!regler.length) return meddelande
   const avsändare = `${meddelande.fran?.namn ?? ''} ${meddelande.fran?.epost ?? ''}`.toLowerCase()
   const nyaEtiketter = new Set(meddelande.etiketter ?? [])
+  const ämne = meddelande.amne.toLowerCase()
+  let stjarna = meddelande.stjarna
   for (const regel of regler) {
-    if (avsändare.includes(regel.avsändareInnehåller)) nyaEtiketter.add(regel.etikett)
+    if (!avsändare.includes(regel.avsändareInnehåller) || !ämne.includes(regel.ämneInnehåller ?? '')) continue
+    if (regel.etikett) nyaEtiketter.add(regel.etikett)
+    if (regel.stjarna) stjarna = true
   }
-  return { ...meddelande, etiketter: [...nyaEtiketter] }
+  return { ...meddelande, stjarna, etiketter: [...nyaEtiketter] }
 }
 
 function ämneFör(amne, parent, typ) {
@@ -920,7 +928,7 @@ export async function mailÖversikt(dataDir) {
 // Tar emot ett meddelande utifrån (chatt, sociala medier, sms, e-post via en
 // brygga). Samma motpart i samma kanal fortsätter i samma tråd, så en
 // chattkonversation blir en tråd och inte hundra.
-export async function taEmotMeddelande(dataDir, indata, { importdatum } = {}) {
+export async function taEmotMeddelande(dataDir, indata, { importdatum, importbrev } = {}) {
   const kanal = KANALER.includes(indata?.kanal) ? indata.kanal : 'annan'
   const fran = externPerson(indata?.fran)
   if (!fran) fel(400, 'Avsändare saknas (fran.namn, fran.handtag eller fran.epost)')
@@ -937,7 +945,20 @@ export async function taEmotMeddelande(dataDir, indata, { importdatum } = {}) {
     }
     const nyckel = (person) => person?.handtag || person?.epost || ''
     let föregående = null
-    if (externTrad || (kanal !== 'epost' && nyckel(fran))) {
+    let svarTill = null
+    if (importbrev) {
+      // Sök även efter roten bland äldre importer utan externTrad och
+      // bland svar som kom före originalet i postfilen.
+      const rad = db.prepare(`
+        SELECT huvud FROM brev WHERE kanal='epost' AND mapp NOT IN ('skrap','skam')
+        AND (json_extract(huvud,'$.externId') IN (?,?) OR json_extract(huvud,'$.externTrad') IN (?,?))
+        ORDER BY json_extract(huvud,'$.externId')=? DESC LIMIT 1
+      `).get(importbrev.förälderId ?? null, externTrad, externTrad, externId, importbrev.förälderId ?? null)
+      if (rad) {
+        föregående = JSON.parse(rad.huvud)
+        if (importbrev.förälderId && föregående.externId === importbrev.förälderId) svarTill = föregående.id
+      }
+    } else if (externTrad || (kanal !== 'epost' && nyckel(fran))) {
       const sammaKanal = db.prepare(`
         SELECT huvud FROM brev WHERE kanal=? AND mapp NOT IN ('skrap','skam') ORDER BY datum DESC
       `)
@@ -954,6 +975,7 @@ export async function taEmotMeddelande(dataDir, indata, { importdatum } = {}) {
     const id = skapaId()
     const meddelande = await tillämpaFilterRegler(dataDir, saneraMeddelande({
       datum: importdatum,
+      bilagor: importbrev?.bilagor,
       amne: saneraEnkelText(indata?.amne, 300) || föregående?.amne || (kanal === 'epost' ? '(Inget ämne)' : `Samtal med ${fran.namn}`),
       text,
       mapp: 'inkorg',
@@ -969,7 +991,9 @@ export async function taEmotMeddelande(dataDir, indata, { importdatum } = {}) {
       andrad: nu,
       fran,
       trad: föregående?.trad ?? id,
-      svarTill: null,
+      svarTill,
+      till: await lösMottagare(dataDir, importbrev?.till),
+      kopia: await lösMottagare(dataDir, importbrev?.kopia),
     }))
     await skrivMeddelande(dataDir, meddelande)
     return { meddelande, dubblett: false }

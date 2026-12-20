@@ -7,6 +7,7 @@ import {
   skapaWebbläsare,
   startaServer,
 } from './e2e/hjalp.mjs'
+import { provaMailutbyte } from './e2e/mail-utbyte.mjs'
 import { körClaude3, stubbaAI } from './e2e/mail-claude3.mjs'
 
 import { readFile, writeFile } from 'node:fs/promises'
@@ -313,6 +314,7 @@ async function main() {
     e2e.kolla('Escape stänger filterdialogen', !await page.isVisible('#filterreglerdialog'))
 
     await körClaude3({ e2e, browser, page, bas: server.bas })
+    await provaMailutbyte(page, server.bas, (...args) => e2e.kolla(...args))
 
     e2e.kolla(
       'inga sidfel i mailen',

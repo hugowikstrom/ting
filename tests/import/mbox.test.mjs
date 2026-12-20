@@ -50,3 +50,71 @@ test('mbox redovisar borttagna bilagor och låter läsfel avbryta exporten', asy
     läsInnehåll: async () => { throw läsfel },
   }), { code: 'EIO' })
 })
+
+import { mkdtemp, rm } from 'node:fs/promises'
+import { importera } from '../../server/import.mjs'
+import { skapaDrive } from '../../server/drive.mjs'
+import { listaMeddelanden, läggTillFilterRegel } from '../../server/mail.mjs'
+
+test('ändrat ämne, kopia och bilaga överlever mbox och separat eml', async t => {
+  const data = await mkdtemp('var/mail-byte-')
+  t.after(() => rm(data, { recursive: true, force: true }))
+  const driv = skapaDrive({ dataDir: data })
+  const bytes = Buffer.from([255, 0, 130])
+  const fil = { slag: 'binar', namn: 'Höst.txt', storlek: bytes.length }
+  const rot = await brev({ ...post, bilagor: [] }, driv)
+  const svar = await brev({ ...post, id: 'xyz', svarTill: post.id, trad: post.id, amne: 'Ändrat',
+    kopia: [{ namn: 'Åsa, Ö', epost: 'asa@example.org' }] }, {
+    hämta: () => fil, läsInnehåll: async () => ({ data: bytes }),
+  }, Infinity, { eml: true })
+  assert.match(svar, /^From: /)
+  assert.match(svar, /In-Reply-To: <abc-123@ting.invalid>/)
+  for (const [stig, text] of [['svar.eml', svar], ['rot.mbox', rot]]) {
+    const filer = [{ stig, base64: Buffer.from(text).toString('base64') }]
+    const { bekräfta } = await importera(data, driv, { filer })
+    const { poster } = await importera(data, driv, { filer, bekräfta })
+    assert.ok(poster.every(p => p.status === 'Importerad'))
+  }
+  const alla = await listaMeddelanden(data)
+  assert.equal(alla.length, 2)
+  assert.equal(alla[0].trad, alla[1].trad)
+  const ändrat = alla.find(p => p.amne === 'Ändrat')
+  assert.equal(ändrat.till[0].epost, 'lo@example.org')
+  assert.equal(ändrat.kopia[0].namn, 'Åsa, Ö')
+  assert.equal(ändrat.bilagor[0].namn, 'Höst.txt')
+  assert.deepEqual((await driv.läsInnehåll(ändrat.bilagor[0].id)).data, bytes)
+})
+
+test('kombinerade regler kräver båda villkoren, gamla avsändarregler fortsätter gälla', async t => {
+  const data = await mkdtemp('var/mail-filter-')
+  t.after(() => rm(data, { recursive: true, force: true }))
+  const driv = skapaDrive({ dataDir: data })
+  await läggTillFilterRegel(data, { avsändareInnehåller: 'Bo', etikett: 'Bo' })
+  await läggTillFilterRegel(data, { avsändareInnehåller: 'Bo', ämneInnehåller: 'ÄPPLE', etikett: 'Frukt', stjarna: true })
+  const filer = ['Päron', 'Äpple'].map(namn => ({ stig: namn + '.eml',
+    base64: Buffer.from('From: Bo <bo@example.org>\nSubject: ' + namn + '\n\nHej').toString('base64') }))
+  const { bekräfta } = await importera(data, driv, { filer })
+  await importera(data, driv, { filer, bekräfta })
+  const alla = await listaMeddelanden(data)
+  assert.deepEqual(alla.find(p => p.amne === 'Päron').etiketter, ['Bo'])
+  assert.equal(alla.find(p => p.amne === 'Äpple').stjarna, true)
+})
+
+test('avbruten import tar undan bilagor som inte fick något brev', async t => {
+  const data = await mkdtemp('var/mail-avbrott-')
+  t.after(() => rm(data, { recursive: true, force: true }))
+  const driv = skapaDrive({ dataDir: data })
+  const rå = 'From: Bo <bo@example.org>\nContent-Type: multipart/mixed; boundary="b"\n\n' +
+    '--b\nContent-Disposition: attachment; filename="ett.txt"\n\n1\n' +
+    '--b\nContent-Disposition: attachment; filename="tva.txt"\n\n2\n--b--'
+  const filer = [{ stig: 'två.eml', base64: Buffer.from(rå).toString('base64') }]
+  const { bekräfta } = await importera(data, driv, { filer })
+  const { poster } = await importera(data, { ...driv, async laddaUpp(fil) {
+    if (fil.namn === 'tva.txt') throw new Error('Simulerat fel')
+    return driv.laddaUpp(fil)
+  } }, { filer, bekräfta })
+  assert.equal(poster[0].status, 'Misslyckades')
+  assert.deepEqual((await driv.lista()).objekt.map(fil => fil.namn), ['två.eml'])
+  assert.deepEqual((await driv.papperskorg()).objekt.map(fil => fil.namn), ['ett.txt'])
+  assert.equal((await listaMeddelanden(data)).length, 0)
+})

@@ -122,9 +122,13 @@ function brevtext(html) {
     .replace(/<[^<>]*>/g, '')).trim().replace(/\r?\n/g, '\r\n')
 }
 
-export async function brev(b, driv, kvar = Infinity) {
+export async function brev(b, driv, kvar = Infinity, { eml = false } = {}) {
   const datum = new Date(b.datum || b.skapad)
   const gräns = 'ting-' + b.id
+  // En vidarebefordran har också svarTill, men börjar en egen tråd.
+  const förälder = b.trad && b.trad !== b.id && b.svarTill
+  const referenser = [...new Set([b.trad, förälder].filter(id => id && id !== b.id))]
+    .map(id => '<' + id + '@ting.invalid>').join(' ')
   const huvud = [
     'From ' + adress(b.fran) + ' ' + datum.toUTCString().replace(/^(...), (..) (...) (....) (........) GMT$/, '$1 $3 $2 $5 $4'),
     'From: ' + person(b.fran),
@@ -133,6 +137,8 @@ export async function brev(b, driv, kvar = Infinity) {
     'Subject: ' + koda(b.amne),
     'Date: ' + datum.toUTCString().replace('GMT', '+0000'),
     'Message-ID: <' + b.id + '@ting.invalid>',
+    ...(förälder ? ['In-Reply-To: <' + förälder + '@ting.invalid>'] : []),
+    ...(referenser ? ['References: ' + referenser] : []),
     'MIME-Version: 1.0',
     'Content-Type: multipart/mixed; boundary="' + gräns + '"',
     '',
@@ -141,6 +147,7 @@ export async function brev(b, driv, kvar = Infinity) {
     'Content-Transfer-Encoding: base64',
     '',
   ]
+  if (eml) huvud.shift()
   const slut = '--' + gräns + '--\r\n\r\n'
   const bilagor = []
   const saknade = []

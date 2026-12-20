@@ -23,6 +23,32 @@ function kontaktId(p) {
   return normaliseraEpost(p.epost) || JSON.stringify([saneraEnkelText(p.namn, 120), saneraEnkelText(p.telefon, 40)])
 }
 
+async function importeraBrev(data, driv, brev) {
+  const bilagor = []
+  try {
+    for (const fil of brev.bilagefiler) bilagor.push(await driv.laddaUpp(fil))
+    const { dubblett } = await taEmotMeddelande(data, brev, {
+      importdatum: brev.datum, importbrev: { ...brev, bilagor },
+    })
+    if (!dubblett) return 'Importerad'
+  } catch (fel) {
+    // Brevfilen kan redan finnas om det bara var indexeringen som misslyckades.
+    const sparad = (await listaJson(mailMapp(data))).some(post =>
+      post.externId === brev.externId && post.bilagor?.some(b => bilagor.some(f => b.id === f.id)))
+    if (!sparad) await ångraBilagor(driv, bilagor)
+    throw fel
+  }
+  await ångraBilagor(driv, bilagor)
+  return 'Dubblett'
+}
+
+async function ångraBilagor(driv, bilagor) {
+  // Bara nya orörda filer, aldrig permanent radering.
+  for (const fil of bilagor) {
+    if (fil.version === 1 && !fil.kastad) await driv.tillPapperskorg(fil.id)
+  }
+}
+
 // Läs metadata direkt. Att öppna postlådan kan skicka planerade brev,
 // och Drives vanliga initiering skapar kataloger även på ett tomt kontor.
 async function planera(data, driv, filer, anvandare) {
@@ -104,7 +130,7 @@ async function planera(data, driv, filer, anvandare) {
         brev ??= new Set((await listaJson(mailMapp(data))).filter(p => p.kanal === 'epost').map(p => p.externId))
         for (const p of tolkaBrev(bytes, typ === 'mbox')) {
           lägg(stig, p?.amne || namn, 'Mail', !p ? 'Ogiltig' : brev.has(p.externId) ? 'Dubblett' : 'Ny',
-            async () => (await taEmotMeddelande(data, p, { importdatum: p.datum })).dubblett ? 'Dubblett' : 'Importerad')
+            () => importeraBrev(data, driv, p))
           if (p) brev.add(p.externId)
         }
         if (!poster.slice(antal).some(p => p.status !== 'Ogiltig')) {

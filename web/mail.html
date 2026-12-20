@@ -45,6 +45,8 @@
         <div id="etiketter" class="etiketter" aria-label="Etiketter"></div>
         <button id="inkorg-knapp" type="button" class="knapp-liten mail-filterregler-knapp">Kanaler och AI…</button>
         <button id="filterregler-knapp" type="button" class="knapp-liten mail-filterregler-knapp">Filterregler…</button>
+        <a class="mail-utbyte" href="/flytta#valj">Läs in EML eller mbox</a>
+        <a class="mail-utbyte" href="/api/export?app=mail" download>Hämta mbox i zip</a>
       </aside>
 
       <section id="mail-lista" class="mail-lista" aria-label="Trådar">
@@ -209,12 +211,17 @@
     <dialog id="filterreglerdialog" class="dialog">
       <div class="dialog-innehall">
         <h2>Filterregler</h2>
-        <p class="dialog-underrubrik">Nya mail som matchar en regel märks automatiskt med etiketten.</p>
+        <p class="dialog-underrubrik">Reglerna gäller hela kontoret. Fyll i minst ett villkor. Om du anger båda måste båda stämma för att nya brev ska märkas.</p>
         <div class="filterregel-rad">
-          <input id="filterregel-villkor" type="text" placeholder="Om avsändaren innehåller…" aria-label="Avsändarvillkor" autocomplete="off" />
-          <input id="filterregel-etikett" type="text" placeholder="Lägg till etikett…" aria-label="Etikett" autocomplete="off" />
+          <input id="filterregel-villkor" type="text" maxlength="120" placeholder="Avsändare innehåller…" aria-label="Avsändarvillkor" autocomplete="off" />
+          <input id="filterregel-amne" type="text" maxlength="120" placeholder="Ämne innehåller…" aria-label="Ämnesvillkor" />
+        </div>
+        <div class="filterregel-rad">
+          <input id="filterregel-etikett" maxlength="40" type="text" placeholder="Lägg till etikett…" aria-label="Etikett" autocomplete="off" />
+          <label><input id="filterregel-stjarna" type="checkbox" /> Stjärnmärk</label>
           <button id="filterregel-lagg-till" type="button" class="knapp-liten">Lägg till</button>
         </div>
+        <p id="filterregel-fel" class="dialog-fel" role="alert" hidden></p>
         <ul id="filterregel-lista" class="filterregel-lista"></ul>
         <div class="dialog-knappar">
           <form method="dialog"><button type="submit">Stäng</button></form>

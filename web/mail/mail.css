@@ -1338,3 +1338,19 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
 }
 
 .mail-fler { margin: 12px auto; display: block; }
+
+.mail-utbyte {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.mail-nav .mail-utbyte { margin-inline: 12px; flex: none; }
+#filterreglerdialog .filterregel-rad { align-items: center; }
+#filterreglerdialog .filterregel-rad input { min-width: 0; }
+#filterregel-lista span { overflow-wrap: anywhere; }
+.meddelande.hopfalld .mail-utbyte { display: none; }
+@media print {
+  .mail-utbyte { display: none; }
+}

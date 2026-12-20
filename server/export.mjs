@@ -19,6 +19,17 @@ export async function hanteraExport(req, res, url, data, aktuell, driv) {
   const app = url.searchParams.get('app') ?? 'alla'
   if (app !== 'alla' && !Object.hasOwn(appar, app)) return svara(res, 400, { fel: 'Okänd app' })
   await driv.init()
+  if (app === 'mail' && url.searchParams.has('brev')) {
+    const { lasMeddelande } = await import('./mail.mjs')
+    const post = await lasMeddelande(data, url.searchParams.get('brev'))
+    if (!post) return svara(res, 404, { fel: 'Brevet hittades inte' })
+    const eml = await brev(post, driv, 48 * 1024 ** 2, { eml: true })
+    res.writeHead(200, {
+      ...SÄKERHETS_HUVUDEN, 'Content-Type': 'message/rfc822', 'Cache-Control': 'private, no-store',
+      'Content-Disposition': 'attachment; filename="brev.eml"', 'Content-Length': Buffer.byteLength(eml),
+    })
+    return res.end(eml)
+  }
   const paket = await driv.exporteraKontor({ app, kopia: app === 'alla' && aktuell.roll === 'admin' })
   res.writeHead(200, {
     ...SÄKERHETS_HUVUDEN, 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store',
