@@ -930,9 +930,23 @@ function broadcastaDokument(id, händelse, data, { utom = null } = {}) {
   }
 }
 
+// Klient-id:t väljer fliken själv och det skickas ut till alla som tittar på
+// samma dokument. Bara samma användare får därför ta över ett id som redan
+// används — annars kunde vem som helst koppla bort någon annans live-ström
+// genom att ansluta med ett id ur visare-listan.
 export function anslutDokumentStrom(id, { klientId, anvandare, svar }) {
   const dok = dokumentRuntime(id)
   const befintlig = dok.get(klientId)
+  const person = anvandare?.id ?? null
+  if (befintlig && befintlig.person !== person) {
+    sseSkriv(svar, 'upptaget', { klientId })
+    try {
+      svar.end()
+    } catch {
+      // Redan stängd.
+    }
+    return null
+  }
   if (befintlig) {
     try {
       befintlig.svar.end()
@@ -942,6 +956,7 @@ export function anslutDokumentStrom(id, { klientId, anvandare, svar }) {
   }
   const post = {
     klientId,
+    person,
     namn: anvandare?.namn ?? 'Gäst',
     initialer: anvandare?.initialer ?? '?',
     farg: anvandare?.farg ?? '#1a73e8',
@@ -953,9 +968,13 @@ export function anslutDokumentStrom(id, { klientId, anvandare, svar }) {
   return post
 }
 
-export function kopplaBortDokumentStrom(id, klientId) {
+// Med `svar` kopplas bara den anslutning bort som posten faktiskt hör till.
+// En gammal anslutnings stängning får inte ta bort en nyare (samma regel som
+// i ark.mjs).
+export function kopplaBortDokumentStrom(id, klientId, svar = null) {
   const dok = strömmar.get(id)
   if (!dok) return
+  if (svar && dok.get(klientId)?.svar !== svar) return
   dok.delete(klientId)
   broadcastaDokument(id, 'visare', { visare: visarLista(dok) })
   if (!dok.size) strömmar.delete(id)
