@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 15. Inga nya beslut behövs. Delningsmodell, registrering, CardDAV och TURN ligger kvar hos ägaren.
+
 Varv 14. Inga nya beslut behövs. Tidigare frågor om delning, registrering, CardDAV och TURN kvarstår.
 
 Varv 13. Inga nya beslut behövs. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren.
@@ -15,6 +17,37 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 15 · Arbeta tillsammans samtidigt
+
+**Nästa ordinarie trio är Presentationer, Rita och Mail.** Börja med två flikar som ändrar olika bilder, objekt och utkast. Kontrollera vilka filer parallella arbeten fortfarande äger. [Idélistan](ideer.md) innehåller också kvarvarande samarbetsfrågor för detta varv.
+
+### Mål och avgränsning
+
+Drive, Skrivaren och Kalkylark stod på tur. Projekt tillkom enligt uppdraget. Målet var att deltagare skulle kunna ändra olika celler och uppgifter utan att förlora data, se varandra och ångra egna steg. Tre avgränsade arbeten med Projekt, ODS och kommentarer/mikrofon samt gemensam integration och oberoende granskning av bland annat Kalkylark och Projekt. Backlog default hade inga minnen, dokument eller pågående uppgifter för ting. Profilen hör till huvudträdet. Varvets beslut och verifiering finns i denna logg i design-lyft.
+
+Inga ändringar i undantagna filer eller toppradens HTML. Skrivaren fick ett filter genom den delade panelen. Inloggning, delningsmodell, registrering, CardDAV, TURN och formatet på befintliga data är oförändrade. Skalcache v43. Elva poster på /nytt.
+
+### Resultat och rättningar
+
+- **Kalkylark.** Nya värden, borttagningar och omräknade följdceller skickas normalt som cellbyten efter 350 ms paus. Servern kontrollerar versionen och cellerna i samma kö som helsparning och borttagning. Små ändringar går direkt över befintlig SSE. Fliken hämtar aktuell bok vid versionshopp och försöker foga ihop oberoende ändringar efter 409. Vid krock visas bland annat celladressen när den kan identifieras och valet att spara en kopia. Markeringar är tillfälliga och visar personfärg och namn. Ny anslutning får aktuell version och markeringar. En gammal anslutnings stängning får inte koppla bort en ny.
+- **Historik.** Förr laddades sidan om eller historiken tömdes. Nu uppdateras även äldre ögonblicksbilder med andras celler. Rött följt av grönt för ångra efter inklistring och ändrad stil, olika fältordning efter sparat trådsvar och formelns omräknade värde. Chrome reproducerade att Enter i en orörd cell kunde skriva tillbaka gammal text. Oförändrad inmatning sparas inte längre. Andra celler kan uppdateras även under ett utkast. Mobilens initialer låg över sökknappen. Kontrollen av utrymmet passerar efter ändringen.
+- **Projekt.** Vid 409 jämför klienten den bekräftade planen med egna ändringar och tillämpar dem per id på senaste serverplanen. Datum och status i samma uppgift hålls ihop. Konflikter ger förklaring och JSON-kopia. Uppgiftsdialogerna syns med initialer på tavla och i listan. Ångra och Gör om omfattar 50 egna plansteg per flik. Rättat bland annat missad ändring vid återanslutning, falsk krock vid ändrad fältordning, gränsen för kommentarer, föråldrad dialog och kvarvarande klardatum efter kortflytt.
+- **Kalkylark och Projekt.** Trådar, omnämnanden, filter och märken är nu inkopplade. Filterbyten bevarar svar och en borttagen tråd lämnar oskickat svar i kommentarsfältet. **Skrivaren** och övriga appar med panelen har Mina inlägg. Skrivaren använder ännu fristående kommentarer. **Drive** kan kopiera en intern länk till en mapp, ett dokument, en presentation eller ett ark utan att ändra behörigheter.
+- **ODS.** Direktimport av blad, värden och enkla lokala formler. Testat även efter omsparning i LibreOffice, med 12 gånger 2 som gav 24 och summa 27. Felaktig fil visade tidigare inget fel på startvyn och bladflikar skymdes vid 390 px. Långa mellanrum och textgränsen 32 767 provade före och efter rättning. Datum och tid blir text. Övriga formler behöver ett sparat resultat. Stilar och diagram följer inte med.
+- **AI-panelen.** Om inspelarens stopp kastar frigörs mikrofonens spår och användaren får besked. Simulerat fel i Chrome gav 72/73 före och 73/73 efter.
+
+### Verifiering
+
+- Chrome på demokopian 8297. Tre separata demokonton Hugo, Anna och Erik med tjänstearbetare tillåten, 60 000 fyllda celler i 20 kolumner plus tre nya celler. 1280 px ting ljust, 390 px Svartvit mörkt och sen anslutning i Candy mörkt. I sista demokörningen tog skapande, öppning av två flikar och synlig områdesmarkering 1 963 ms. Två samtidiga inmatningar till synliga värden hos båda tog 1 527 ms. Tredje flikens start inklusive kontroll av ångra och gör om tog 2 481 ms. Under 2 011 ms avbrott i tredje fliken ändrade alla tre olika celler. Efter 842 ms online visade alla rätt värden. Läst tillbaka 60 003 celler och 44, 55, 33 i A1–C1. Elva observerade PUT-kroppar inklusive omförsök var 67–71 byte. Det måttet utesluter svar, huvuden och övrig trafik. Ett 409-svar kan innehålla hela arket. Enstaka mätning på lokal server, ingen kapacitetsgaranti.
+- Separat seedad Projekt-demo med tre personer. Två samtidiga kortdrag syntes hos båda efter 943 ms. Sen deltagare såg planen. Efter 1,2 s nätavbrott och en samtidig flytt i annan flik innehöll version 5 alla fyra flyttar. Även samtidig tangentbordsflytt i schemat och kort på tavlan mot 8297. Kontrollerat markeringar i båda apparna och ODS-import i alla tio teman, båda lägen, 390 och 1280 px. Drive och Skrivaren i tolv kombinationer per app med bland annat tom sökning, bakåt, tangentbord, långt namn med åäö och emoji, dubbelklick, 5 MB textfil, kommentarutkast, två flikar, ångra, gör om och avbruten omladdning.
+- Alla 20 webbläsarkommandon i package.json gröna inklusive Wasm. Bland annat Kalkylark 104/104 plus ODS och trefliksprovet, Projekt 129/129, Drive 95/95, Skrivaren 99/99, separat kommentarprov 29/29, Nytt 74/74 och teman 564/564. Omprov efter de sista ändringarna i Kalkylark och Nytt. Sist npm test 631/631, noll överhoppade. Båda gamla Drive-proven kontrollerade oförändrade. MIME avgörs av innehållet och SVG är borttagen från listan för direktvisning sedan varv 1. Förhandsvisning som bild fungerar. Svartvits färgprov redan rättade och verifierade i ljust och mörkt läge.
+
+### Återstår
+
+Ingen fullständig manuell genomgång av varje kommando i alla kombinationer. Prova långa avbrott, mycket många deltagare och en köad lokal kopia som ska samsas med nya serverändringar. Arbeta utan nät använder fortfarande hela kopior och egen konfliktkö. Vid normalt nätavbrott behöver fliken hållas öppen tills sparningen bekräftats. Struktur, nya gemensamma format och kommentarändringar kan kräva helsparning, starta om cellhistoriken eller ge konflikt. Servern skriver fortfarande hela JSON-filen på disk. Projekt skickar hela planen. Titlar och kommentarer ingår inte i planens ångra. Två personer med samma visningsnamn går inte att särskilja i filtret Mina inlägg.
+
+Egen demo på 8297 stoppad. Provobjekt kan finnas kvar i demokopian. Ingen push eller driftsättning. Resultat, lokala skärmbilder och separat index i `var/design-kontroll/v15`. Ordinarie index är skrivskyddat även vid `git reset HEAD -- .`. Incheckningarna gjordes med separat index och atomisk uppdatering av design-lyft. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v15/index" git status`. När ordinarie index är skrivbart igen, kontrollera först andra eventuella ändringar och synka med `git reset HEAD -- .`.
 
 ## 2026-12-20 · Varv 14 · Ta med kontoret och arbeta utan nät
 

@@ -137,6 +137,8 @@ skrivarens och kalkylarkets egna dokument ligger i samma vy.
   byt namn, flytta och sök. Lista eller rutnät.
 - **Förhandsvisning** — bilder, PDF och text visas direkt. SVG, DOCX, PPTX och
   XLSX laddas ner eller öppnas i rätt ting-app; de visas aldrig inline.
+- **Kopiera intern länk** finns i radmenyn för mappar, dokument,
+  presentationer och kalkylark i webbversionen. Mottagaren behöver ha åtkomst.
 - **Papperskorg** — borttagna objekt kan återställas eller raderas för allt.
 - **Genvägar** — befintliga dokument och kalkylark får länkar i roten. Nya
   dokument som skapas i skrivaren dyker upp automatiskt.
@@ -260,9 +262,15 @@ markering, kompakta typsnitt. Det som syns i menyerna ska också fungera.
   (t.ex. `A1:B2` på det aktiva bladet) och sparar den i arbetsboken.
 - **Export** — hela arbetsboken kan laddas ner som `.xlsx` (värden, formler,
   stilar, bredder, frysning, sammanfogning och namn).
-- **Spara** — automatiskt efter en kort paus. Varje sparning räknar upp
-  dokumentets `version`; en annan flik som ligger efter får **409** och
-  konfliktvarning i stället för att tyst skriva över.
+- **Samredigering** i webbversionen visar namn och färg vid andras markeringar.
+  Bekräfta cellen med Enter. Egna ändringar sparas efter 350 ms paus.
+  Vid versionskrock jämför fliken cellerna med den senast bekräftade versionen.
+  Olika ändringar i samma cell kräver ett val. Spara en kopia före omladdning
+  om du behöver behålla det du skrev. Ångra och Gör om gäller den egna fliken.
+  En ny bladstruktur från en annan flik startar om historiken.
+- **ODS** öppnas från startvyn eller Ark-menyn. Enkla lokala formler bevaras.
+  Andra formler behöver ett sparat resultat och blir fasta värden. Datum och tid
+  läses som text. Stilar och diagram följer inte med.
 - **Importera** — `.xlsx` med värden, formler, cachade resultat, delade
   formler, stilar, kolumnbredder, sammanfogning, frysta rutor och
   båda datum­systemen. Filen får vara högst 8 MiB.
@@ -270,6 +278,18 @@ markering, kompakta typsnitt. Det som syns i menyerna ska också fungera.
 Formler lagras alltid kanoniskt: engelska funktionsnamn, `,` mellan argument
 och `.` som decimal. Svensk inmatning (`;` och decimalkomma) kräver uttryckligt
 svenskt läge; den gissas aldrig fram.
+
+## Projekt
+
+Flytta olika uppgifter samtidigt i schemat eller på tavlan. Initialer visar
+vem som har öppnat uppgiften. Ångra och Gör om gäller de senaste 50 egna
+planändringarna i fliken. Titel och kommentarer ingår inte. Vid motstridiga
+ändringar av samma uppgift kan du hämta din plan som JSON före omladdning.
+
+I både Projekt och Kalkylark öppnar Ctrl+Alt+M kommentarerna. Svara i en
+tråd, nämn någon med @ eller välj Mina inlägg. Behåll fliken öppen vid
+nätavbrott tills sparningen bekräftats. Den separata funktionen Arbeta
+utan nät har en egen kö för kalkylark.
 
 ## Mail
 
