@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Statisk cache och valbart lokalt arbete.
 // Bara uttryckligen valda appar och anrop får använda lokala kopior.
-const CACHE = 'ting-skal-v49'
+const CACHE = 'ting-skal-v50'
 const SKAL = [
   '/teman.js',
   '/teman.css',

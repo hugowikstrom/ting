@@ -1,6 +1,90 @@
 [
   {
     "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Tomma titelrader får rätt höjd",
+    "text": "En tom rad i en Word-fil kan ha mindre textstorlek än rubriken. Skrivaren tar nu hänsyn till det. I ett långt provdokument fick försättsbladet plats på en sida och sidantalet sjönk från 53 till 51."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Håll ihop med nästa stycke",
+    "text": "Ställ markören i ett stycke och välj Håll ihop med nästa i verktygsraden. Då flyttas styckena tillsammans vid ett sidbyte om de ryms på en sida. Tryck igen för att låta dem delas."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "En tabell kan följa med till sista sidan",
+    "text": "Om bara tomrader hamnar på sista sidan kan Skrivaren nu flytta med tabellen som står före dem. Det gäller när hela tabellen och tomraderna ryms tillsammans."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Spara en egen projektvy",
+    "text": "Välj tavla eller schema och filtrera fram de kort du vill se. Under Egna vyer kan du spara urvalet med ett namn och öppna det igen i samma webbläsare."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Öppna en uppgift från ett kort",
+    "text": "Koppla kortet till en befintlig uppgift. Du kan öppna originalet i Uppgifter från tavlan och ta bort länken utan att radera uppgiften. Kortet och uppgiften har var sin status."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Se vad kortet väntar på",
+    "text": "Tavlan visar vilka kort som behöver bli klara först, även när de ligger utanför ditt filter. Milstolpar har fått en egen märkning."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Filtren följer med när projektet ändras",
+    "text": "När du tar bort en fas du filtrerat på visas korten direkt igen. Filtret Mina uppdateras även om det tar en stund att läsa in ditt konto."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Se hela veckan på startsidan",
+    "text": "Har du fler än 30 poster i veckan kan du nu visa alla. Om möten, uppgifter eller födelsedagar saknas på grund av ett läsfel ser du vilken del som berörs."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Välj med pilar och bokstäver",
+    "text": "Öppna menyn för appar, teman eller konto med uppåt- eller nedåtpil. Skriv första bokstaven för att hoppa till ett val. Dialoger för frågor och bekräftelser har fått tydligare namn för skärmläsare."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Tydligare besked vid start och inloggning",
+    "text": "Startsidan visar när filer hämtas. På inloggningssidan står det hur du kan använda en mejllänk eller logga in med kontorets lösenord."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "dokument",
+    "rubrik": "Samma sidantal kan dölja olika sidbyten",
+    "text": "Provdokumentet har nu lika många sidor som förlagan. Text och tabeller kan ändå börja på olika sidor. Granska sidbytena före utskrift om placeringen är viktig."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "projekt",
+    "rubrik": "Från överblick till en egen arbetslista",
+    "text": "Vi jämförde Trellos kortöversikt, Jiras beroenden och Microsoft Planners personvy. I ting kan du redan följa pilar i schemat och se vem som har flera samtidiga arbeten. Egna vyer gör det lättare att återvända till samma urval. För att bedöma belastningen mer exakt skulle även arbetstid behövas."
+  },
+  {
+    "datum": "2026-12-20",
     "typ": "funktion",
     "app": "meet",
     "rubrik": "Bakgrunden skiljer nu ut dig från rummet",
