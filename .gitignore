@@ -2,6 +2,11 @@ node_modules/
 data/*
 !data/.gitkeep
 var/jamfor/
+var/forlaga/
+var/forlaga-sidor/
+var/docx-ut/
+var/jmf/
+var/rundtur/
 var/prestanda/
 var/paritet/
 

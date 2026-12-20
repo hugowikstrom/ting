@@ -89,6 +89,18 @@ function rPr(run, { länk = false } = {}) {
 
 function skrivRun(run, ctx, { länkar = true } = {}) {
   const innehåll = []
+  if (run.sidnummer === 'sida' || run.sidnummer === 'antal') {
+    // Ett riktigt fält, inte en fryst siffra: Word och LibreOffice räknar om
+    // det per sida.
+    const instruktion = run.sidnummer === 'antal' ? 'NUMPAGES' : 'PAGE'
+    const märkt = element('w:r', null, rPr(run) +
+      element('w:t', { 'xml:space': 'preserve' }, '1'))
+    return element('w:r', null, rPr(run) + sjalvstangande('w:fldChar', { 'w:fldCharType': 'begin' })) +
+      element('w:r', null, rPr(run) + element('w:instrText', { 'xml:space': 'preserve' }, ` ${instruktion} `)) +
+      element('w:r', null, rPr(run) + sjalvstangande('w:fldChar', { 'w:fldCharType': 'separate' })) +
+      märkt +
+      element('w:r', null, rPr(run) + sjalvstangande('w:fldChar', { 'w:fldCharType': 'end' }))
+  }
   if (run.fotnot) {
     const typ = run.slutnot ? 'endnote' : 'footnote'
     const id = ctx.noter[typ].push(run.fotnot)
@@ -139,10 +151,21 @@ function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true } =
       'w:left': String(Math.round(Number(block.indrag) * 15)),
     }))
   }
+  // Radavstånd och styckeluft i ett och samma w:spacing: Word tar bara ett
+  // per stycke, så luften försvann när radavståndet skrevs för sig.
+  const spacing = {}
   if (Number(block.radavstand) >= 1 && Number(block.radavstand) <= 3) {
-    pPr.push(sjalvstangande('w:spacing', {
-      'w:line': String(Math.round(Number(block.radavstand) * 240)),
-      'w:lineRule': 'auto',
+    spacing['w:line'] = String(Math.round(Number(block.radavstand) * 240))
+    spacing['w:lineRule'] = 'auto'
+  }
+  if (Number(block.luftFore) > 0) spacing['w:before'] = twips(block.luftFore)
+  if (Number(block.luftEfter) > 0) spacing['w:after'] = twips(block.luftEfter)
+  if (Object.keys(spacing).length) pPr.push(sjalvstangande('w:spacing', spacing))
+  if (/^#[0-9a-f]{6}$/i.test(block.bakgrund ?? '')) {
+    pPr.push(sjalvstangande('w:shd', {
+      'w:val': 'clear',
+      'w:color': 'auto',
+      'w:fill': block.bakgrund.slice(1).toUpperCase(),
     }))
   }
 
@@ -167,7 +190,7 @@ function skrivBild(block, ctx) {
     sjalvstangande('wp:docPr', {
       id: String(info.index + 1),
       name: `Bild ${info.index + 1}`,
-      descr: block.text || '',
+      descr: block.alt || block.text || '',
     }) +
     element('a:graphic', null,
       element('a:graphicData', {
@@ -197,7 +220,17 @@ function skrivBild(block, ctx) {
     ),
   )
 
-  return element('w:p', null, element('w:r', null, element('w:drawing', null, inline)))
+  const pPr = []
+  if (block.justering && block.justering !== 'vanster') {
+    pPr.push(element('w:jc', { 'w:val': jcVärde(block.justering) }))
+  }
+  const spacing = {}
+  if (Number(block.luftFore) > 0) spacing['w:before'] = twips(block.luftFore)
+  if (Number(block.luftEfter) > 0) spacing['w:after'] = twips(block.luftEfter)
+  if (Object.keys(spacing).length) pPr.push(sjalvstangande('w:spacing', spacing))
+  const pPrXml = pPr.length ? element('w:pPr', null, pPr.join('')) : ''
+  return element('w:p', null,
+    pPrXml + element('w:r', null, element('w:drawing', null, inline)))
 }
 
 function skrivTabell(block, ctx) {
@@ -338,6 +371,8 @@ function skrivBlock(block, ctx, options = {}) {
             runs,
             justering: 'vanster',
             ...(block.radavstand ? { radavstand: block.radavstand } : {}),
+            ...(block.luftFore ? { luftFore: block.luftFore } : {}),
+            ...(block.luftEfter ? { luftEfter: block.luftEfter } : {}),
           },
           ctx,
           { ...options, numId, ilvl: punkt.niva ?? 0 },
@@ -517,10 +552,12 @@ function skrivNumrering(extraNum = []) {
 function skrivHuvud(tag, blocks, ctx, { sidnummer = false } = {}) {
   const rot = tag === 'hdr' ? 'w:hdr' : 'w:ftr'
   const text = (värde) => element('w:r', null, element('w:t', { 'xml:space': 'preserve' }, värde))
+  const egetFält = (blocks ?? []).some((block) =>
+    (block?.runs ?? []).some((run) => run?.sidnummer))
   const innehåll = (blocks ?? [])
     .map((block) => skrivBlock(block, ctx, { länkar: false }))
     .join('') +
-    (sidnummer
+    (sidnummer && !egetFält
       ? element('w:p', null,
         element('w:pPr', null, element('w:jc', { 'w:val': 'center' })) +
         text('Sida ') + fältRuns('PAGE', text('1')) + text(' av ') + fältRuns('NUMPAGES', text('1')))

@@ -195,6 +195,9 @@ function saneraRun(run) {
     if (fotnot) return { text, fotnot, ...(run.slutnot === true ? { slutnot: true } : {}) }
   }
   const ut = { text }
+  // Sidnummerfält ur Word: texten är en platshållare som utskriften byter
+  // mot sidans eget nummer.
+  if (run.sidnummer === 'sida' || run.sidnummer === 'antal') ut.sidnummer = run.sidnummer
   for (const flagga of ['fet', 'kursiv', 'understruken', 'genomstruken', 'upphöjd', 'nedsänkt']) {
     if (run[flagga] === true) ut[flagga] = true
   }
@@ -226,6 +229,7 @@ function runNyckel(run) {
     run.storlek ?? '',
     run.teckensnitt ?? '',
     run.lank?.href ?? '',
+    run.sidnummer ?? '',
   ])
 }
 
@@ -240,7 +244,8 @@ function saneraRuns(lista) {
     const run = saneraRun(del)
     if (!run) continue
     const förra = ut[ut.length - 1]
-    if (förra && !förra.fotnot && !run.fotnot && runNyckel(förra) === runNyckel(run)) {
+    if (förra && !förra.fotnot && !run.fotnot && !förra.sidnummer && !run.sidnummer &&
+      runNyckel(förra) === runNyckel(run)) {
       förra.text += run.text
     } else {
       ut.push(run)
@@ -261,6 +266,19 @@ function saneraBlock(block, djup = 0) {
     ? { radavstand: Math.round(radavstand * 100) / 100 }
     : {}
 
+  // Styckeluft i punkter (w:spacing before/after i Word).
+  const luft = {}
+  for (const [fält, nyckel] of [['luftFore', 'luftFore'], ['luftEfter', 'luftEfter']]) {
+    const värde = Number(block[fält])
+    if (Number.isFinite(värde) && värde > 0 && värde <= 200) {
+      luft[nyckel] = Math.round(värde * 10) / 10
+    }
+  }
+  const bakgrund = saneraFärg(block.bakgrund)
+  const yta = bakgrund
+    ? { bakgrund, ...(block.helbredd === true ? { helbredd: true } : {}) }
+    : {}
+
   if (block.typ === 'stycke') {
     return {
       typ: 'stycke',
@@ -268,6 +286,8 @@ function saneraBlock(block, djup = 0) {
       justering: saneraJustering(block.justering),
       ...indragEgenskap,
       ...rad,
+      ...luft,
+      ...yta,
       runs: saneraRuns(block.runs),
     }
   }
@@ -281,6 +301,8 @@ function saneraBlock(block, djup = 0) {
       ...(nummer ? { nummer } : {}),
       ...indragEgenskap,
       ...rad,
+      ...luft,
+      ...yta,
       runs: saneraRuns(block.runs),
     }
   }
@@ -294,6 +316,7 @@ function saneraBlock(block, djup = 0) {
       ...(block.checklista === true ? { checklista: true } : {}),
       ...indragEgenskap,
       ...rad,
+      ...luft,
       punkter: punkter.map((punkt) => ({
         niva: heltal(punkt?.niva, 0, 8, 0),
         ...(punkt?.bockad === true ? { bockad: true } : {}),
@@ -358,18 +381,29 @@ function saneraBlock(block, djup = 0) {
 
   if (block.typ === 'bild') {
     if (typeof block.fil !== 'string' || !UUID.test(block.fil)) return null
+    const alt = saneraText(block.alt, 500)
     return {
       typ: 'bild',
       fil: block.fil,
       bredd: heltal(block.bredd, 1, 2000, 320),
       hojd: heltal(block.hojd, 1, 2000, 180),
       text: saneraText(block.text, 500),
+      ...(alt ? { alt } : {}),
+      ...(block.justering ? { justering: saneraJustering(block.justering) } : {}),
+      ...luft,
     }
   }
 
   if (block.typ === 'sidbrytning') return { typ: 'sidbrytning' }
 
-  if (block.typ === 'innehallsforteckning') return { typ: 'innehallsforteckning' }
+  // Words egen förteckning har ingen inbyggd rubrik: dokumentet skriver sin
+  // egen ("Contents") strax före fältet. Då ska ting inte lägga till en till.
+  if (block.typ === 'innehallsforteckning') {
+    return {
+      typ: 'innehallsforteckning',
+      ...(block.utanRubrik === true ? { utanRubrik: true } : {}),
+    }
+  }
 
   return null
 }

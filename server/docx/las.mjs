@@ -141,6 +141,40 @@ function läsJustering(pPr) {
   return 'vanster'
 }
 
+// Styckeluft och radavstånd ur w:spacing. Word anger luften i twips och
+// radavståndet antingen som en faktor (lineRule="auto", 240 = enkelt) eller
+// som ett fast mått. Ett fast mått räknas om till en faktor mot styckets
+// teckenstorlek först när storleken är känd, så det lämnas som punkter här.
+// Utan den här avläsningen får ett importerat Word-dokument ingen luft alls
+// mellan styckena och blir flera sidor kortare än originalet.
+function läsSpacing(pPr) {
+  const spacing = forsta(pPr, 'spacing')
+  if (!spacing) return {}
+  const ut = {}
+  const efter = Number(attribut(spacing, 'after'))
+  if (Number.isFinite(efter) && efter >= 0) ut.luftEfter = Math.round(efter / TWIPS_PER_PT * 10) / 10
+  const fore = Number(attribut(spacing, 'before'))
+  if (Number.isFinite(fore) && fore >= 0) ut.luftFore = Math.round(fore / TWIPS_PER_PT * 10) / 10
+  const line = Number(attribut(spacing, 'line'))
+  const regel = attribut(spacing, 'lineRule') ?? 'auto'
+  if (Number.isFinite(line) && line > 0 && regel === 'auto') {
+    const faktor = Math.round((line / 240) * 100) / 100
+    if (faktor >= 1 && faktor <= 3) ut.radavstand = faktor
+  }
+  return ut
+}
+
+// Styckeskuggning: w:shd på pPr, eller en fylld form (wps:wsp) som bär
+// stycket. Sidhuvudets band i många mallar är en sådan form.
+function läsStyckeskuggning(pPr) {
+  const shd = forsta(pPr, 'shd')
+  const fyllning = shd ? attribut(shd, 'fill') : null
+  if (fyllning && /^[0-9A-F]{6}$/i.test(fyllning) && fyllning.toLowerCase() !== 'auto') {
+    return `#${fyllning.toLowerCase()}`
+  }
+  return null
+}
+
 function stängLista(blocks, lista) {
   if (lista && lista.punkter.length) blocks.push(lista)
   return null
@@ -219,7 +253,8 @@ function läsStilar(zip, tema = {}) {
   const data = zip.get('word/styles.xml')
   const karta = new Map()
   const ut = {}
-  if (!data) return { karta, ut }
+  const standard = { rPr: {}, stycke: {} }
+  if (!data) return { karta, ut, standard }
 
   const rot = tolkaXml(avkodaXml(data))
 
@@ -228,6 +263,9 @@ function läsStilar(zip, tema = {}) {
   const docDefaults = hitta(rot, 'docDefaults')
   const rPrDefault = forsta(docDefaults, 'rPrDefault')
   const standardRPr = läsRPr(forsta(rPrDefault, 'rPr'), tema)
+  standard.rPr = standardRPr
+  // pPrDefault bär dokumentets grundläggande radavstånd och styckeluft.
+  standard.stycke = läsSpacing(forsta(forsta(docDefaults, 'pPrDefault'), 'pPr'))
   const standardStil = {}
   if (standardRPr.teckensnitt) standardStil.teckensnitt = standardRPr.teckensnitt
   if (standardRPr.storlek) standardStil.storlek = standardRPr.storlek
@@ -263,6 +301,7 @@ function läsStilar(zip, tema = {}) {
       namn: text,
       rubrikMatch,
       rPr: läsRPr(forsta(stil, 'rPr'), tema),
+      stycke: läsSpacing(stilPPr),
       justering: direktJc ? läsJustering(stilPPr) : null,
       numId: stilNumId && stilNumId !== '0' ? stilNumId : null,
       // Numreringens nivå (0-baserad) är inte rubrikens nivå (1–6). Håll isär
@@ -276,7 +315,17 @@ function läsStilar(zip, tema = {}) {
   function lös(styleId, besökta = new Set()) {
     if (karta.has(styleId)) return karta.get(styleId)
     const post = rå.get(styleId)
-    const info = { namn: 'Normal', rubrik: false, niva: 0, rPr: {}, justering: 'vanster' }
+    // Varje stil ärver docDefaults. Utan det får en rubrikstil utan egen
+    // rFonts inget typsnitt alls och ritas i ramens grundsnitt i stället för
+    // dokumentets.
+    const info = {
+      namn: 'Normal',
+      rubrik: false,
+      niva: 0,
+      rPr: { ...standard.rPr },
+      stycke: { ...standard.stycke },
+      justering: 'vanster',
+    }
     if (!post || besökta.has(styleId)) {
       karta.set(styleId, info)
       return info
@@ -288,6 +337,7 @@ function läsStilar(zip, tema = {}) {
       info.niva = bas.niva
       info.namn = bas.namn
       info.rPr = { ...bas.rPr }
+      info.stycke = { ...bas.stycke }
       info.justering = bas.justering
       if (bas.numId) { info.numId = bas.numId; info.numNiva = bas.numNiva }
     }
@@ -306,6 +356,7 @@ function läsStilar(zip, tema = {}) {
     }
 
     info.rPr = { ...info.rPr, ...post.rPr }
+    info.stycke = { ...info.stycke, ...post.stycke }
     if (post.justering) info.justering = post.justering
     if (post.numId) { info.numId = post.numId; info.numNiva = post.numNiva }
 
@@ -323,7 +374,13 @@ function läsStilar(zip, tema = {}) {
     if (info.rPr.kursiv) stilvärde.kursiv = true
     if (info.rPr.understruken) stilvärde.understruken = true
     if (info.rPr.farg) stilvärde.farg = info.rPr.farg
-    if (Object.keys(stilvärde).length) {
+    // Varje stil ärver numera docDefaults, så nästan alla har ett värde.
+    // Bara de som verkligen skiljer sig från brödtexten tas med: annars
+    // fylls listan av mallrester och tränger undan de stilar som används.
+    const bas = ut.Normal ?? {}
+    const skiljerSig = Object.entries(stilvärde)
+      .some(([nyckel, värde]) => bas[nyckel] !== värde)
+    if (Object.keys(stilvärde).length && (info.namn === 'Normal' || skiljerSig)) {
       // En egen Normal-stil ärver docDefaults; den ska komplettera, inte
       // ersätta, brödtextens typsnitt och storlek.
       ut[info.namn] = info.namn === 'Normal' && ut.Normal
@@ -331,7 +388,7 @@ function läsStilar(zip, tema = {}) {
         : stilvärde
     }
   }
-  return { karta, ut }
+  return { karta, ut, standard }
 }
 
 function läsNumrering(zip) {
@@ -411,12 +468,15 @@ function läsBild(nod, ctx, rels) {
   const docPr = hitta(nod, 'docPr')
   const text = attribut(docPr, 'descr') ?? attribut(docPr, 'title') ?? ''
 
+  // Words beskrivning är alternativtext för skärmläsare, inte en bildtext.
+  // Ritas den under bilden får varje bild en grå rad som inte finns i
+  // originalet ("A room with green trays … automatically generated").
   return {
     typ: 'bild',
     fil: id,
     bredd: bredd > 0 ? bredd : 320,
     hojd: hojd > 0 ? hojd : 180,
-    text: String(text).slice(0, 500),
+    alt: String(text).slice(0, 500),
   }
 }
 
@@ -433,18 +493,25 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
 
   // Fält (w:fldChar begin/separate/end) kan spänna över flera stycken, så
   // stacken bor i ctx. Resultatet av PAGE och NUMPAGES är en fryst siffra
-  // ("1" på varje sida): den hoppas över och sidnumreringen slås på i stället.
+  // ("1" på varje sida): den hoppas över och ersätts av en platshållarrun
+  // som utskriften fyller i med sidans eget nummer.
   const fält = (ctx.fält ??= [])
-  const iSidnummerfält = () => fält.some((post) => post.resultat && post.sidnummer)
+  const iSidnummerfält = () => fält.find((post) => post.resultat && post.sidnummer)
+
+  function sidnummerRun(sort, format, länk) {
+    runs.push({ ...format, text: sort === 'antal' ? '1' : '1', sidnummer: sort, ...(länk ? { lank: länk } : {}) })
+  }
 
   function gå(elementNod, länk) {
     for (const del of elementNod.barn) {
       const namn = lokal(del.namn)
 
       if (namn === 'fldSimple') {
-        if (/^\s*(PAGE|NUMPAGES)\b/i.test(attribut(del, 'instr') ?? '')) {
+        const instr = attribut(del, 'instr') ?? ''
+        if (/^\s*(PAGE|NUMPAGES)\b/i.test(instr)) {
           ctx.sidnummerfält = true
           sidnummerfält = true
+          sidnummerRun(/^\s*NUMPAGES/i.test(instr) ? 'antal' : 'sida', {}, länk)
         } else {
           // Enkla fält (datum, författare, korsreferenser) bär sin text i vanliga runs.
           gå(del, länk)
@@ -480,15 +547,18 @@ function läsRuns(nod, ctx, rels = ctx.rels, ärvdLänk = null) {
             const post = fält[fält.length - 1]
             post.resultat = true
             post.sidnummer = /^\s*(PAGE|NUMPAGES)\b/i.test(post.instr)
+              ? (/^\s*NUMPAGES/i.test(post.instr) ? 'antal' : 'sida')
+              : false
             if (post.sidnummer) {
               ctx.sidnummerfält = true
               sidnummerfält = true
+              sidnummerRun(post.sidnummer, format, länk)
             }
           } else if (typ === 'end') fält.pop()
         } else if (barnNamn === 'instrText') {
           if (fält.length) fält[fält.length - 1].instr += barnNod.text ?? ''
         } else if (iSidnummerfält()) {
-          // Den frysta siffran.
+          // Den frysta siffran: platshållaren är redan lagd.
         } else if (barnNamn === 't') {
           const text = barnNod.text ?? ''
           if (text) lägg({ ...format, text }, länk)
@@ -547,6 +617,33 @@ function läsParagraph(p, ctx) {
     ? { typ: 'rubrik', niva: stilInfo.niva, justering, runs }
     : { typ: 'stycke', stil: stilInfo?.namn ?? 'Normal', justering, runs }
 
+  // Styckeluft: dokumentets grundvärde, stilens och styckets egna i tur och
+  // ordning. Word lägger ihop arvet så; tas bara det sista med försvinner
+  // luften i de flesta dokument.
+  const mellanrum = {
+    ...(ctx.stilar.standard?.stycke ?? {}),
+    ...(stilInfo?.stycke ?? {}),
+    ...läsSpacing(pPr),
+  }
+  if (Number.isFinite(mellanrum.luftFore) && mellanrum.luftFore > 0) {
+    block.luftFore = Math.min(200, mellanrum.luftFore)
+  }
+  if (Number.isFinite(mellanrum.luftEfter) && mellanrum.luftEfter > 0) {
+    block.luftEfter = Math.min(200, mellanrum.luftEfter)
+  }
+  if (mellanrum.radavstand) block.radavstand = mellanrum.radavstand
+  const skuggning = läsStyckeskuggning(pPr)
+  if (skuggning) block.bakgrund = skuggning
+
+  // Bilder ärver styckets justering: en centrerad bild i Word ska stå
+  // centrerad här också.
+  for (const bild of bilder) bild.justering = justering
+
+  const indrag = Number(attribut(forsta(pPr, 'ind'), 'left'))
+  if (Number.isFinite(indrag) && indrag > 0) {
+    block.indrag = Math.min(500, Math.round(indrag / 15))
+  }
+
   // En rubrik med numrering (t.ex. en anpassad "Rubrik 1 numrerad"-stil)
   // ska ALDRIG svepas in i den vanliga list-grupperingen nedan — det skulle
   // göra om rubriken till en punkt i en punktlista och förstöra
@@ -559,17 +656,6 @@ function läsParagraph(p, ctx) {
       block.nummer = beräknaRubriknummer(ctx, numId, niva)
     }
     return { block, runs, bilder, sidbrytning, sidnummerfält, numInfo: null }
-  }
-
-  const indrag = Number(attribut(forsta(pPr, 'ind'), 'left'))
-  if (Number.isFinite(indrag) && indrag > 0) {
-    block.indrag = Math.min(500, Math.round(indrag / 15))
-  }
-
-  const mellanrum = Number(attribut(forsta(pPr, 'spacing'), 'line'))
-  if (Number.isFinite(mellanrum) && mellanrum > 0) {
-    const faktor = Math.round((mellanrum / 240) * 100) / 100
-    if (faktor >= 1 && faktor <= 3) block.radavstand = faktor
   }
 
   const numInfo = numId && numId !== '0'
@@ -706,7 +792,52 @@ function läsSida(sect) {
   }
 }
 
-function läsHuvud(sect, tagg, ctx) {
+// Fyllda former (wps:wsp) med en textruta. Sidhuvudets färgade band i många
+// mallar är en sådan form: en rektangel med solidFill och ett stycke inuti.
+// Formen ligger i mc:Choice med en bild som mc:Fallback — tas bilden i
+// stället blir bandet ett platt foto som varken går att redigera eller
+// skala om, så formen går först.
+function läsFormer(nod, ctx, sidbredd) {
+  const ut = []
+  const former = []
+  // wp:extent ligger på ritobjektet, utanför själva formen: den följer med
+  // nedåt så att formens bredd går att jämföra med sidans textyta.
+  function leta(del, extent) {
+    if (!del.barn) return
+    const egen = forsta(del, 'extent') ?? extent
+    for (const under of del.barn) {
+      const namn = lokal(under.namn)
+      if (namn === 'Fallback') continue
+      if (namn === 'wsp') { former.push({ form: under, extent: egen }); continue }
+      leta(under, egen)
+    }
+  }
+  leta(nod, null)
+
+  for (const { form, extent: yttre } of former) {
+    const txbx = hitta(form, 'txbxContent')
+    if (!txbx) continue
+    const fyllning = attribut(hitta(forsta(form, 'spPr'), 'srgbClr'), 'val')
+    const extent = hitta(form, 'ext') ?? yttre
+    const bredd = extent
+      ? tal(attribut(extent, 'cx'), 0) / EMU_PER_PX * 0.75
+      : 0
+    for (const p of barn(txbx, 'p')) {
+      const info = läsParagraph(p, ctx)
+      if (info.runs.length) {
+        const block = info.block
+        if (fyllning && /^[0-9A-F]{6}$/i.test(fyllning)) block.bakgrund = `#${fyllning.toLowerCase()}`
+        // Ett band bredare än sidans textyta går ut till papperskanten.
+        if (sidbredd && bredd > sidbredd) block.helbredd = true
+        ut.push(block)
+      }
+      ut.push(...info.bilder)
+    }
+  }
+  return ut
+}
+
+function läsHuvud(sect, tagg, ctx, sidbredd = 0) {
   if (!sect) return []
   const referenser = barn(sect, tagg)
   const vald = referenser.find((ref) => attribut(ref, 'type') === 'default') ?? referenser[0]
@@ -720,16 +851,23 @@ function läsHuvud(sect, tagg, ctx) {
   const rot = tolkaXml(avkodaXml(data))
   const blocks = []
   ctx.fält = []
-  for (const p of hittaAlla(rot, 'p')) {
-    const info = läsParagraph(p, ctx)
-    // Ett stycke som bara bar sidnumret ("Sida 1 av 3") ersätts av tings
-    // egen sidnumrering och ska inte bli kvar som en ensam etikett.
-    if (info.sidnummerfält &&
-      /^\s*(sida|sid\.?|s\.|page|p\.)?\s*(av|of|\/|\(|\)|-|–)?\s*$/i.test(info.runs.map((run) => run.text).join(''))) {
-      continue
+  // Formernas egna stycken läses av läsFormer; mc:Fallback är samma innehåll
+  // en gång till som bild och ska inte dubbleras.
+  function gå(nod, djup = 0) {
+    if (djup > 30) return
+    for (const del of nod.barn ?? []) {
+      const namn = lokal(del.namn)
+      if (namn === 'Fallback' || namn === 'txbxContent') continue
+      if (namn === 'p') {
+        blocks.push(...läsFormer(del, ctx, sidbredd))
+        const info = läsParagraph(del, ctx)
+        if (info.runs.length) blocks.push(info.block)
+      } else {
+        gå(del, djup + 1)
+      }
     }
-    if (info.runs.length) blocks.push(info.block)
   }
+  gå(rot)
   ctx.fält = []
   return blocks.slice(0, 20)
 }
@@ -763,7 +901,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
 
   const rels = läsRels(zip, 'word/_rels/document.xml.rels')
   const tema = läsTema(zip)
-  const { karta, ut: stilar } = läsStilar(zip, tema)
+  const { karta, ut: stilar, standard } = läsStilar(zip, tema)
   const numrering = läsNumrering(zip)
   const fotnoter = läsFotnoter(zip, 'word/footnotes.xml')
   const slutnoter = läsFotnoter(zip, 'word/endnotes.xml')
@@ -771,7 +909,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
     zip,
     rels,
     tema,
-    stilar: { karta, ut: stilar },
+    stilar: { karta, ut: stilar, standard },
     numrering,
     bilder: [],
     bildCache: new Map(),
@@ -785,6 +923,13 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   const blocks = []
   let lista = null
 
+  // Sidmåtten läses först: textytans bredd avgör om en form är ett band
+  // tvärs över papperet eller en vanlig ruta i spalten.
+  const allaSect = hittaAlla(body, 'sectPr')
+  const sect = allaSect.length ? allaSect[allaSect.length - 1] : null
+  const sida = läsSida(sect)
+  const textbredd = sida.bredd - sida.marginal.vanster - sida.marginal.hoger
+
   // Ett TOC-fält spänner över ett stycke per rad i förteckningen. Raderna är
   // en fryst kopia av rubrikerna; i ting blir de ett förteckningsblock som
   // följer rubrikerna.
@@ -792,7 +937,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   for (const nod of blocknoder(body)) {
     if (nod.förteckning) {
       lista = stängLista(blocks, lista)
-      blocks.push({ typ: 'innehallsforteckning' })
+      blocks.push({ typ: 'innehallsforteckning', utanRubrik: true })
       continue
     }
     const namn = lokal(nod.namn)
@@ -810,12 +955,21 @@ export function lasDocx(buffer, { titel = '' } = {}) {
             // Räkna bara förteckningens eget fält och det som ligger i det.
             djup = 1
             lista = stängLista(blocks, lista)
-            blocks.push({ typ: 'innehallsforteckning' })
+            blocks.push({ typ: 'innehallsforteckning', utanRubrik: true })
           }
         }
         förteckningsdjup = djup
         continue
       }
+      // Flytande textrutor och former i brödtexten. Försättsbladets titel
+      // och adressuppgifter ligger ofta där; utan den här avläsningen blir
+      // hela försättsbladet tomt.
+      const former = läsFormer(nod, ctx, textbredd)
+      if (former.length) {
+        lista = stängLista(blocks, lista)
+        blocks.push(...former)
+      }
+
       const info = läsParagraph(nod, ctx)
 
       if (info.numInfo) {
@@ -834,9 +988,11 @@ export function lasDocx(buffer, { titel = '' } = {}) {
             abstrakt: instans?.abstrakt ?? null,
             ...(info.block.indrag ? { indrag: info.block.indrag } : {}),
             ...(info.block.radavstand ? { radavstand: info.block.radavstand } : {}),
+            ...(info.block.luftFore ? { luftFore: info.block.luftFore } : {}),
             punkter: [],
           }
         }
+        if (info.block.luftEfter) lista.luftEfter = info.block.luftEfter
         lista.punkter.push({ niva: info.numInfo.niva, runs: info.runs })
         if (info.bilder.length) {
           lista = stängLista(blocks, lista)
@@ -863,12 +1019,9 @@ export function lasDocx(buffer, { titel = '' } = {}) {
 
   samlaChecklistor(blocks)
 
-  const allaSect = hittaAlla(body, 'sectPr')
-  const sect = allaSect.length ? allaSect[allaSect.length - 1] : null
-  const sida = läsSida(sect)
   ctx.sidnummerfält = false
-  const sidhuvud = läsHuvud(sect, 'headerReference', ctx)
-  const sidfot = läsHuvud(sect, 'footerReference', ctx)
+  const sidhuvud = läsHuvud(sect, 'headerReference', ctx, textbredd)
+  const sidfot = läsHuvud(sect, 'footerReference', ctx, textbredd)
   if (ctx.sidnummerfält) sida.visaSidnummer = true
 
   let dokumentTitel = titel
