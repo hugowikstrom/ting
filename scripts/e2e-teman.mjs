@@ -1,6 +1,6 @@
 import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
-const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit']
+const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']
 const e2e = skapaE2E()
 const dataDir = await skapaDataKatalog('ting-e2e-teman-')
 const browser = await skapaWebbläsare()
@@ -54,6 +54,24 @@ try {
       e2e.kolla(namn + ' överlever omladdning', await aktivt() === tema)
     }
   }
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const läge of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: läge })
+    await page.evaluate(() => valjTema('ting'))
+    await page.focus('#temaknapp')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    e2e.kolla('Svartvit kan väljas med tangentbord på mobil ' + läge, await aktivt() === 'svartvit')
+    e2e.kolla('Svartvit har synligt fokus, dold vik och plats på mobil ' + läge, await page.evaluate(() => {
+      const knapp = document.querySelector('#temaknapp')
+      const fokus = getComputedStyle(knapp)
+      return knapp.matches(':focus-visible') && fokus.outlineStyle === 'solid' &&
+        parseFloat(fokus.outlineWidth) >= 2 && getComputedStyle(document.querySelector('.vik')).display === 'none' &&
+        document.documentElement.scrollWidth <= innerWidth
+    }))
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(server.bas + '/mail')
   await kontrolleraAllaLoggor(page, 'appskal')
   e2e.kolla('inga sidfel', !e2e.sidfel.length, e2e.sidfel.join(' | '))

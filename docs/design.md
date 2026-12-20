@@ -80,10 +80,13 @@ för app och rätta det som är hårdkodat.
 
 ## Teman
 
-De nio temana är ting, Strikt, Candy, Cartoon, Google, Microsoft, LibreOffice,
-Flower Power och 8-bit. Flower Power använder varma färger och blommande
+De tio temana är ting, Strikt, Candy, Cartoon, Google, Microsoft, LibreOffice,
+Flower Power, 8-bit och Svartvit. Flower Power använder varma färger och blommande
 vågor. 8-bit har fast teckenbredd, stegade skuggor och en pixelritad vik.
 Båda motiven finns i `web/kontor/` och får laddas före inloggning.
+Svartvit döljer motiven och använder hårlinjer, understrykningar och omvänt
+svart och vitt. Gråskala gäller gränssnittet. Ordmärket och användarens
+innehåll i redigeringsytorna behåller sina färger.
 
 Ordmärket `.logga` i `granssnitt.css` är gemensamt för alla teman. Georgia 600,
 blått #1a73e8 och röd prick #d93025 blir #8ab4f8 och #ff897f i mörkt läge.
