@@ -192,6 +192,7 @@ function saneraKlardatum(uppgift, tidigare) {
 async function saneraUppgift(dataDir, uppgift, giltigaId, fasId, tidigare = null) {
   const titel = saneraEnkelText(uppgift?.titel, 200)
   if (!titel) return null
+  const uppgiftId = uppgift.uppgiftId === undefined ? tidigare?.uppgiftId : uppgift.uppgiftId
   const typ = saneraEnum(uppgift?.typ, TYPER, 'uppgift')
   const start = arDatum(uppgift?.start) ? uppgift.start : nuIso().slice(0, 10)
   // En milstolpe har per definition ingen varaktighet — slut låses till
@@ -213,6 +214,7 @@ async function saneraUppgift(dataDir, uppgift, giltigaId, fasId, tidigare = null
     framsteg: heltal(uppgift?.framsteg, 0, 100, 0),
     fas: fasId.has(uppgift?.fas) ? uppgift.fas : null,
     tilldelad: await lösTilldelade(dataDir, uppgift?.tilldelad),
+    uppgiftId: giltigtId(uppgiftId) ? uppgiftId : null,
     beroenden: saneraBeroenden(uppgift?.beroenden, giltigaId),
     status: saneraEnum(uppgift?.status, STATUSAR, uppgift?.framsteg >= 100 ? 'klar' : 'ej-paborjad'),
     farg: uppgift?.farg ? saneraFarg(uppgift.farg, null) : null,

@@ -7,6 +7,8 @@
 // på pekskärm och med tangentbord — webbläsarnas dra-och-släpp finns inte
 // på touch.
 
+import { uppgiftsadress } from './koppling.js'
+
 const KOLUMNER = [
   ['ej-paborjad', 'Ej påbörjad'],
   ['pagar', 'Pågår'],
@@ -23,7 +25,7 @@ function el(tagg, klass, text) {
 export function skapaTavla({ element, påFlytta, påÖppna, initialer, avatarfärg }) {
   let dragetId = null
 
-  function kort(uppgift, fasnamn, färg, marginal, försenad) {
+  function kort(uppgift, fasnamn, färg, marginal, försenad, index) {
     const nod = el('article', `tavlakort${försenad ? ' forsenad' : ''}`)
     nod.draggable = true
     nod.dataset.id = uppgift.id
@@ -35,6 +37,16 @@ export function skapaTavla({ element, påFlytta, påÖppna, initialer, avatarfä
     nod.append(titel)
 
     const meta = el('div', 'tavlakort-meta')
+    if (uppgift.typ === 'milstolpe') meta.append(el('span', null, 'Milstolpe'))
+    const väntar = uppgift.beroenden?.map(id => index.get(id)).filter(u => u && u.status !== 'klar')
+    if (väntar?.length) meta.append(el('span', null, 'Väntar på ' + väntar.map(u => u.titel).join(', ')))
+    if (uppgift.uppgiftId) {
+      const länk = el('a', 'tavlakort-lank', 'Öppna i Uppgifter')
+      länk.href = uppgiftsadress(uppgift.uppgiftId)
+      länk.target = '_blank'
+      länk.rel = 'noopener'
+      meta.append(länk)
+    }
     if (fasnamn) meta.append(el('span', 'tavlakort-fas', fasnamn))
     meta.append(el('span', 'tavlakort-datum',
       uppgift.typ === 'milstolpe' ? uppgift.start : `${uppgift.start} – ${uppgift.slut}`))
@@ -84,7 +96,8 @@ export function skapaTavla({ element, påFlytta, påÖppna, initialer, avatarfä
     return nod
   }
 
-  function rita({ uppgifter, faser, marginaler, försenade, färger }) {
+  function rita({ uppgifter, alla, faser, marginaler, försenade, färger }) {
+    const index = new Map(alla.map(u => [u.id, u]))
     element.replaceChildren()
     const fasnamn = new Map(faser.map((fas) => [fas.id, fas.namn]))
     for (const [status, namn] of KOLUMNER) {
@@ -110,7 +123,7 @@ export function skapaTavla({ element, påFlytta, påÖppna, initialer, avatarfä
       })
       for (const u of egna) {
         yta.append(kort(u, fasnamn.get(u.fas) ?? '', färger.get(u.id) ?? 'var(--damp)',
-          marginaler.get(u.id), försenade.has(u.id)))
+          marginaler.get(u.id), försenade.has(u.id), index))
       }
       if (egna.length === 0) yta.append(el('p', 'tavlakolumn-tom', 'Inget här'))
       kolumn.append(yta)

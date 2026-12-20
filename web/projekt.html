@@ -117,6 +117,7 @@
             aria-label="Sök bland uppgifterna"
             autocomplete="off"
           />
+          <button type="button" class="knapp-liten" id="egna-vyer" disabled>Egna vyer</button>
           <select id="filter-fas" aria-label="Filtrera på fas">
             <option value="">Alla faser</option>
           </select>
@@ -180,7 +181,24 @@
       </form>
     </dialog>
 
-    <dialog id="uppgift-dialog" class="dialog">
+    <dialog id="vyer" class="dialog" aria-labelledby="vy-rubrik">
+      <form class="dialog-innehall" id="vy-form">
+        <h2 id="vy-rubrik">Egna vyer</h2>
+        <p>Spara aktuellt filter och visningssätt för det här projektet i din webbläsare.</p>
+        <div class="faltrad">
+          <label for="vy-namn">Namn på ny vy</label>
+          <input id="vy-namn" maxlength="80" autocomplete="off" required />
+        </div>
+        <div class="dialog-knappar">
+          <button type="button" class="knapp-liten" id="vy-stang">Stäng</button>
+          <button type="submit" class="knapp">Spara vy</button>
+        </div>
+        <p id="vy-fel" role="alert" hidden></p>
+        <div id="vy-lista"></div>
+      </form>
+    </dialog>
+
+    <dialog id="uppgift-dialog" class="dialog" aria-labelledby="uppgift-rubrik">
       <form id="uppgift-form" class="dialog-innehall" method="dialog">
         <h2 id="uppgift-rubrik">Ny uppgift</h2>
         <input id="uppgift-id" type="hidden" />
@@ -248,6 +266,14 @@
           <select id="uppgift-beroenden" multiple size="4" aria-describedby="uppgift-beroenden-hjalp"></select>
           <span id="uppgift-beroenden-hjalp" class="falthjalp">Uppgifter som redan beror på den här går inte att välja.</span>
           <span id="uppgift-marginal" class="falthjalp" hidden></span>
+        </div>
+
+        <div class="faltrad">
+          <label for="uppgift-koppling">Koppling till Uppgifter</label>
+          <button type="button" class="knapp-liten" id="hamta-koppling">Välj uppgift</button>
+          <select id="uppgift-koppling" hidden></select>
+          <span id="koppling-besked" class="falthjalp" role="status"></span>
+          <a id="koppling-lank" target="_blank" rel="noopener" hidden>Öppna i Uppgifter i ny flik</a>
         </div>
 
         <div class="faltrad">

@@ -99,6 +99,42 @@ async function varvKontroller(browser, server, page) {
     await sparat(page)
   })
 
+  await prova('Mina vid sent kontosvar', async () => {
+    const egen = await skapa({ titel: 'Mina', uppgifter: [
+      { titel: 'Min', tilldelad: [{ epost: 'test-hugo@example.org' }] }, { titel: 'Annan' },
+    ] })
+    const sida = await browser.newPage()
+    const { promise, resolve } = Promise.withResolvers()
+    try {
+      await sida.route('**/api/autentisering/jag', async route => {
+        await promise
+        await route.continue()
+      })
+      await sida.goto(server.bas + '/projekt?id=' + egen.id, { waitUntil: 'domcontentloaded' })
+      await sida.check('#filter-mina')
+      resolve()
+      await sida.waitForSelector('#egna-vyer:enabled')
+      e2e.kolla('Mina visar min uppgift när kontot hämtats',
+        await sida.locator('.uppgiftsrad').count() === 1 && await sida.textContent('.uppgiftsrad-titel') === 'Min')
+    } finally {
+      resolve()
+      await sida.close()
+    }
+  })
+
+  await prova('filtrera på borttagen fas', async () => {
+    const egen = await skapa({ titel: 'Fasfilter', faser: [{ namn: 'Fas' }], uppgifter: [{ titel: 'Kvar' }] })
+    egen.uppgifter[0].fas = egen.faser[0].id
+    await anrop.put(`${server.bas}/api/projekt/${egen.id}`, { data: egen })
+    await öppna(page, egen.id)
+    await page.selectOption('#filter-fas', egen.faser[0].id)
+    await page.click('.fasrad-bort')
+    await page.click('.bekraftelse-ok')
+    await sparat(page)
+    e2e.kolla('uppgiften visas direkt när den filtrerade fasen tas bort',
+      await page.inputValue('#filter-fas') === '' && await page.locator('.uppgiftsrad').count() === 1)
+  })
+
   const plan = await skapa({
     titel: 'Åäö 🚀 Plan',
     faser: [{ namn: 'Planering' }],
@@ -112,6 +148,54 @@ async function varvKontroller(browser, server, page) {
   plan.uppgifter[2].beroenden = [plan.uppgifter[1].id]
   plan.uppgifter[1].fas = plan.faser[0].id
   await anrop.put(`${server.bas}/api/projekt/${plan.id}`, { data: plan })
+
+  await prova('egna vyer och koppling till Uppgifter', async () => {
+    const { listor } = await (await anrop.get(server.bas + '/api/uppgifter/listor')).json()
+    const { uppgift } = await (await anrop.post(server.bas + '/api/uppgifter/uppgifter', {
+      data: { listaId: listor[0].id, titel: 'Översyn 🚀' },
+    })).json()
+    const egen = await skapa({ titel: 'Koppling', uppgifter: plan.uppgifter })
+    await öppna(page, egen.id)
+    await page.click('#visa-tavla')
+    await page.fill('#filter-sok', 'Kommande')
+    e2e.kolla('tavlan visar även beroenden utanför urvalet',
+      (await page.textContent('.tavlakort-meta')).includes('Väntar på Sen sak'))
+    await page.click('#egna-vyer')
+    await page.fill('#vy-namn', 'Min översikt 🚀')
+    await page.press('#vy-namn', 'Enter')
+    await page.click('.tavlakort-titel')
+    await page.click('#hamta-koppling')
+    await page.waitForSelector('#uppgift-koppling:not(:disabled)')
+    e2e.kolla('fokus följer med till uppgiftsvalet', await page.evaluate(() => document.activeElement.id === 'uppgift-koppling'))
+    await page.selectOption('#uppgift-koppling', uppgift.id)
+    await page.click('#uppgift-form button[type="submit"]')
+    await sparat(page)
+    const sparad = await läs(egen.id)
+    e2e.kolla('bara id sparas, ingen kopia av uppgiften',
+      sparad.uppgifter[2].uppgiftId === uppgift.id && !JSON.stringify(sparad).includes(uppgift.titel))
+    await page.reload()
+    await page.click('#egna-vyer')
+    await page.click('#vy-lista button:first-child')
+    e2e.kolla('egen vy återställer både tavla och filter efter omladdning',
+      await page.isVisible('#tavla') && await page.locator('.tavlakort').count() === 1 &&
+      await page.inputValue('#filter-sok') === 'Kommande')
+    const [flik] = await Promise.all([page.waitForEvent('popup'), page.click('.tavlakort-lank')])
+    await flik.waitForFunction(titel => document.querySelector('#uppgift-titel')?.value === titel, uppgift.titel)
+    e2e.kolla('länken öppnar rätt uppgift', flik.url().includes(uppgift.id))
+    await flik.close()
+    await page.click('.tavlakort-titel')
+    await page.selectOption('#uppgift-koppling', '')
+    await page.click('#uppgift-form button[type="submit"]')
+    await sparat(page)
+    const kvar = await (await anrop.get(server.bas + '/api/uppgifter')).json()
+    e2e.kolla('borttagen koppling lämnar uppgiften kvar',
+      !(await läs(egen.id)).uppgifter[2].uppgiftId && kvar.uppgifter.some(u => u.id === uppgift.id))
+    await page.click('#egna-vyer')
+    await page.click('#vy-lista button:last-child')
+    await page.click('.bekraftelse-ok')
+    await page.waitForSelector('#vy-lista button', { state: 'detached' })
+    e2e.kolla('egen vy borttagen', await page.locator('#vy-lista button').count() === 0)
+  })
 
   await prova('uppgiftsraderna fyller listan och linjerar med rubrikerna', async () => {
     await öppna(page, plan.id)

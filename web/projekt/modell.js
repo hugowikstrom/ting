@@ -49,6 +49,7 @@ export function skapaModell(data) {
       klardatum: indata.klardatum ?? null,
       fas: indata.fas ?? null,
       tilldelad: indata.tilldelad ?? [],
+      uppgiftId: indata.uppgiftId ?? null,
       beroenden: indata.beroenden ?? [],
       status: indata.status ?? 'ej-paborjad',
       farg: indata.farg ?? null,

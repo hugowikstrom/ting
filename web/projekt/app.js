@@ -14,6 +14,8 @@ import { byggCsv } from './csv.js'
 import { projektläge, lägestext, ärFörsenad, idagIso } from './lage.js'
 import { beräknaKritiskLinje, beräknaMarginal } from './kritisklinje.js'
 import { kopplaUppföljning } from './uppfoljning.js'
+import { kopplaVyer } from './vyer.js'
+import { kopplaUppgifter } from './koppling.js'
 import { skapaTavla } from './tavla.js'
 
 const startvy = document.querySelector('#startvy')
@@ -224,6 +226,21 @@ function läggTillDagarIso(iso, antal) {
 // Filtret arbetar bara på vad som visas: modellen och det som sparas rörs
 // inte. Schemat och listan ritas från samma rader, så de följs åt.
 
+kopplaVyer({
+  nyckel: () => 'ting-projekt-vyer:' + jag.id + ':' + projekt.id,
+  läsFilter: () => ({
+    sök: filterSök.value, fas: filterFas.value, status: filterStatus.value, mina: filterMina.checked, vyläge,
+  }),
+  använd(vy) {
+    filterSök.value = vy.sök ?? ''
+    filterFas.value = vy.fas
+    if (vy.fas && !filterFas.value) besked.visa('Fasen är borttagen. Visar alla faser.')
+    filterStatus.value = vy.status
+    filterMina.checked = vy.mina === true
+    sättVyläge(vy.vyläge === 'tavla' ? 'tavla' : 'schema')
+  },
+})
+
 function filterAktivt() {
   return Boolean(filterSök.value.trim() || filterFas.value || filterStatus.value || filterMina.checked)
 }
@@ -281,8 +298,8 @@ function byggRader() {
   const data = modell.data()
   const ut = []
   const idag = idagIso()
-  const synliga = data.uppgifter.filter((u) => uppgiftSynlig(u, idag))
   fyllFasfilter(data.faser)
+  const synliga = data.uppgifter.filter((u) => uppgiftSynlig(u, idag))
   uppdateraFilterrad(synliga.length, data.uppgifter.length)
   const grupper = new Map(data.faser.map(fas => [fas.id, []]))
   const övriga = []
@@ -489,6 +506,7 @@ function ritaTavla() {
   tavla.rita({
     uppgifter,
     faser: data.faser,
+    alla: data.uppgifter,
     marginaler,
     färger,
     försenade: new Set(uppgifter.filter((u) => ärFörsenad(u, idag)).map((u) => u.id)),
@@ -838,6 +856,7 @@ async function hanteraFjärrSparat(payload) {
 // --- Uppgiftsdialogen --------------------------------------------------
 
 const uppgiftDialog = document.querySelector('#uppgift-dialog')
+const koppling = kopplaUppgifter(uppgiftDialog)
 const uppgiftForm = document.querySelector('#uppgift-form')
 const uppgiftRubrik = document.querySelector('#uppgift-rubrik')
 const uppgiftSlutRad = document.querySelector('#uppgift-slut-rad')
@@ -977,6 +996,7 @@ function öppnaUppgiftDialog(id) {
   const befintlig = id ? modell.data().uppgifter.find((u) => u.id === id) : null
   uppgiftRubrik.textContent = befintlig ? 'Redigera uppgift' : 'Ny uppgift'
   öppnadUppgift = structuredClone(befintlig)
+  koppling.visa(befintlig?.uppgiftId)
   uf.id.value = befintlig?.id ?? ''
   uf.titel.value = befintlig?.titel ?? ''
   uf.milstolpe.checked = befintlig?.typ === 'milstolpe'
@@ -1042,6 +1062,7 @@ uppgiftForm.addEventListener('submit', (händelse) => {
     titel,
     typ: milstolpe ? 'milstolpe' : 'uppgift',
     beskrivning: uf.beskrivning.value,
+    uppgiftId: koppling.värde(),
     start: uf.start.value,
     slut: milstolpe ? uf.start.value : uf.slut.value,
     fas: uf.fas.value || null,
@@ -1222,10 +1243,12 @@ if (id) {
 
 initieraAI({ app: 'projekt' })
 
-// Vem jag är behövs bara av filtret "Mina": misslyckas anropet står kryssrutan
-// kvar men matchar ingen, vilket är tydligare än att dölja den.
+// Egna vyer sparas per konto. Rita om Mina om svaret dröjt.
 api('/api/autentisering/jag')
   .then(({ svar, data }) => {
-    if (svar.ok) jag = data.anvandare
+    if (!svar.ok || !data?.anvandare?.id) return
+    jag = data.anvandare
+    document.querySelector('#egna-vyer').disabled = false
+    if (modell && filterMina.checked) ritaAllt()
   })
   .catch(() => {})

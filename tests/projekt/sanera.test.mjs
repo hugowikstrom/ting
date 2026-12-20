@@ -171,3 +171,15 @@ test('baslinjen behåller även borttagna uppgifter, faktiska datum kräver klar
   assert.deepEqual(plan.baslinje.rader, [rad])
   assert.deepEqual(plan.uppgifter.map(u => u.klardatum), [null, rad.start])
 })
+
+test('äldre klienter bevarar uppgiftskopplingen och null tar bort den', async () => {
+  const kort = { id: '00000000-0000-4000-8000-000000000001', titel: 'Granska' }
+  const tidigare = new Map([[kort.id, { ...kort, uppgiftId: 'original' }]])
+  const { uppgifter } = await saneraProjekt('', { uppgifter: [
+    kort, { ...kort, id: undefined, uppgiftId: 'fel?id' },
+  ] }, {}, tidigare)
+  assert.equal(uppgifter[0].uppgiftId, 'original')
+  assert.equal(uppgifter[1].uppgiftId, null)
+  const ändrat = await saneraProjekt('', { uppgifter: [{ ...kort, uppgiftId: null }] }, {}, tidigare)
+  assert.equal(ändrat.uppgifter[0].uppgiftId, null)
+})

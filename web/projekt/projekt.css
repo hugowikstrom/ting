@@ -1121,6 +1121,7 @@ body.gantt-drar {
 }
 
 .tavlakort-meta {
+  overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1195,4 +1196,30 @@ body.gantt-drar {
   .tavlakort-flytta {
     min-height: 40px;
   }
+}
+
+#vy-lista > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#vy-lista button:first-child {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  text-align: left;
+}
+
+#uppgift-koppling {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+#koppling-lank, .tavlakort-lank {
+  color: var(--g-text, var(--bleck));
+  font-size: 13px;
+  text-decoration: underline;
 }
