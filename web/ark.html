@@ -10,6 +10,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
     <link rel="stylesheet" href="/ark.css" />
     <link rel="stylesheet" href="/film.css" />
       <link rel="stylesheet" href="/kontor/ai.css" />
@@ -246,11 +247,9 @@
 
     <main class="huvud">
       <section id="startvy" class="startvy" hidden>
+        <svg aria-hidden="true"><use href="/kontor/appar.svg#ark"/></svg>
         <h2>Kalkylark</h2>
-        <p class="startvy-text">
-          Ett kalkylark i ting. Filerna ligger som läsbar JSON på servern och
-          räknas i webbläsaren.
-        </p>
+        <p class="startvy-text">Börja med ett tomt kalkylark eller importera en Excel-fil.</p>
         <div class="startvy-knappar">
           <button type="button" class="knapp" data-kommando="nytt-ark">Nytt kalkylark</button>
           <button type="button" class="knapp knapp-lugn" data-kommando="importera">

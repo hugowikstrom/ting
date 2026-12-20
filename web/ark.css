@@ -1,13 +1,12 @@
 :root {
-  --bakgrund: #ffffff;
-  --panel: #f8f9fa;
-  --panel-kant: #dadce0;
-  --rad: #e8eaed;
-  --text: #202124;
-  --dämpad: #5f6368;
-  --bla: #1a73e8;
-  --bla-ljus: #e8f0fe;
-  --fel: #c5221f;
+  --bakgrund: var(--ark);
+  --panel: var(--papper);
+  --panel-kant: var(--linje);
+  --rad: var(--linje);
+  --text: var(--bleck);
+  --dämpad: var(--damp);
+  --bla: var(--accent);
+  --bla-ljus: var(--accent-mjuk);
   --cirkel: #f9ab00;
   --cellhojd: 24px;
   --cellbredd: 100px;
@@ -301,6 +300,19 @@ select {
 }
 
 .rutnat {
+  /* Cellernas färger och mått ska vara oberoende av gränssnittstemat. */
+  color-scheme: light;
+  --bakgrund: #fff;
+  --text: #202124;
+  --rad: #e8eaed;
+  --panel: #f8f9fa;
+  --panel-kant: #dadce0;
+  --dämpad: #5f6368;
+  --fel: #c5221f;
+  --bla: #06605b;
+  --bla-ljus: #daeee7;
+  color: var(--text);
+  font-family: 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
   height: 100%;
   display: grid;
   grid-template-columns: var(--rubrikbredd) 1fr;
@@ -396,7 +408,7 @@ select {
 
 .kolhuvud.valt,
 .radhuvud.valt {
-  background: #d2e3fc;
+  background: var(--bla-ljus);
   color: var(--text);
 }
 
@@ -674,26 +686,15 @@ select {
 
 /* Startvy ------------------------------------------------------------ */
 
-.startvy {
-  height: 100%;
+.ark-app .startvy {
+  max-height: 90%;
   overflow: auto;
-  padding: 40px clamp(20px, 8vw, 120px);
-}
-
-.startvy h2 {
-  font-size: 28px;
-  font-weight: 400;
-  margin: 0 0 8px;
-}
-
-.startvy-text {
-  color: var(--dämpad);
-  max-width: 620px;
-  margin: 0 0 22px;
-  line-height: 1.5;
+  width: 94%;
+  margin: 3vh auto;
 }
 
 .startvy-knappar {
+  flex-wrap: wrap;
   display: flex;
   gap: 10px;
   margin-bottom: 30px;
@@ -709,7 +710,7 @@ select {
 }
 
 .knapp:hover {
-  background: #1765cc;
+  background: var(--g-primary-hover);
 }
 
 .knapp-lugn {
@@ -719,7 +720,7 @@ select {
 }
 
 .knapp-lugn:hover {
-  background: #eef0f2;
+  background: var(--g-surface-2);
 }
 
 .arklista {
