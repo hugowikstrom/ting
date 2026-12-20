@@ -68,6 +68,17 @@ async function genomgång(browser, server) {
   await page.goto(`${server.bas}/kontakter`, { waitUntil: 'networkidle' })
   await page.waitForSelector('.katalog-rad')
 
+  await prova('favorit är en egen knapp utanför personknappen', async () =>
+    await page.locator('button button.kontakt-stjarna').count() === 0 &&
+    await page.locator('.katalog-rad .kontakt-stjarna').count() > 0)
+
+  await prova('för stor import stoppas före uppladdning', async () => {
+    await page.setInputFiles('#importfil', {
+      name: 'stor.csv', mimeType: 'text/csv', buffer: Buffer.alloc(2 * 1024 * 1024 + 1),
+    })
+    return (await page.textContent('#besked')).includes('2 MiB')
+  })
+
   await prova('bokstavsskenan klarar namn som börjar med emoji eller siffra', async () => {
     const bokstäver = await page.locator('.az-bokstav').allTextContents()
     return bokstäver.every((b) => b.isWellFormed() && [...b].length === 1) &&
@@ -117,6 +128,13 @@ async function genomgång(browser, server) {
     await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length === 1)
     await page.fill('#sok', '')
     await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length > 3)
+  })
+
+  await prova('dubbelklick ger bara en aktivitetslista', async () => {
+    await page.locator(`.katalog-rad[data-id="${räv.id}"]`).evaluate(rad => { rad.click(); rad.click() })
+    await page.waitForSelector('.detalj-sektion:has-text("Aktivitet")')
+    await page.waitForTimeout(150)
+    return await page.locator('.detalj-sektion:has-text("Aktivitet")').count() === 1
   })
 
   // --- Länk till en person, bakåtknappen och omladdning --------------
@@ -348,6 +366,48 @@ async function genomgång(browser, server) {
   })
 }
 
+async function kontaktkort(page, bas, suffix) {
+  const namn = 'Åsa 🦊 Öst ' + suffix
+  const skapa = async (epost, extra) => (await (await page.request.post(bas + '/api/kontakter', {
+    data: { namn, epost, ...extra },
+  })).json()).kontakt
+  const a = await skapa('a' + suffix + '@example.org', { anteckning: 'Första raden', grupp: 'Vänner' })
+  const b = await skapa('b' + suffix + '@example.org', { anteckning: 'Andra raden', grupp: 'Arbete' })
+  await page.goto(bas + '/kontakter?person=' + a.id)
+  await page.click('.detalj-knappar button:has-text("Redigera")')
+  await page.fill('#person-etiketter', 'Övrigt\nKund' + suffix)
+  await page.click('#person-spara')
+  await page.waitForSelector('.detalj-varde:has-text("Kund' + suffix + '")')
+  await page.click('.detalj-knappar button:has-text("Slå ihop")')
+  await page.waitForSelector('#sla-ihop:enabled')
+  const preview = await page.textContent('#resultat')
+  if (![b.epost, 'Första raden', 'Andra raden', 'Arbete'].every(v => preview.includes(v))) throw Error('Ofullständig jämförelse')
+  if (await page.evaluate(() => ['#sammanfoga', '#katalog-detalj'].some(id => {
+    const nod = document.querySelector(id)
+    return nod.scrollWidth > nod.clientWidth + 1
+  }))) throw Error('Sidspill i jämförelsen')
+  await page.click('#sla-ihop')
+  await page.waitForSelector('.katalog-detalj .detalj-varde:has-text("Andra raden")')
+  await page.evaluate(() => { window.print = () => { window.utskrivet = document.querySelector('#utskrift').textContent } })
+  await page.click('.detalj-knappar button:has-text("Skriv ut")')
+  if (!(await page.evaluate(() => window.utskrivet)).includes(a.epost)) throw Error('Fel kontakt i utskriften')
+  await page.goto(bas + '/kontakter')
+  await page.evaluate(() => { window.print = () => {} })
+  await page.click('#grupp-filter button:has-text("Kund' + suffix + '")')
+  await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length === 1)
+  await page.click('#skriv-lista')
+  await page.waitForSelector('#utskrift article', { state: 'attached' })
+  await page.emulateMedia({ media: 'print' })
+  if (!await page.isVisible('#utskrift') || await page.isVisible('.kontakter-ram')) throw Error('Fel utskriftsvy')
+  await page.emulateMedia({ media: 'screen' })
+  await page.click('[data-typ="papperskorg"]')
+  await page.click('.katalog-rad[data-id="' + b.id + '"]')
+  await page.click('.detalj-knappar button:has-text("Återställ")')
+  await page.waitForSelector('.katalog-rad[data-id="' + b.id + '"]', { state: 'detached' })
+  const svar = await page.request.get(bas + '/api/kontakter/' + b.id)
+  if (svar.status() !== 200) throw Error('Kortet saknas efter återställning')
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-kontakter-')
   const browser = await skapaWebbläsare()
@@ -429,6 +489,13 @@ async function main() {
     )
 
     await genomgång(browser, server)
+    for (const width of [390, 1280]) {
+      await prova(`etiketter, sammanslagning, utskrift och papperskorg vid ${width} px`, async () => {
+        await page.setViewportSize({ width, height: 844 })
+        page.setDefaultTimeout(5000)
+        await kontaktkort(page, server.bas, String(width))
+      })
+    }
 
     e2e.kolla(
       'inga sidfel i katalogen',

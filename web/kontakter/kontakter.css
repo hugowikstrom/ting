@@ -97,7 +97,7 @@
 }
 
 .kontakt-stjarna.aktiv {
-  color: #f29900;
+  color: var(--accent);
 }
 
 .katalog-lista {
@@ -607,4 +607,64 @@ a.detalj-varde {
   white-space: pre-line;
   overflow-wrap: anywhere;
   line-height: 1.65;
+}
+
+.katalog-person {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.katalog-person:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.detalj-knappar { flex-wrap: wrap; }
+.detalj-identitet, .detalj-knappar, .grupp-filter .nav-val, #sammanfoga {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+#sammanfoga {
+  width: min(520px, calc(100vw - 32px));
+}
+#andra-kortet {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--knappradie);
+  color: var(--bleck);
+  background: var(--ark);
+}
+#resultat .detalj-kopiera { display: none; }
+#resultat .detalj-fält { grid-template-columns: 90px minmax(0, 1fr); }
+
+@media print {
+  body.kontakter-app:has(#utskrift article) {
+    height: auto;
+    overflow: visible;
+    display: block;
+    color: black;
+    background: white;
+  }
+  .kontakter-app:has(#utskrift article) > :not(#utskrift) { display: none !important; }
+  .kontakter-app #utskrift:not(:empty) { display: block !important; }
+  #utskrift article {
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid;
+    padding: 8pt 0;
+  }
+  #utskrift h2, #utskrift p { margin: 0; font-size: 11pt; }
 }

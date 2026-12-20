@@ -95,6 +95,8 @@ import {
   skapaKontakt,
   sparaKontakt,
   sökPersoner,
+  hanteraPapperskorg,
+  slåIhopKontakter,
   taBortKontakt,
   tolkaImportfil,
   växlaFavorit,
@@ -979,6 +981,20 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       return true
     }
 
+    const kontaktVal = stig.match(/^\/api\/kontakter\/([^/]+)\/(aterstall|radera|sammanfoga)$/)
+    if (kontaktVal && req.method === 'POST') {
+      const [, id, val] = kontaktVal
+      const indata = await läsKropp(req)
+      if (val === 'sammanfoga') {
+        const kontakt = await slåIhopKontakter(dataDir, id, indata ?? {})
+        svara(res, 200, { kontakt: publikKontakt(kontakt) })
+      } else {
+        await hanteraPapperskorg(dataDir, id, indata?.version, val === 'radera')
+        svara(res, 204, null)
+      }
+      return true
+    }
+
     const kontaktFavorit = stig.match(/^\/api\/kontakter\/([^/]+)\/favorit$/)
     if (kontaktFavorit) {
       if (req.method !== 'POST') {
@@ -1016,7 +1032,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'DELETE') {
-        const borttagen = await taBortKontakt(dataDir, kontaktTräff[1])
+        const borttagen = await taBortKontakt(dataDir, kontaktTräff[1], url.searchParams.get('version'))
         if (!borttagen) {
           svara(res, 404, { fel: 'Hittades inte' })
           return true

@@ -47,6 +47,8 @@
         <button type="button" class="nav-val" data-typ="anvandare">Användare</button>
         <button type="button" class="nav-val" data-typ="kontakt">Kontakter</button>
         <button type="button" class="nav-val" data-typ="fodelsedagar">Födelsedagar</button>
+        <button type="button" class="nav-val" data-typ="papperskorg">Papperskorg</button>
+        <button type="button" class="knapp-liten" id="skriv-lista">Skriv ut listan</button>
         <div id="grupp-filter" class="grupp-filter" aria-label="Filtrera på grupp"></div>
         <p id="katalog-antal" class="katalog-antal"></p>
       </aside>
@@ -99,7 +101,12 @@
         </div>
         <div class="faltrad" data-for="kontakt">
           <label for="person-grupp">Grupp</label>
-          <input id="person-grupp" type="text" maxlength="60" autocomplete="off" placeholder="t.ex. Familj, Jobb, Kund" />
+          <input id="person-grupp" list="grupper" type="text" maxlength="60" autocomplete="off" placeholder="t.ex. Familj, Jobb, Kund" />
+        </div>
+        <datalist id="grupper"></datalist>
+        <div class="faltrad" data-for="kontakt">
+          <label for="person-etiketter">Fler grupper och etiketter, en per rad</label>
+          <textarea id="person-etiketter" rows="2"></textarea>
         </div>
         <div class="faltrad" data-for="anvandare">
           <label for="person-avdelning">Avdelning</label>
@@ -123,6 +130,22 @@
         </div>
       </form>
     </dialog>
+
+    <dialog id="sammanfoga" class="dialog" aria-labelledby="jamfor-rubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="jamfor-rubrik">Slå ihop kontakter</h2>
+        <p id="behallet-kort"></p>
+        <label class="faltrad">Välj kort att flytta till papperskorgen
+          <select id="andra-kortet"></select>
+        </label>
+        <div id="resultat" aria-live="polite"></div>
+        <div class="dialog-knappar">
+          <button type="submit" class="knapp-liten">Avbryt</button>
+          <button type="button" class="knapp" id="sla-ihop" disabled>Slå ihop</button>
+        </div>
+      </form>
+    </dialog>
+    <section id="utskrift" hidden></section>
 
     <dialog id="import-dialog" class="dialog" aria-labelledby="import-rubrik">
       <form method="dialog" class="dialog-innehall">

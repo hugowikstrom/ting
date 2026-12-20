@@ -2,6 +2,7 @@
 // med lösenordshash; kontakter är personer utanför arbetsytan. Båda används av
 // mail, kalender, uppgifter och Meet, och alla inloggade ser samma katalog.
 
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   giltigtId,
@@ -110,7 +111,13 @@ function saneraAnvandare(indata, { id, version, skapad, andrad, losenordHash }) 
   }
 }
 
+function gruppnamn(post) {
+  return [...new Set([post.grupp, ...(Array.isArray(post.etiketter) ? post.etiketter : [])]
+    .map((namn) => saneraEnkelText(namn, 60)).filter(Boolean))]
+}
+
 function saneraKontakt(indata, { id, version, skapad, andrad, favorit }) {
+  const grupp = saneraEnkelText(indata?.grupp, 60)
   const namn = saneraEnkelText(indata?.namn, 120)
   const epost = normaliseraEpost(indata?.epost)
   if (!namn) fel(400, 'Namn saknas')
@@ -126,7 +133,8 @@ function saneraKontakt(indata, { id, version, skapad, andrad, favorit }) {
     fodelsedag: saneraFodelsedag(indata?.fodelsedag),
     foretag: saneraEnkelText(indata?.foretag, 120),
     titel: saneraEnkelText(indata?.titel, 120),
-    grupp: saneraEnkelText(indata?.grupp, 60),
+    grupp,
+    etiketter: gruppnamn(indata).filter(namn => namn !== grupp),
     projekt: saneraEnkelText(indata?.projekt, 60),
     agent: Boolean(indata?.agent),
     anteckning: saneraText(indata?.anteckning, 2000).trim(),
@@ -145,10 +153,10 @@ export async function listaAnvandare(dataDir) {
     .sort((a, b) => String(a.namn).localeCompare(String(b.namn), 'sv'))
 }
 
-export async function listaKontakter(dataDir) {
+export async function listaKontakter(dataDir, { papperskorg = false } = {}) {
   const poster = await listaJson(kontaktMapp(dataDir))
   return poster
-    .filter((post) => post.typ === 'kontakt' && giltigtId(post.id))
+    .filter((post) => post.typ === 'kontakt' && giltigtId(post.id) && Boolean(post.borttagen) === papperskorg)
     .sort((a, b) => String(a.namn).localeCompare(String(b.namn), 'sv'))
 }
 
@@ -158,10 +166,10 @@ export async function lasAnvandare(dataDir, id) {
   return post?.typ === 'anvandare' ? post : null
 }
 
-export async function lasKontakt(dataDir, id) {
+export async function lasKontakt(dataDir, id, { papperskorg = false } = {}) {
   if (!giltigtId(id)) return null
   const post = await lasJson(join(kontaktMapp(dataDir), `${id}.json`))
-  return post?.typ === 'kontakt' ? post : null
+  return post?.typ === 'kontakt' && Boolean(post.borttagen) === papperskorg ? post : null
 }
 
 export async function hittaAnvandareViaEpost(dataDir, epost) {
@@ -317,13 +325,88 @@ export async function växlaFavorit(dataDir, id) {
   })
 }
 
-export async function taBortKontakt(dataDir, id) {
+function kontrolleraVersion(post, version) {
+  if (!post) fel(404, 'Kontakten finns inte')
+  if (post.version !== version) fel(409, 'Kontakten har ändrats. Ladda om sidan och kontrollera uppgifterna.')
+}
+
+function iPapperskorg(post) {
+  const nu = nuIso()
+  return { ...post, borttagen: nu, andrad: nu, version: post.version + 1 }
+}
+
+export async function taBortKontakt(dataDir, id, version = null) {
   return serialisera(kontaktMapp(dataDir), async () => {
-    const befintlig = await lasKontakt(dataDir, id)
-    if (!befintlig) return false
-    const { rm } = await import('node:fs/promises')
-    await rm(join(kontaktMapp(dataDir), `${id}.json`), { force: true })
+    const post = await lasKontakt(dataDir, id)
+    if (!post) return false
+    // Äldre klienter skickar inget versionsnummer.
+    if (version !== null) kontrolleraVersion(post, Number(version))
+    await skrivJson(join(kontaktMapp(dataDir), `${id}.json`), iPapperskorg(post))
     return true
+  })
+}
+
+export async function hanteraPapperskorg(dataDir, id, version, radera) {
+  return serialisera(kontaktMapp(dataDir), async () => {
+    const post = await lasKontakt(dataDir, id, { papperskorg: true })
+    kontrolleraVersion(post, version)
+    const fil = join(kontaktMapp(dataDir), `${id}.json`)
+    if (radera) {
+      await rm(fil)
+      return
+    }
+    if (await epostUpptagen(dataDir, post.epost)) fel(409, 'En annan person har samma e-postadress. Ändra den först.')
+    delete post.borttagen
+    await skrivJson(fil, { ...post, version: version + 1, andrad: nuIso() })
+  })
+}
+
+// Behåll första kortets id och adress. Skriv avvikande värden i anteckningen
+// så att också ett tredje nummer eller en äldre adress går att hitta.
+function kombinera(a, b) {
+  if (a.agent || b.agent) fel(400, 'Agentkontakter kan inte slås ihop.')
+  const resultat = { ...a, favorit: a.favorit || b.favorit }
+  const extra = []
+  const fält = { namn: 'Namn', epost: 'E-post', adress: 'Adress', foretag: 'Företag',
+    titel: 'Titel', fodelsedag: 'Födelsedag', projekt: 'Projekt' }
+  for (const [nyckel, etikett] of Object.entries(fält)) {
+    if (!a[nyckel]) resultat[nyckel] = b[nyckel] || ''
+    else if (b[nyckel] && a[nyckel] !== b[nyckel]) extra.push(`${etikett}: ${b[nyckel]}`)
+  }
+  const nummer = [...new Set([a.telefon, a.telefonExtra, b.telefon, b.telefonExtra].filter(Boolean))]
+  resultat.telefon = nummer[0] ?? ''
+  resultat.telefonExtra = nummer[1] ?? ''
+  for (const tel of nummer.slice(2)) extra.push(`Telefon: ${tel}`)
+  const grupper = [...new Set([...gruppnamn(a), ...gruppnamn(b)])]
+  resultat.grupp = grupper.shift() || ''
+  resultat.etiketter = grupper
+  resultat.anteckning = [a.anteckning, b.anteckning, extra.join('\n')].filter(Boolean).join('\n\n')
+  if (resultat.anteckning.length > 2000) fel(400, 'Anteckningen blir längre än 2 000 tecken. Korta den före sammanslagning.')
+  return resultat
+}
+
+export async function slåIhopKontakter(dataDir, id, { andraId, version, andraVersion, bekräfta }) {
+  return serialisera(kontaktMapp(dataDir), async () => {
+    if (id === andraId) fel(400, 'Välj två olika kontakter.')
+    const a = await lasKontakt(dataDir, id)
+    const b = await lasKontakt(dataDir, andraId)
+    kontrolleraVersion(a, version)
+    kontrolleraVersion(b, andraVersion)
+    const resultat = kombinera(a, b)
+    if (bekräfta === true) {
+      resultat.version++
+      resultat.andrad = nuIso()
+      // Skriv det sammanslagna kortet först. Vid avbrott finns båda kvar.
+      const fil = join(kontaktMapp(dataDir), `${id}.json`)
+      await skrivJson(fil, resultat)
+      try {
+        await skrivJson(join(kontaktMapp(dataDir), `${andraId}.json`), iPapperskorg(b))
+      } catch (fel) {
+        await skrivJson(fil, a)
+        throw fel
+      }
+    }
+    return resultat
   })
 }
 
@@ -337,16 +420,17 @@ export async function lasPerson(dataDir, id) {
 export async function sökPersoner(dataDir, { q = '', typ = '', grupp = '', offset = 0, limit = 50 } = {}) {
   const text = saneraEnkelText(q, 100).toLowerCase()
   const siffror = /^[\d\s()+-]+$/.test(text) ? text.replace(/\D/g, '') : ''
-  const anvandare = typ === 'kontakt' ? [] : await listaAnvandare(dataDir)
-  const kontakter = typ === 'anvandare' ? [] : await listaKontakter(dataDir)
+  const papperskorg = typ === 'papperskorg'
+  const anvandare = typ === 'kontakt' || papperskorg ? [] : await listaAnvandare(dataDir)
+  const kontakter = typ === 'anvandare' ? [] : await listaKontakter(dataDir, { papperskorg })
   const alla = [
     ...anvandare.map(publikAnvandare),
     ...kontakter.map(publikKontakt),
   ]
   const träffar = alla.filter((post) => {
-    if (grupp && (post.grupp ?? '') !== grupp) return false
+    if (grupp && !gruppnamn(post).includes(grupp)) return false
     if (!text) return true
-    if ([post.namn, post.epost, post.foretag, post.titel, post.avdelning, post.grupp,
+    if ([post.namn, post.epost, post.foretag, post.titel, post.avdelning, ...gruppnamn(post),
       post.telefon, post.telefonExtra, post.adress, post.anteckning]
       .some((varde) => String(varde ?? '').toLowerCase().includes(text))) return true
     // Telefonnummer hittas oavsett mellanslag och bindestreck.
@@ -411,7 +495,7 @@ export async function kommandeFodelsedagar(dataDir, { idag = '', dagar = 30 } = 
 
 export async function listaGrupper(dataDir) {
   const kontakter = await listaKontakter(dataDir)
-  return [...new Set(kontakter.map((post) => post.grupp).filter(Boolean))]
+  return [...new Set(kontakter.flatMap(gruppnamn))]
     .sort((a, b) => a.localeCompare(b, 'sv'))
 }
 
@@ -473,7 +557,8 @@ export function genereraVCard(person) {
   // ett enda adressfält.
   if (person.adress) kort += `ADR:;;${vCardEscape(person.adress)};;;;\r\n`
   if (giltigFodelsedag(person.fodelsedag ?? '')) kort += `BDAY:${person.fodelsedag}\r\n`
-  kort += vCardRad('CATEGORIES', person.grupp)
+  const kategorier = gruppnamn(person)
+  if (kategorier.length) kort += `CATEGORIES:${kategorier.map(vCardEscape).join(',')}\r\n`
   kort += vCardRad('TITLE', person.titel)
   kort += vCardRad('ORG', person.typ === 'kontakt' ? person.foretag : person.avdelning)
   kort += vCardRad('NOTE', person.anteckning)
@@ -513,8 +598,12 @@ function tolkaVCardText(text) {
       } else if (nyckel === 'BDAY' && !post.fodelsedag) {
         const träff = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(rå)
         if (träff) post.fodelsedag = `${träff[1]}-${träff[2]}-${träff[3]}`
-      } else if (nyckel === 'CATEGORIES' && !post.grupp) post.grupp = delaVCardStruktur(rå, ',')[0] ?? ''
-      else if (nyckel === 'NOTE' && !post.anteckning) post.anteckning = vCardUnescape(rå)
+      } else if (nyckel === 'CATEGORIES') {
+        const grupper = delaVCardStruktur(rå, ',')
+        if (!post.grupp) post.grupp = grupper.shift()
+        post.etiketter ??= []
+        for (const grupp of grupper) post.etiketter.push(grupp)
+      } else if (nyckel === 'NOTE' && !post.anteckning) post.anteckning = vCardUnescape(rå)
       else if (nyckel === 'ORG' && !post.foretag) post.foretag = delaVCardStruktur(rå)[0] ?? ''
       else if (nyckel === 'TITLE' && !post.titel) post.titel = vCardUnescape(rå)
     }
@@ -642,6 +731,7 @@ export async function importeraPersoner(dataDir, poster, { förhandsgranska = fa
         foretag: rad.foretag ?? '',
         titel: rad.titel ?? '',
         grupp: rad.grupp ?? '',
+        etiketter: rad.etiketter,
         anteckning: rad.anteckning ?? '',
       }, { id: skapaId(), version: 1, skapad: nu, andrad: nu, favorit: false })
       await skrivJson(join(kontaktMapp(dataDir), `${kontakt.id}.json`), kontakt)

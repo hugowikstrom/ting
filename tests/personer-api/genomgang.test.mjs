@@ -238,3 +238,50 @@ test('två samtidiga redigeringar får inte ge två kontakter samma e-post', asy
     await s.stäng()
   }
 })
+
+test('gammal flik får inte ta bort en ändrad kontakt', async (t) => {
+  const { s, headers, skapa } = await inloggad()
+  t.after(s.stäng)
+  const { id } = (await skapa({ namn: 'Äng', epost: 'ang@example.org' })).data.kontakt
+  const stig = '/api/kontakter/' + id
+  await s.json(stig + '/favorit', { headers, method: 'POST' })
+  assert.equal((await s.json(stig + '?version=1', { headers, method: 'DELETE' })).svar.status, 409)
+  assert.equal((await s.json(stig, { headers })).data.kontakt.favorit, true)
+})
+
+test('andra och tredje etiketten i vCard överlever import, filter och export', async (t) => {
+  const { s, headers, importera } = await inloggad()
+  t.after(s.stäng)
+  await importera('BEGIN:VCARD\nFN:Örjan\nEMAIL:o@example.org\nCATEGORIES:Hem,Kund,Syd\\, väst\nEND:VCARD', 'o.vcf')
+  const { data } = await s.json('/api/personer?grupp=Kund', { headers })
+  assert.equal(data.totalt, 1)
+  assert.deepEqual(data.personer[0].etiketter, ['Kund', 'Syd, väst'])
+  const kort = await (await fetch(s.bas + '/api/personer/vcard', { headers })).text()
+  assert.ok(kort.includes('CATEGORIES:Hem,Kund,Syd\\, väst'))
+})
+
+test('sammanslagning kontrollerar båda versionerna och papperskorgen skyddar återanvänd e-post', async (t) => {
+  const { s, headers, skapa } = await inloggad()
+  t.after(s.stäng)
+  const a = (await skapa({ namn: 'Åsa', epost: 'asa-a@example.org' })).data.kontakt
+  const b = (await skapa({ namn: 'Åsa', epost: 'asa-b@example.org' })).data.kontakt
+  const post = (id, val, data) => s.json(`/api/kontakter/${id}/${val}`, {
+    headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: JSON.stringify(data),
+  })
+  const val = { andraId: b.id, andraVersion: 1, version: 1 }
+  const preview = await post(a.id, 'sammanfoga', val)
+  assert.match(preview.data.kontakt.anteckning, /asa-b@example.org/)
+  await post(b.id, 'favorit', {})
+  const gammal = await post(a.id, 'sammanfoga', { ...val, bekräfta: true })
+  assert.equal(gammal.svar.status, 409)
+  assert.equal((await s.json('/api/kontakter/' + a.id, { headers })).data.kontakt.version, 1)
+  const resultat = await post(a.id, 'sammanfoga', { ...val, andraVersion: 2, bekräfta: true })
+  assert.equal(resultat.data.kontakt.favorit, true)
+  assert.equal((await s.json('/api/kontakter/' + b.id, { headers })).svar.status, 404)
+  assert.equal((await s.json('/api/personer?typ=papperskorg', { headers })).data.personer[0].id, b.id)
+  await skapa({ namn: 'Ny', epost: b.epost })
+  assert.equal((await post(b.id, 'aterstall', { version: 3 })).svar.status, 409)
+  assert.equal((await post(b.id, 'radera', { version: 2 })).svar.status, 409)
+  assert.equal((await post(b.id, 'radera', { version: 3 })).svar.status, 204)
+  assert.equal((await s.json('/api/personer?typ=papperskorg', { headers })).data.totalt, 0)
+})

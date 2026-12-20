@@ -33,6 +33,7 @@ const fält = {
   fodelsedag: document.querySelector('#person-fodelsedag'),
   foretag: document.querySelector('#person-foretag'),
   grupp: document.querySelector('#person-grupp'),
+  etiketter: document.querySelector('#person-etiketter'),
   avdelning: document.querySelector('#person-avdelning'),
   anteckning: document.querySelector('#person-anteckning'),
   farg: document.querySelector('#person-farg'),
@@ -75,14 +76,17 @@ async function laddaGrupper() {
 }
 
 function ritaGruppfilter() {
+  document.querySelector('#grupper').replaceChildren(...grupper.map(namn => new Option(namn, namn)))
   gruppFilter.replaceChildren()
   if (!grupper.length) return
   for (const grupp of grupper) {
     const knapp = el('button', `nav-val${grupp === aktivGrupp ? ' aktiv' : ''}`, grupp)
     knapp.type = 'button'
+    knapp.setAttribute('aria-pressed', String(grupp === aktivGrupp))
     knapp.addEventListener('click', () => {
       aktivGrupp = aktivGrupp === grupp ? '' : grupp
       ritaGruppfilter()
+      gruppFilter.children[grupper.indexOf(grupp)]?.focus()
       ladda()
     })
     gruppFilter.append(knapp)
@@ -111,7 +115,7 @@ function stjärnKnapp(person) {
     händelse.stopPropagation()
     växlaFavorit(person.id)
   })
-  // Stjärnan ligger i radens knapp: Enter och mellanslag ska gälla stjärnan,
+  // Enter och mellanslag ska gälla stjärnan,
   // och pilarna ska inte flytta markeringen härifrån.
   knapp.addEventListener('keydown', (händelse) => händelse.stopPropagation())
   return knapp
@@ -155,7 +159,9 @@ function ritaLista() {
     ? `${synliga.length} av ${totalt} personer`
     : `${synliga.length} ${synliga.length === 1 ? 'person' : 'personer'}`
   if (!synliga.length) {
-    if (födelsedagar && !sokText) {
+    if (aktivTyp === 'papperskorg' && !sokText) {
+      visaTomt(lista, 'Papperskorgen är tom', 'Här kan du återställa borttagna kontakter.')
+    } else if (födelsedagar && !sokText) {
       visaTomt(
         lista,
         'Inga födelsedagar på gång',
@@ -187,8 +193,10 @@ function ritaLista() {
         harVisatOvrigrubrik = true
       }
     }
-    const rad = el('button', 'katalog-rad')
-    rad.type = 'button'
+    const rad = el('div', 'katalog-rad')
+    rad.tabIndex = -1
+    const öppna = el('button', 'katalog-person')
+    öppna.type = 'button'
     rad.dataset.id = person.id
     rad.dataset.bokstav = bokstavFör(person.namn)
     rad.dataset.sektion = person.favorit ? 'favorit' : 'alla'
@@ -202,9 +210,10 @@ function ritaLista() {
       : [person.titel, person.foretag].filter(Boolean).join(' · ') || person.epost
     if (födelsedagar && person.födelsedag) meta = födelsedagsrad(person.födelsedag)
     text.append(namnRad, el('span', 'katalog-rad-meta', meta))
-    rad.append(avatar(person), text)
-    if (person.typ === 'kontakt') rad.append(stjärnKnapp(person))
-    rad.addEventListener('click', () => valj(person.id, { historik: 'lägg' }))
+    öppna.append(avatar(person), text)
+    rad.append(öppna)
+    if (person.typ === 'kontakt' && !person.borttagen) rad.append(stjärnKnapp(person))
+    rad.addEventListener('click', () => valj(person.id, { historik: person.borttagen ? 'ersätt' : 'lägg' }))
     lista.append(rad)
   }
 
@@ -224,6 +233,11 @@ lista.addEventListener('keydown', (händelse) => {
   const rader = [...lista.querySelectorAll('.katalog-rad')]
   const nu = rader.indexOf(händelse.target.closest('.katalog-rad'))
   if (nu < 0) return
+  if (händelse.target === rader[nu] && ['Enter', ' '].includes(händelse.key)) {
+    händelse.preventDefault()
+    rader[nu].click()
+    return
+  }
   const mål = { ArrowDown: nu + 1, ArrowUp: nu - 1, Home: 0, End: rader.length - 1 }[händelse.key]
   if (mål === undefined) return
   händelse.preventDefault()
@@ -330,6 +344,19 @@ function ritaDetalj() {
       : [person.titel, person.foretag].filter(Boolean).join(' · ') || 'Kontakt'),
   )
   const knappar = el('div', 'detalj-knappar')
+  const skriv = el('button', 'knapp-liten', 'Skriv ut')
+  skriv.addEventListener('click', () => skrivUt([person]))
+  knappar.append(skriv)
+  if (person.borttagen) {
+    for (const [val, text] of [['aterstall', 'Återställ'], ['radera', 'Radera permanent']]) {
+      const knapp = el('button', 'knapp-liten', text)
+      knapp.addEventListener('click', () => ändraPapperskorg(person, val, knapp))
+      knappar.append(knapp)
+    }
+    topp.append(identitet, knappar)
+    detalj.append(topp, el('p', '', 'Borttagen ' + new Date(person.borttagen).toLocaleDateString('sv-SE')), kontaktuppgifter(person))
+    return
+  }
   if (person.epost) {
     const mailKnapp = el('a', 'knapp-liten', 'Nytt mail')
     mailKnapp.href = `/mail?till=${encodeURIComponent(person.epost)}&tillNamn=${encodeURIComponent(person.namn ?? '')}`
@@ -351,6 +378,11 @@ function ritaDetalj() {
     ))
     knappar.append(redigera)
   }
+  if (person.typ === 'kontakt' && !person.agent) {
+    const slåIhop = el('button', 'knapp-liten', 'Slå ihop…')
+    slåIhop.addEventListener('click', () => jämför(person))
+    knappar.append(slåIhop)
+  }
   const roll = el('span', 'rollchip', person.typ === 'anvandare'
     ? (person.roll === 'admin' ? 'Admin' : 'Medlem')
     : 'Kontakt')
@@ -366,6 +398,13 @@ function ritaDetalj() {
     ))
   }
 
+  const profil = el('div', 'detalj-profil')
+  profil.append(el('p', 'detalj-sektion', 'Kontaktuppgifter'), kontaktuppgifter(person))
+  detalj.append(topp, profil)
+  if (person.id !== jag?.id) laddaAktivitet(person, profil)
+}
+
+function kontaktuppgifter(person) {
   const uppgifter = el('div', 'detalj-uppgifter')
   uppgifter.append(
     fältRad('E-post', person.epost, { länk: person.epost ? `mailto:${person.epost}` : null, kopiera: 'E-post' }),
@@ -381,6 +420,7 @@ function ritaDetalj() {
     uppgifter.append(
       fältRad('Företag', person.foretag),
       fältRad('Grupp', person.grupp),
+      fältRad('Etiketter', person.etiketter?.join(' · ')),
       fältRad('Anteckning', person.anteckning),
     )
   } else {
@@ -390,20 +430,13 @@ function ritaDetalj() {
     )
   }
 
-  const profil = el('div', 'detalj-profil')
-  profil.append(
-    el('p', 'detalj-sektion', 'Kontaktuppgifter'),
-    uppgifter,
-  )
-  detalj.append(topp, profil)
-
-  if (person.id !== jag?.id) laddaAktivitet(person)
+  return uppgifter
 }
 
 const AKTIVITET_DATUM = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'long' })
 const MÖTE_DATUM = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short' })
 
-async function laddaAktivitet(person) {
+async function laddaAktivitet(person, profil) {
   let data
   try {
     const svar = await api(`/api/personer/${person.id}/aktivitet`)
@@ -412,7 +445,7 @@ async function laddaAktivitet(person) {
   } catch {
     return
   }
-  if (!detalj.isConnected || valdId !== person.id) return
+  if (!profil.isConnected || valdId !== person.id) return
 
   const sektion = el('div', 'detalj-profil')
   sektion.append(el('p', 'detalj-sektion', 'Aktivitet'))
@@ -470,7 +503,7 @@ function skrivAdress(id, historik) {
 
 function valj(id, { historik = '' } = {}) {
   valdId = id
-  skrivAdress(id, historik)
+  skrivAdress(aktivTyp === 'papperskorg' ? null : id, historik)
   for (const rad of lista.querySelectorAll('.katalog-rad')) {
     rad.classList.toggle('vald', rad.dataset.id === id)
   }
@@ -596,6 +629,7 @@ function öppnaForm(typ, person = null) {
   fält.fodelsedag.value = person?.fodelsedag ?? ''
   fält.foretag.value = person?.foretag ?? ''
   fält.grupp.value = person?.grupp ?? ''
+  fält.etiketter.value = person?.etiketter?.join('\n') ?? ''
   fält.avdelning.value = person?.avdelning ?? ''
   fält.anteckning.value = person?.anteckning ?? ''
   fält.farg.value = person?.farg ?? STANDARDFÄRG
@@ -615,12 +649,25 @@ function öppnaForm(typ, person = null) {
   fält.namn.focus()
 }
 
+async function visaSparad(person) {
+  const nr = laddNr + 1
+  await Promise.all([ladda(), laddaGrupper()])
+  if (!person || nr !== laddNr) return
+  // Kortet kan ligga utanför första sidan efter en redigering.
+  if (!personer.some(post => post.id === person.id)) {
+    personer = [person, ...personer]
+    ritaLista()
+  }
+  valj(person.id, { historik: 'lägg' })
+}
+
 function stängForm() {
   if (dialog.open) dialog.close()
 }
 
 form.addEventListener('submit', async (händelse) => {
   händelse.preventDefault()
+  if (form.inert || taBortKnapp.disabled) return
   dialogFel.hidden = true
   const typ = fält.typ.value
   const id = fält.id.value
@@ -637,6 +684,7 @@ form.addEventListener('submit', async (händelse) => {
       ? {
         foretag: fält.foretag.value.trim(),
         grupp: fält.grupp.value.trim(),
+        etiketter: fält.etiketter.value.split('\n'),
         anteckning: fält.anteckning.value.trim(),
         ...(redigerarAgent ?? {}),
       }
@@ -644,6 +692,7 @@ form.addEventListener('submit', async (händelse) => {
   }
   if (id) payload.version = Number(fält.version.value)
   const knapp = form.querySelector('#person-spara')
+  form.inert = true
   knapp.disabled = true
   try {
     const stig = id
@@ -654,7 +703,6 @@ form.addEventListener('submit', async (händelse) => {
       // Någon annan hann före. Behåll det som står i formuläret och låt
       // användaren avgöra: spara igen eller avbryt.
       fält.version.value = data.aktuell.version
-      taBortKnapp.dataset.version = data.aktuell.version
       dialogFel.textContent = 'Uppgifterna har ändrats på annat håll sedan du öppnade dem, till exempel i en annan flik. Spara igen för att låta dina ändringar gälla, eller avbryt för att se de nya.'
       dialogFel.hidden = false
       return
@@ -667,22 +715,18 @@ form.addEventListener('submit', async (händelse) => {
     const person = data.kontakt ?? data.anvandare
     stängForm()
     besked.visa(id ? 'Sparat' : 'Kontakten skapades')
-    await Promise.all([ladda(), laddaGrupper()])
-    if (person) {
-      // Hamnar den sparade utanför det som visas (sökning, lång lista) läggs
-      // den överst så att den går att se direkt.
-      if (!personer.some((post) => post.id === person.id)) {
-        personer = [person, ...personer]
-        ritaLista()
-      }
-      valj(person.id, { historik: 'lägg' })
-    }
+    await visaSparad(person)
   } catch {
     dialogFel.textContent = 'Kunde inte spara. Försök igen.'
     dialogFel.hidden = false
   } finally {
+    form.inert = false
     knapp.disabled = false
   }
+})
+
+dialog.addEventListener('cancel', (event) => {
+  if (form.inert) event.preventDefault()
 })
 
 taBortKnapp.addEventListener('click', async () => {
@@ -690,9 +734,10 @@ taBortKnapp.addEventListener('click', async () => {
   if (!id || taBortKnapp.disabled) return
   taBortKnapp.disabled = true
   try {
-    const ok = await bekräfta({ titel: 'Ta bort kontakt', text: `Ta bort ${fält.namn.value.trim() || 'kontakten'}?` })
+    const ok = await bekräfta({ titel: 'Ta bort kontakt', text: `Flytta ${fält.namn.value.trim() || 'kontakten'} till papperskorgen?` })
     if (!ok) return
-    const { svar, data } = await api(`/api/kontakter/${id}`, { method: 'DELETE' })
+    form.inert = true
+    const { svar, data } = await api(`/api/kontakter/${id}?version=${taBortKnapp.dataset.version}`, { method: 'DELETE' })
     // 404 betyder att kontakten redan är borta, till exempel från en annan flik.
     if (!svar.ok && svar.status !== 204 && svar.status !== 404) {
       dialogFel.textContent = felmeddelande(svar, data)
@@ -707,6 +752,7 @@ taBortKnapp.addEventListener('click', async () => {
     dialogFel.textContent = 'Kunde inte ta bort. Försök igen.'
     dialogFel.hidden = false
   } finally {
+    form.inert = false
     taBortKnapp.disabled = false
   }
 })
@@ -718,7 +764,7 @@ for (const knapp of document.querySelectorAll('[data-dialog-stang]')) {
 nyKontakt.addEventListener('click', () => öppnaForm('kontakt'))
 fält.farg.addEventListener('input', () => { färgVald = true })
 dialog.addEventListener('click', (händelse) => {
-  if (händelse.target === dialog) stängForm()
+  if (händelse.target === dialog && !form.inert) stängForm()
 })
 
 for (const knapp of navKnappar) {
@@ -728,11 +774,12 @@ for (const knapp of navKnappar) {
       annan.classList.toggle('aktiv', annan === knapp)
       annan.setAttribute('aria-pressed', String(annan === knapp))
     }
-    if (aktivTyp === 'fodelsedagar' && aktivGrupp) {
+    gruppFilter.hidden = !['alla', 'kontakt'].includes(aktivTyp)
+    nyKontakt.disabled = aktivTyp === 'papperskorg'
+    if (gruppFilter.hidden && aktivGrupp) {
       aktivGrupp = ''
       ritaGruppfilter()
     }
-    gruppFilter.hidden = aktivTyp === 'fodelsedagar'
     valj(null, { historik: 'ersätt' })
     ladda()
   })
@@ -802,6 +849,10 @@ importFil.addEventListener('change', async () => {
   const fil = importFil.files?.[0]
   importFil.value = ''
   if (!fil) return
+  if (fil.size > 2 * 1024 * 1024) {
+    besked.visa('Filen är för stor. Välj högst 2 MiB.')
+    return
+  }
   importeraKnapp.disabled = true
   try {
     const text = await fil.text()
@@ -848,3 +899,139 @@ async function start() {
 
 start()
 initieraAI({ app: 'kontakter' })
+
+async function ändraPapperskorg(person, val, knapp) {
+  if (knapp.disabled) return
+  knapp.disabled = true
+  const radera = val === 'radera'
+  try {
+    if (radera && !await bekräfta({
+      titel: 'Radera permanent', text: `Radera ${person.namn} för alla? Detta går inte att ångra.`, bekräftaText: 'Radera',
+    })) return
+    const { svar, data } = await api(`/api/kontakter/${person.id}/${val}`, jsonKropp({ version: person.version }, 'POST'))
+    if (!svar.ok) return besked.visa(felmeddelande(svar, data))
+    besked.visa(radera ? 'Kontakten raderades' : 'Kontakten återställdes')
+    await Promise.all([ladda(), laddaGrupper()])
+  } catch {
+    besked.visa('Kunde inte uppdatera papperskorgen.')
+  } finally {
+    knapp.disabled = false
+  }
+}
+
+function sammaPerson(a, b) {
+  if (a.namn.toLowerCase() === b.namn.toLowerCase()) return true
+  const nummer = (p) => [p.telefon, p.telefonExtra].map(t => String(t ?? '').replace(/\D/g, ''))
+  const andra = nummer(b)
+  return nummer(a).some(t => t.length >= 5 && andra.includes(t))
+}
+
+async function jämför(person) {
+  const ruta = document.querySelector('#sammanfoga')
+  const val = document.querySelector('#andra-kortet')
+  const resultat = document.querySelector('#resultat')
+  const klar = document.querySelector('#sla-ihop')
+  document.querySelector('#behallet-kort').textContent = `Behåll ${person.namn} · ${person.epost}. Avvikande uppgifter sparas i anteckningen.`
+  klar.disabled = true
+  val.replaceChildren(new Option('Välj en kontakt', ''))
+  resultat.textContent = 'Hämtar kontakter…'
+  ruta.showModal()
+  const avbrott = new AbortController()
+  ruta.addEventListener('close', () => avbrott.abort(), { once: true })
+  try {
+    const { svar, data } = await api('/api/kontakter', { signal: avbrott.signal })
+    if (!svar.ok) {
+      resultat.textContent = felmeddelande(svar, data)
+      return
+    }
+    const andra = data.kontakter.filter(p => p.id !== person.id && !p.agent)
+    const förslag = new Set(andra.filter(p => sammaPerson(person, p)))
+    andra.sort((a, b) => Number(förslag.has(b)) - Number(förslag.has(a)))
+    for (const p of andra) {
+      val.add(new Option(`${förslag.has(p) ? 'Förslag · ' : ''}${p.namn} · ${p.epost}`, p.id))
+    }
+    resultat.textContent = andra.length ? '' : 'Det finns ingen annan kontakt att slå ihop med.'
+    async function sammanfoga(bekräfta) {
+      const b = andra.find(p => p.id === val.value)
+      klar.disabled = true
+      resultat.replaceChildren()
+      if (!b) return
+      const form = ruta.querySelector('form')
+      form.inert = bekräfta
+      try {
+        const { svar, data } = await api(`/api/kontakter/${person.id}/sammanfoga`,
+          jsonKropp({ andraId: b.id, andraVersion: b.version, version: person.version, bekräfta }, 'POST'))
+        if (!bekräfta && (avbrott.signal.aborted || b.id !== val.value)) return
+        if (!svar.ok) {
+          resultat.textContent = felmeddelande(svar, data)
+        } else if (bekräfta) {
+          ruta.close()
+          besked.visa('Kontakterna slogs ihop')
+          await visaSparad(data.kontakt)
+        } else {
+          resultat.append(el('h3', '', 'Efter sammanslagning'), el('strong', '', data.kontakt.namn),
+            el('p', '', [data.kontakt.titel, data.kontakt.foretag].filter(Boolean).join(' · ')),
+            kontaktuppgifter(data.kontakt))
+          klar.disabled = false
+        }
+      } catch {
+        resultat.textContent = 'Kunde inte sammanfoga kontakterna.'
+      } finally {
+        if (bekräfta) form.inert = false
+      }
+    }
+    val.onchange = () => sammanfoga(false)
+    klar.onclick = () => sammanfoga(true)
+    ruta.oncancel = (e) => { if (ruta.querySelector('form').inert) e.preventDefault() }
+    ruta.addEventListener('close', () => {
+      val.onchange = klar.onclick = ruta.oncancel = null
+      val.replaceChildren()
+      resultat.replaceChildren()
+    }, { once: true })
+    if (förslag.size) {
+      val.selectedIndex = 1
+      await sammanfoga(false)
+    }
+  } catch {
+    if (!avbrott.signal.aborted) resultat.textContent = 'Kunde inte läsa kontakterna.'
+  }
+}
+
+function skrivUt(poster) {
+  if (!poster.length) return besked.visa('Inga personer att skriva ut.')
+  const utskrift = document.querySelector('#utskrift')
+  utskrift.replaceChildren()
+  for (const post of poster) {
+    const kort = el('article')
+    kort.append(el('h2', '', post.namn))
+    const fält = [post.titel, post.foretag || post.avdelning, post.epost, post.telefon,
+      post.telefonExtra, post.adress, post.födelsedag && födelsedagsrad(post)]
+    kort.append(el('p', '', fält.filter(Boolean).join(' · ')))
+    utskrift.append(kort)
+  }
+  window.print()
+}
+
+window.addEventListener('afterprint', () => document.querySelector('#utskrift').replaceChildren())
+document.querySelector('#skriv-lista').addEventListener('click', async (event) => {
+  const knapp = event.currentTarget
+  knapp.disabled = true
+  const fråga = listfråga(0)
+  const poster = new Map()
+  try {
+    let offset = 0
+    while (true) {
+      const { svar, data } = aktivTyp === 'fodelsedagar' ? await läsFödelsedagar() : await api(listfråga(offset))
+      if (fråga !== listfråga(0)) return
+      if (!svar.ok) return besked.visa(felmeddelande(svar, data))
+      for (const person of data.personer) poster.set(person.id, person)
+      if (!data.harFler || !data.personer.length) break
+      offset += data.personer.length
+    }
+    skrivUt([...poster.values()])
+  } catch {
+    besked.visa('Kunde inte skriva ut kontaktlistan.')
+  } finally {
+    knapp.disabled = false
+  }
+})
