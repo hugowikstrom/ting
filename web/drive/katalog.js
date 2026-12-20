@@ -114,12 +114,13 @@ export function skapaKatalog({
   element,
   påÖppna,
   påÅtgärd,
+  bytSida, allaVal,
   påVal = () => {},
   påStjärna = () => {},
   påFörhandsvisa = () => {},
 }) {
   let läge = 'lista'
-  const valda = new Set()
+  const valda = new Map()
   let postKarta = new Map()
 
   function sättLäge(nytt) {
@@ -143,7 +144,8 @@ export function skapaKatalog({
     markering.setAttribute('aria-label', `Markera ${post.namn}`)
     markering.addEventListener('click', (händelse) => händelse.stopPropagation())
     markering.addEventListener('change', () => {
-      if (markering.checked) valda.add(post.id)
+      valSerie++
+      if (markering.checked) valda.set(post.id, post)
       else valda.delete(post.id)
       rad.classList.toggle('vald', markering.checked)
       påVal()
@@ -238,42 +240,46 @@ export function skapaKatalog({
   const välj = document.querySelector('#drivesida')
   const förra = document.querySelector('#drive-forra')
   const nästa = document.querySelector('#drive-nasta')
-  let alla = []
   let sida = 0
   let senast
+  let valSerie = 0
 
-  function visaSida(nummer) {
-    sida = nummer
+  async function visaSida(nummer, fokus) {
+    const lyckades = await bytSida(nummer)
     välj.value = String(sida)
-    förra.disabled = sida === 0
-    nästa.disabled = (sida + 1) * perSida >= alla.length
-    const urval = alla.slice(sida * perSida, (sida + 1) * perSida)
-    element.replaceChildren(...urval.map(skapaObjekt))
+    if (lyckades && fokus) element[fokus]?.focus()
   }
 
   välj.addEventListener('change', () => visaSida(Number(välj.value)))
   förra.addEventListener('click', () => visaSida(sida - 1))
   nästa.addEventListener('click', () => visaSida(sida + 1))
 
-  function rita(poster, vy) {
-    alla = poster
-    postKarta = new Map(poster.map((post) => [post.id, post]))
-    for (const id of valda) if (!postKarta.has(id)) valda.delete(id)
-    sidor.hidden = alla.length <= perSida
+  function rita(poster, { stig, totalt, sida: nummer }) {
+    if (stig !== senast) valda.clear()
+    senast = stig
+    sida = nummer
+    postKarta = new Map(poster.map(post => [post.id, post]))
+    for (const post of poster) if (valda.has(post.id)) valda.set(post.id, post)
+    sidor.hidden = totalt <= perSida
     välj.replaceChildren()
-    const antal = Math.ceil(alla.length / perSida)
     if (!sidor.hidden) {
-      for (let i = 0; i < antal; i++) {
-        const slut = Math.min(alla.length, (i + 1) * perSida)
-        välj.add(new Option(`${i * perSida + 1}–${slut} av ${alla.length}`, String(i)))
+      for (let i = 0; i * perSida < totalt; i++) {
+        const slut = Math.min(totalt, (i + 1) * perSida)
+        välj.add(new Option(`${i * perSida + 1}–${slut} av ${totalt}`, String(i)))
       }
     }
-    visaSida(vy === senast && antal ? Math.min(sida, antal - 1) : 0)
-    senast = vy
+    välj.value = String(sida)
+    förra.disabled = sida === 0
+    nästa.disabled = (sida + 1) * perSida >= totalt
+    element.replaceChildren(...poster.map(skapaObjekt))
   }
 
-  function markeraAlla() {
-    for (const id of postKarta.keys()) valda.add(id)
+  async function markeraAlla() {
+    const min = ++valSerie
+    const alla = await allaVal()
+    if (!alla || min !== valSerie) return
+    valda.clear()
+    for (const post of alla) valda.set(post.id, post)
     for (const rad of element.querySelectorAll('.objekt')) {
       rad.classList.add('vald')
       rad.querySelector('.objekt-val').checked = true
@@ -320,14 +326,12 @@ export function skapaKatalog({
     if (händelse.key === 'ArrowDown') {
       händelse.preventDefault()
       if (index === rader.length - 1 && !nästa.disabled) {
-        visaSida(sida + 1)
-        element.firstElementChild.focus()
+        visaSida(sida + 1, 'firstElementChild')
       } else rader[index + 1]?.focus()
     } else if (händelse.key === 'ArrowUp') {
       händelse.preventDefault()
       if (index === 0 && sida > 0) {
-        visaSida(sida - 1)
-        element.lastElementChild.focus()
+        visaSida(sida - 1, 'lastElementChild')
       } else rader[index - 1]?.focus()
     } else if (händelse.key === 'Enter') {
       händelse.preventDefault()
@@ -350,8 +354,11 @@ export function skapaKatalog({
     sättLäge,
     markeraAlla,
     läge: () => läge,
-    valda: () => [...valda],
+    valda: () => [...valda.keys()],
+    valdaPoster: () => [...valda.values()],
+    avmarkera: id => valda.delete(id),
     rensaVal: () => {
+      valSerie++
       valda.clear()
       påVal()
     },

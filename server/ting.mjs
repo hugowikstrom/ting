@@ -1045,7 +1045,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       // Drive — mappar, binärfiler och länkar till ting-apparna.
       if (stig === '/api/drive' && req.method === 'GET') {
         const mapp = url.searchParams.get('mapp') || null
-        return svara(res, 200, await driv.lista(mapp))
+        return svara(res, 200, await driv.lista(mapp, url.searchParams))
       }
 
       if (stig === '/api/drive/kvot' && req.method === 'GET') {
@@ -1055,12 +1055,12 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       if (stig === '/api/drive/senaste' && req.method === 'GET') {
         const antal = Number(url.searchParams.get('antal') ?? 100)
-        return svara(res, 200, await driv.senaste(antal))
+        return svara(res, 200, await driv.senaste(antal, url.searchParams))
       }
 
       if (stig === '/api/drive/senast-oppnade' && req.method === 'GET') {
         const antal = Number(url.searchParams.get('antal') ?? 100)
-        return svara(res, 200, await driv.senastOppnade(antal))
+        return svara(res, 200, await driv.senastOppnade(antal, url.searchParams))
       }
 
       if (stig === '/api/drive/papperskorg' && req.method === 'GET') {
@@ -1068,11 +1068,11 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       }
 
       if (stig === '/api/drive/stjarnmarkta' && req.method === 'GET') {
-        return svara(res, 200, await driv.stjärnmärkta())
+        return svara(res, 200, await driv.stjärnmärkta(url.searchParams))
       }
 
       if (stig === '/api/drive/sok' && req.method === 'GET') {
-        return svara(res, 200, await driv.sok(url.searchParams.get('q') ?? ''))
+        return svara(res, 200, await driv.sok(url.searchParams.get('q') ?? '', url.searchParams))
       }
 
       if (stig === '/api/drive/mappar' && req.method === 'GET') {

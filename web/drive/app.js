@@ -52,19 +52,53 @@ let sortering =
     ? localStorage.getItem('ting-drive-sortering')
     : 'andrad'
 
-const kollator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' })
+let lista = { sida: 0, totalt: 0 }
 
-function sorterade(poster) {
-  return [...poster].sort((a, b) => {
-    const aMapp = a.slag === 'mapp'
-    const bMapp = b.slag === 'mapp'
-    if (aMapp !== bMapp) return aMapp ? -1 : 1
-    if (sortering === 'namn') return kollator.compare(a.namn ?? '', b.namn ?? '')
-    if (sortering === 'storlek') {
-      return (Number(b.storlek) || 0) - (Number(a.storlek) || 0)
-    }
-    return String(b.andrad ?? '').localeCompare(String(a.andrad ?? ''))
+function läsSida(stig, sida) {
+  const fråga = new URLSearchParams({ sida, sortering })
+  return api(stig + (stig.includes('?') ? '&' : '?') + fråga).then(({ svar, data }) => {
+    if (svar.ok && !Array.isArray(data?.objekt)) throw new Error('Tomt listsvar')
+    return { svar, data: { ...data, stig, sortering } }
   })
+}
+
+function förstaSida(stig) {
+  const samma = stig === lista.stig && sortering === lista.sortering
+  return läsSida(stig, samma ? lista.sida : 0)
+}
+
+async function bytSida(nummer) {
+  const min = ++serie
+  try {
+    const { svar, data } = await läsSida(lista.stig, nummer)
+    if (min !== serie) return false
+    if (!svar.ok) throw new Error()
+    visaResultat(data)
+    return true
+  } catch {
+    if (min === serie) besked.visa('Kunde inte läsa sidan. Försök igen.')
+    return false
+  }
+}
+
+async function allaVal() {
+  const start = lista
+  if (start.totalt === poster.length) return poster
+  try {
+    const stig = start.stig + (start.stig.includes('?') ? '&' : '?') + 'sida=0&markera=1'
+    const { svar, data } = await api(stig)
+    if (lista !== start) return
+    if (!svar.ok || data?.val?.length !== start.totalt) throw new Error()
+    return data.val
+  } catch {
+    besked.visa('Kunde inte markera hela listan. Läs om och försök igen.')
+  }
+}
+
+function visaResultat(data) {
+  lista = data
+  poster = data.objekt
+  rita()
 }
 
 function setStatus(text, fel = false) {
@@ -89,6 +123,7 @@ function ärOffice(mime) {
 
 const katalog = skapaKatalog({
   element: katalogEl,
+  bytSida, allaVal,
   påÖppna: (post) => öppna(post),
   påÅtgärd: (åtgärd, post) => körÅtgärd(åtgärd, post),
   påVal: () => uppdateraBulk(),
@@ -171,18 +206,13 @@ async function växlaStjärna(post) {
     besked.visa(data?.fel ?? `Kunde inte ändra stjärnmärkningen (${svar.status})`)
     return
   }
-  if (vy === 'stjarnmarkta' && !data.objekt.stjarna) {
-    poster = poster.filter((p) => p.id !== post.id)
-  } else {
-    const i = poster.findIndex((p) => p.id === post.id)
-    if (i !== -1) poster[i] = data.objekt
-  }
-  rita()
+  if (vy === 'stjarnmarkta' && !data.objekt.stjarna) katalog.avmarkera(post.id)
+  await laddaOm()
 }
 
 function uppdateraBulk() {
   const antal = katalog.valda().length
-  markeraAlla.disabled = !poster.length || antal === poster.length
+  markeraAlla.disabled = !poster.length || antal === lista.totalt
   bulkEl.hidden = antal === 0
   bulkAntal.textContent = `${antal} markerade`
 }
@@ -290,7 +320,7 @@ async function taBortValda() {
 }
 
 async function flyttaValda() {
-  const valda = katalog.valda().map((id) => poster.find((post) => post.id === id)).filter(Boolean)
+  const valda = katalog.valdaPoster()
   if (!valda.length) return
   const { svar, data } = await api('/api/drive/mappar')
   if (!svar.ok) {
@@ -333,11 +363,16 @@ const förhandsvisning = skapaFörhandsvisning({
   påLaddaNer: laddaNer,
   påÖppna: öppnaITing,
   // Bläddringen går genom filerna i den ordning katalogen visar dem.
-  hämtaLista: () => sorterade(poster).filter((post) => post.slag !== 'mapp'),
+  hämtaLista: () => ({
+    filer: poster.filter(post => post.slag !== 'mapp'),
+    start: Math.max(0, lista.sida * 100 - lista.antalMappar),
+    antal: lista.totalt - lista.antalMappar,
+  }),
+  bytSida: steg => bytSida(lista.sida + steg),
 })
 
 function rita() {
-  katalog.rita(sorterade(poster), adressFör(nuvarandeTillstånd()) + ":" + sortering)
+  katalog.rita(poster, lista)
   uppdateraBulk()
   ritaBrödsmulor(brotEl, vagen, {
     påNavigera: (id) => gåTill(id ? { vy: 'mapp', mapp: id } : { vy: 'start' }),
@@ -412,7 +447,7 @@ async function ladda(mappId = mapp?.id ?? null) {
   rensaSökning()
 
   const stig = mappId ? `/api/drive?mapp=${encodeURIComponent(mappId)}` : '/api/drive'
-  const { svar, data } = await api(stig)
+  const { svar, data } = await förstaSida(stig)
   if (min !== serie) return
 
   if (svar.status === 404 && mappId) {
@@ -428,16 +463,15 @@ async function ladda(mappId = mapp?.id ?? null) {
   document.querySelector('#drive-varning').hidden = !data.oläsbara
   mapp = data.mapp ?? null
   vagen = data.vagen ?? []
-  poster = data.objekt ?? []
   kvot = data.kvot ?? kvot
-  rita()
+  visaResultat(data)
   setStatus('Klart')
 }
 
 async function sökNu(text) {
   const min = ++serie
   setStatus('Söker…')
-  const { svar, data } = await api(`/api/drive/sok?q=${encodeURIComponent(text)}`)
+  const { svar, data } = await förstaSida(`/api/drive/sok?q=${encodeURIComponent(text)}`)
   if (min !== serie) return
   if (!svar.ok) {
     setStatus(`Sökningen misslyckades: ${data?.fel ?? svar.status}`, true)
@@ -445,8 +479,7 @@ async function sökNu(text) {
   }
   sok = text
   vy = 'sok'
-  poster = data.objekt ?? []
-  rita()
+  visaResultat(data)
   setStatus('Klart')
 }
 
@@ -454,7 +487,7 @@ async function visaSenaste() {
   const min = ++serie
   setStatus('Läser…')
   rensaSökning()
-  const { svar, data } = await api('/api/drive/senaste')
+  const { svar, data } = await förstaSida('/api/drive/senaste')
   if (min !== serie) return
   if (!svar.ok) {
     setStatus(`Kunde inte läsa senaste: ${data?.fel ?? svar.status}`, true)
@@ -463,8 +496,7 @@ async function visaSenaste() {
   vy = 'senaste'
   mapp = null
   vagen = []
-  poster = data.objekt ?? []
-  rita()
+  visaResultat(data)
   setStatus('Klart')
 }
 
@@ -472,7 +504,7 @@ async function visaStjärnmärkta() {
   const min = ++serie
   setStatus('Läser…')
   rensaSökning()
-  const { svar, data } = await api('/api/drive/stjarnmarkta')
+  const { svar, data } = await förstaSida('/api/drive/stjarnmarkta')
   if (min !== serie) return
   if (!svar.ok) {
     setStatus(`Kunde inte läsa stjärnmärkta: ${data?.fel ?? svar.status}`, true)
@@ -481,8 +513,7 @@ async function visaStjärnmärkta() {
   vy = 'stjarnmarkta'
   mapp = null
   vagen = []
-  poster = data.objekt ?? []
-  rita()
+  visaResultat(data)
   setStatus('Klart')
 }
 
@@ -490,7 +521,7 @@ async function visaÖppnade() {
   const min = ++serie
   setStatus('Läser…')
   rensaSökning()
-  const { svar, data } = await api('/api/drive/senast-oppnade')
+  const { svar, data } = await förstaSida('/api/drive/senast-oppnade')
   if (min !== serie) return
   if (!svar.ok) {
     setStatus(`Kunde inte läsa öppnade: ${data?.fel ?? svar.status}`, true)
@@ -499,8 +530,7 @@ async function visaÖppnade() {
   vy = 'oppnade'
   mapp = null
   vagen = []
-  poster = data.objekt ?? []
-  rita()
+  visaResultat(data)
   setStatus('Klart')
 }
 
@@ -510,6 +540,7 @@ async function visaLagring() {
   mapp = null
   vagen = []
   rensaSökning()
+  lista = { sida: 0, totalt: 0 }
   poster = []
   try {
     const { svar, data } = await api('/api/drive/kvot')
@@ -617,7 +648,13 @@ async function bytNamn(post) {
       return resultat
     },
   })
-  if (resultat || aktuell !== post) return laddaOm()
+  if (resultat || aktuell !== post) {
+    const namn = (resultat?.objekt ?? resultat ?? aktuell).namn
+    if (vy === 'sok' && !namn?.toLocaleLowerCase('sv').includes(sok.normalize('NFC').toLocaleLowerCase('sv'))) {
+      katalog.avmarkera(post.id)
+    }
+    return laddaOm()
+  }
 }
 
 async function flytta(post) {
@@ -641,6 +678,7 @@ async function flytta(post) {
     besked.visa(data2?.fel ?? `Kunde inte flytta (${svar2.status})`)
     return
   }
+  katalog.avmarkera(post.id)
   return laddaOm()
 }
 
@@ -655,6 +693,7 @@ async function taBort(post) {
     besked.visa(data?.fel ?? `Kunde inte ta bort (${svar.status})`)
     return
   }
+  katalog.avmarkera(post.id)
   besked.visa(`“${post.namn}” ligger i papperskorgen.`)
   return laddaOm()
 }
@@ -1341,7 +1380,7 @@ sorteringEl.value = sortering
 sorteringEl.addEventListener('change', () => {
   sortering = ['namn', 'storlek'].includes(sorteringEl.value) ? sorteringEl.value : 'andrad'
   localStorage.setItem('ting-drive-sortering', sortering)
-  rita()
+  laddaOm()
 })
 
 katalog.sättLäge(sparatLäge === 'rutnat' ? 'rutnat' : 'lista')

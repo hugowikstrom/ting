@@ -2,7 +2,7 @@
 // aldrig kör inbäddad script), video, ljud, PDF och text visas direkt;
 // OOXML visas aldrig inline, utan laddas ner eller öppnas i respektive app.
 
-export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna, hämtaLista = () => [] }) {
+export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna, hämtaLista, bytSida }) {
   const titel = dialog.querySelector('#forhands-titel')
   const innehåll = dialog.querySelector('#forhands-innehall')
   const nerKnapp = dialog.querySelector('#forhands-ladda-ner')
@@ -14,17 +14,11 @@ export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna, hämtaLi
   let begäran = 0
 
   // Bläddring mellan filerna i den vy som visas, utan att stänga dialogen.
-  function granne(steg) {
-    const lista = hämtaLista()
-    const index = lista.findIndex((post) => post.id === aktuell?.id)
-    if (index === -1) return null
-    return lista[index + steg] ?? null
-  }
-
   function uppdateraBläddring() {
-    const lista = hämtaLista()
-    const index = lista.findIndex((post) => post.id === aktuell?.id)
-    const flera = index !== -1 && lista.length > 1
+    const { filer, start, antal } = hämtaLista()
+    const platsHär = filer.findIndex(post => post.id === aktuell?.id)
+    const index = start + platsHär
+    const flera = platsHär !== -1 && antal > 1
     föreKnapp.hidden = !flera
     nästaKnapp.hidden = !flera
     plats.hidden = !flera
@@ -32,12 +26,20 @@ export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna, hämtaLi
     // aria-disabled i stället för disabled: en avstängd knapp med fokus
     // sväljer tangenttryckningar, och då går det inte att bläddra tillbaka.
     föreKnapp.setAttribute('aria-disabled', String(index === 0))
-    nästaKnapp.setAttribute('aria-disabled', String(index === lista.length - 1))
-    plats.textContent = `${index + 1} av ${lista.length}`
+    nästaKnapp.setAttribute('aria-disabled', String(index === antal - 1))
+    plats.textContent = `${index + 1} av ${antal}`
   }
 
-  function bläddra(steg) {
-    const post = granne(steg)
+  async function bläddra(steg) {
+    const { filer, start, antal } = hämtaLista()
+    const index = filer.findIndex(post => post.id === aktuell?.id)
+    if (index < 0 || start + index + steg < 0 || start + index + steg >= antal) return
+    let post = filer[index + steg]
+    if (!post) {
+      const min = begäran
+      if (!await bytSida(steg) || min !== begäran || !dialog.open) return
+      post = hämtaLista().filer.at(steg > 0 ? 0 : -1)
+    }
     if (post) öppna(post)
   }
 

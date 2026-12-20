@@ -26,7 +26,7 @@ async function fyll(dataDir) {
   const drive = skapaDrive({ dataDir })
   const mapp = await drive.skapaMapp({ namn: 'Mätning' })
   const fil = await drive.laddaUpp({ foralder: mapp.id, namn: 'Rapport.txt', data: 'Årsrapport' })
-  await kopiera('drive/objekt', 5000, fil, async i => {
+  await kopiera('drive/objekt', 20000, fil, async i => {
     const blob = randomUUID()
     await writeFile(join(dataDir, 'drive/innehall', blob), 'Årsrapport')
     return { namn: 'Rapport ' + i + '.txt', blob }
@@ -35,7 +35,7 @@ async function fyll(dataDir) {
     kanal: 'epost', fran: { epost: 'asa@example.org', namn: 'Åsa' },
     amne: 'Projektstart', text: 'Här är dagordningen för nästa möte. '.repeat(8),
   })
-  await kopiera('mail', 2000, brev.meddelande, (i, id) => ({
+  await kopiera('mail', 20000, brev.meddelande, (i, id) => ({
     trad: id, amne: 'Projekt ' + i, datum: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
   }))
   const möte = await skapaHändelse(dataDir, {
@@ -109,7 +109,7 @@ async function provaMail(browser, bas) {
     await sida.waitForSelector('.mail-rad.olast')
     const svar = await sida.request.get(bas + '/api/mail/tradar?limit=50')
     const { tradar, totalt, harFler } = await svar.json()
-    assert.equal(totalt, 2000)
+    assert.equal(totalt, 20000)
     assert.equal(tradar.length, 50)
     assert.equal(harFler, true)
     console.log('Mail, första 50 trådarna i API:', (await svar.body()).length, 'byte')
@@ -156,6 +156,13 @@ try {
     ]) {
       console.log(vy.split('mapp=')[0] + (läge ?? ''), JSON.stringify(await mät(browser, server.bas + '/' + vy, väljare, api, läge)))
     }
+  }
+  for (const stig of ['/api/drive?mapp=' + mapp + '&sida=1', '/api/mail/tradar?limit=50&offset=50']) {
+    const start = performance.now()
+    const svar = await fetch(server.bas + stig)
+    const data = await svar.json()
+    assert.equal(data.totalt, 20000)
+    console.log(stig.split('?')[0], 'andra sidan', (performance.now() - start).toFixed(1), 'ms')
   }
   await provaMail(browser, server.bas)
 } finally {

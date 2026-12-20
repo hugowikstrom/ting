@@ -530,21 +530,33 @@ async function återhämtning(browser) {
         JSON.parse(await readFile(join(katalog, lista[0].id + '.json'), 'utf8')).namn === nytt)
     }
 
-    const objekt = Array.from({ length: 205 }, (_, i) => ({ id: String(i), namn: 'Fil ' + i, slag: 'binar' }))
-    await page.route('**/api/drive', route => route.fulfill({ json: { objekt } }))
-    await page.reload()
+    await page.evaluate(async () => {
+      for (let i = 0; i < 205; i++) {
+        const svar = await fetch('/api/drive/filer?namn=Fil%20' + i, { method: 'POST', body: 'Åäö' })
+        if (!svar.ok) throw new Error('Kunde inte skapa provfil')
+      }
+      localStorage.setItem('ting-drive-sortering', 'namn')
+    })
+    const första = page.waitForResponse('**/api/drive/sok?*')
+    await page.goto(server.bas + '/drive?q=Fil')
+    const resultat = await (await första).json()
+    e2e.kolla('servern skickar 100 av 205 sökträffar', resultat.totalt === 205 && resultat.objekt.length === 100)
     await page.waitForSelector('.objekt')
     if (e2e.kolla('stor katalog bygger bara första sidan', await page.locator('.objekt').count() === 100)) {
       await page.locator('.objekt-val').first().check()
       await page.locator('.objekt').last().focus()
       await page.keyboard.press('ArrowDown')
+      await page.locator('.objekt:focus').getByText('Fil 100', { exact: true }).waitFor()
       e2e.kolla('pil ned passerar sidgränsen', await page.textContent('.objekt:focus .objekt-namn') === 'Fil 100')
       await page.keyboard.press('ArrowUp')
+      await page.locator('.objekt:focus').getByText('Fil 99', { exact: true }).waitFor()
       e2e.kolla('pil upp hittar föregående sida med markering',
         await page.textContent('.objekt:focus .objekt-namn') === 'Fil 99' && await page.locator('.objekt-val').first().isChecked())
       await page.keyboard.press('Control+a')
+      await page.getByText('205 markerade').waitFor()
       await page.click('#vaxla-lage')
       await page.selectOption('#drivesida', '2')
+      await page.getByText('Fil 204', { exact: true }).waitFor()
       e2e.kolla('markera alla omfattar sista sidan i rutnät',
         await page.textContent('#bulk-antal') === '205 markerade' && await page.locator('.rutnat .vald').count() === 5)
       const brister = []
@@ -556,6 +568,7 @@ async function återhämtning(browser) {
             await page.evaluate(id => document.documentElement.dataset.tema = id, tema)
             await page.click('#drive-forra')
             await page.click('#drive-nasta')
+            await page.getByText('Fil 204', { exact: true }).waitFor()
             if (!await page.evaluate(() => [...document.querySelectorAll('#drivesidor > *')].every(el => {
               const ruta = el.getBoundingClientRect()
               return ruta.width > 0 && ruta.left >= 0 && ruta.right <= innerWidth
@@ -563,6 +576,11 @@ async function återhämtning(browser) {
           }
         }
       }
+      await radMeny(page, 'Fil 204', 'byt-namn')
+      await page.fill('#textdialog-falt', 'Annat namn')
+      await page.press('#textdialog-falt', 'Enter')
+      await page.getByText('204 markerade').waitFor()
+      e2e.kolla('fil som lämnat sökningen ingår inte i massvalet', !await page.getByText('Fil 204', { exact: true }).count())
       e2e.kolla('sidvalet ryms och fungerar i alla 40 lägen', !brister.length, JSON.stringify(brister))
     }
     await page.close()

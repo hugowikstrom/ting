@@ -523,7 +523,35 @@ export function skapaDrive({
     return init
   }
 
-  async function lista(foralder = null) {
+  const namnordning = typeof Intl === 'undefined' ? jämförNamn
+    : new Intl.Collator('sv', { numeric: true, sensitivity: 'base' }).compare
+
+  // Äldre filväljare begär fortfarande en osidad lista.
+  function katalogsida(resultat, fråga) {
+    if (!fråga?.has('sida')) return resultat
+    const sortering = fråga.get('sortering')
+    const alla = resultat.objekt
+    // Bara vid uttryckligt massval. Behåll versionen för konfliktkontroll vid flytt.
+    if (fråga.has('markera')) {
+      return { val: alla.map(({ id, version, foralder }) => ({ id, version, foralder })) }
+    }
+    alla.sort((a, b) => {
+      const mappar = Number(b.slag === 'mapp') - Number(a.slag === 'mapp')
+      if (mappar) return mappar
+      const ordning = sortering === 'namn' ? namnordning(a.namn, b.namn)
+        : sortering === 'storlek' ? (b.storlek || 0) - (a.storlek || 0)
+          : String(b.andrad ?? '').localeCompare(String(a.andrad ?? ''))
+      return ordning || a.id.localeCompare(b.id)
+    })
+    const totalt = alla.length
+    const sida = Math.max(0, Math.min(Math.ceil(totalt / 100) - 1, Math.floor(Number(fråga.get('sida'))) || 0))
+    const start = sida * 100
+    const mappar = alla.findIndex(post => post.slag !== 'mapp')
+    return { ...resultat, totalt, sida, antalMappar: mappar < 0 ? totalt : mappar,
+      objekt: alla.slice(start, start + 100) }
+  }
+
+  async function lista(foralder = null, fråga) {
     await säkerställ()
     let mapp = null
     if (foralder) {
@@ -534,14 +562,14 @@ export function skapaDrive({
 
     const poster = [...objekt.values()]
       .filter((post) => !post.kastad && post.foralder === (mapp?.id ?? null))
-      .sort((a, b) => {
+    if (!fråga?.has('sida')) poster.sort((a, b) => {
         const aMapp = a.slag === 'mapp'
         const bMapp = b.slag === 'mapp'
         if (aMapp !== bMapp) return aMapp ? -1 : 1
         return jämförNamn(a.namn, b.namn)
       })
 
-    return { objekt: poster, oläsbara, mapp, vagen: vagen(mapp?.id ?? null), kvot: kvot() }
+    return katalogsida({ objekt: poster, oläsbara, mapp, vagen: vagen(mapp?.id ?? null), kvot: kvot() }, fråga)
   }
 
   function kategoriFörMime(mime) {
@@ -1264,14 +1292,14 @@ export function skapaDrive({
     return post
   }
 
-  async function senastOppnade(antal = 100) {
+  async function senastOppnade(antal = 100, fråga) {
     await säkerställ()
-    return {
+    return katalogsida({
       objekt: [...objekt.values()]
         .filter((post) => post.slag !== 'mapp' && post.oppnadSenast && !iKorgen(post))
         .sort((a, b) => String(b.oppnadSenast ?? '').localeCompare(String(a.oppnadSenast ?? '')))
         .slice(0, Math.max(1, Math.min(500, antal))),
-    }
+    }, fråga)
   }
 
   async function växlaStjärna(id) {
@@ -1284,13 +1312,13 @@ export function skapaDrive({
     return post
   }
 
-  async function stjärnmärkta() {
+  async function stjärnmärkta(fråga) {
     await säkerställ()
-    return {
+    return katalogsida({
       objekt: [...objekt.values()]
         .filter((post) => post.stjarna && !iKorgen(post))
         .sort((a, b) => jämförNamn(a.namn, b.namn)),
-    }
+    }, fråga)
   }
 
   async function tillPapperskorg(id) {
@@ -1422,24 +1450,24 @@ export function skapaDrive({
     return { borttagna }
   }
 
-  function sok(q) {
+  async function sok(q, fråga) {
+    await säkerställ()
     const text = String(q ?? '').normalize('NFC').trim().toLocaleLowerCase('sv')
     if (!text) return { objekt: [] }
     const poster = [...objekt.values()]
       .filter((post) => post.namn.toLocaleLowerCase('sv').includes(text) && !iKorgen(post))
-      .sort((a, b) => jämförNamn(a.namn, b.namn))
-      .slice(0, 200)
-    return { objekt: poster }
+    if (fråga?.has('sida')) return katalogsida({ objekt: poster }, fråga)
+    return { objekt: poster.sort((a, b) => jämförNamn(a.namn, b.namn)).slice(0, 200) }
   }
 
-  async function senaste(antal = 100) {
+  async function senaste(antal = 100, fråga) {
     await säkerställ()
-    return {
+    return katalogsida({
       objekt: [...objekt.values()]
         .filter((post) => !iKorgen(post))
         .sort((a, b) => String(b.andrad ?? '').localeCompare(String(a.andrad ?? '')))
         .slice(0, Math.max(1, Math.min(500, antal))),
-    }
+    }, fråga)
   }
 
   // Ordna skrivningar mot samma index så att t.ex. en stjärna inte

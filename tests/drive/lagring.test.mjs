@@ -96,3 +96,19 @@ test('samtidigt namnbyte och stjärna bevaras både i vyn och efter omstart', as
     assert.equal(post.version, version + 2)
   }
 })
+
+test('sidvis sökning når förbi 200, sorterar numeriskt och begränsar svaret', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'sidor-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  const driv = skapaDrive({ dataDir })
+  for (let i = 204; i >= 0; i--) await driv.skapaMapp({ namn: 'Åäö 🐾 ' + i })
+  const läs = sida => driv.sok('åäö', new URLSearchParams({ sida, sortering: 'namn' }))
+  const första = await läs(0)
+  assert.equal(första.objekt.length, 100)
+  assert.equal(första.objekt[2].namn, 'Åäö 🐾 2')
+  const sista = await läs(99)
+  assert.equal(sista.totalt, 205)
+  assert.equal(sista.sida, 2)
+  assert.equal(sista.objekt.length, 5)
+  assert.equal(sista.objekt[4].namn, 'Åäö 🐾 204')
+})
