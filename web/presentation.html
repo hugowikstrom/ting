@@ -220,6 +220,7 @@
         <option value="toning">Toning</option>
         <option value="glid">Glid</option>
         <option value="zoom">Zoom</option>
+        <option value="svep">Svep</option>
       </select>
 
       <select id="justera" class="talformat" aria-label="Justera mot bilden">
@@ -288,6 +289,7 @@
             <select id="sortera-mal" aria-label="Placering"></select>
             <button type="button" class="verktyg" id="sortera-flytta">Flytta</button>
             <button type="button" class="verktyg" id="sortera-kopiera">Kopiera</button>
+            <button type="button" class="verktyg" id="sortera-visa">Visa urval</button>
             <select id="sortera-overgang" aria-label="Övergång för markerade bilder">
               <option value="">Ändra övergång…</option>
             </select>
@@ -321,16 +323,44 @@
           <select id="objektlager">
             <option value="">Behåll lager</option>
             <option value="underlag">Till underlaget</option>
+            <option value="mellan1">Till lager 1</option>
+            <option value="mellan2">Till lager 2</option>
+            <option value="mellan3">Till lager 3</option>
             <option value="forgrund">Till förgrunden</option>
           </select>
         </label>
-        <label class="dialog-falt">Underlag på bilden
-          <select id="bild-underlag">
-            <option value="">Redigerbart</option>
-            <option value="last">Låst</option>
-            <option value="dolt">Dolt</option>
+        <label class="dialog-falt">Fästpunkt för markerade objekt
+          <select id="objektpunkt">
+            <option value="">Behåll fästpunkt</option>
+            <option value="mitt">Mitten</option>
+            <option value="topp-vanster">Övre vänster</option>
+            <option value="topp">Överkant</option>
+            <option value="topp-hoger">Övre höger</option>
+            <option value="vanster">Vänster</option>
+            <option value="hoger">Höger</option>
+            <option value="botten-vanster">Nedre vänster</option>
+            <option value="botten">Underkant</option>
+            <option value="botten-hoger">Nedre höger</option>
           </select>
         </label>
+        <label class="dialog-falt">Animering vid klick i listans ordning
+          <select id="objekteffekt">
+            <option value="">Behåll animering</option>
+            <option value="ingen">Visa direkt</option>
+            <option value="toning">Tona in</option>
+            <option value="glid">Glid in</option>
+            <option value="zoom">Zooma in</option>
+          </select>
+        </label>
+        <div class="objektlager-val">
+          <label class="dialog-falt">Underlag
+            <select id="bild-underlag">
+              <option value="">Redigerbart</option>
+              <option value="last">Låst</option>
+              <option value="dolt">Dolt</option>
+            </select>
+          </label>
+        </div>
         <div class="dialog-knappar">
           <button value="avbryt">Avbryt</button>
           <button id="koppla-objekt">Koppla ihop</button>

@@ -566,6 +566,7 @@ async function öppna(id) {
       påÄndring('struktur')
       sorterare.fokusera(start)
     },
+    påVisa: urval => startaVisning({ modell, urval }),
     påÖvergång: (val, typ) => {
       if (modell.sättÖvergångar(val, typ)) påÄndring('struktur')
     },
@@ -894,6 +895,7 @@ async function ritaHandout() {
   const data = modell.data()
   const perSida = Number(handoutLayout?.value) || 6
   const medAnteckningar = Boolean(handoutAnteckningar?.checked)
+  handoutSkrivUt.disabled = true
   const omgång = ++handoutOmgång
   handoutrutnat.dataset.perSida = String(perSida)
   handoutrutnat.replaceChildren()
@@ -943,6 +945,7 @@ async function ritaHandout() {
     }
   }
   if (omgång !== handoutOmgång) return
+  handoutSkrivUt.disabled = false
   const sidor = Math.ceil(data.slides.length / perSida)
   handoutStatus.textContent =
     `${data.slides.length} ${data.slides.length === 1 ? 'bild' : 'bilder'} på ${sidor} ${sidor === 1 ? 'sida' : 'sidor'}.`
@@ -957,6 +960,14 @@ function öppnaHandout() {
 
 handoutLayout?.addEventListener('change', ritaHandout)
 handoutAnteckningar?.addEventListener('change', ritaHandout)
+// En modal dialog ligger i webbläsarens översta lager och kapas efter
+// första utskriftssidan. Låt rutnätet brytas i dokumentets vanliga flöde.
+window.addEventListener('beforeprint', () => {
+  if (handoutdialog.open) document.body.append(handoutrutnat)
+})
+window.addEventListener('afterprint', () => {
+  if (handoutrutnat.parentElement === document.body) handoutStatus.after(handoutrutnat)
+})
 handoutSkrivUt?.addEventListener('click', () => window.print())
 
 // --- Ångra, tangentbord och status ----------------------------------

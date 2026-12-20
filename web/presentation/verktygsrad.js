@@ -1,6 +1,7 @@
 // Verktygsraden för presentationer. Menyn och knapparna gör inget som inte
 // modellen kan; allt går via modellens operationer.
 
+import { lagernamn } from '../rita/lager.js'
 import { MAX_BILDER, tomtElement } from './modell.js'
 
 export function kopplaVerktyg({
@@ -93,7 +94,7 @@ export function kopplaVerktyg({
       if (bild.kopplingar?.some(par => par.some(id => val.has(id)))) {
         return påBesked('Ta bort kopplingarna före gruppering eller avgruppering.')
       }
-      const lager = new Set(bild.element.filter(el => val.has(el.id)).map(el => Boolean(el.underlag)))
+      const lager = new Set(bild.element.filter(el => val.has(el.id)).map(lagernamn))
       if (lager.size > 1) return påBesked('Lägg objekten på samma lager före gruppering.')
     }
     if (namn === 'angra') {
@@ -278,7 +279,7 @@ export function kopplaVerktyg({
       bakgrund.value = data.slides[i].bakgrund ?? '#ffffff'
     }
     if (overgangVal && data.slides[i]) {
-      overgangVal.value = ['toning', 'glid', 'zoom'].includes(data.slides[i].övergång)
+      overgangVal.value = ['toning', 'glid', 'zoom', 'svep'].includes(data.slides[i].övergång)
         ? data.slides[i].övergång
         : 'ingen'
     }

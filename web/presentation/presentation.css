@@ -407,6 +407,22 @@
 }
 
 @media print {
+  html:has(body > #handoutrutnat),
+  body:has(> #handoutrutnat) {
+    display: block;
+    overflow: visible;
+    height: auto;
+  }
+
+  body:has(> #handoutrutnat) > :not(#handoutrutnat),
+  #handoutdialog::backdrop {
+    display: none !important;
+  }
+
+  #handoutrutnat[data-per-sida="1"] {
+    display: block;
+  }
+
   .handoutrutnat {
     max-height: none;
     overflow: visible;
@@ -1269,4 +1285,33 @@
 
 #objektdialog .dialog-knappar {
   flex-wrap: wrap;
+}
+
+.objektlager-val {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.6rem;
+  grid-column: 1 / -1;
+}
+
+.visning-avsluta {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+  background: var(--ark);
+  color: var(--bleck);
+  border: 1px solid var(--linje);
+  border-radius: var(--radie);
+  padding: 0.5rem;
+}
+
+@keyframes visningSvep {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .presentation-visning .visning-svep {
+    animation: visningSvep 300ms ease-out;
+  }
 }

@@ -1065,7 +1065,7 @@ export function skapaDrive({
       ? läsRitningSvg(data, utanÄndelse(namn))
       : typ === 'ritning' || /[.]odp$/i.test(namn)
       ? läsOdf(data, utanÄndelse(namn))
-      : lasPptx(data, { titel: namn }))
+      : lasPptx(data, { titel: namn, redigerbar: true }))
     if (typ === 'ritning' ? !fil.sidor : !fil.slides) throw fel(400, 'Fel filtyp för den här appen.')
     return sparaGrafik(fil, alternativ)
   }
@@ -1147,7 +1147,7 @@ export function skapaDrive({
     }
 
     if (typ.filtyp === 'pptx') {
-      const importerad = tolkaImport(() => lasPptx(data, { titel }))
+      const importerad = tolkaImport(() => lasPptx(data, { titel, redigerbar: true }))
       const innehallDok = await sparaGrafik(importerad)
       const länk = await skapaLänk('presentation', innehallDok.id, post.foralder, innehallDok.titel || titel)
       post.oppnad = { typ: 'presentation', id: innehallDok.id, länk: länk.id }

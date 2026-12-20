@@ -6,7 +6,7 @@
 import { ritaSlide } from './duk.js'
 import { MAX_BILDER } from './modell.js'
 
-export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖvergång, efterRitning }) {
+export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖvergång, påVisa, efterRitning }) {
   const lista = rot.querySelector('.sorterare-lista') ?? rot
   const alla = rot.querySelector('#sortera-alla')
   const antal = rot.querySelector('#sortera-antal')
@@ -14,6 +14,7 @@ export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖ
   const flytta = rot.querySelector('#sortera-flytta')
   const kopiera = rot.querySelector('#sortera-kopiera')
   const övergång = rot.querySelector('#sortera-overgang')
+  const visa = rot.querySelector('#sortera-visa')
   const val = new Set()
   let dragIndex = null
   let längd = 0
@@ -25,7 +26,7 @@ export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖ
     antal.textContent = fullt ? `${val.size} valda · högst ${MAX_BILDER} bilder` : `${val.size} valda`
     flytta.disabled = !val.size || alla.checked
     kopiera.disabled = !val.size || fullt
-    övergång.disabled = !val.size
+    visa.disabled = övergång.disabled = !val.size
   }
 
   // Rita delar korten och dragfunktionen men saknar raden för flerval.
@@ -42,6 +43,7 @@ export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖ
       })
       visaVal()
     }
+    visa.onclick = () => påVisa(val)
     flytta.onclick = () => påPlacera(val, Number(mål.value), false)
     kopiera.onclick = () => påPlacera(val, Number(mål.value), true)
     övergång.onchange = () => {

@@ -1,6 +1,6 @@
 // PPTX-import. Läser PowerPoint Open XML till presentationsmodellen.
-// Grupper, diagram, SmartArt och animationer hoppas över; tabeller, text,
-// former, bilder, bakgrunder och talaranteckningar tas med.
+// Redigerbar import bevarar grupper och tings kopplingar. För visuell
+// jämförelse går det också att läsa ut varje enskild form i bildkoordinater.
 
 import { randomUUID } from 'node:crypto'
 import { lasZip, ZIP_GRANSER_KONTOR } from '../ooxml/zip.mjs'
@@ -608,6 +608,21 @@ function läsGrupp(grp, ctx, rels, parent, platshållare) {
   }
 
   const gruppRotation = Math.round(tal(attribut(xfrm, 'rot')) / 60000)
+  if (ctx.redigerbar && gw > 0 && gh > 0 && ut.length) {
+    // Barnens koordinater har transformerats till bildens system, ännu
+    // utan gruppens rotation. Behåll rotationen på gruppen.
+    const x = parent.dx + (gx - parent.cx) * parent.sx
+    const y = parent.dy + (gy - parent.cy) * parent.sy
+    const bredd = gw * parent.sx
+    const hojd = gh * parent.sy
+    return [{
+      typ: 'grupp', x, y, bredd, hojd, rotation: gruppRotation,
+      barn: ut.map(el => ({
+        ...el, xPct: (el.x - x) / bredd, yPct: (el.y - y) / hojd,
+        breddPct: el.bredd / bredd, hojdPct: el.hojd / hojd,
+      })),
+    }]
+  }
   if (gruppRotation && ut.length) {
     const giltiga = ut.filter((el) => Number.isFinite(el.x) && Number.isFinite(el.y))
     if (giltiga.length) {
@@ -704,7 +719,9 @@ function läsSlide(zip, stig, ctx) {
   const master = layout && läsMall(zip, layout.länkar, 'slideMaster')
   const platshållare = { layout, master, standard: ctx.standard }
 
+  const objekt = new Map()
   for (const nod of spTree?.barn ?? []) {
+    const före = element.length
     const namn = lokal(nod.namn)
     if (namn === 'sp' || namn === 'cxnSp') {
       const shape = läsShape(nod, ctx, rels, ctx.tema, IDENTITET, platshållare)
@@ -718,8 +735,17 @@ function läsSlide(zip, stig, ctx) {
     } else if (namn === 'grpSp') {
       element.push(...läsGrupp(nod, ctx, rels, IDENTITET, platshållare))
     }
+    if (ctx.redigerbar && element.length === före + 1) {
+      const id = attribut(hitta(nod, 'cNvPr'), 'id')
+      if (id) {
+        const el = element[före]
+        el.id = randomUUID()
+        objekt.set(id, el)
+      }
+    }
   }
 
+  const tillägg = ctx.redigerbar ? läsObjektlista(rot, objekt) : null
   let anteckningar = ''
   for (const rel of rels.values()) {
     if (!rel.typ.endsWith('/notesSlide')) continue
@@ -751,16 +777,47 @@ function läsSlide(zip, stig, ctx) {
     bakgrundAnpassad: bgFärg != null,
     övergång: läsÖvergång(rot),
     anteckningar,
-    element,
+    element: tillägg ? element.filter(el => !tillägg.linjer.has(el)) : element,
+    ...tillägg?.lager,
+    ...(tillägg?.kopplingar.length ? { kopplingar: tillägg.kopplingar } : {}),
   }
 }
 
-// <p:transition> har ett barn per effekt. ting har tre övergångar, så
+function läsObjektlista(rot, objekt) {
+  const lista = hitta(rot, 'objektlista')
+  if (attribut(lista, 'xmlns:t') !== 'urn:ting:objekt:1') return null
+  const lager = {}
+  for (const namn of ['underlag', 'mellan1', 'mellan2', 'mellan3']) {
+    if (attribut(lista, namn) === 'last') lager[namn] = 'last'
+  }
+  for (const nod of barn(lista, 'objekt')) {
+    const el = objekt.get(attribut(nod, 'id'))
+    if (!el) continue
+    const namn = attribut(nod, 'lager')
+    if (namn === 'underlag') el.underlag = true
+    if (['mellan1', 'mellan2', 'mellan3'].includes(namn)) el.lager = namn
+    el.fastpunkt = attribut(nod, 'fastpunkt')
+    el.animering = attribut(nod, 'animering')
+  }
+  const kopplingar = []
+  const linjer = new Set()
+  for (const nod of barn(lista, 'koppling')) {
+    const a = objekt.get(attribut(nod, 'a'))
+    const b = objekt.get(attribut(nod, 'b'))
+    const linje = objekt.get(attribut(nod, 'id'))
+    if (!a || !b || a === b || linje?.form !== 'linje') continue
+    kopplingar.push([a.id, b.id])
+    linjer.add(linje)
+  }
+  return { lager, kopplingar, linjer }
+}
+
+// <p:transition> har ett barn per effekt. ting har fyra övergångar, så
 // besläktade effekter samlas till närmaste motsvarighet i stället för att
 // tappas: allt som skjuter in bilden blir glid, allt som skalar blir zoom.
 const ÖVERGÅNG_FRÅN_OOXML = new Map([
   ['fade', 'toning'], ['dissolve', 'toning'], ['fadeThroughBlack', 'toning'],
-  ['push', 'glid'], ['pull', 'glid'], ['cover', 'glid'], ['wipe', 'glid'],
+  ['push', 'glid'], ['pull', 'glid'], ['cover', 'glid'], ['wipe', 'svep'],
   ['strips', 'glid'], ['comb', 'glid'],
   ['zoom', 'zoom'], ['newsflash', 'zoom'], ['warp', 'zoom'],
 ])
@@ -774,14 +831,14 @@ function läsÖvergång(rot) {
   return 'ingen'
 }
 
-export function lasPptx(buffer, { titel = '' } = {}) {
+export function lasPptx(buffer, { titel = '', redigerbar = false } = {}) {
   const zip = lasZip(buffer, ZIP_GRANSER_KONTOR)
   const presentationData = zip.get('ppt/presentation.xml')
   if (!presentationData) throw new Error('Filen saknar ppt/presentation.xml')
 
   const rels = läsRels(zip, 'ppt/_rels/presentation.xml.rels')
   const tema = läsTema(zip)
-  const ctx = { zip, tema, bilder: [], bildCache: new Map() }
+  const ctx = { zip, tema, redigerbar, bilder: [], bildCache: new Map() }
   const rot = tolkaXml(avkodaXml(presentationData))
   ctx.standard = hitta(rot, 'defaultTextStyle')
   const sldSz = hitta(rot, 'sldSz')

@@ -1,10 +1,13 @@
 // Presentationsläge: samma duk i fullskärm. Piltangenter byter bild,
 // Escape avslutar.
 
+import { dold, ritaKopplingar } from '../rita/lager.js'
 import { ritaSlide } from './duk.js'
 
-export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) {
-  const data = modell.data()
+export function startaVisning({ modell, urval, startIndex = 0, påStäng = () => {} }) {
+  const data = { ...modell.data() }
+  if (urval) data.slides = data.slides.filter((_, i) => urval.has(i))
+  if (!data.slides.length) return
   let index = Math.max(0, Math.min(startIndex, data.slides.length - 1))
 
   const overlay = document.createElement('div')
@@ -28,7 +31,15 @@ export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) 
   oversikt.className = 'visning-oversikt'
   oversikt.hidden = true
 
-  overlay.append(ram, räknare, anteckningar, oversikt)
+  const avsluta = document.createElement('button')
+  avsluta.type = 'button'
+  avsluta.className = 'visning-avsluta'
+  avsluta.textContent = 'Avsluta'
+  avsluta.onclick = händelse => {
+    händelse.stopPropagation()
+    stäng()
+  }
+  overlay.append(ram, räknare, anteckningar, oversikt, avsluta)
   document.body.append(overlay)
 
   function skala() {
@@ -40,29 +51,56 @@ export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) 
     )
   }
 
-  function rita() {
+  let steg = 0
+  let effekter = []
+
+  function visaSteg(animera = false) {
+    const bild = data.slides[index]
+    const gömda = new Set()
+    for (const [i, { objekt, nod }] of effekter.entries()) {
+      if (i >= steg) gömda.add(objekt.id)
+      nod.style.visibility = i < steg ? '' : 'hidden'
+      if (animera && i === steg - 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const från = { opacity: 0 }
+        if (objekt.animering === 'glid') från.translate = '-40px 0'
+        if (objekt.animering === 'zoom') från.scale = '0.6'
+        nod.animate([från, { opacity: 1, translate: '0px 0', scale: '1' }], { duration: 300, easing: 'ease-out' })
+      }
+    }
+    if (bild.kopplingar?.length) {
+      ritaKopplingar(stage, { ...bild, element: bild.element.filter(el => !gömda.has(el.id)) })
+    }
+  }
+
+  function rita(frånSlutet = false) {
     const slide = data.slides[index]
     ritaSlide(stage, slide, data.storlek, data.tema)
-    ram.classList.remove('visning-toning', 'visning-glid', 'visning-zoom')
+    const noder = new Map([...stage.querySelectorAll(':scope > .p-element')].map(n => [n.dataset.id, n]))
+    effekter = slide.element.filter(el => el.animering && !dold(slide, el))
+      .map(objekt => ({ objekt, nod: noder.get(objekt.id) }))
+    steg = frånSlutet ? effekter.length : 0
+    visaSteg()
+    ram.classList.remove('visning-toning', 'visning-glid', 'visning-zoom', 'visning-svep')
     if (slide.övergång && slide.övergång !== 'ingen') {
       void ram.offsetWidth
       ram.classList.add(`visning-${slide.övergång}`)
     }
+    anpassa()
+    räknare.textContent = `${index + 1} / ${data.slides.length}`
+    anteckningsText.textContent = slide.anteckningar?.trim() || 'Inga talaranteckningar.'
+    document.title = `${data.titel || 'Presentation'} · ${index + 1}`
+  }
+
+  function anpassa() {
     const s = skala()
     stage.style.transform = `scale(${s})`
     ram.style.width = `${data.storlek.bredd * s}px`
     ram.style.height = `${data.storlek.hojd * s}px`
-    räknare.textContent = `${index + 1} / ${data.slides.length}`
-    anteckningsText.textContent = slide.anteckningar?.trim() || 'Inga talaranteckningar.'
-    for (const knapp of oversikt.querySelectorAll('.visning-miniatyr')) {
-      knapp.classList.toggle('aktiv', Number(knapp.dataset.index) === index)
-    }
-    document.title = `${data.titel || 'Presentation'} · ${index + 1}`
   }
 
   function stäng() {
     document.removeEventListener('keydown', påTangent, true)
-    window.removeEventListener('resize', rita)
+    window.removeEventListener('resize', anpassa)
     overlay.remove()
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
     document.title = `${data.titel || 'Namnlös'} · Presentation · ting`
@@ -70,16 +108,22 @@ export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) 
   }
 
   function nästa() {
-    if (index < data.slides.length - 1) {
+    if (steg < effekter.length) {
+      steg++
+      visaSteg(true)
+    } else if (index < data.slides.length - 1) {
       index += 1
       rita()
     }
   }
 
   function föregående() {
-    if (index > 0) {
+    if (steg) {
+      steg--
+      visaSteg()
+    } else if (index > 0) {
       index -= 1
-      rita()
+      rita(true)
     }
   }
 
@@ -89,6 +133,7 @@ export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) 
       const knapp = document.createElement('button')
       knapp.type = 'button'
       knapp.className = 'visning-miniatyr'
+      knapp.classList.toggle('aktiv', i === index)
       knapp.dataset.index = String(i)
       const mini = document.createElement('div')
       mini.className = 'visning-mini-duk'
@@ -162,7 +207,7 @@ export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) 
   }
 
   document.addEventListener('keydown', påTangent, true)
-  window.addEventListener('resize', rita)
+  window.addEventListener('resize', anpassa)
   // Klick går framåt, högerklick bakåt. Escape och B finns på tangentbordet.
   overlay.addEventListener('click', (händelse) => {
     if (!oversikt.contains(händelse.target)) nästa()

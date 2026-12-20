@@ -1,6 +1,7 @@
 // PPTX-export. Bygger ett minimalt PowerPoint-paket: master, layout, tema,
 // bilder, talaranteckningar och media. Samma zip- och XML-skrivare som DOCX.
 
+import { dold, fästpunkt, lagerordning, lagernamn } from '../../web/rita/lager.js'
 import { skrivZip } from '../ooxml/zip-skriv.mjs'
 import {
   element,
@@ -388,16 +389,29 @@ function spTreeBarn(ctx, slide, slideIndex) {
           sjalvstangande('a:chExt', mått))) + barn)
   }
 
-  const synliga = (slide.element ?? []).filter(el => !el.underlag || slide.underlag !== 'dolt')
-  synliga.sort((a, b) => Number(Boolean(b.underlag)) - Number(Boolean(a.underlag)))
+  const synliga = (slide.element ?? []).filter(el => !dold(slide, el)).sort(lagerordning)
   const objekt = new Map(synliga.map(el => [el.id, el]))
-  const mitt = el => ({ x: el.x + el.bredd / 2, y: el.y + el.hojd / 2 })
+  const nummer = new Map()
+  const egenskaper = []
+  const former = synliga.map(el => {
+    const id = nästaId
+    const xml = skrivObjekt(el)
+    if (!xml) return ''
+    nummer.set(el.id, id)
+    if (el.underlag || el.lager || el.fastpunkt || el.animering) {
+      egenskaper.push(sjalvstangande('t:objekt', {
+        id, lager: lagernamn(el), fastpunkt: el.fastpunkt, animering: el.animering,
+      }))
+    }
+    return xml
+  })
   // Exportera kopplingarnas synliga linjer bakom objekten.
   const linjer = []
   for (const [a, b] of slide.kopplingar ?? []) {
-    if (!objekt.has(a) || !objekt.has(b)) continue
-    const fran = mitt(objekt.get(a))
-    const till = mitt(objekt.get(b))
+    if (!nummer.has(a) || !nummer.has(b)) continue
+    const fran = fästpunkt(objekt.get(a))
+    const till = fästpunkt(objekt.get(b))
+    egenskaper.push(sjalvstangande('t:koppling', { id: nästaId, a: nummer.get(a), b: nummer.get(b) }))
     linjer.push(skrivObjekt({
       typ: 'form', form: 'linje', fyllning: 'transparent',
       x: Math.min(fran.x, till.x), y: Math.min(fran.y, till.y),
@@ -405,7 +419,15 @@ function spTreeBarn(ctx, slide, slideIndex) {
       linje: { fran, till, bredd: 3, farg: '#576975' },
     }))
   }
-  return { xml: linjer.join('') + synliga.map(skrivObjekt).join(''), nästaId }
+  // Vanliga former och linjer är läsbara även utan tings tillägg.
+  // Referenserna följer OOXML-id:n, aldrig fil-id:n från Drive.
+  const tillägg = egenskaper.length ? element('p:extLst', null,
+    element('p:ext', { uri: 'urn:ting:objekt:1' },
+      element('t:objektlista', {
+        'xmlns:t': 'urn:ting:objekt:1',
+        underlag: slide.underlag, mellan1: slide.mellan1, mellan2: slide.mellan2, mellan3: slide.mellan3,
+      }, egenskaper))) : ''
+  return { xml: linjer.join('') + former.join(''), tillägg, nästaId }
 }
 
 function spTreeBoilerplate() {
@@ -425,9 +447,10 @@ function spTreeBoilerplate() {
 }
 
 // Bildövergångar. Impress och PowerPoint läser <p:transition> direkt under
-// <p:sld>, efter clrMapOvr. tings tre övergångar motsvarar de tre enklaste
+// <p:sld>, efter clrMapOvr. tings övergångar motsvarar enkla
 // standardeffekterna; "ingen" skriver inget element alls.
 const ÖVERGÅNG_XML = {
+  svep: () => sjalvstangande('p:wipe', { dir: 'r' }),
   toning: () => sjalvstangande('p:fade'),
   glid: () => sjalvstangande('p:push', { dir: 'l' }),
   zoom: () => sjalvstangande('p:zoom', { dir: 'in' }),
@@ -454,7 +477,7 @@ function skrivSlide(slide, slideIndex, storlek, ctx) {
     bg +
     element('p:spTree', null, spTreeBoilerplate() + barn.xml),
   ) + element('p:clrMapOvr', null, sjalvstangande('a:masterClrMapping')) +
-    skrivÖvergång(slide.övergång)
+    skrivÖvergång(slide.övergång) + barn.tillägg
 
   return xmlDokument(element('p:sld', {
     'xmlns:p': NS.p,

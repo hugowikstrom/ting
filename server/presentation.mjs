@@ -187,7 +187,11 @@ function saneraElement(element, budget, djup = 0) {
   const grund = {
     id: idEllerNy(element.id),
     typ: element.typ,
-    ...(element.underlag === true ? { underlag: true } : {}),
+    ...(element.underlag === true ? { underlag: true }
+      : ['mellan1', 'mellan2', 'mellan3'].includes(element.lager) ? { lager: element.lager } : {}),
+    ...(['topp', 'botten', 'vanster', 'hoger', 'topp-vanster', 'topp-hoger', 'botten-vanster', 'botten-hoger']
+      .includes(element.fastpunkt) ? { fastpunkt: element.fastpunkt } : {}),
+    ...(['toning', 'glid', 'zoom'].includes(element.animering) ? { animering: element.animering } : {}),
     x: tal(element.x, -10000, 10000, 0),
     y: tal(element.y, -10000, 10000, 0),
     bredd: tal(element.bredd, 1, 20000, 320),
@@ -325,12 +329,13 @@ export function saneraSlide(slide) {
     id: idEllerNy(källa.id),
     bakgrund: saneraFärg(källa.bakgrund) ?? '#ffffff',
     bakgrundAnpassad: Boolean(källa.bakgrundAnpassad),
-    övergång: ['toning', 'glid', 'zoom'].includes(källa.övergång) ? källa.övergång : 'ingen',
+    övergång: ['toning', 'glid', 'zoom', 'svep'].includes(källa.övergång) ? källa.övergång : 'ingen',
     ...(LAYOUTER.has(källa.layout) ? { layout: källa.layout } : {}),
     anteckningar: saneraText(källa.anteckningar, 20_000),
     element: rena,
     ...(kopplingar.length ? { kopplingar } : {}),
-    ...(['last', 'dolt'].includes(källa.underlag) ? { underlag: källa.underlag } : {}),
+    ...Object.fromEntries(['underlag', 'mellan1', 'mellan2', 'mellan3']
+      .filter(namn => ['last', 'dolt'].includes(källa[namn])).map(namn => [namn, källa[namn]])),
   }
 }
 

@@ -323,3 +323,26 @@ test('nästlade grupper, kopplingar och lager vid PPTX-export', () => {
   p.slides[0].underlag = 'dolt'
   assert.deepEqual(läs().map(el => el.form), ['rektangel'])
 })
+
+test('redigerbar PPTX-import håller ihop grupper, lager och fästpunkter', () => {
+  const p = lasPptx(byggPptx(''))
+  const a = crypto.randomUUID()
+  const b = crypto.randomUUID()
+  const form = { typ: 'form', x: 400, y: 120, bredd: 40, hojd: 80 }
+  const ruta = { xPct: 0.25, yPct: 0, breddPct: 0.5, hojdPct: 1 }
+  const grupp = { typ: 'grupp', id: b, x: 0, y: 10, bredd: 160, hojd: 100, lager: 'mellan2',
+    rotation: 30, barn: [{ typ: 'grupp', ...ruta, barn: [{ ...form, ...ruta, form: 'ellips' }] }] }
+  p.slides = [saneraSlide({ element: [{ ...form, id: a, fastpunkt: 'topp-hoger', animering: 'glid' }, grupp],
+    mellan2: 'last', kopplingar: [[a, b]] })]
+  const bild = saneraSlide(lasPptx(skrivPptx(p), { redigerbar: true }).slides[0])
+  assert.equal(bild.element.length, 2)
+  const [g, f] = bild.element
+  assert.equal(g.barn[0].barn[0].form, 'ellips')
+  assert.equal(g.barn[0].xPct, 0.25)
+  assert.equal(g.rotation, 30)
+  assert.equal(g.lager, 'mellan2')
+  assert.equal(bild.mellan2, 'last')
+  assert.equal(f.fastpunkt, 'topp-hoger')
+  assert.equal(f.animering, 'glid')
+  assert.deepEqual(bild.kopplingar, [[f.id, g.id]])
+})
