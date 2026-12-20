@@ -307,6 +307,16 @@ function saneraBlock(block, djup = 0) {
     ? { bakgrund, ...(block.helbredd === true ? { helbredd: true } : {}) }
     : {}
 
+  for (const namn of ['hallIhopMedNasta', 'skyddaEnstakaRader']) {
+    if (typeof block[namn] === 'boolean') yta[namn] = block[namn]
+  }
+  const ruta = block.ankare
+  if (typeof ruta?.id === 'string' && UUID.test(ruta.id) && ['vanster', 'hoger'].includes(ruta.sida)) {
+    yta.ankare = {
+      id: ruta.id, sida: ruta.sida, bredd: heltal(ruta.bredd, 1, 2000, 100),
+      hojd: heltal(ruta.hojd, 0, 2000, 0), avstand: heltal(ruta.avstand, 0, 200, 12),
+    }
+  }
   if (block.typ === 'stycke') {
     return {
       typ: 'stycke',
@@ -431,8 +441,18 @@ function saneraBlock(block, djup = 0) {
   // Words egen förteckning har ingen inbyggd rubrik: dokumentet skriver sin
   // egen ("Contents") strax före fältet. Då ska ting inte lägga till en till.
   if (block.typ === 'innehallsforteckning') {
+    const tabbar = {}
+    for (let nivå = 1; nivå <= 6; nivå++) {
+      const tabb = block.tabbar?.[nivå]
+      if (Number.isFinite(tabb?.position) && tabb.position > 0 && tabb.position <= 3000) {
+        const ledare = ['none', 'dot', 'hyphen', 'underscore', 'heavy', 'middleDot'].includes(tabb.ledare)
+          ? tabb.ledare : 'none'
+        tabbar[nivå] = { position: tabb.position, ledare }
+      }
+    }
     return {
       typ: 'innehallsforteckning',
+      ...(Object.keys(tabbar).length ? { tabbar } : {}),
       ...(block.utanRubrik === true ? { utanRubrik: true } : {}),
     }
   }

@@ -774,3 +774,47 @@ test('en sidbrytning först i ett stycke hamnar före stycket, inte efter', () =
     sammanfattning,
   )
 })
+
+test('ärvda sidvillkor, lokal avstängning och tabbledare överlever en rundtur', () => {
+  const dok = lasDocx(byggDocx({
+    'word/styles.xml': `<w:styles ${W}><w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/>
+      <w:pPr><w:tabs><w:tab w:val="right" w:pos="6400" w:leader="hyphen"/></w:tabs><w:keepNext/></w:pPr>
+      </w:style></w:styles>`,
+    'word/document.xml': kropp(`<w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+      <w:r><w:fldChar w:fldCharType="begin"/><w:instrText> TOC </w:instrText><w:fldChar w:fldCharType="separate"/>
+      <w:t>Start</w:t><w:fldChar w:fldCharType="end"/></w:r></w:p>
+      <w:p><w:pPr><w:pStyle w:val="TOC1"/><w:widowControl w:val="0"/></w:pPr><w:r><w:t>Nästa</w:t></w:r></w:p>
+      <w:p><w:pPr><w:pStyle w:val="TOC1"/><w:keepNext w:val="0"/></w:pPr><w:r><w:t>Sist</w:t></w:r></w:p>`),
+  }), { titel: 'Tabbar' })
+  for (const data of [saneraDokument(dok), lasDocx(skrivDocx(saneraDokument(dok), new Map()), { titel: 'igen' })]) {
+    const toc = data.block.find(b => b.typ === 'innehallsforteckning')
+    assert.deepEqual(toc.tabbar, { 1: { position: 320, ledare: 'hyphen' } })
+    assert.equal(data.block.at(-2).hallIhopMedNasta, true)
+    assert.equal(data.block.at(-2).skyddaEnstakaRader, false)
+    assert.equal(data.block.at(-1).hallIhopMedNasta, false)
+  }
+})
+
+test('ankrad textruta håller ihop flera stycken och lämnar plats åt brödtext', () => {
+  const dok = lasDocx(byggDocx({
+    'word/document.xml': kropp(`<w:p><w:r><w:drawing><wp:anchor distL="95250">
+      <wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH>
+      <wp:extent cx="1905000" cy="952500"/><wp:wrapSquare wrapText="bothSides"/>
+      <a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>
+      <w:p><w:r><w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>B</w:t></w:r></w:p>
+      </w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic>
+      </wp:anchor></w:drawing><w:t>Brödtext</w:t></w:r></w:p>`),
+  }), { titel: 'Ruta' })
+  const block = saneraDokument(dok).block
+  assert.deepEqual(block.map(textAv), ['A', 'B', 'Brödtext'])
+  assert.equal(block[0].ankare.sida, 'hoger')
+  assert.equal(block[0].ankare.bredd, 200)
+  assert.equal(block[0].ankare.hojd, 100)
+  assert.equal(block[0].ankare.avstand, 10)
+  assert.equal(block[0].ankare.id, block[1].ankare.id)
+  assert.equal(block[2].ankare, undefined)
+  const igen = lasDocx(skrivDocx(saneraDokument(dok)), { titel: 'Rundtur' })
+  assert.deepEqual(igen.block.map(textAv), ['A', 'B', 'Brödtext'])
+  assert.equal(igen.block[0].ankare.sida, 'hoger')
+  assert.equal(igen.block[0].ankare.id, igen.block[1].ankare.id)
+})

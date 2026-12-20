@@ -336,6 +336,7 @@
 }
 
 .dok-sidspacer {
+  clear: both;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1635,4 +1636,9 @@ body.dokument-app .dialog-knappar button:disabled {
   margin-right: 0.35em;
   font-size: 0.75em;
   vertical-align: super;
+}
+
+.dok-textruta {
+  max-width: 100%;
+  shape-outside: margin-box;
 }

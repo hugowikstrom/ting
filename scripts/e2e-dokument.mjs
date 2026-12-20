@@ -13,6 +13,7 @@ import {
   startaServer,
 } from './e2e/hjalp.mjs'
 import { testaClaude2 } from './e2e/dokument-claude2.mjs'
+import { testaSidlayout } from './e2e/dokument-sidlayout.mjs'
 
 const e2e = skapaE2E()
 
@@ -37,6 +38,7 @@ async function main() {
     await page.goto(`${server.bas}/dokument`)
     await page.waitForSelector('#nytt-dokument')
     e2e.kolla('startvyn visas', (await page.textContent('#startvy h1')).trim() === 'Skrivaren')
+    await testaSidlayout(page, e2e)
 
     await page.click('#nytt-dokument')
     await page.waitForURL(/\/dokument\?id=/)

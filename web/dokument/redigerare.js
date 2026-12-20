@@ -680,6 +680,8 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       el.contentEditable = 'true'
       el.spellcheck = true
       el.dataset.block = String(index)
+      if (block.hallIhopMedNasta ?? block.typ === 'rubrik') el.dataset.hallIhop = '1'
+      if (block.skyddaEnstakaRader === false) el.dataset.ensamRad = '1'
       el.className = block.typ === 'rubrik' ? `dok-rubrik dok-rubrik-${block.niva}` : 'dok-stycke'
       el.style.textAlign = cssJustering(block.justering)
       if (block.radavstand) el.style.lineHeight = String(block.radavstand)
@@ -914,7 +916,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       }
       const lista = document.createElement('div')
       lista.className = 'dok-toc-lista'
-      fyllFörteckning(lista, data)
+      fyllFörteckning(lista, data, block.tabbar)
       box.append(lista)
       return box
     }
@@ -926,7 +928,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
   }
 
   // Raderna är knappar: de går att nå med Tab och leder till rubriken.
-  function fyllFörteckning(lista, data) {
+  function fyllFörteckning(lista, data, tabbar = data.block[lista.parentElement?.dataset.block]?.tabbar) {
     const rubriker = data.block
       .map((b, i) => ({ b, i }))
       .filter(({ b }) => b.typ === 'rubrik')
@@ -952,6 +954,14 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       const utfyllnad = document.createElement('span')
       utfyllnad.className = 'dok-toc-utfyllnad'
       utfyllnad.setAttribute('aria-hidden', 'true')
+      const tabb = tabbar?.[b.niva]
+      if (tabb) {
+        rad.style.width = `${tabb.position}pt`
+        rad.style.maxWidth = '100%'
+        const stilar = { none: 'none', underscore: 'solid', heavy: 'solid', hyphen: 'dashed' }
+        utfyllnad.style.borderBottomStyle = stilar[tabb.ledare] ?? 'dotted'
+        if (tabb.ledare === 'heavy') utfyllnad.style.borderBottomWidth = '2px'
+      }
       const sidnr = document.createElement('span')
       sidnr.className = 'dok-toc-sida'
       sidnr.textContent = '…'
@@ -1020,8 +1030,24 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     senasteCaret = null
     const data = modell.data()
     rot.replaceChildren()
+    // Alla sammanhängande stycken ur samma Word-form delar ankare. De
+    // redigeras fortfarande var för sig med sina ursprungliga blockindex.
+    let ruta = null
     for (const [index, block] of data.block.entries()) {
-      rot.append(ritaBlock(block, index, data))
+      const a = block.ankare
+      if (!a) ruta = null
+      else if (ruta?.dataset.ankare !== a.id) {
+        ruta = document.createElement('div')
+        ruta.dataset.ankare = a.id
+        ruta.dataset.flyt = a.sida
+        ruta.className = 'dok-textruta'
+        ruta.style.cssFloat = a.sida === 'hoger' ? 'right' : 'left'
+        ruta.style.width = `${a.bredd}px`
+        ruta.style.minHeight = `${a.hojd}px`
+        ruta.style[a.sida === 'hoger' ? 'marginLeft' : 'marginRight'] = `${a.avstand}px`
+        rot.append(ruta)
+      }
+      ;(ruta ?? rot).append(ritaBlock(block, index, data))
     }
     ritaNoter()
     ritaHuvud(sidhuvud, 'sidhuvud', data.sidhuvud)

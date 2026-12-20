@@ -12,6 +12,7 @@ import {
 const NS = {
   w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
   r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  wps: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape',
   wp: 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing',
   a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
   pic: 'http://schemas.openxmlformats.org/drawingml/2006/picture',
@@ -127,7 +128,7 @@ function skrivRun(run, ctx, { länkar = true } = {}) {
   return runXml
 }
 
-function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true } = {}) {
+function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true, former = '' } = {}) {
   const pPr = []
   if (block.typ === 'rubrik') {
     pPr.push(element('w:pStyle', { 'w:val': `Rubrik${block.niva}` }))
@@ -136,6 +137,9 @@ function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true } =
   } else if (block.typ === 'stycke' && block.stil && block.stil !== 'Normal') {
     const stilId = ctx.stilId?.(block.stil)
     if (stilId) pPr.push(element('w:pStyle', { 'w:val': stilId }))
+  }
+  for (const [tagg, namn] of [['keepNext', 'hallIhopMedNasta'], ['widowControl', 'skyddaEnstakaRader']]) {
+    if (typeof block[namn] === 'boolean') pPr.push(sjalvstangande('w:' + tagg, { 'w:val': block[namn] ? '1' : '0' }))
   }
   if (block.justering && block.justering !== 'vanster') {
     pPr.push(element('w:jc', { 'w:val': jcVärde(block.justering) }))
@@ -171,7 +175,56 @@ function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true } =
 
   const pPrXml = pPr.length ? element('w:pPr', null, pPr.join('')) : ''
   const runs = (block.runs ?? []).map((run) => skrivRun(run, ctx, { länkar })).join('')
-  return element('w:p', null, pPrXml + runs)
+  return element('w:p', null, pPrXml + former + runs)
+}
+
+// En textruta är ett ritobjekt i det efterföljande ankarstycket. Samla
+// dess redigerbara stycken utan att lägga till ett tomt stycke per ruta.
+function skrivRuta(stycken, ctx, id) {
+  const ruta = stycken[0].ankare
+  const mått = { cx: ruta.bredd * 9525, cy: Math.max(1, ruta.hojd) * 9525 }
+  const form = element('wps:wsp', null,
+    sjalvstangande('wps:cNvSpPr', { txBox: '1' }) +
+    element('wps:spPr', null,
+      element('a:xfrm', null, sjalvstangande('a:off', { x: 0, y: 0 }) + sjalvstangande('a:ext', mått)) +
+      element('a:prstGeom', { prst: 'rect' }, sjalvstangande('a:avLst')) +
+      sjalvstangande('a:noFill')) +
+    element('wps:txbx', null, element('w:txbxContent', null,
+      stycken.map(stycke => skrivParagraph(stycke, ctx)).join(''))) +
+    element('wps:bodyPr', null, sjalvstangande('a:spAutoFit')))
+  const ankare = element('wp:anchor', {
+    distT: 0, distB: 0, distL: ruta.avstand * 9525, distR: ruta.avstand * 9525,
+    simplePos: 0, relativeHeight: id, behindDoc: 0, locked: 0, layoutInCell: 1, allowOverlap: 1,
+  }, sjalvstangande('wp:simplePos', { x: 0, y: 0 }) +
+    element('wp:positionH', { relativeFrom: 'column' },
+      element('wp:align', null, ruta.sida === 'hoger' ? 'right' : 'left')) +
+    element('wp:positionV', { relativeFrom: 'paragraph' }, element('wp:posOffset', null, '0')) +
+    sjalvstangande('wp:extent', mått) +
+    sjalvstangande('wp:wrapSquare', { wrapText: 'bothSides' }) +
+    sjalvstangande('wp:docPr', { id, name: 'Textruta ' + id }) +
+    element('a:graphic', null, element('a:graphicData', { uri: NS.wps }, form)))
+  return element('w:r', null, element('w:drawing', null, ankare))
+}
+
+function skrivBrödtext(block, ctx) {
+  let former = ''
+  let resultat = ''
+  for (let i = 0; i < block.length; i++) {
+    const del = block[i]
+    if (del.ankare?.id) {
+      const start = i
+      while (block[i + 1]?.ankare?.id === del.ankare.id) i++
+      former += skrivRuta(block.slice(start, i + 1), ctx, block.length + start + 1)
+      continue
+    }
+    if (former && !['stycke', 'rubrik'].includes(del.typ)) {
+      resultat += element('w:p', null, former)
+      former = ''
+    }
+    resultat += skrivBlock(del, ctx, { former })
+    former = ''
+  }
+  return resultat + (former ? element('w:p', null, former) : '')
 }
 
 function skrivBild(block, ctx) {
@@ -341,13 +394,17 @@ function fältRuns(instruktion, resultat) {
 // Innehållsförteckningen skrivs som ett riktigt TOC-fält med rubrikerna som
 // förifyllt resultat. Word och LibreOffice kan uppdatera fältet och fylla i
 // sidnummer; en läsare utan fältstöd ser ändå rubrikerna.
-function skrivInnehållsförteckning(ctx) {
+function skrivInnehållsförteckning(ctx, block) {
   const rader = ctx.rubriker.length
     ? ctx.rubriker
     : [{ niva: 1, text: 'Inga rubriker än.' }]
   const stycken = rader.map((rad, index) => {
+    const tabb = block.tabbar?.[rad.niva]
     const pPr = element('w:pPr', null,
       element('w:pStyle', { 'w:val': `TOC${rad.niva}` }) +
+      (tabb ? element('w:tabs', null, sjalvstangande('w:tab', {
+        'w:val': 'right', 'w:pos': twips(tabb.position), 'w:leader': tabb.ledare,
+      })) : '') +
       (rad.niva > 1 ? sjalvstangande('w:ind', { 'w:left': String((rad.niva - 1) * 240) }) : ''))
     const text = element('w:r', null, element('w:t', { 'xml:space': 'preserve' }, escapaText(rad.text)))
     const start = index === 0
@@ -410,7 +467,7 @@ function skrivBlock(block, ctx, options = {}) {
   if (block.typ === 'sidbrytning') {
     return element('w:p', null, element('w:r', null, sjalvstangande('w:br', { 'w:type': 'page' })))
   }
-  if (block.typ === 'innehallsforteckning') return skrivInnehållsförteckning(ctx)
+  if (block.typ === 'innehallsforteckning') return skrivInnehållsförteckning(ctx, block)
   return ''
 }
 
@@ -747,14 +804,13 @@ export function skrivDocx(dok, bilder = new Map()) {
     },
   }
 
-  const kropp = (dok.block ?? [])
-    .map((block) => skrivBlock(block, ctx))
-    .join('') + skrivSida(dok.sida, ctx)
+  const kropp = skrivBrödtext(dok.block ?? [], ctx) + skrivSida(dok.sida, ctx)
 
   const documentXml = xmlDokument(element('w:document', {
     'xmlns:w': NS.w,
     'xmlns:r': NS.r,
     'xmlns:wp': NS.wp,
+    'xmlns:wps': NS.wps,
     'xmlns:a': NS.a,
     'xmlns:pic': NS.pic,
   }, element('w:body', null, kropp)))

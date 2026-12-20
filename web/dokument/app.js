@@ -221,11 +221,16 @@ function uppdateraInnehallsforteckning() {
   let sida = 1
   const sidaFörBlock = new Map()
   for (const el of dokInnehall.children) {
-    if (el.classList.contains('dok-sidspacer') || el.classList.contains('dok-sidbrytning')) {
+    if (el.classList.contains('dok-sidbrytning')) continue
+    if (el.classList.contains('dok-sidspacer')) {
       sida += 1
       continue
     }
     if (el.dataset.block !== undefined) sidaFörBlock.set(el.dataset.block, sida)
+    if (el.dataset.ankare) {
+      for (const barn of el.children) sidaFörBlock.set(barn.dataset.block, sida)
+    }
+    sida += el.querySelectorAll('.dok-sidspacer').length
   }
   for (const rad of toc) {
     const span = rad.querySelector('.dok-toc-sida')

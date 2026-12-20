@@ -147,10 +147,21 @@ function läsJustering(pPr) {
 // teckenstorlek först när storleken är känd, så det lämnas som punkter här.
 // Utan den här avläsningen får ett importerat Word-dokument ingen luft alls
 // mellan styckena och blir flera sidor kortare än originalet.
-function läsSpacing(pPr) {
+function läsStyckemått(pPr) {
   const spacing = forsta(pPr, 'spacing')
-  if (!spacing) return {}
   const ut = {}
+  for (const [tagg, namn] of [['keepNext', 'hallIhopMedNasta'], ['widowControl', 'skyddaEnstakaRader']]) {
+    const nod = forsta(pPr, tagg)
+    if (nod) ut[namn] = !/^(0|off|false)$/i.test(attribut(nod, 'val'))
+  }
+  for (const tab of barn(forsta(pPr, 'tabs'), 'tab')) {
+    if (attribut(tab, 'val') !== 'right') continue
+    const position = Number(attribut(tab, 'pos')) / TWIPS_PER_PT
+    if (position > (ut.tabb?.position ?? 0) && position <= 3000) {
+      ut.tabb = { position, ledare: attribut(tab, 'leader') ?? 'none' }
+    }
+  }
+  if (!spacing) return ut
   const efter = Number(attribut(spacing, 'after'))
   if (Number.isFinite(efter) && efter >= 0) ut.luftEfter = Math.round(efter / TWIPS_PER_PT * 10) / 10
   const fore = Number(attribut(spacing, 'before'))
@@ -265,7 +276,7 @@ function läsStilar(zip, tema = {}) {
   const standardRPr = läsRPr(forsta(rPrDefault, 'rPr'), tema)
   standard.rPr = standardRPr
   // pPrDefault bär dokumentets grundläggande radavstånd och styckeluft.
-  standard.stycke = läsSpacing(forsta(forsta(docDefaults, 'pPrDefault'), 'pPr'))
+  standard.stycke = läsStyckemått(forsta(forsta(docDefaults, 'pPrDefault'), 'pPr'))
   const standardStil = {}
   if (standardRPr.teckensnitt) standardStil.teckensnitt = standardRPr.teckensnitt
   if (standardRPr.storlek) standardStil.storlek = standardRPr.storlek
@@ -301,7 +312,7 @@ function läsStilar(zip, tema = {}) {
       namn: text,
       rubrikMatch,
       rPr: läsRPr(forsta(stil, 'rPr'), tema),
-      stycke: läsSpacing(stilPPr),
+      stycke: läsStyckemått(stilPPr),
       justering: direktJc ? läsJustering(stilPPr) : null,
       numId: stilNumId && stilNumId !== '0' ? stilNumId : null,
       // Numreringens nivå (0-baserad) är inte rubrikens nivå (1–6). Håll isär
@@ -651,13 +662,16 @@ function läsParagraph(p, ctx) {
   const mellanrum = {
     ...(ctx.stilar.standard?.stycke ?? {}),
     ...(stilInfo?.stycke ?? {}),
-    ...läsSpacing(pPr),
+    ...läsStyckemått(pPr),
   }
   if (Number.isFinite(mellanrum.luftFore) && mellanrum.luftFore > 0) {
     block.luftFore = Math.min(200, mellanrum.luftFore)
   }
   if (Number.isFinite(mellanrum.luftEfter) && mellanrum.luftEfter > 0) {
     block.luftEfter = Math.min(200, mellanrum.luftEfter)
+  }
+  for (const namn of ['hallIhopMedNasta', 'skyddaEnstakaRader']) {
+    if (typeof mellanrum[namn] === 'boolean') block[namn] = mellanrum[namn]
   }
   if (mellanrum.radavstand) block.radavstand = mellanrum.radavstand
   const skuggning = läsStyckeskuggning(pPr)
@@ -713,7 +727,7 @@ function* blocknoder(förälder, djup = 0) {
     if (namn === 'p' || namn === 'tbl') {
       yield nod
     } else if (namn === 'sdt' && djup < 50) {
-      if (ärFörteckningskontroll(nod)) yield { förteckning: true }
+      if (ärFörteckningskontroll(nod)) yield { förteckning: nod }
       else yield* blocknoder(forsta(nod, 'sdtContent'), djup + 1)
     } else if (OMSLAG.has(namn) && djup < 50) {
       yield* blocknoder(nod, djup + 1)
@@ -828,24 +842,25 @@ function läsSida(sect) {
 // Formen ligger i mc:Choice med en bild som mc:Fallback — tas bilden i
 // stället blir bandet ett platt foto som varken går att redigera eller
 // skala om, så formen går först.
-function läsFormer(nod, ctx, sidbredd) {
+function läsFormer(nod, ctx, sidbredd, iText = false) {
   const ut = []
   const former = []
   // wp:extent ligger på ritobjektet, utanför själva formen: den följer med
   // nedåt så att formens bredd går att jämföra med sidans textyta.
-  function leta(del, extent) {
+  function leta(del, extent, ankare) {
     if (!del.barn) return
     const egen = forsta(del, 'extent') ?? extent
+    if (lokal(del.namn) === 'anchor') ankare = del
     for (const under of del.barn) {
       const namn = lokal(under.namn)
       if (namn === 'Fallback') continue
-      if (namn === 'wsp') { former.push({ form: under, extent: egen }); continue }
-      leta(under, egen)
+      if (namn === 'wsp') { former.push({ form: under, extent: egen, ankare }); continue }
+      leta(under, egen, ankare)
     }
   }
   leta(nod, null)
 
-  for (const { form, extent: yttre } of former) {
+  for (const { form, extent: yttre, ankare } of former) {
     const txbx = hitta(form, 'txbxContent')
     if (!txbx) continue
     const fyllning = attribut(hitta(forsta(form, 'spPr'), 'srgbClr'), 'val')
@@ -853,10 +868,25 @@ function läsFormer(nod, ctx, sidbredd) {
     const bredd = extent
       ? tal(attribut(extent, 'cx'), 0) / EMU_PER_PX * 0.75
       : 0
+    let ruta = null
+    if (iText && bredd > 0 && bredd < sidbredd &&
+        ['wrapSquare', 'wrapTight', 'wrapThrough'].some(namn => forsta(ankare, namn))) {
+      const placering = forsta(ankare, 'positionH')
+      const justering = forsta(placering, 'align')?.text?.trim()
+      const x = tal(forsta(placering, 'posOffset')?.text, 0) / EMU_PER_PX
+      const höger = justering === 'right' || (!justering && x * 0.75 + bredd / 2 > sidbredd / 2)
+      ruta = {
+        id: randomUUID(), sida: höger ? 'hoger' : 'vanster',
+        bredd: Math.round(bredd / 0.75),
+        hojd: Math.round(tal(attribut(extent, 'cy'), 0) / EMU_PER_PX),
+        avstand: Math.round(tal(attribut(ankare, höger ? 'distL' : 'distR'), 114300) / EMU_PER_PX),
+      }
+    }
     for (const p of barn(txbx, 'p')) {
       const info = läsParagraph(p, ctx)
       if (info.runs.length) {
         const block = info.block
+        if (ruta) block.ankare = ruta
         if (fyllning && /^[0-9A-F]{6}$/i.test(fyllning)) block.bakgrund = `#${fyllning.toLowerCase()}`
         // Ett band bredare än sidans textyta går ut till papperskanten.
         if (sidbredd && bredd > sidbredd) block.helbredd = true
@@ -925,6 +955,18 @@ function samlaChecklistor(blocks) {
   }
 }
 
+function läsTabbstopp(nod, toc, ctx) {
+  const pPr = forsta(nod, 'pPr')
+  const id = attribut(forsta(pPr, 'pStyle'), 'val')
+  const stil = ctx.stilar.karta.get(id)
+  const tabb = läsStyckemått(pPr).tabb ?? stil?.stycke.tabb
+  if (tabb && toc?.typ === 'innehallsforteckning') {
+    const nivå = /([1-6])$/.exec(id)?.[1] ?? /([1-6])$/.exec(stil?.namn)?.[1] ?? '1'
+    toc.tabbar ??= {}
+    toc.tabbar[nivå] = tabb
+  }
+}
+
 export function lasDocx(buffer, { titel = '' } = {}) {
   const zip = lasZip(buffer, ZIP_GRANSER_KONTOR)
   const dokumentData = zip.get('word/document.xml')
@@ -969,7 +1011,9 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   for (const nod of blocknoder(body)) {
     if (nod.förteckning) {
       lista = stängLista(blocks, lista)
-      blocks.push({ typ: 'innehallsforteckning', utanRubrik: true })
+      const toc = { typ: 'innehallsforteckning', utanRubrik: true }
+      for (const p of hittaAlla(nod.förteckning, 'p')) läsTabbstopp(p, toc, ctx)
+      blocks.push(toc)
       continue
     }
     const namn = lokal(nod.namn)
@@ -990,13 +1034,14 @@ export function lasDocx(buffer, { titel = '' } = {}) {
             blocks.push({ typ: 'innehallsforteckning', utanRubrik: true })
           }
         }
+        läsTabbstopp(nod, blocks.at(-1), ctx)
         förteckningsdjup = djup
         continue
       }
       // Flytande textrutor och former i brödtexten. Försättsbladets titel
       // och adressuppgifter ligger ofta där; utan den här avläsningen blir
       // hela försättsbladet tomt.
-      const former = läsFormer(nod, ctx, textbredd)
+      const former = läsFormer(nod, ctx, textbredd, true)
       if (former.length) {
         lista = stängLista(blocks, lista)
         blocks.push(...former)

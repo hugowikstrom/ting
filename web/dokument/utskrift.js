@@ -2,8 +2,8 @@
 // flyttas till nästa sida med hjälp av en spacer. Spacern ändrar bara vyn;
 // modellen och DOCX-exporten är opåverkade.
 //
-// Exakt radbrytning och delning av ett stycke över en sidgräns kräver en
-// layoutmotor och mäts i stället mot Writer i jämförelsen.
+// Mät radgränser i Chrome utan att dela redigerbara textnoder. Då lämnas
+// markering och ångrahistorik orörda. Först utskriften delar textkopian.
 
 const PT_I_PX = 96 / 72
 
@@ -11,12 +11,13 @@ function px(pt) {
   return Number(pt) * PT_I_PX
 }
 
-function höjdMedMarginal(element) {
+function höjdMedMarginal(element, z) {
   const rekt = element.getBoundingClientRect()
   const stil = getComputedStyle(element)
   const marginal =
     (Number.parseFloat(stil.marginTop) || 0) + (Number.parseFloat(stil.marginBottom) || 0)
-  return rekt.height + marginal
+  // getComputedStyle anger marginalerna före zoom, rektangeln mäts efter.
+  return rekt.height / z + marginal
 }
 
 // Fotnoterna hör till den sida där noten står. Listan som redigeraren lägger
@@ -60,10 +61,80 @@ function notHöjd(global, poster, z) {
   prov.style.visibility = 'hidden'
   prov.append(...poster.map((li) => li.cloneNode(true)))
   global.parentElement.append(prov)
-  const höjd = höjdMedMarginal(prov) / z
+  const höjd = höjdMedMarginal(prov, z)
   prov.remove()
   notMått.set(nyckel, höjd)
   return höjd
+}
+
+// En rad kan innehålla flera typgrader och därmed flera rektanglar.
+// Använd mitten av texten för att skilja rader åt. Mät bara vid sidgräns.
+function mätRader(el, z) {
+  const spann = document.createRange()
+  spann.selectNodeContents(el)
+  const rader = []
+  const topp = el.getBoundingClientRect().top
+  const före = parseFloat(getComputedStyle(el).marginTop) || 0
+  for (const ruta of spann.getClientRects()) {
+    if (!ruta.height) continue
+    const mitt = (ruta.top + ruta.bottom) / 2
+    if (!rader.length || mitt >= rader.at(-1).botten) {
+      rader.push({ topp: ruta.top, botten: ruta.bottom })
+    } else {
+      rader.at(-1).botten = Math.max(rader.at(-1).botten, ruta.bottom)
+    }
+  }
+  return rader.map((rad, i) => {
+    const y = i ? (rader[i - 1].botten + rad.topp) / 2 : topp
+    return { y, höjd: i ? före + (y - topp) / z : 0 }
+  })
+}
+
+// Sök första tecknet på nästa rad i stället för att mäta varje tecken.
+function radstart(el, y) {
+  const spann = document.createRange()
+  const gång = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let antal = 0
+  while (gång.nextNode()) {
+    const nod = gång.currentNode
+    let låg = 0
+    let hög = nod.length
+    while (låg < hög) {
+      const i = (låg + hög) >> 1
+      spann.setStart(nod, i)
+      spann.setEnd(nod, i + 1)
+      const ruta = spann.getBoundingClientRect()
+      if ((ruta.top + ruta.bottom) / 2 < y) låg = i + 1
+      else hög = i
+    }
+    if (låg < nod.length) return antal + låg
+    antal += nod.length
+  }
+  return antal
+}
+
+function styckedel(el, start, slut) {
+  const del = el.cloneNode(false)
+  const gång = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let antal = 0
+  while (gång.nextNode()) {
+    const nod = gång.currentNode
+    const text = nod.data.slice(Math.max(0, start - antal), Math.max(0, slut - antal))
+    if (text) {
+      let kopia = document.createTextNode(text)
+      for (let p = nod.parentElement; p !== el; p = p.parentElement) {
+        const ram = p.cloneNode(false)
+        ram.append(kopia)
+        kopia = ram
+      }
+      del.append(kopia)
+    }
+    antal += nod.length
+    if (antal >= slut) break
+  }
+  if (start) del.style.marginTop = '0'
+  if (slut < el.textContent.length) del.style.marginBottom = '0'
+  return del
 }
 
 export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }) {
@@ -127,7 +198,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     // vidare som om sidan fortsatte, och utskriften får sidor som svämmar
     // över pappret.
     if (barn.classList.contains('dok-sidbrytning')) {
-      if (kursor > 0 || sidnoter.length) lägg(barn)
+      if (kursor > 0 || flytSlut > 0 || sidnoter.length) lägg(barn)
       kursor = 0
       flytSlut = 0
       continue
@@ -136,14 +207,60 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     // flödet; räknas den som ett block blir sidan för tidigt full. Den
     // måste ändå rymmas på sidan, annars sticker den ut under sidfoten.
     if (barn.dataset?.flyt) {
-      const flytHöjd = höjdMedMarginal(barn) / z
+      const flytHöjd = höjdMedMarginal(barn, z)
       if (kursor > 0 && kursor + flytHöjd > tillgänglig) lägg(barn)
       flytSlut = Math.max(flytSlut, kursor + flytHöjd)
       continue
     }
-    const blockHöjd = höjdMedMarginal(barn) / z
+    const blockHöjd = höjdMedMarginal(barn, z)
     const egnaNoter = noter?.perBlock.get(barn) ?? []
     const reserv = noter ? notHöjd(noter.global, [...sidnoter, ...egnaNoter], z) : 0
+
+    // Flytta en sammanhängande kedja tillsammans om den ryms på en
+    // sida. En för stor kedja får brytas, så att det inte blir tomsidor.
+    if (barn.dataset.hallIhop && kursor > 0) {
+      let höjd = blockHöjd
+      let sista = barn
+      while (sista.dataset.hallIhop && sista.nextElementSibling && höjd <= tillgänglig) {
+        sista = sista.nextElementSibling
+        if (sista.matches('.dok-sidbrytning, .dok-noter')) break
+        höjd += höjdMedMarginal(sista, z)
+      }
+      if (höjd <= tillgänglig && kursor + höjd + reserv > tillgänglig) lägg(barn)
+    }
+
+    // Mät och dela text med bibehållna format. Noter och flytande
+    // objekt behöver sina egna sidreserver och hanteras som hela block.
+    if (barn.matches('.dok-stycke') && kursor + blockHöjd > tillgänglig &&
+        !sidnoter.length && !egnaNoter.length && flytSlut <= kursor && !barn.querySelector('br')) {
+      const rader = mätRader(barn, z)
+      const min = barn.dataset.ensamRad ? 1 : 2
+      let start = 0
+      let efter = barn
+      while (rader.length - start >= 2 * min && kursor + blockHöjd - rader[start].höjd > tillgänglig) {
+        let slut = start + min
+        const ryms = i => kursor + rader[i].höjd - rader[start].höjd <= tillgänglig + 0.1
+        if (!ryms(slut)) {
+          if (!kursor) break
+          lägg(barn)
+          continue
+        }
+        while (slut < rader.length - min && ryms(slut + 1)) slut++
+        const markör = spacerFör(rot, 0)
+        markör.dataset.radstart = String(radstart(barn, rader[slut].y))
+        markör.style.position = 'relative'
+        markör.style.top = `${rader[slut].höjd - blockHöjd}px`
+        efter.after(markör)
+        efter = markör
+        start = slut
+        kursor = 0
+        flytSlut = 0
+      }
+      if (start) {
+        kursor = blockHöjd - rader[start].höjd
+        continue
+      }
+    }
 
     // Långa innehållsförteckningar och tabeller delas rad för rad, som i
     // Word. Utan det flyttas hela blocket till nästa sida och lämnar en
@@ -151,17 +268,17 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     // än en sida.
     const rader = delbarBehållare(barn)
     if (rader && blockHöjd + kursor > tillgänglig) {
-      const ram = höjdMedMarginal(barn) / z - rader.getBoundingClientRect().height / z
+      const ram = höjdMedMarginal(barn, z) - rader.getBoundingClientRect().height / z
       const radlista = [...rader.children].filter((rad) =>
         rad.tagName !== 'COLGROUP' && !rad.classList.contains('dok-sidspacer'))
-      const första = radlista[0] ? höjdMedMarginal(radlista[0]) / z : 0
+      const första = radlista[0] ? höjdMedMarginal(radlista[0], z) : 0
       // Ryms inte ens ramen och första raden: bryt sidan före blocket i
       // stället för att inleda med en tom del.
       if (kursor > 0 && kursor + ram + första > tillgänglig) lägg(barn)
       kursor += ram
       let påSidan = 0
       for (const rad of radlista) {
-        const radHöjd = höjdMedMarginal(rad) / z
+        const radHöjd = höjdMedMarginal(rad, z)
         if (påSidan > 0 && kursor + radHöjd > tillgänglig) {
           rader.insertBefore(spacerFör(rader, tillgänglig - kursor), rad)
           kursor = ram
@@ -261,6 +378,19 @@ export function skrivUt(sida = null) {
   // Ett block som pagineringen delat inuti sig (en lång innehållsförteckning)
   // blir flera block, ett per sida, med samma ram omkring.
   function* enheter(el) {
+    let markör = el.nextElementSibling
+    if (markör?.dataset.radstart) {
+      let start = 0
+      while (markör?.dataset.radstart) {
+        const slut = Number(markör.dataset.radstart)
+        yield styckedel(el, start, slut)
+        yield 'sidbrytning'
+        start = slut
+        markör = markör.nextElementSibling
+      }
+      yield styckedel(el, start, el.textContent.length)
+      return
+    }
     const rader = delbarBehållare(el)
     const inre = rader ? [...rader.querySelectorAll(':scope > .dok-sidspacer')] : []
     if (!inre.length) { yield el.cloneNode(true); return }
@@ -292,6 +422,7 @@ export function skrivUt(sida = null) {
   }
 
   for (const barn of rot.children) {
+    if (barn.dataset.radstart) continue
     if (barn.classList.contains('dok-sidbrytning')) { nySida(null); continue }
     if (barn.classList.contains('dok-sidspacer')) { nySida(barn); continue }
     if (barn.classList.contains('dok-noter')) {
