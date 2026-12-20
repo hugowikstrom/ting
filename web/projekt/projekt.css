@@ -211,14 +211,14 @@
 .uppgiftslista-rot {
   display: flex;
   flex-direction: column;
-  width: min(44%, 560px);
+  width: min(46%, 620px);
   min-width: 320px;
   border-right: 1px solid var(--g-border, var(--linje, #dadce0));
 }
 
 .uppgiftslista-huvud {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 84px 84px 72px;
+  grid-template-columns: minmax(0, 1fr) 96px 84px 84px 68px 72px;
   align-items: center;
   gap: 8px;
   /* Samma höjd som schemats huvud, så att raderna hamnar i höjd med staplarna. */
@@ -243,7 +243,7 @@
 
 .uppgiftsrad {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 84px 84px 72px;
+  grid-template-columns: minmax(0, 1fr) 96px 84px 84px 68px 72px;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
@@ -789,6 +789,20 @@ body.gantt-drar {
     width: 100%;
     max-height: 40vh;
   }
+
+  /* På smal skärm ryms inte alla kolumner. Tilldelad och marginal faller
+     bort först: de står kvar i uppgiftsdialogen. */
+  .uppgiftslista-huvud,
+  .uppgiftsrad {
+    grid-template-columns: minmax(0, 1fr) 76px 76px 60px;
+  }
+
+  .uppgiftslista-huvud > :nth-child(2),
+  .uppgiftslista-huvud > :nth-child(5),
+  .uppgiftsrad-personer,
+  .uppgiftsrad-marginal {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
@@ -899,4 +913,277 @@ body.gantt-drar {
 
 #spara-baslinje {
   justify-self: start;
+}
+
+/* --- Filterrad och marginal ------------------------------------------- */
+
+.projekt-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 10px;
+}
+
+.projekt-filter input[type="search"] {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 280px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+.projekt-filter select {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+}
+
+.filter-kryss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filter-antal {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.uppgiftsrad-marginal {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Ingen marginal märks med fet stil och understrykning, inte bara med färg:
+   i Svartvit är färgen densamma som i resten av raden. */
+.uppgiftsrad-ingen-marginal {
+  color: var(--fel, #d93025);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* På telefon får filtret inte äta höjd från schemat: raden stannar på en
+   rad och sveps i sidled i stället för att radbrytas. */
+@media (max-width: 900px) {
+  .projekt-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0 12px 8px;
+    scrollbar-width: none;
+  }
+  .projekt-filter > * {
+    flex: 0 0 auto;
+  }
+  .projekt-filter input[type="search"] {
+    flex: 0 0 140px;
+    max-width: 140px;
+  }
+  .filter-antal {
+    white-space: nowrap;
+  }
+}
+
+/* --- Tavla ------------------------------------------------------------- */
+
+.vyval.aktiv {
+  border-color: var(--g-text, var(--bleck, #202124));
+  border-width: calc(var(--linjebredd, 1px) * 2);
+  font-weight: 600;
+}
+
+.tavla {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow: auto;
+}
+
+.tavlakolumn {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kortradie, 12px);
+  background: var(--g-surface-alt, #f8f9fa);
+}
+
+.tavlakolumn.over {
+  border-width: calc(var(--linjebredd, 1px) * 2);
+  border-style: dashed;
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+}
+
+.tavlakolumn-rubrik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  color: var(--g-text, var(--bleck, #202124));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tavlakolumn-antal {
+  padding: 1px 7px;
+  border-radius: var(--knappradie, 999px);
+  background: var(--g-surface-2, rgb(0 0 0 / 0.08));
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+}
+
+.tavlakolumn-yta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 60px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.tavlakolumn-tom {
+  margin: 0;
+  padding: 12px 2px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.tavlakort {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  /* Fasens färg bärs av en bred kant till vänster, som i schemats staplar. */
+  border-left: 4px solid var(--fas, var(--damp, #5f6368));
+  border-radius: var(--kortradie, 10px);
+  background: var(--g-surface, var(--ark, #fff));
+}
+
+.tavlakort.dras {
+  opacity: 0.5;
+}
+
+.tavlakort.forsenad {
+  border-top: calc(var(--linjebredd, 1px) * 2) solid var(--fel, #d93025);
+  border-right: calc(var(--linjebredd, 1px) * 2) solid var(--fel, #d93025);
+  border-bottom: calc(var(--linjebredd, 1px) * 2) solid var(--fel, #d93025);
+}
+
+.tavlakort-titel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tavlakort-titel:hover {
+  text-decoration: underline;
+}
+
+.tavlakort-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+}
+
+.tavlakort-fas {
+  padding: 0 6px;
+  border-radius: var(--knappradie, 999px);
+  background: var(--g-surface-2, rgb(0 0 0 / 0.08));
+}
+
+/* Försenad och utan marginal skrivs ut i ord: i Svartvit finns ingen färg
+   kvar som kan bära betydelsen. */
+.tavlakort-forsenad {
+  color: var(--fel, #d93025);
+  font-weight: 700;
+}
+
+.tavlakort-kritisk {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tavlakort-fot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tavlakort-personer {
+  display: flex;
+  gap: 2px;
+}
+
+.tavlakort-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--avatar-farg, #5f6368);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.tavlakort-flytta {
+  min-height: 28px;
+  padding: 2px 4px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 11px;
+}
+
+@media (max-width: 860px) {
+  /* På telefon ligger kolumnerna under varandra: tre smala spalter blir
+     oläsliga, och tavlan är här det som ersätter schemat. */
+  .tavla {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 12px 16px;
+  }
+  .tavlakolumn-yta {
+    max-height: none;
+  }
+  .tavlakort-flytta {
+    min-height: 40px;
+  }
 }

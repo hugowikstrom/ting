@@ -75,7 +75,20 @@ export async function testaOffice(sida, bas) {
   await sida.waitForSelector('#import-dialog[open] #import-lista:has-text("Vera2 Vik")')
   await sida.click('#import-bekrafta')
   await sida.waitForSelector('.katalog-rad:has-text("Vera2 Vik")')
-  console.log('vCard export och import')
+
+  // Ett urval av kontakter exporteras med samma namn flera gånger i
+  // frågesträngen (?id=a&id=b). Den lokala servern måste läsa alla, inte
+  // bara den första.
+  const urval = await sida.evaluate(async () => {
+    const katalog = await (await fetch('api/personer?typ=kontakt')).json()
+    const två = katalog.personer.slice(0, 2)
+    const fråga = två.map((person) => `id=${encodeURIComponent(person.id)}`).join('&')
+    const text = await (await fetch(`api/personer/vcard?${fråga}`)).text()
+    return { namn: två.map((person) => person.namn), antal: (text.match(/BEGIN:VCARD/g) ?? []).length, text }
+  })
+  assert.equal(urval.antal, 2)
+  for (const namn of urval.namn) assert.ok(urval.text.includes(namn), namn)
+  console.log('vCard export och import, även av ett urval')
 
   await sida.goto(bas + '/kalender', { waitUntil: 'networkidle' })
   await sida.click('#ny-handelse')

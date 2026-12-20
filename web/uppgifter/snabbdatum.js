@@ -1,6 +1,7 @@
-// Tolkar enkla svenska datumfraser i en snabbtillagd uppgift, t.ex.
-// "Ring banken i morgon" eller "Julklappar 24/12". Ger titeln utan frasen
-// och förfallodatumet (ÅÅÅÅ-MM-DD), eller null om ingen fras hittades.
+// Tolkar enkla svenska datum- och tidsfraser i en snabbtillagd uppgift,
+// t.ex. "Ring banken i morgon" eller "Möte på fredag kl 14". Ger titeln utan
+// fraserna, förfallodatumet (ÅÅÅÅ-MM-DD) och klockslaget (TT:MM), eller null
+// för det som inte hittades.
 
 import { idag, läggTillDagar, veckodag } from '../kontor/tid.js'
 
@@ -57,7 +58,32 @@ function utan(text, träff) {
     .trim()
 }
 
-export function tolkaSnabbdatum(text, nu = idag()) {
+// "kl 14", "klockan 9.30", "kl. 07:05". Ett ensamt tal utan kl tolkas inte:
+// "Köp 14 kuvert" är ingen tid. Tolkas före datumet, så att "24/12" och
+// "14:00" inte kan läsas som samma siffror.
+const TID = new RegExp(
+  `${FÖRE}(?:kl\\.?|klockan)\\s*(\\d{1,2})(?:[.:](\\d{2}))?${EFTER}`,
+  'iu',
+)
+
+function tolkaTid(text) {
+  const träff = text.match(TID)
+  if (!träff) return { text, tid: null }
+  const timme = Number(träff[1])
+  const minut = Number(träff[2] ?? 0)
+  if (timme > 23 || minut > 59) return { text, tid: null }
+  return { text: utan(text, träff), tid: `${två(timme)}:${två(minut)}` }
+}
+
+export function tolkaSnabbdatum(råtext, nu = idag()) {
+  const { text, tid } = tolkaTid(råtext)
+  const datum = tolkaDatum(text, nu)
+  // Ett klockslag utan dag betyder i dag.
+  if (tid && !datum.förfaller) return { ...datum, förfaller: nu, tid }
+  return { ...datum, tid }
+}
+
+function tolkaDatum(text, nu) {
   for (const [uttryck, dagar] of REGLER) {
     const träff = text.match(uttryck)
     if (träff) return { titel: utan(text, träff), förfaller: läggTillDagar(nu, dagar(träff)) }

@@ -104,3 +104,60 @@ test('två samtidiga borttagningar får inte radera sista listan', async () => {
     await s.stäng()
   }
 })
+
+test('en månadsuppgift den 31:a hamnar på den 31:a igen efter en kort månad', async () => {
+  const m = await miljö()
+  try {
+    let uppgift = (await m.skapa({
+      titel: 'Månadsrapport', forfaller: '2026-01-31', upprepning: { typ: 'manad' },
+    })).data.uppgift
+    const datum = [uppgift.forfaller]
+    for (let varv = 0; varv < 4; varv += 1) {
+      const sparad = await m.spara(uppgift, { klar: true })
+      const nästaId = sparad.data.uppgift.nastaId
+      assert.ok(nästaId, 'nästa förekomst skapas')
+      uppgift = (await m.alla()).find((u) => u.id === nästaId)
+      datum.push(uppgift.forfaller)
+    }
+    assert.deepEqual(datum, [
+      '2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31',
+    ])
+  } finally {
+    await m.s.stäng()
+  }
+})
+
+test('en årsuppgift den 29 februari återvänder till den 29:e nästa skottår', async () => {
+  const m = await miljö()
+  try {
+    let uppgift = (await m.skapa({
+      titel: 'Skottdagsfest', forfaller: '2028-02-29', upprepning: { typ: 'ar' },
+    })).data.uppgift
+    const datum = [uppgift.forfaller]
+    for (let varv = 0; varv < 4; varv += 1) {
+      const sparad = await m.spara(uppgift, { klar: true })
+      uppgift = (await m.alla()).find((u) => u.id === sparad.data.uppgift.nastaId)
+      datum.push(uppgift.forfaller)
+    }
+    assert.deepEqual(datum, [
+      '2028-02-29', '2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29',
+    ])
+  } finally {
+    await m.s.stäng()
+  }
+})
+
+test('ett nytt förfallodatum flyttar hela serien dit', async () => {
+  const m = await miljö()
+  try {
+    const skapad = (await m.skapa({
+      titel: 'Hyran', forfaller: '2026-01-31', upprepning: { typ: 'manad' },
+    })).data.uppgift
+    const flyttad = (await m.spara(skapad, { forfaller: '2026-02-10' })).data.uppgift
+    const klar = await m.spara(flyttad, { klar: true })
+    const nästa = (await m.alla()).find((u) => u.id === klar.data.uppgift.nastaId)
+    assert.equal(nästa.forfaller, '2026-03-10')
+  } finally {
+    await m.s.stäng()
+  }
+})

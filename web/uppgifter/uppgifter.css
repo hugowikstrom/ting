@@ -673,3 +673,84 @@
   .listrad { flex: none; }
   .lista-arkiv { opacity: 1; width: 44px; height: 44px; font-size: 18px; }
 }
+
+/* --- Etiketter och egna vyer ------------------------------------------ */
+
+/* Etiketten bärs av form och text, inte av färg: ramen och fyrkanten syns
+   lika tydligt i Svartvit som i de färgsatta temana. */
+.uppgift-etikett {
+  padding: 1px 6px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 10px;
+  white-space: nowrap;
+  max-width: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uppgift-etikett::before {
+  content: '#';
+  opacity: 0.6;
+}
+
+.etikettfilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 10px;
+}
+
+.etikettval {
+  padding: 3px 10px;
+  min-height: 28px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--knappradie, 999px);
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.etikettval::before {
+  content: '#';
+  opacity: 0.6;
+}
+
+.etikettval:hover {
+  background: var(--g-surface-2, rgb(0 0 0 / 0.06));
+}
+
+/* Vald etikett: både fylld yta och en tjockare ram, så att valet syns utan
+   färg. */
+.etikettval.aktiv {
+  border-width: calc(var(--linjebredd, 1px) * 2);
+  border-color: var(--g-text, var(--bleck, #202124));
+  background: var(--g-surface-2, rgb(0 0 0 / 0.1));
+  font-weight: 600;
+}
+
+.nav-hjalp {
+  margin: 4px 12px 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+#egna-vyer .nav-val {
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .etikettfilter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .etikettval {
+    flex: 0 0 auto;
+    min-height: 32px;
+  }
+}

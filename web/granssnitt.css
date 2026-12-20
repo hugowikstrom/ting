@@ -479,3 +479,157 @@ body :is(.topprad, .topp, .verktygsrad) :is(.knapp, .knapp-liten, .filmknapp) {
     min-inline-size: 44px !important;
   }
 }
+
+/* --- Veckoöversikt på startsidan --------------------------------------- */
+
+/* .redigerare är en flexrad: veckan ska ligga under apprutorna, inte
+   bredvid dem och klämma ihop deras namn. */
+.start .redigerare {
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vecka {
+  margin-top: 1.5rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: var(--linjebredd, 1px) solid var(--linje, #dadce0);
+  border-radius: var(--kortradie, 14px);
+  background: var(--ark, #fff);
+  box-shadow: var(--kort-skugga, none);
+  text-align: left;
+}
+
+.vecka-huvud {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0.6rem;
+}
+
+.vecka-huvud h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+#vecka-sammanfattning {
+  margin: 0;
+  color: var(--damp, #5f6368);
+  font-size: 0.78rem;
+}
+
+.vecka-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vecka-dag {
+  margin-top: 0.7rem;
+  padding-bottom: 2px;
+  border-bottom: var(--linjebredd, 1px) solid var(--linje, #dadce0);
+  color: var(--damp, #5f6368);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.vecka-dag:first-child {
+  margin-top: 0;
+}
+
+.vecka-post {
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  font-size: 0.85rem;
+}
+
+/* Slaget står i ord i en egen spalt: möte, uppgift och födelsedag skiljs
+   inte åt med färg, så raden läses lika bra i Svartvit. */
+.vecka-slag {
+  padding: 1px 6px;
+  border: var(--linjebredd, 1px) solid var(--linje, #dadce0);
+  border-radius: var(--knappradie, 999px);
+  color: var(--damp, #5f6368);
+  font-size: 0.68rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vecka-uppgift .vecka-slag {
+  border-style: dashed;
+}
+
+.vecka-fodelsedag .vecka-slag {
+  border-width: calc(var(--linjebredd, 1px) * 2);
+}
+
+.vecka-titel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bleck, #202124);
+}
+
+.vecka-tid {
+  color: var(--damp, #5f6368);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* --- Genvägar ---------------------------------------------------------- */
+
+.genvagsrad {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.genvagsrad a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.genvag-bort {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--knappradie, 999px);
+  background: none;
+  color: var(--damp, #5f6368);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.genvag-bort:hover,
+.genvag-bort:focus-visible {
+  background: var(--ton, rgb(0 0 0 / 0.08));
+  color: var(--bleck, #202124);
+}
+
+@media (max-width: 760px) {
+  .vecka-post {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .vecka-slag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .genvag-bort {
+    width: 32px;
+    height: 32px;
+  }
+}

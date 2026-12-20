@@ -50,6 +50,14 @@ const listaÅtgärder = document.querySelector('#lista-atgarder')
 const listaBytNamn = document.querySelector('#lista-byt-namn')
 const listaTaBort = document.querySelector('#lista-ta-bort')
 const listaArkivera = document.querySelector('#lista-arkivera')
+const etiketterFält = document.querySelector('#uppgift-etiketter')
+const etikettFörslag = document.querySelector('#etikettförslag')
+const etikettFilter = document.querySelector('#etikettfilter')
+const prioritetsfilter = document.querySelector('#uppgift-prioritetsfilter')
+const tidFält = document.querySelector('#uppgift-forfaller-tid')
+const egnaVyerEl = document.querySelector('#egna-vyer')
+const egnaVyerTom = document.querySelector('#egna-vyer-tom')
+const sparaVyKnapp = document.querySelector('#spara-vy')
 
 let listor = []
 let uppgifter = []
@@ -73,12 +81,70 @@ let skrivfel = 0
 
 const FASTA_VYER = ['idag', 'kommande', 'mina', 'paminnelser', 'alla']
 const valda = new Set()
+// Etiketter och prioritet filtrerar den lästa vyn. Urvalet kan sparas som en
+// egen vy i webbläsaren, per konto, på samma sätt som genvägarna på startsidan.
+let valdaEtiketter = new Set()
+let prioritetsval = ''
+let alltEtiketter = []
+let egnaVyer = []
 
 function el(tagg, klass = '', text = '') {
   const nod = document.createElement(tagg)
   if (klass) nod.className = klass
   if (text) nod.textContent = text
   return nod
+}
+
+// --- Etiketter ----------------------------------------------------------
+
+function etiketterAv(task) {
+  return Array.isArray(task?.etiketter) ? task.etiketter : []
+}
+
+function läsEtikettfält() {
+  return [...new Set(etiketterFält.value.split(',')
+    .map((namn) => namn.replace(/^#+/, '').trim())
+    .filter(Boolean))].slice(0, 10)
+}
+
+async function hämtaEtiketter() {
+  try {
+    const { svar, data } = await api('/api/uppgifter/etiketter')
+    if (!svar.ok) return
+    alltEtiketter = data.etiketter ?? []
+  } catch {
+    // Behåll de etiketter som redan är kända.
+  }
+  for (const namn of [...valdaEtiketter]) {
+    if (!alltEtiketter.some((annan) => annan.toLowerCase() === namn.toLowerCase())) {
+      valdaEtiketter.delete(namn)
+    }
+  }
+  etikettFörslag.replaceChildren(...alltEtiketter.map((namn) => {
+    const val = document.createElement('option')
+    val.value = namn
+    return val
+  }))
+  ritaEtikettfilter()
+}
+
+function ritaEtikettfilter() {
+  etikettFilter.replaceChildren()
+  etikettFilter.hidden = alltEtiketter.length === 0
+  for (const namn of alltEtiketter) {
+    const vald = valdaEtiketter.has(namn)
+    const knapp = el('button', `etikettval${vald ? ' aktiv' : ''}`, namn)
+    knapp.type = 'button'
+    knapp.setAttribute('aria-pressed', String(vald))
+    knapp.addEventListener('click', () => {
+      if (vald) valdaEtiketter.delete(namn)
+      else valdaEtiketter.add(namn)
+      ritaEtikettfilter()
+      ritaUppgifter()
+      ritaEgnaVyer()
+    })
+    etikettFilter.append(knapp)
+  }
 }
 
 function aktivListaId() {
@@ -206,6 +272,7 @@ async function laddaOmAllt() {
   ritaListor()
   uppdateraVy()
   await laddaUppgifter()
+  await hämtaEtiketter()
   synkaAdress()
 }
 
@@ -268,6 +335,7 @@ async function flyttaTillLista(taskId, listaId) {
 }
 
 function uppdateraVy() {
+  ritaEgnaVyer()
   vyTitel.textContent = vyNamn()
   notisval.hidden = vy !== 'paminnelser'
   const lista = vy.startsWith('lista:') ? listor.find((post) => post.id === aktivListaId()) : null
@@ -411,10 +479,13 @@ function skapaRad(task) {
   const titel = el('span', 'uppgift-titel', task.titel)
   kropp.append(titel)
   const meta = el('span', 'uppgift-radmeta')
+  for (const namn of etiketterAv(task).slice(0, 3)) {
+    meta.append(el('span', 'uppgift-etikett', namn))
+  }
   if (task.forfaller) {
-    const datum = el('span', `uppgift-datum ${datumFärg(task)}`.trim(),
-      formateraDatum(task.forfaller, { kort: true }))
-    meta.append(datum)
+    const text = formateraDatum(task.forfaller, { kort: true }) +
+      (task.forfallerTid ? ` ${task.forfallerTid}` : '')
+    meta.append(el('span', `uppgift-datum ${datumFärg(task)}`.trim(), text))
   }
   if (task.ansvarig) {
     const avatar = el('span', 'uppgift-avatar', task.ansvarig.initialer ?? '?')
@@ -437,18 +508,32 @@ function skapaRad(task) {
 }
 
 function sökTräff(task) {
+  if (prioritetsval && task.prioritet !== prioritetsval) return false
+  if (valdaEtiketter.size) {
+    const egna = etiketterAv(task).map((namn) => namn.toLowerCase())
+    // Flera valda etiketter smalnar av: uppgiften måste bära dem alla.
+    for (const namn of valdaEtiketter) {
+      if (!egna.includes(namn.toLowerCase())) return false
+    }
+  }
   if (!sökText) return true
-  const text = `${task.titel} ${task.anteckning ?? ''}`.toLowerCase()
+  const text = `${task.titel} ${task.anteckning ?? ''} ${etiketterAv(task).join(' ')}`.toLowerCase()
   return text.includes(sökText)
 }
 
 function sorteraÖppna(poster) {
   if (sortering === 'datum') {
     return [...poster].sort((a, b) => {
-      if (a.forfaller === b.forfaller) return 0
-      if (!a.forfaller) return 1
-      if (!b.forfaller) return -1
-      return a.forfaller.localeCompare(b.forfaller)
+      if (a.forfaller !== b.forfaller) {
+        if (!a.forfaller) return 1
+        if (!b.forfaller) return -1
+        return a.forfaller.localeCompare(b.forfaller)
+      }
+      // Samma dag: tidigare klockslag först, uppgifter utan tid sist.
+      if ((a.forfallerTid ?? '') === (b.forfallerTid ?? '')) return 0
+      if (!a.forfallerTid) return 1
+      if (!b.forfallerTid) return -1
+      return a.forfallerTid.localeCompare(b.forfallerTid)
     })
   }
   if (sortering === 'prioritet') {
@@ -544,6 +629,8 @@ function fyllDetalj(task, { behållFokus = false } = {}) {
   sätt(titelFält, task.titel)
   sätt(anteckningFält, task.anteckning ?? '')
   sätt(forfallerFält, task.forfaller ?? '')
+  sätt(tidFält, task.forfallerTid ?? '')
+  sätt(etiketterFält, etiketterAv(task).join(', '))
   sätt(paminnelseFält, task.paminnelse ? String(task.paminnelse.dagarInnan) : '')
   sätt(prioritetFält, task.prioritet ?? 'normal')
   sätt(upprepningFält, task.upprepning?.typ ?? '')
@@ -719,6 +806,8 @@ function läsFält() {
     titel: titelFält.value.trim(),
     anteckning: anteckningFält.value,
     forfaller: forfallerFält.value || null,
+    forfallerTid: tidFält.value || null,
+    etiketter: läsEtikettfält(),
     prioritet: prioritetFält.value,
     upprepning: upprepningFält.value,
     intervall: intervallFält.validity.valid ? intervallFält.valueAsNumber : null,
@@ -860,6 +949,11 @@ snabbtillagg.addEventListener('submit', async (händelse) => {
       listaId,
       titel,
       forfaller: förfaller ?? (vy === 'paminnelser' ? idag() : null),
+      forfallerTid: tolkat.tid ?? null,
+      // Etikettfiltret är ett urval: en ny uppgift får de valda etiketterna
+      // så att den syns i samma vy som den skrevs i.
+      etiketter: [...valdaEtiketter],
+      prioritet: prioritetsval || 'normal',
       paminnelse: vy === 'paminnelser' ? { dagarInnan: 0 } : null,
       // I Tilldelade mig blir den som skriver ansvarig.
       ansvarigId: vy === 'mina' ? jag?.id ?? null : null,
@@ -961,6 +1055,7 @@ visaArkiveradeKnapp.addEventListener('click', () => {
 sokFält.addEventListener('input', () => {
   sökText = sokFält.value.trim().toLowerCase()
   ritaUppgifter()
+  ritaEgnaVyer()
 })
 
 sorteringFält.addEventListener('change', () => {
@@ -1013,7 +1108,13 @@ titelFält.addEventListener('change', () => {
   besked.visa('Uppgiften behöver en titel.')
 })
 anteckningFält.addEventListener('input', schemaläggSparning)
+etiketterFält.addEventListener('input', schemaläggSparning)
+etiketterFält.addEventListener('change', () => {
+  // En ny etikett ska kunna väljas i filterraden utan omladdning.
+  sparaDetalj()?.then(hämtaEtiketter)
+})
 forfallerFält.addEventListener('change', sparaDetalj)
+tidFält.addEventListener('change', sparaDetalj)
 paminnelseFält.addEventListener('change', sparaDetalj)
 prioritetFält.addEventListener('change', sparaDetalj)
 function visaSerie() {
@@ -1119,6 +1220,10 @@ async function start() {
     await laddaUppgifter()
   }
   synkaAdress()
+  await jagKlar
+  läsEgnaVyer()
+  ritaEgnaVyer()
+  await hämtaEtiketter()
   återställUtkast()
 }
 
@@ -1189,6 +1294,128 @@ document.addEventListener('visibilitychange', () => {
 // Omladdning eller stängd flik mitt i en redigering.
 window.addEventListener('pagehide', sparaUtkast)
 
+// --- Egna vyer ----------------------------------------------------------
+// Ett sparat urval: grundvy, etiketter, prioritet, fritext och sortering.
+// Vyerna ligger i webbläsaren per konto, som genvägarna på startsidan, och
+// kräver därför inget beslut om vad som ska delas i arbetsytan.
+
+function vynyckel() {
+  return `ting-uppgiftsvyer:${jag?.id ?? 'okand'}`
+}
+
+function läsEgnaVyer() {
+  try {
+    const sparat = JSON.parse(localStorage.getItem(vynyckel()))
+    egnaVyer = Array.isArray(sparat)
+      ? sparat.filter((post) => post && typeof post.namn === 'string').slice(0, 20)
+      : []
+  } catch {
+    egnaVyer = []
+  }
+}
+
+function sparaEgnaVyer() {
+  try {
+    localStorage.setItem(vynyckel(), JSON.stringify(egnaVyer))
+    return true
+  } catch {
+    return false
+  }
+}
+
+function aktuelltUrval() {
+  return {
+    vy: FASTA_VYER.includes(vy) ? vy : 'alla',
+    etiketter: [...valdaEtiketter],
+    prioritet: prioritetsval,
+    sok: sökText,
+    sortering,
+  }
+}
+
+function sammaUrval(a, b) {
+  return a.vy === b.vy && a.prioritet === (b.prioritet ?? '') && a.sok === (b.sok ?? '') &&
+    [...a.etiketter].sort().join('\u0000') === [...(b.etiketter ?? [])].sort().join('\u0000')
+}
+
+function urvalstext(urval) {
+  const delar = [vyEtikett(urval.vy)]
+  if (urval.etiketter?.length) delar.push(urval.etiketter.join(', '))
+  if (urval.prioritet) delar.push({ hog: 'hög', normal: 'normal', lag: 'låg' }[urval.prioritet] + ' prioritet')
+  if (urval.sok) delar.push(`”${urval.sok}”`)
+  return delar.join(' · ')
+}
+
+function vyEtikett(namn) {
+  return {
+    idag: 'I dag', kommande: 'Kommande', mina: 'Tilldelade mig',
+    paminnelser: 'Påminnelser', alla: 'Alla',
+  }[namn] ?? 'Alla'
+}
+
+function ritaEgnaVyer() {
+  egnaVyerEl.replaceChildren()
+  egnaVyerTom.hidden = egnaVyer.length > 0
+  const nu = aktuelltUrval()
+  for (const egen of egnaVyer) {
+    const aktiv = sammaUrval(nu, egen)
+    const knapp = el('button', `nav-val${aktiv ? ' aktiv' : ''}`)
+    knapp.type = 'button'
+    knapp.append(el('span', 'listnamn', egen.namn))
+    knapp.title = urvalstext(egen)
+    knapp.setAttribute('aria-pressed', String(aktiv))
+    knapp.addEventListener('click', () => användEgenVy(egen))
+    const bort = el('button', 'lista-arkiv', '×')
+    bort.type = 'button'
+    bort.title = `Ta bort vyn ${egen.namn}`
+    bort.setAttribute('aria-label', bort.title)
+    bort.addEventListener('click', () => {
+      egnaVyer = egnaVyer.filter((post) => post !== egen)
+      if (!sparaEgnaVyer()) besked.visa('Vyn togs bort bara på den här sidan.')
+      ritaEgnaVyer()
+    })
+    const rad = el('div', 'listrad')
+    rad.append(knapp, bort)
+    egnaVyerEl.append(rad)
+  }
+}
+
+async function användEgenVy(egen) {
+  valdaEtiketter = new Set(egen.etiketter ?? [])
+  prioritetsval = egen.prioritet ?? ''
+  prioritetsfilter.value = prioritetsval
+  sökText = egen.sok ?? ''
+  sokFält.value = sökText
+  sortering = egen.sortering ?? 'manuell'
+  sorteringFält.value = sortering
+  ritaEtikettfilter()
+  await bytVy(egen.vy ?? 'alla')
+  ritaEgnaVyer()
+}
+
+sparaVyKnapp.addEventListener('click', async () => {
+  const urval = aktuelltUrval()
+  if (egnaVyer.length >= 20) {
+    besked.visa('Du kan spara högst tjugo egna vyer. Ta bort en först.')
+    return
+  }
+  const namn = await fråga({
+    titel: 'Spara vyn',
+    etikett: `Namn på vyn (${urvalstext(urval)})`,
+    bekräftaText: 'Spara',
+  })
+  if (!namn || !namn.trim()) return
+  egnaVyer = [...egnaVyer.filter((post) => post.namn !== namn.trim()), { namn: namn.trim(), ...urval }]
+  besked.visa(sparaEgnaVyer() ? 'Vyn sparades' : 'Vyn gäller bara på den här sidan.')
+  ritaEgnaVyer()
+})
+
+prioritetsfilter.addEventListener('change', () => {
+  prioritetsval = prioritetsfilter.value
+  ritaUppgifter()
+  ritaEgnaVyer()
+})
+
 // --- Påminnelser -------------------------------------------------------
 // Samla alla påminnelser, även missade och sådana som ligger utanför aktuell vy.
 // Notiser är ett frivilligt komplement medan sidan körs.
@@ -1199,9 +1426,20 @@ let påminnelser = new Map()
 let notiserPå = false
 let senasteKontroll = 0
 
+function klockan() {
+  const nu = new Date()
+  return `${String(nu.getHours()).padStart(2, '0')}:${String(nu.getMinutes()).padStart(2, '0')}`
+}
+
 function aktuellPåminnelse(task) {
-  return !task.klar && task.forfaller && task.paminnelse &&
-    idag() >= läggTillDagar(task.forfaller, -task.paminnelse.dagarInnan)
+  if (task.klar || !task.forfaller || !task.paminnelse) return false
+  const dag = läggTillDagar(task.forfaller, -task.paminnelse.dagarInnan)
+  if (idag() < dag) return false
+  // En påminnelse samma dag som ett klockslag väntar till klockslaget.
+  if (task.paminnelse.dagarInnan === 0 && task.forfallerTid && task.forfaller === idag()) {
+    return klockan() >= task.forfallerTid
+  }
+  return true
 }
 
 function uppdateraPåminnelse(task) {

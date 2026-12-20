@@ -1,6 +1,7 @@
 // E2E för den gemensamma katalogen: lista, sök, skapa/redigera/ta bort
 // kontakt samt personväljarens autocomplete.
 
+import { readFile } from 'node:fs/promises'
 import {
   skapaDataKatalog,
   skapaE2E,
@@ -274,6 +275,31 @@ async function genomgång(browser, server) {
     return text.includes('1980') && /fyller \d+ om 3 dagar/.test(text)
   })
 
+  // Utskrift från Födelsedagar: raden bär ett eget födelsedagsobjekt, och ett
+  // kort som skrivs ut därifrån fick tidigare ett ogiltigt datum och kastade.
+  await prova('ett kort kan skrivas ut från Födelsedagar', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await page.evaluate(() => {
+      window.utskrivet = ''
+      window.print = () => { window.utskrivet = document.querySelector('#utskrift').textContent }
+    })
+    await page.click('.detalj-knappar button:has-text("Skriv ut")')
+    await page.waitForFunction(() => window.utskrivet !== '')
+    const text = await page.evaluate(() => window.utskrivet)
+    return text.includes('asa@example.com') && /Om 3 dagar/.test(text) && !/Invalid|undefined|NaN/.test(text)
+  })
+
+  await prova('hela födelsedagslistan kan skrivas ut', async () => {
+    await page.evaluate(() => {
+      window.utskrivet = ''
+      window.print = () => { window.utskrivet = document.querySelector('#utskrift').textContent }
+    })
+    await page.click('#skriv-lista')
+    await page.waitForFunction(() => window.utskrivet !== '')
+    const text = await page.evaluate(() => window.utskrivet)
+    return text.includes('asa@example.com') && !/Invalid|undefined|NaN/.test(text)
+  })
+
   await prova('Födelsedagar har ett tomt läge när sökningen inte träffar', async () => {
     await page.fill('#sok', 'zzz')
     await page.waitForSelector('#katalog-lista .tillstand-tomt')
@@ -281,6 +307,85 @@ async function genomgång(browser, server) {
     await page.waitForSelector('.katalog-rad')
   })
   await e2e.taSkarmbild(page, 'e2e-kontakter-fodelsedagar')
+
+  // --- Företagsvy, markera flera och tidslinje (varv claude-4) ---------
+
+  await skapa({ namn: 'Nora Nilsson', epost: 'nora@example.com', foretag: 'Nattviken AB' })
+  await skapa({ namn: 'Olle Ek', epost: 'olle@example.com', foretag: 'nattviken ab' })
+  await skapa({ namn: 'Pia Palm', epost: 'pia@example.com', foretag: 'Öhmans' })
+
+  await prova('företagsvyn samlar personer och går att gå tillbaka från', async () => {
+    await page.click('.nav-val[data-typ="foretag"]')
+    await page.waitForSelector('.foretagsrad')
+    const rader = await page.$$eval('.foretagsrad .katalog-rad-namn', (n) => n.map((e) => e.textContent))
+    const antalText = await page.$$eval('.foretagsrad .katalog-rad-meta', (n) => n.map((e) => e.textContent))
+    e2e.kolla('företagen listas med flest personer först',
+      rader[0] === 'Nattviken AB' && antalText[0] === '2 personer',
+      JSON.stringify([rader, antalText]))
+    e2e.kolla('markera flera erbjuds inte i företagslistan', await page.isHidden('#valj-flera'))
+
+    await page.click('.foretagsrad:has-text("Nattviken AB")')
+    await page.waitForSelector('.foretag-huvud')
+    const namn = await page.$$eval('.katalog-rad:not(.foretagsrad) .katalog-rad-namn',
+      (n) => n.map((e) => e.textContent))
+    e2e.kolla('en stavningsvariant hamnar under samma företag',
+      namn.length === 2 && namn.includes('Nora Nilsson') && namn.includes('Olle Ek'),
+      JSON.stringify(namn))
+
+    await page.click('.foretag-huvud .knapp-liten')
+    await page.waitForSelector('.foretagsrad')
+    e2e.kolla('vägen tillbaka till företagslistan fungerar', true)
+  })
+
+  await prova('markera flera exporterar och grupperar ett urval', async () => {
+    // Företaget ger en kort, förutsägbar lista att markera i, oavsett hur
+    // många kontakter de tidigare kontrollerna har importerat.
+    await page.click('.nav-val[data-typ="foretag"]')
+    await page.waitForSelector('.foretagsrad')
+    await page.click('.foretagsrad:has-text("Nattviken AB")')
+    await page.waitForSelector('.foretag-huvud')
+    await page.click('#valj-flera')
+    await page.waitForSelector('#urval:not([hidden])')
+    e2e.kolla('urvalsåtgärderna är avstängda utan markering',
+      await page.isDisabled('#urval-export') && await page.isDisabled('#urval-ta-bort'))
+
+    await page.click('.katalog-rad:has-text("Nora Nilsson") .katalog-kryss')
+    e2e.kolla('en rad kan markeras', (await page.textContent('#urval-antal')) === '1 markerad',
+      await page.textContent('#urval-antal'))
+    await page.click('.katalog-rad:has-text("Olle Ek") .katalog-kryss')
+    e2e.kolla('antalet markerade räknas', (await page.textContent('#urval-antal')) === '2 markerade',
+      await page.textContent('#urval-antal'))
+    e2e.kolla('markerade rader märks ut utan att bara förlita sig på färg',
+      await page.locator('.katalog-rad.markerad').count() === 2 &&
+      await page.locator('.katalog-rad.markerad').first().evaluate((n) =>
+        getComputedStyle(n).boxShadow !== 'none'))
+
+    const [fil] = await Promise.all([
+      page.waitForEvent('download', { timeout: 8000 }),
+      page.click('#urval-export'),
+    ])
+    const vcard = await readFile(await fil.path(), 'utf8')
+    e2e.kolla('exporten innehåller bara de markerade',
+      vcard.includes('Nora Nilsson') && vcard.includes('Olle Ek') && !vcard.includes('Pia Palm'))
+
+    await page.click('#urval-grupp')
+    await page.waitForSelector('#fragadialog[open]')
+    await page.fill('#fraga-falt', 'Leverantör')
+    await page.click('#fragadialog button[value="ok"]')
+    await page.waitForFunction(() => document.querySelector('#urval-antal').textContent === 'Ingen markerad')
+    await page.waitForSelector('.katalog-rad')
+    const grupper = await page.evaluate(async () => {
+      const svar = await fetch('/api/personer/grupper', { headers: { accept: 'application/json' } })
+      return (await svar.json()).grupper
+    })
+    e2e.kolla('gruppen sattes på båda de markerade', grupper.includes('Leverantör'),
+      JSON.stringify(grupper))
+    await page.click('#valj-flera')
+    await page.waitForFunction(() => document.querySelector('#urval').hidden)
+    // Lämna katalogen i utgångsläget åt kontrollerna som följer.
+    await page.click('.nav-val[data-typ="alla"]')
+    await page.waitForSelector('.katalog-rad')
+  })
 
   await prova('nya delar syns med god kontrast i alla tio teman, ljust och mörkt', async () => {
     await page.click(`.katalog-rad[data-id="${räv.id}"]`)

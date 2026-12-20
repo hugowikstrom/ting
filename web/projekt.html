@@ -68,6 +68,10 @@
         <button type="button" data-kommando="ny-uppgift" class="knapp-liten">+ Uppgift</button>
         <button type="button" data-kommando="ny-fas" class="knapp-liten">+ Fas</button>
       </div>
+      <div class="verktygsgrupp" role="group" aria-label="Visningssätt">
+        <button id="visa-schema" type="button" class="knapp-liten vyval aktiv" aria-pressed="true">Schema</button>
+        <button id="visa-tavla" type="button" class="knapp-liten vyval" aria-pressed="false">Tavla</button>
+      </div>
       <div class="verktygsgrupp">
         <label class="falt-liten">Zoom
           <select id="zoomval" aria-label="Zoomnivå för Gantt-schemat">
@@ -104,6 +108,33 @@
           <span id="projekt-lage-text"></span>
         </div>
 
+        <div id="projekt-filter" class="projekt-filter" role="group" aria-label="Filtrera uppgifterna" hidden>
+          <input
+            id="filter-sok"
+            type="search"
+            placeholder="Sök uppgift"
+            aria-label="Sök bland uppgifterna"
+            autocomplete="off"
+          />
+          <select id="filter-fas" aria-label="Filtrera på fas">
+            <option value="">Alla faser</option>
+          </select>
+          <select id="filter-status" aria-label="Filtrera på status">
+            <option value="">Alla lägen</option>
+            <option value="ej-paborjad">Ej påbörjad</option>
+            <option value="pagar">Pågår</option>
+            <option value="klar">Klar</option>
+            <option value="forsenad">Försenade</option>
+            <option value="kritisk">Utan marginal</option>
+          </select>
+          <label class="filter-kryss">
+            <input id="filter-mina" type="checkbox" />
+            <span>Mina</span>
+          </label>
+          <span id="filter-antal" class="filter-antal" role="status"></span>
+          <button id="filter-rensa" type="button" class="knapp-liten" hidden>Rensa</button>
+        </div>
+
         <div id="projekt-split" class="projekt-split">
           <div id="tomt-projekt" class="tomt-projekt" hidden>
             <h2>Börja med en uppgift</h2>
@@ -120,6 +151,7 @@
               <span>Tilldelad</span>
               <span>Start</span>
               <span>Slut</span>
+              <span>Marginal</span>
               <span>Framsteg</span>
             </div>
             <div id="uppgiftslista" class="uppgiftslista"></div>
@@ -127,6 +159,8 @@
 
           <div id="gantt-rot" class="gantt-rot" aria-label="Gantt-schema"></div>
         </div>
+
+        <div id="tavla" class="tavla" aria-label="Tavla" hidden></div>
       </section>
     </main>
 
@@ -212,6 +246,7 @@
           <label for="uppgift-beroenden">Beroende av</label>
           <select id="uppgift-beroenden" multiple size="4" aria-describedby="uppgift-beroenden-hjalp"></select>
           <span id="uppgift-beroenden-hjalp" class="falthjalp">Uppgifter som redan beror på den här går inte att välja.</span>
+          <span id="uppgift-marginal" class="falthjalp" hidden></span>
         </div>
 
         <div class="faltrad">

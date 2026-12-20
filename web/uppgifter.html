@@ -43,6 +43,13 @@
         </div>
         <div id="listor" class="listor"></div>
         <button id="visa-arkiverade" type="button" class="nav-lank" hidden>Visa arkiverade listor</button>
+
+        <div class="nav-sektion">
+          <span>Egna vyer</span>
+          <button id="spara-vy" type="button" class="nav-plus" aria-label="Spara den här vyn">+</button>
+        </div>
+        <div id="egna-vyer" class="listor"></div>
+        <p id="egna-vyer-tom" class="nav-hjalp">Filtrera listan och välj plus för att spara urvalet som en egen vy.</p>
       </aside>
 
       <section class="uppgifter-huvud" aria-label="Uppgifter">
@@ -74,8 +81,16 @@
             <option value="datum">Förfallodatum</option>
             <option value="prioritet">Prioritet</option>
           </select>
+          <select id="uppgift-prioritetsfilter" aria-label="Filtrera på prioritet">
+            <option value="">Alla prioriteter</option>
+            <option value="hog">Hög</option>
+            <option value="normal">Normal</option>
+            <option value="lag">Låg</option>
+          </select>
           <button id="valjflera-knapp" type="button" class="knapp-liten" aria-pressed="false">Välj flera</button>
         </div>
+
+        <div id="etikettfilter" class="etikettfilter" aria-label="Filtrera på etikett" hidden></div>
 
         <div id="bulk" class="bulk" hidden>
           <span id="bulk-antal"></span>
@@ -88,8 +103,8 @@
             id="ny-uppgift"
             type="text"
             maxlength="300"
-            placeholder="Lägg till en uppgift, t.ex. i morgon eller på fredag"
-            title="Skriv t.ex. &quot;i morgon&quot;, &quot;om 2 veckor&quot;, &quot;på fredag&quot;, &quot;24/12&quot; eller &quot;2030-12-24&quot; för att sätta förfallodatum"
+            placeholder="Lägg till en uppgift, t.ex. på fredag kl 14"
+            title="Skriv t.ex. &quot;i morgon&quot;, &quot;om 2 veckor&quot;, &quot;på fredag&quot;, &quot;24/12&quot; eller &quot;2030-12-24&quot; för att sätta förfallodatum, och &quot;kl 14&quot; för ett klockslag"
             aria-label="Ny uppgift"
             autocomplete="off"
           />
@@ -116,10 +131,27 @@
             <span>Anteckning</span>
             <textarea id="uppgift-anteckning" rows="4" maxlength="5000"></textarea>
           </label>
+          <label class="detalj-falt">
+            <span>Etiketter</span>
+            <input
+              id="uppgift-etiketter"
+              type="text"
+              maxlength="420"
+              placeholder="T.ex. hemma, väntar på svar"
+              title="Skriv etiketter med komma emellan, högst tio per uppgift"
+              autocomplete="off"
+              list="etikettförslag"
+            />
+            <datalist id="etikettförslag"></datalist>
+          </label>
           <div class="detalj-rad">
             <label class="detalj-falt">
               <span>Förfaller</span>
               <input id="uppgift-forfaller" type="date" />
+            </label>
+            <label class="detalj-falt">
+              <span>Klockslag</span>
+              <input id="uppgift-forfaller-tid" type="time" />
             </label>
             <label class="detalj-falt">
               <span>Påminn mig</span>

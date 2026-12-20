@@ -139,7 +139,20 @@ function brytCirklar(uppgifter) {
   }
 }
 
-async function saneraUppgift(dataDir, uppgift, giltigaId, fasId) {
+// Dagens datum i serverns lokala tid, samma form som uppgifternas datum.
+function idagIso() {
+  const nu = new Date()
+  const två = (tal) => String(tal).padStart(2, '0')
+  return `${nu.getFullYear()}-${två(nu.getMonth() + 1)}-${två(nu.getDate())}`
+}
+
+function saneraKlardatum(uppgift, tidigare) {
+  if (uppgift?.status !== 'klar') return null
+  if (arDatum(uppgift?.klardatum)) return uppgift.klardatum
+  return tidigare && tidigare.status === 'klar' ? null : idagIso()
+}
+
+async function saneraUppgift(dataDir, uppgift, giltigaId, fasId, tidigare = null) {
   const titel = saneraEnkelText(uppgift?.titel, 200)
   if (!titel) return null
   const typ = saneraEnum(uppgift?.typ, TYPER, 'uppgift')
@@ -156,7 +169,10 @@ async function saneraUppgift(dataDir, uppgift, giltigaId, fasId) {
     beskrivning: saneraText(uppgift?.beskrivning, 5000).trim(),
     start,
     slut,
-    klardatum: uppgift?.status === 'klar' && arDatum(uppgift.klardatum) ? uppgift.klardatum : null,
+    // Servern stämplar klardatum när en uppgift blir klar, så att
+    // jämförelsen mot baslinjen har ett verkligt slutdatum att räkna på.
+    // En uppgift som redan var klar utan datum får inget påhittat.
+    klardatum: saneraKlardatum(uppgift, tidigare),
     framsteg: heltal(uppgift?.framsteg, 0, 100, 0),
     fas: fasId.has(uppgift?.fas) ? uppgift.fas : null,
     tilldelad: await lösTilldelade(dataDir, uppgift?.tilldelad),
@@ -179,7 +195,7 @@ function saneraBaslinje(plan) {
   return rader.length ? { datum: plan.datum, rader } : null
 }
 
-export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = {}) {
+export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = {}, tidigareUppgifter = null) {
   const källa = indata && typeof indata === 'object' ? indata : {}
   const faserKälla = Array.isArray(källa.faser) ? källa.faser : []
   if (faserKälla.length > MAX_FASER) throw fel(413, `Projektet har för många faser (högst ${MAX_FASER})`)
@@ -204,7 +220,7 @@ export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = 
   }
   const uppgifter = []
   for (const u of medId) {
-    const ren = await saneraUppgift(dataDir, u, giltigaId, fasId)
+    const ren = await saneraUppgift(dataDir, u, giltigaId, fasId, tidigareUppgifter?.get(u.id) ?? null)
     if (ren) uppgifter.push(ren)
   }
   brytCirklar(uppgifter)
@@ -328,6 +344,7 @@ export function sparaProjekt(dataDir, id, indata = {}, { författare = null } = 
       dataDir,
       { ...befintlig, ...ändring },
       { författare, befintliga: befintlig.kommentarer },
+      new Map((befintlig.uppgifter ?? []).map((u) => [u.id, u])),
     )
     const projekt = {
       ...befintlig,

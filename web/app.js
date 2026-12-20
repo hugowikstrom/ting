@@ -27,14 +27,28 @@ function visaGenvägar() {
     for (const väg of vägar) {
       const fil = filer.get(väg)
       if (!fil) continue
+      const rad = document.createElement('div')
+      rad.className = 'genvagsrad'
       const länk = document.createElement('a')
       länk.href = väg
       länk.textContent = fil.namn
       länk.title = fil.namn
-      lista.append(länk)
+      rad.append(länk)
+      // Varje genväg går att plocka bort för sig: en fil man öppnade en
+      // gång ska inte behöva ligga kvar i listan för alltid.
+      const bort = document.createElement('button')
+      bort.type = 'button'
+      bort.className = 'genvag-bort'
+      bort.textContent = '×'
+      bort.title = `Ta bort ${fil.namn} ur listan`
+      bort.setAttribute('aria-label', bort.title)
+      bort.addEventListener('click', () => glöm(väg, id === 'fasta'))
+      rad.append(bort)
+      lista.append(rad)
     }
     lista.hidden = lista.childElementCount === 1
   }
+  glömAllaKnapp.hidden = !val.senaste.length
   if (fokusLista) {
     const ny = [...fokusLista.querySelectorAll('a')].find(länk => länk.href === aktiv.href)
     if (ny) ny.focus({ preventScroll: true })
@@ -49,6 +63,29 @@ function visaGenvägar() {
 document.addEventListener('filval', () => {
   val = läsVal()
   genvägar.hidden = false
+  visaGenvägar()
+})
+
+const glömAllaKnapp = document.querySelector('#glom-senaste')
+
+// Tar bort en enda genväg. En fäst fil lossas och faller tillbaka till
+// senast öppnade; en senast öppnad glöms helt.
+function glöm(väg, fäst_) {
+  val = läsVal()
+  if (fäst_) val.fästa = val.fästa.filter((fil) => fil !== väg)
+  else val.senaste = val.senaste.filter((fil) => fil !== väg)
+  besked.textContent = sparaVal(val)
+    ? (fäst_ ? 'Filen lossades.' : 'Filen togs bort ur listan.')
+    : 'Valet gäller bara på den öppna sidan.'
+  visaGenvägar()
+}
+
+glömAllaKnapp.addEventListener('click', () => {
+  val = läsVal()
+  val.senaste = []
+  besked.textContent = sparaVal(val)
+    ? 'Senast öppnade rensades.'
+    : 'Valet gäller bara på den öppna sidan.'
   visaGenvägar()
 })
 
@@ -181,6 +218,126 @@ förbered('ny-presentation', 'presentationslista', 'presentationer', 'Inga prese
 
 förbered('ny-ritning', 'ritlista', 'ritningar', 'Inga ritningar än.', '/rita')
 förbered('nytt-projekt', 'projektlista', 'projekt', 'Inga projekt än.', '/projekt')
+
+// --- Veckoöversikt ------------------------------------------------------
+// Vad som väntar de närmaste sju dagarna, hämtat från kalendern, uppgifterna
+// och katalogen. Varje post är en länk in i rätt app. Varje källa läses för
+// sig: faller en av dem bort visas resten ändå.
+
+const VECKA_DAGAR = 7
+const veckaEl = document.querySelector('#vecka')
+const veckaLista = document.querySelector('#vecka-lista')
+const veckaSammanfattning = document.querySelector('#vecka-sammanfattning')
+const VECKODAG = new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'short' })
+
+function isoDag(förskjutning = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + förskjutning)
+  const två = (tal) => String(tal).padStart(2, '0')
+  return `${d.getFullYear()}-${två(d.getMonth() + 1)}-${två(d.getDate())}`
+}
+
+async function tystFetch(stig) {
+  try {
+    const svar = await fetch(stig, { headers: { accept: 'application/json' } })
+    if (!svar.ok) return null
+    return await svar.json()
+  } catch {
+    return null
+  }
+}
+
+function veckaRad({ dag, slag, titel, tid, väg }) {
+  const rad = document.createElement('li')
+  rad.className = `vecka-post vecka-${slag}`
+  rad.dataset.dag = dag
+  const märke = document.createElement('span')
+  märke.className = 'vecka-slag'
+  märke.textContent = { mote: 'Möte', uppgift: 'Uppgift', fodelsedag: 'Födelsedag' }[slag]
+  const länk = document.createElement('a')
+  länk.className = 'vecka-titel'
+  länk.href = väg
+  länk.textContent = titel
+  länk.title = titel
+  const när = document.createElement('span')
+  när.className = 'vecka-tid'
+  när.textContent = tid
+  rad.append(märke, länk, när)
+  return rad
+}
+
+async function visaVeckan() {
+  const från = isoDag(0)
+  const till = isoDag(VECKA_DAGAR - 1)
+  const [kalender, uppgifter, födelsedagar] = await Promise.all([
+    tystFetch(`/api/kalender?fran=${från}&till=${till}`),
+    tystFetch(`/api/uppgifter?status=oppna&fran=${från}&till=${till}`),
+    tystFetch(`/api/personer/fodelsedagar?idag=${från}&dagar=${VECKA_DAGAR - 1}`),
+  ])
+  if (!kalender && !uppgifter && !födelsedagar) return
+
+  const poster = []
+  for (const h of kalender?.handelser ?? []) {
+    poster.push({
+      dag: h.startDatum,
+      slag: 'mote',
+      titel: h.titel || 'Möte utan titel',
+      tid: h.helaDagen ? 'Hela dagen' : (h.startTid ?? ''),
+      väg: `/kalender?vy=dag&datum=${encodeURIComponent(h.startDatum)}`,
+      sortering: h.helaDagen ? '' : (h.startTid ?? ''),
+    })
+  }
+  for (const u of uppgifter?.uppgifter ?? []) {
+    if (!u.forfaller) continue
+    poster.push({
+      dag: u.forfaller,
+      slag: 'uppgift',
+      titel: u.titel,
+      tid: u.forfallerTid ?? 'Förfaller',
+      väg: '/uppgifter?vy=kommande',
+      sortering: u.forfallerTid ?? 'zz',
+    })
+  }
+  for (const f of födelsedagar?.fodelsedagar ?? []) {
+    poster.push({
+      dag: f.datum,
+      slag: 'fodelsedag',
+      titel: f.fyller > 0 ? `${f.person.namn} fyller ${f.fyller}` : f.person.namn,
+      tid: 'Hela dagen',
+      väg: `/kontakter?person=${encodeURIComponent(f.person.id)}`,
+      sortering: '',
+    })
+  }
+  if (!poster.length) return
+
+  poster.sort((a, b) => a.dag.localeCompare(b.dag) || a.sortering.localeCompare(b.sortering) ||
+    a.titel.localeCompare(b.titel, 'sv'))
+
+  veckaLista.replaceChildren()
+  let senasteDag = ''
+  for (const post of poster.slice(0, 30)) {
+    if (post.dag !== senasteDag) {
+      senasteDag = post.dag
+      const rubrik = document.createElement('li')
+      rubrik.className = 'vecka-dag'
+      const text = post.dag === från
+        ? 'I dag'
+        : post.dag === isoDag(1) ? 'I morgon' : VECKODAG.format(new Date(`${post.dag}T00:00:00`))
+      rubrik.textContent = text
+      veckaLista.append(rubrik)
+    }
+    veckaLista.append(veckaRad(post))
+  }
+  const antal = (slag) => poster.filter((post) => post.slag === slag).length
+  const delar = []
+  if (antal('mote')) delar.push(`${antal('mote')} ${antal('mote') === 1 ? 'möte' : 'möten'}`)
+  if (antal('uppgift')) delar.push(`${antal('uppgift')} ${antal('uppgift') === 1 ? 'uppgift' : 'uppgifter'}`)
+  if (antal('fodelsedag')) delar.push(`${antal('fodelsedag')} ${antal('fodelsedag') === 1 ? 'födelsedag' : 'födelsedagar'}`)
+  veckaSammanfattning.textContent = `${delar.join(' · ')} de närmaste sju dagarna`
+  veckaEl.hidden = false
+}
+
+visaVeckan()
 
 window.addEventListener('pageshow', event => {
   if (event.persisted) window.location.reload()
