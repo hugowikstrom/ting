@@ -1,6 +1,8 @@
 // E2E för skrivbordet: veckoöversikten med möten, uppgifter och födelsedagar
 // de närmaste sju dagarna, samt genvägarna som går att plocka bort en och en.
 
+import { readFile } from 'node:fs/promises'
+import { lasZip } from '../server/ooxml/zip.mjs'
 import {
   skapaDataKatalog,
   skapaE2E,
@@ -153,6 +155,34 @@ async function main() {
       e2e.kolla('mobil: veckan ligger under apprutorna, inte bredvid', mått.under,
         JSON.stringify(mått))
       await e2e.taSkarmbild(mobil, 'e2e-start-vecka-mobil')
+      await mobil.click('#flytta')
+      await mobil.waitForSelector('#app')
+      const fil = {
+        name: 'Öar.vcf', mimeType: 'text/vcard',
+        buffer: Buffer.from('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Åsa Ö 🚀\r\nEMAIL:asa@example.org\r\nEND:VCARD\r\n'),
+      }
+      const välj = async () => {
+        await mobil.setInputFiles('#filer', fil)
+        await mobil.waitForSelector('#poster li')
+      }
+      await välj()
+      await mobil.click('#rensa')
+      await välj()
+      e2e.kolla('granskning och avbrott lämnar katalogen orörd',
+        (await mobil.textContent('#poster')).includes('Ny · Åsa Ö 🚀'))
+      await mobil.click('#spara')
+      await mobil.getByText('Importerad · Åsa Ö 🚀').waitFor()
+      await välj()
+      e2e.kolla('dubblett kan inte importeras igen',
+        (await mobil.textContent('#poster')).includes('Dubblett') && await mobil.isHidden('#spara'))
+      await mobil.selectOption('#app', 'kontakter')
+      const [zip] = await Promise.all([mobil.waitForEvent('download'), mobil.click('.flytt form button')])
+      const arkiv = lasZip(await readFile(await zip.path()))
+      e2e.kolla('mobil exporterar kontakterna med innehållsförteckning',
+        arkiv.get('Kontakter.vcf').toString().includes('Åsa Ö 🚀') && arkiv.has('Innehåll.md'))
+      e2e.kolla('mobil flyttsida utan sidspill',
+        await mobil.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector('main').scrollWidth <= innerWidth))
     } finally {
       await kontext.close()
     }

@@ -4,6 +4,8 @@ import { cp, readFile, writeFile, readdir, rm, mkdir, mkdtemp, rename } from 'no
 import { dirname, resolve } from 'node:path'
 
 const kärna = await build({
+  // Flytt av det gemensamma kontoret kräver serverns filsystem och zip-kö.
+  external: ['./import.mjs', './export.mjs'],
   entryPoints: ['wasm/karna.js'], bundle: true, write: false, minify: true,
   define: { global:'globalThis', 'import.meta.url':'"file:///server/ting.mjs"' },
   plugins: [{ name:'node', setup(b) {
@@ -51,7 +53,7 @@ async function paketera(bas, ut, webb) {
     if (!/\.(html|js|css|webmanifest)$/.test(fil) || fil === 'service-worker.js') continue
     // Djuplänkar till serverappar ska aldrig starta deras inloggning
     // eller nätkod. Visa den lokala startsidan med en väg till webben.
-    const endastWebb = ['inloggning.html', 'mail.html', 'meet.html', 'dela.html'].includes(fil)
+    const endastWebb = ['flytta.html', 'inloggning.html', 'mail.html', 'meet.html', 'dela.html'].includes(fil)
     let text = await readFile(endastWebb ? webb + '/index.html' : ut + '/' + fil, 'utf8')
     if (fil.endsWith('.html')) {
       text = text.replace('<head>', `<head>

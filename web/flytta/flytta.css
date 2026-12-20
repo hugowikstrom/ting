@@ -1,0 +1,16 @@
+.flytta-app { height: 100dvh; overflow: hidden }
+.flytta-app main { overflow: auto; min-height: 0; flex: 1 }
+.flytt { max-width: 46rem; margin: auto; padding: 1.25rem 1rem 7rem; overflow-wrap: anywhere }
+.flytt section { margin-top: 1rem; padding: 1.2rem; background: var(--ark); border: 1px solid var(--linje); border-radius: var(--radie) }
+.flytt h1 { font-size: 1.55rem }
+.flytt h2 { font-size: 1.15rem; margin: 0 }
+.flytt p { line-height: 1.5 }
+.flytt form, .flytt fieldset { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; border: 0; margin: 0; padding: 0; min-width: 0 }
+.flytt legend { padding: 0 0 .5rem }
+.flytt select { color: var(--bleck); background: var(--ark); border: 1px solid var(--linje); font: inherit; max-width: 100%; padding: .5rem }
+.flytt button, .flytt select { min-height: 44px }
+.flytt ol { list-style: none; max-height: 40dvh; overflow: auto; padding: 0 }
+.flytt li { border-top: 1px solid var(--linje); padding: .6rem 0 }
+.flytt li small { display: block; color: var(--damp) }
+.flytt [role=status]:empty, .flytt ol:empty { display: none }
+.flytt summary { cursor: pointer; color: var(--accent); padding-block: .8rem }

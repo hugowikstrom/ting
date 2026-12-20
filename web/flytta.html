@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <script src="/teman.js"></script>
+    <link rel="stylesheet" href="/teman.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Flytta data</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#06605b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/flytta/flytta.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/mobil.css" />
+  </head>
+  <body class="kontor-app flytta-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet" aria-label="ting">t<span class="logga-i">i</span>ng</a>
+      <span class="sidtitel">Flytta data</span>
+      <div id="ting-skal"></div>
+    </header>
+    <main id="huvudinnehall" tabindex="-1">
+      <div class="flytt">
+        <h1>Importera eller exportera</h1>
+        <p>Kontoret delas med andra. Det du läser in blir synligt för dem. Förvara nedladdade kopior skyddat.</p>
+        <section>
+          <h2>Hämta en kopia</h2>
+          <p>Zip-filen innehåller öppna format och en innehållsförteckning. Konton, delningar och möteschattar ingår inte.</p>
+          <form action="/api/export">
+            <label for="app">Innehåll</label>
+            <select id="app" name="app">
+              <option value="alla">Hela kontoret</option>
+              <option value="drive">Drive · uppladdade filer</option>
+              <option value="dokument">Skrivaren · ODT och DOCX</option>
+              <option value="ark">Kalkylark · ODS och XLSX</option>
+              <option value="presentation">Presentationer · ODP och PPTX</option>
+              <option value="ritning">Rita · SVG</option>
+              <option value="mail">Mail · mbox</option>
+              <option value="meet">Meet · rum i JSON</option>
+              <option value="kalender">Kalender · ICS</option>
+              <option value="uppgifter">Uppgifter · JSON</option>
+              <option value="projekt">Projekt · JSON</option>
+              <option value="kontakter">Kontakter · vCard</option>
+            </select>
+            <button class="knapp">Hämta zip</button>
+          </form>
+          <p id="exportbesked" role="status"></p>
+          <details>
+            <summary>Vad följer med vid en flytt?</summary>
+            <p>En administratör som väljer Hela kontoret får även original för återläsning i ett tomt kontor med serverns återläsningsverktyg. Gör kopian när ingen redigerar. Vänta tills alla ändringar har synkats.</p>
+            <p>OpenDocument och SVG kan förenkla formatering och bilder. Prova också Office-filerna. Om kontoret är för stort för en zip kan du hämta en app i taget.</p>
+          </details>
+        </section>
+        <section>
+          <h2>Läs in filer</h2>
+          <p>Välj filer eller en uppackad mapp från till exempel Google Takeout, Nextcloud eller ett e-postprogram. Granska urvalet innan du sparar.</p>
+          <p>vCard, ICS, mbox, EML, ODT, ODS, ODP, DOCX, XLSX och PPTX. Högst 500 filer, 2 000 poster och 32 MiB åt gången.</p>
+          <details>
+            <summary>Var hamnar filerna?</summary>
+            <p>Kontakter och kalenderhändelser hamnar direkt i sina appar. Brev visas som text i Mail. Originalbrev med bilagor och kontorsfiler sparas i Drive med sina mappar.</p>
+            <p>Om det går skapas också redigerbara kopior av kontorsfilerna. För OpenDocument följer text och cellvärden med. Kontrollera alltid kopian innan du tar bort ett original.</p>
+          </details>
+          <fieldset>
+            <legend>Välj underlag</legend>
+            <button id="valj" class="knapp-liten">Välj filer</button>
+            <button id="katalog" class="knapp-liten">Välj mapp</button>
+            <input id="filer" type="file" multiple hidden />
+            <input id="mapp" type="file" webkitdirectory multiple hidden />
+          </fieldset>
+          <p role="status" id="besked"></p>
+          <ol id="poster"></ol>
+          <button class="knapp" id="spara" hidden>Importera nya poster</button>
+          <button class="knapp-liten" id="rensa" hidden>Rensa urval</button>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/kontor/skal.js"></script>
+    <script type="module" src="/flytta/app.js"></script>
+  </body>
+</html>

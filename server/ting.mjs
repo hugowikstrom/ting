@@ -206,6 +206,16 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       if (!aktuell.initialer) aktuell = { ...aktuell, initialer: initialer(aktuell.namn) }
       if (!aktuell.farg) aktuell = { ...aktuell, farg: personfarg(aktuell.epost || aktuell.id) }
 
+      if (stig === '/api/export') {
+        const { hanteraExport } = await import('./export.mjs')
+        return await hanteraExport(req, res, url, data, aktuell, driv)
+      }
+      if (stig === '/api/importera') {
+        if (req.method !== 'POST') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        const { hanteraImport } = await import('./import.mjs')
+        return await hanteraImport(req, res, data, driv, aktuell)
+      }
+
       if (stig.startsWith('/api/sok/') && req.method === 'GET') {
         const app = stig.slice('/api/sok/'.length)
         const träffar = await sökindex.sök(app, url.searchParams.get('q') ?? '', Number(url.searchParams.get('dagar')))

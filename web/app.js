@@ -7,6 +7,7 @@ import './film.js'
 import { filväg, läsVal, sparaVal } from './kontor/filval.js'
 
 if (window.lokalBas) document.querySelector('.sidopanel h2').textContent = 'Lokala filer'
+if (!window.lokalBas) document.querySelector('#flytta').hidden = false
 const genvägar = document.querySelector('#genvagar')
 const filer = new Map()
 const besked = document.querySelector('#filbesked')

@@ -42,6 +42,7 @@ const ALIAS = {
   '/kalender': 'kalender.html',
   '/mail': 'mail.html',
   '/meet': 'meet.html',
+  '/flytta': 'flytta.html',
   '/nytt': 'nytt.html',
 }
 
