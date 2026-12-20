@@ -30,6 +30,12 @@ export async function testaStartfel(sida, bas, kolla) {
     await anrop.fulfill({ json: { fel: 'Tillfälligt fel' }, status: 503 })
   })
   await sida.goto(bas + '/', { waitUntil: 'networkidle' })
+  await sida.click('.skal-sok')
+  await sida.fill('.kontorssok input', 'Åäö')
+  await sida.press('.kontorssok input', 'Enter')
+  await sida.waitForSelector('.kontorssok p:text("Kunde inte söka i Skrivaren")')
+  kolla('En otillgänglig app lämnar andra sökträffar kvar', await sida.isVisible('.kontorssok a[href^="/ark?"]'))
+  await sida.click('.kontorssok button[type="button"]')
   kolla('Apparna finns kvar vid läsfel', await sida.isVisible('.kontor-lankar'))
   kolla('Läsfelet visas vid listan', (await sida.innerText('#lista')).includes('Tillfälligt fel'))
   kolla('Övriga listor laddas', await sida.locator('#ark-lista > *').count() > 0)
@@ -43,6 +49,8 @@ export async function testaStartfel(sida, bas, kolla) {
 }
 
 export async function testaFilsök(sida) {
+  assert.equal(await sida.locator('.sidopanel h2').innerText(),
+    await sida.evaluate(() => window.lokalBas ? 'Lokala filer' : 'Gemensamma filer'))
   const namn = sida.locator('.sidopanel .dokument-namn')
   const sök = sida.locator('#filsok')
   await sida.waitForSelector('#lista .dokument')
@@ -58,4 +66,74 @@ export async function testaFilsök(sida) {
     alla.filter(titel => titel.toLowerCase().includes(fråga)))
   await sök.press('Escape')
   assert.equal(await sida.locator('.dokument:visible').count(), alla.length)
+}
+
+export async function testaKontorssök(sida, bas) {
+  const titel = 'Åäö 🌿'
+  const skapa = async (väg, data) => {
+    const svar = await sida.request.post(bas + '/api/' + väg, { data })
+    assert.ok(svar.ok(), väg + ' ' + svar.status())
+    return svar.json()
+  }
+  const { lista } = await skapa('uppgifter/listor', { namn: 'Sökprov' })
+  await skapa('uppgifter/uppgifter', { listaId: lista.id, titel })
+  await skapa('kontakter', { namn: titel, epost: 'sok@example.org' })
+  await skapa('mail/meddelanden', { amne: titel, text: 'Sökprov' })
+  await skapa('kalender', { titel, startDatum: '2026-12-20', helaDagen: true })
+  await skapa('drive/filer?namn=' + encodeURIComponent(titel + '.txt'), Buffer.from('prov'))
+  await skapa('moten', { namn: titel })
+  for (const typ of ['ritningar', 'projekt']) await skapa(typ, { titel })
+  await sida.reload()
+  const annan = await sida.context().newPage()
+  try {
+    await annan.goto(bas)
+    await sida.click('#lista .fast-fil')
+    await annan.waitForSelector('#fasta a')
+    await sida.focus('#fasta a')
+    await annan.click('#fasta a')
+    await annan.waitForSelector('.skal-sok')
+    await sida.waitForSelector('#senaste a')
+    assert.equal(await sida.locator('#fasta a:focus').count(), 1)
+    assert.match(annan.url(), /dokument\?id=/)
+    await sida.reload()
+    await sida.waitForSelector('#fasta a')
+    assert.equal(await sida.getAttribute('#senaste a', 'href'), await sida.getAttribute('#fasta a', 'href'))
+    await sida.click('#lista .fast-fil')
+    assert.equal(await sida.locator('#fasta a').count(), 0)
+  } finally { await annan.close() }
+  for (const width of [390, 1280]) {
+    await sida.setViewportSize({ width, height: 844 })
+    await sida.press('.skal-sok', 'Enter')
+    const fält = sida.locator('.kontorssok input')
+    await fält.fill('ingen-träff-🦉')
+    await fält.press('Enter')
+    await sida.waitForSelector('.kontorssok p:text("Inga träffar.")')
+    await fält.fill(titel)
+    await fält.press('Enter')
+    await sida.waitForSelector('.kontorssok p:text("Visar")')
+    const appar = await sida.locator('.kontorssok h3').allTextContents()
+    assert.deepEqual(appar, ['Skrivaren', 'Kalkylark', 'Presentationer', 'Rita', 'Projekt',
+      'Drive', 'Kalender', 'Uppgifter', 'Kontakter', 'Mail', 'Meet'])
+    assert.ok(await sida.locator('.kontorssok').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await sida.press('.kontorssok button', 'Escape')
+    await sida.waitForSelector('.skal-sok:focus')
+  }
+  // Ett köat close från en tidigare öppning får inte nollställa nästa sökning.
+  await sida.evaluate(() => {
+    const knapp = document.querySelector('.skal-sok')
+    const dialog = document.querySelector('.kontorssok')
+    knapp.click()
+    dialog.close()
+    knapp.click()
+    dialog.querySelector('input').value = 'behåll'
+  })
+  await sida.evaluate(() => new Promise(klar => requestAnimationFrame(() => requestAnimationFrame(klar))))
+  assert.equal(await sida.inputValue('.kontorssok input'), 'behåll')
+  await sida.fill('.kontorssok input', titel)
+  await sida.click('.kontorssok form button')
+  await sida.click('.kontorssok a[href^="/mail?trad="]')
+  await sida.waitForSelector('.lasare-amne')
+  assert.equal(await sida.innerText('.lasare-amne'), titel)
+  await sida.goBack()
+  await sida.waitForSelector('#senaste a')
 }

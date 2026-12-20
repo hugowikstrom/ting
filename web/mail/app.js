@@ -544,7 +544,7 @@ async function ladda() {
   }
 }
 
-async function öppnaTråd(trad) {
+async function öppnaTråd(trad, markeraLäst = true) {
   valdTråd = trad
   for (const rad of listaEl.querySelectorAll('.mail-rad')) {
     rad.classList.toggle('vald', rad.dataset.trad === trad)
@@ -552,14 +552,16 @@ async function öppnaTråd(trad) {
   visaLaddning(läsareEl, 'Läser tråden…')
   try {
     // Läsmarkeringen returnerar tråden med uppdaterade utkastversioner.
-    const { svar, data } = await api(`/api/mail/tradar/${trad}/las`, jsonKropp({}, 'POST'))
+    const { svar, data } = markeraLäst
+      ? await api(`/api/mail/tradar/${trad}/las`, jsonKropp({}, 'POST'))
+      : await api(`/api/mail/tradar/${trad}`)
     if (valdTråd !== trad) return
     if (!svar.ok) {
       visaFel(läsareEl, felmeddelande(svar, data), { försök: () => öppnaTråd(trad) })
       return
     }
     ritaLäsare(data.meddelanden)
-    await ladda()
+    if (markeraLäst) await ladda()
   } catch {
     if (valdTråd !== trad) return
     visaFel(läsareEl, 'Kunde inte läsa tråden.', { försök: () => öppnaTråd(trad) })
@@ -1181,6 +1183,9 @@ if (paramTill) {
 }
 
 ladda()
+// En djuplänk ska kunna visas utan att en sidladdning ändrar lässtatus.
+const länkadTråd = new URLSearchParams(location.search).get('trad')
+if (!paramTill && länkadTråd && /^[a-z0-9-]{1,64}$/.test(länkadTråd)) öppnaTråd(länkadTråd, false)
 
 // --- Filterregler ------------------------------------------------------
 

@@ -1,4 +1,5 @@
-import { testaFilsök, testaVäxlare, testaStartfel } from './e2e/start.mjs'
+import { testaTillgänglighet } from './e2e/tillganglighet.mjs'
+import { testaKontorssök, testaFilsök, testaVäxlare, testaStartfel } from './e2e/start.mjs'
 import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
 const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']
@@ -21,6 +22,9 @@ try {
     await aktivt() === 'candy' && await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() !== ''))
   await kontrolleraAllaLoggor(page, 'inloggning')
+  await page.press('#epost', 'Enter')
+  await page.focus('#lankKnapp')
+  await testaTillgänglighet(page, teman, e2e.kolla, 'inloggning')
   await page.evaluate(() => valjTema('candy'))
   await loggaInSida(page, server.bas)
   e2e.kolla('startsidan behåller temat efter inloggning', await aktivt() === 'candy')
@@ -90,9 +94,21 @@ try {
   await page.reload()
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 })
+    await page.press('.skal-avatar', 'Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    e2e.kolla('Escape återför fokus till kontoknappen ' + width, await page.locator('.skal-avatar:focus').count())
+    await page.press('.skal-avatar', 'Enter')
+    await page.press('.skal-ut', 'Tab')
+    e2e.kolla('Kontot stängs när fokus lämnar menyn ' + width, await page.isHidden('.skal-konto'))
     await testaVäxlare(page)
     await testaFilsök(page)
   }
+  await testaTillgänglighet(page, teman, e2e.kolla, 'start')
+  await testaKontorssök(page, server.bas)
+  await page.goto(server.bas + '/nytt')
+  await page.waitForSelector('.nytt-post')
+  await testaTillgänglighet(page, teman, e2e.kolla, 'nytt')
   const felprov = await page.context().newPage()
   await testaStartfel(felprov, server.bas, e2e.kolla)
   await felprov.close()

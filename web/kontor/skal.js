@@ -2,6 +2,8 @@
 // #ting-skal (eller i toppraden) och kräver en session; annars skickas
 // användaren till inloggningen.
 
+import { monteraSökning } from './sok.js'
+
 const APPAR = [
   { namn: 'Drive', stig: '/drive', klass: 'drive' },
   { namn: 'Skrivaren', stig: '/dokument', klass: 'dokument' },
@@ -124,6 +126,13 @@ async function start() {
     return
   }
 
+  const innehåll = document.querySelector('#huvudinnehall')
+  if (innehåll) {
+    const hoppa = el('a', 'skal-hoppa', 'Hoppa till innehållet')
+    hoppa.href = '#' + innehåll.id
+    document.body.prepend(hoppa)
+  }
+
   let anvandare
   try {
     const svar = await fetch('/api/autentisering/jag', { headers: { accept: 'application/json' } })
@@ -209,6 +218,7 @@ async function start() {
   appPanel.append(genväg)
 
   const höger = el('div', 'skal-höger')
+  monteraSökning(höger, anvandare.id)
   höger.append(filmKnapp, ...temaväljare(skal), apparKnapp, appPanel, kontoKnapp, kontoPanel)
   skal.append(höger)
   const rad = el('nav', 'mobilrad')
@@ -290,6 +300,16 @@ async function start() {
         händelse.target !== mer && händelse.target !== apparKnapp) stängAlla(skal)
   })
   kontoKnapp.addEventListener('click', () => växla(kontoKnapp, kontoPanel))
+  kontoPanel.addEventListener('keydown', händelse => {
+    if (händelse.key !== 'Escape') return
+    händelse.stopPropagation()
+    stängAlla(skal)
+    kontoKnapp.focus()
+  })
+  document.addEventListener('focusin', händelse => {
+    if (!kontoPanel.hidden && !kontoPanel.contains(händelse.target) &&
+        händelse.target !== kontoKnapp) stängAlla(skal)
+  })
 
   document.addEventListener('click', (händelse) => {
     if (!skal.contains(händelse.target)) stängAlla(skal)

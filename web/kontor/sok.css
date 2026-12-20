@@ -1,0 +1,57 @@
+.start .filrad:not([hidden]) { display: flex; align-items: center; }
+.start .filrad .dokument { flex: 1; min-width: 0; }
+.start .fast-fil {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 1.4rem;
+  cursor: pointer;
+  min-width: 40px;
+  min-height: 44px;
+}
+.start .fast-fil::before { content: '☆'; }
+.start .fast-fil[aria-pressed="true"]::before { content: '★'; }
+.start #genvagar h3 { margin: .8rem 0 .2rem; font-size: 1rem; }
+.start #genvagar a {
+  display: block;
+  line-height: 2.3;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.start #genvagar p { color: var(--damp); font-size: .85rem; }
+.start #filbesked:not(:empty) { margin-top: .5rem; }
+
+dialog.kontorssok {
+  box-sizing: border-box;
+  width: min(94vw, 36rem);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: clamp(12px, 4vw, 24px);
+  margin: auto;
+  background: var(--ark);
+  color: var(--bleck);
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--radie);
+  font: 1rem/1.45 var(--granssnitt);
+}
+.kontorssok::backdrop { background: rgb(0 0 0 / .45); }
+.kontorssok > :is(div, form) { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; }
+.kontorssok h2 { margin: 0 auto 0 0; font: 600 1.4rem var(--tecken); }
+.kontorssok h3 { margin: 1rem 0 .25rem; font-size: 1rem; }
+.kontorssok :is(button, input) {
+  font: inherit;
+  color: inherit;
+  border: 1px solid currentColor;
+  background: var(--papper);
+  border-radius: var(--knappradie);
+  padding: .5rem;
+  min-height: 44px;
+}
+.kontorssok input { min-width: 0; flex: 1; }
+.kontorssok input::placeholder { color: var(--damp); opacity: 1; }
+.kontorssok button { cursor: pointer; }
+.kontorssok form button { background: var(--accent); color: var(--ark); }
+.kontorssok a { display: block; padding-block: .6rem; overflow-wrap: anywhere; color: var(--accent); }
+.kontorssok :focus-visible, .start .filrad :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

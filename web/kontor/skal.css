@@ -1,3 +1,5 @@
+@import url('/kontor/sok.css');
+
 .skal {
   position: relative;
 }
@@ -264,4 +266,34 @@
 .skal-panel {
   max-height: calc(100dvh - 90px);
   overflow: auto;
+}
+
+.skal-hoppa {
+  position: fixed;
+  inset: 6px auto auto 6px;
+  z-index: 125;
+  padding: 12px;
+  background: var(--ark);
+  color: var(--accent);
+}
+
+.skal-hoppa:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.skal-konto {
+  overflow-wrap: anywhere;
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+}
+
+.skal :focus-visible,
+.skal-hoppa:focus-visible,
+.start .kontor-kort a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.skal .mobilrad :focus-visible {
+  outline-offset: -3px;
 }
