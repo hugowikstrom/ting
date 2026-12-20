@@ -533,10 +533,10 @@ async function ändraTid(post, ändring, meddelande) {
       kör: async () => {
         const resultat = await api(stig, jsonKropp({ ...ursprung, version: data.handelse.version }))
         besked.visa(resultat.svar.ok ? 'Tiden återställd' : felmeddelande(resultat.svar, resultat.data))
-        await ladda()
+        await laddaEfterÄndring()
       },
     })
-    await ladda()
+    await laddaEfterÄndring()
   } catch {
     besked.visa('Kunde inte ändra tiden. Kontrollera anslutningen.')
   }
@@ -917,6 +917,12 @@ function ritaSökresultat() {
   yta.replaceChildren(ram)
 }
 
+// En lokal ändring kan både skapa och avboka ett möte inom nästa minut.
+function laddaEfterÄndring() {
+  påminnelserLästa = 0
+  return ladda()
+}
+
 async function ladda() {
   const minSerie = ++laddSerie
   visaLaddning(yta, 'Läser kalendern…')
@@ -1180,6 +1186,7 @@ svarGrupp?.addEventListener('click', async (händelse) => {
     // Behåll de beräknade datumen för varje tillfälle och skydda mot
     // att en annan flik har hunnit ändra mer än bara svaret.
     if (förekomst === ursprung) {
+      läsPåminnelser({ tvinga: true })
       uppdateraSvarKnappar(post)
       if (post.version === Number(fält.version.value) + 1) fält.version.value = post.version
     }
@@ -1328,7 +1335,7 @@ form.addEventListener('submit', async (händelse) => {
       jsonKropp(payload, id ? 'PUT' : 'POST'),
     )
     if (aktuellDialog !== dialogSerie) {
-      if (svar.ok) await ladda()
+      if (svar.ok) await laddaEfterÄndring()
       else besked.visa(felmeddelande(svar, data))
       return
     }
@@ -1341,7 +1348,7 @@ form.addEventListener('submit', async (händelse) => {
     besked.visa(del === 'tillfalle' ? 'Tillfället ändrades. Resten av serien är orörd.'
       : del === 'foljande' ? 'Det här och följande tillfällen ändrades'
         : id ? 'Händelsen sparades' : 'Händelsen skapades')
-    await ladda()
+    await laddaEfterÄndring()
   } catch {
     if (aktuellDialog !== dialogSerie) return besked.visa('Kunde inte spara händelsen.')
     fält.fel.textContent = 'Kunde inte spara händelsen.'
@@ -1382,11 +1389,11 @@ async function taBort(ettTillfälle) {
         kör: async () => {
           const resultat = await api(`/api/kalender/${post.id}`, jsonKropp({ version: data.handelse.version, undantag }))
           besked.visa(resultat.svar.ok ? 'Tillfället återställt' : felmeddelande(resultat.svar, resultat.data))
-          await ladda()
+          await laddaEfterÄndring()
         },
       })
     } else besked.visa('Händelsen togs bort')
-    await ladda()
+    await laddaEfterÄndring()
   } catch (fel) {
     const text = fel instanceof TypeError ? 'Kunde inte ta bort händelsen. Kontrollera anslutningen.' : fel.message
     if (aktuellDialog !== dialogSerie || !dialog.open) return besked.visa(text)
@@ -1596,7 +1603,7 @@ document.querySelector('#import-form').addEventListener('submit', async (händel
     if (valda.length > 200) delar.push('Bara de första 200 händelserna behandlades.')
     if (data.förenklade) delar.push(`${data.förenklade} återkommande händelse(r) importerades som engångstillfällen.`)
     besked.visa(delar.join(' '))
-    await ladda()
+    await laddaEfterÄndring()
   } catch (fel) {
     importFel.textContent = fel instanceof TypeError
       ? 'Importen kunde inte bekräftas. Kontrollera kalendern innan du försöker igen.'
@@ -1726,7 +1733,7 @@ kalenderTaBort.addEventListener('click', async () => {
     sparaDolda()
     kalenderDialog.close()
     besked.visa('Kalendern togs bort')
-    await ladda()
+    await laddaEfterÄndring()
   } catch (fel) {
     kalenderFel.textContent = fel instanceof TypeError ? 'Kunde inte ta bort kalendern. Kontrollera anslutningen.' : fel.message
     kalenderFel.hidden = false
@@ -1792,12 +1799,15 @@ systemnotis.addEventListener('click', async () => {
 const paminntFör = new Set()
 let påminnelseposter = []
 let påminnelserLästa = 0
+let påminnelseLäsning = 0
 
 async function läsPåminnelser({ tvinga = false } = {}) {
   if (!tvinga && Date.now() - påminnelserLästa < 60_000) return kontrolleraPåminnelser()
+  const nummer = ++påminnelseLäsning
   påminnelserLästa = Date.now()
   try {
     const { svar, data } = await api(`/api/kalender?fran=${idag()}&till=${läggTillDagar(idag(), 2)}`)
+    if (nummer !== påminnelseLäsning) return
     if (svar.ok) påminnelseposter = data.handelser ?? []
   } catch {
     // Nätet kan vara nere; behåll det som redan är läst.

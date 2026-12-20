@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { provaInbjudan } from './e2e/kalender-inbjudan.mjs'
+import { provaInbjudan, provaNyPåminnelse } from './e2e/kalender-inbjudan.mjs'
 // E2E för kalendern: månads-, vecko- och agendavy, skapa/redigera/ta bort,
 // deltagare, Meet-länk och uppgiftsöverlägg.
 
@@ -249,7 +249,7 @@ async function main() {
     await provaMobil(page, server.bas, e2e.kolla, { browser, e2e })
     await provaTeman(page, server.bas, e2e.kolla)
     await page.addInitScript(() => {
-      Object.defineProperty(window, 'Notification', { value: {
+      Object.defineProperty(window, 'Notification', { configurable: true, value: {
         permission: 'default',
         async requestPermission() { window.frågade = true; return 'granted' },
       } })
@@ -260,6 +260,7 @@ async function main() {
     e2e.kolla('systemnotiser kan aktiveras med ett uttryckligt val',
       await page.evaluate(() => window.frågade) && await page.isHidden('#systemnotis'))
     await page.keyboard.press('Escape')
+    await provaNyPåminnelse(page, server.bas, e2e.kolla)
     e2e.kolla(
       'inga sidfel i kalendern',
       e2e.sidfel.length === 0,

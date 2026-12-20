@@ -41,3 +41,23 @@ export async function provaInbjudan(page, bas, kolla) {
   await page.click('#bekraftelsedialog button[value="ok"]')
   await möte.waitFor({ state: 'detached' })
 }
+
+export async function provaNyPåminnelse(page, bas, kolla) {
+  // Skapa ett möte inom påminnelsetiden direkt efter första kalenderläsningen.
+  await page.clock.setFixedTime(new Date(2028, 4, 4, 8, 57))
+  await page.goto(bas + '/kalender?datum=2028-05-04&vy=manad', { waitUntil: 'networkidle' })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true })
+    Object.defineProperty(window, 'Notification', { value: { permission: 'granted' }, configurable: true })
+    const ready = Promise.resolve({ showNotification: (_, val) => { window.notis = val.body } })
+    Object.defineProperty(navigator, 'serviceWorker', { value: { controller: {}, ready } })
+  })
+  await page.click('.dag-cell[data-datum="2028-05-04"]')
+  await page.fill('#handelse-titel', 'Ny påminnelse 🦉')
+  await page.fill('#handelse-starttid', '09:00')
+  await page.fill('#handelse-sluttid', '10:00')
+  await page.selectOption('#handelse-paminnelse', '5')
+  await page.click('#handelse-spara')
+  await page.waitForFunction(() => window.notis?.includes('Ny påminnelse'), null, { timeout: 4000 })
+  kolla('nytt möte når systemnotisen direkt utan omladdning', await page.evaluate(() => window.notis.includes('om 3 min')))
+}
