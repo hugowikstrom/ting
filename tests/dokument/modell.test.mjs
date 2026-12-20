@@ -108,3 +108,33 @@ test('sidhuvud med flera stycken bevaras i modellen', () => {
   assert.equal(textAv(json.sidhuvud[0]), 'Första raden')
   assert.equal(textAv(json.sidhuvud[1]), 'Andra raden')
 })
+
+test('Ersätt alla hittar ord över formatgränser och behåller format utanför träffen', () => {
+  const runs = [{ text: 'En blå', fet: true }, { text: 'bärs' }, { text: 'paj 🫐', kursiv: true }]
+  const m = skapaModell(dok([{ ...stycke(''), runs }]))
+  assert.equal(m.ersättAlla('blåbärspaj', 'tårta'), 1)
+  assert.deepEqual(m.data().block[0].runs, [
+    { text: 'En tårta', fet: true }, { text: ' 🫐', kursiv: true },
+  ])
+  m.ångra()
+  assert.deepEqual(m.data().block[0].runs, runs)
+})
+
+test('Ersätt utan träff förstör inte Gör om och två ersättningar kan ångras var för sig', () => {
+  const m = skapaModell(dok([stycke('a')]))
+  m.ersättAlla('a', 'b')
+  m.ersättAlla('b', 'c')
+  m.ångra()
+  assert.equal(textAv(m.data().block[0]), 'b')
+  assert.equal(m.ersättAlla('x', 'y'), 0)
+  assert.equal(m.görOm(), true)
+  assert.equal(textAv(m.data().block[0]), 'c')
+})
+
+test('Ersättning med valbar skiftlägeskänslighet hanterar specialtecken bokstavligt', () => {
+  const m = skapaModell(dok([lista('Å.å.å+', 'Å', '.')], { sidfot: [stycke('Å.')] }))
+  assert.equal(m.ersättAlla('å.', '$&', true), 1)
+  assert.equal(m.ersättAlla('å.', '$&', false), 2)
+  assert.equal(textAv(m.data().block[0]), '$&$&å+|Å|.')
+  assert.equal(textAv(m.data().sidfot[0]), '$&')
+})

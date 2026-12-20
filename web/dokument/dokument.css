@@ -1202,3 +1202,21 @@ body.dokument-app .kommentarspanel {
   top: 7.8rem;
   max-height: calc(100dvh - 9.1rem);
 }
+
+#ersatt-resultat {
+  overflow-wrap: anywhere;
+  max-height: 20vh;
+  overflow: auto;
+  font-size: 0.9rem;
+}
+
+#ersatt-resultat mark {
+  background: var(--accent-mjuk);
+  color: var(--bleck);
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+#ersatt-form .dialog-knappar {
+  flex-wrap: wrap;
+}
