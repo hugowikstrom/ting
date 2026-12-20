@@ -1,7 +1,7 @@
 import { sammanfogaCeller } from './sammanfoga.js'
 import { kopplaMeny } from '../kontor/meny.js'
 import { skapaAutosparning } from '../kontor/autosparning.js'
-import { api, jsonKropp } from '../kontor/api.js'
+import { api, jsonKropp, kvitteraKopia } from '../kontor/api.js'
 import '../film.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaModell } from './modell.js'
@@ -384,7 +384,7 @@ const autosparning = skapaAutosparning({
       bok = data
       if (autosparning.harVäntande()) return
       ospard = false
-      sparatFalt.textContent = `Sparat ${klockslag(data.andrad)}`
+      sparatFalt.textContent = data.version < 0 ? 'Sparat lokalt' : `Sparat ${klockslag(data.andrad)}`
     } else if (typ === 'sparar') {
       sparatFalt.textContent = 'Sparar…'
     } else if (typ === 'fel') {
@@ -403,6 +403,7 @@ document.querySelector('#spara-kopia').addEventListener('click', async ({ curren
   if (interaktion.harUtkast() && !interaktion.avslutaRedigering()) return
   knapp.disabled = true
   const nummer = andringsnummer
+  const lokalVersion = bok.version === Number(konflikt.dataset.lokalVersion) ? bok.version : null
   try {
     const kopia = modell.tillJson()
     kopia.titel = 'Kopia av ' + (titelFalt.value.trim() || 'Namnlöst kalkylark')
@@ -412,6 +413,7 @@ document.querySelector('#spara-kopia').addEventListener('click', async ({ curren
       visaBesked('Kopian är sparad men saknar dina senaste ändringar.')
       return
     }
+    await kvitteraKopia(lokalVersion)
     ospard = false
     window.location.href = '/ark?id=' + encodeURIComponent(data.id)
   } catch (fel) {
@@ -1505,7 +1507,7 @@ async function startaKalkylark(id) {
   const sokcell = sokparametrar.get('cell')
   if (sokblad && modell.blad(sokblad) && tolkaReferens(sokcell)) väljOmråde(sokblad, sokcell)
   interaktion.fokusera()
-  sparatFalt.textContent = data.andrad
+  sparatFalt.textContent = data.version < 0 ? 'Sparat lokalt' : data.andrad
     ? `Sparat ${klockslag(data.andrad)}`
     : '–'
   öppnaStröm()
@@ -1655,3 +1657,9 @@ start().catch((fel) => {
 })
 
 initieraAI({ app: 'ark' })
+
+document.addEventListener('lokalt-sparad', ({ detail }) => {
+  if (bok?.id !== detail.serverId || bok.version !== detail.lokalVersion) return
+  bok.version = detail.version
+  if (!autosparning.harVäntande()) sparatFalt.textContent = 'Synkat'
+})

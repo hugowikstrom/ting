@@ -1,5 +1,5 @@
 import '../film.js'
-import { api, jsonKropp } from '../kontor/api.js'
+import { api, jsonKropp, kvitteraKopia } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { kopplaMeny } from '../kontor/meny.js'
 import { skapaBesked } from '../kontor/besked.js'
@@ -535,7 +535,7 @@ async function öppna(id) {
         dok.version = status.data.version
         if (köadeSparningar || autosparning.harVäntande()) return
         window.removeEventListener('beforeunload', varnaFörOsparat)
-        setStatus(`Sparat ${klockslag(status.data.andrad)}`)
+        setStatus(status.data.version < 0 ? 'Sparat lokalt' : `Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false
         konfliktText.textContent =
@@ -1045,6 +1045,7 @@ laddaOm.addEventListener('click', () => {
 sparaKopia.addEventListener('click', async () => {
   if (!modell) return
   sparaKopia.disabled = true
+  const lokalVersion = dok.version === Number(konflikt.dataset.lokalVersion) ? dok.version : null
   const json = modell.tillJson()
   delete json.version
   delete json.kommentarer
@@ -1056,6 +1057,7 @@ sparaKopia.addEventListener('click', async () => {
     return
   }
   window.removeEventListener('beforeunload', varnaFörOsparat)
+  await kvitteraKopia(lokalVersion)
   autosparning?.stäng()
   window.location.href = `/dokument?id=${encodeURIComponent(data.id)}`
 })
@@ -1500,3 +1502,10 @@ if (id) {
     besked.visa('Kunde inte läsa dokumentlistan.')
   })
 }
+
+document.addEventListener('lokalt-sparad', ({ detail }) => {
+  if (dok?.id !== detail.serverId || dok.version !== detail.lokalVersion) return
+  dok.version = detail.version
+  modell.sättVersion(detail.version)
+  if (!autosparning.harVäntande()) setStatus('Synkat')
+})

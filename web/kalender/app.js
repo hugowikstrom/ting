@@ -1959,3 +1959,12 @@ async function start() {
 
 start()
 initieraAI({ app: 'kalender' })
+
+document.addEventListener('lokalt-sparad', ({ detail }) => {
+  if (!detail.stig.startsWith('/api/kalender/')) return
+  if (fält.id.value === detail.lokaltId && Number(fält.version.value) === detail.lokalVersion) {
+    fält.id.value = detail.serverId
+    fält.version.value = detail.version
+  }
+  ladda()
+})

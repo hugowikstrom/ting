@@ -1585,3 +1585,16 @@ visaNotisval()
 setInterval(hämtaPåminnelser, 60_000)
 start()
 initieraAI({ app: 'uppgifter' })
+
+// Behåll markör och osparade fält när den lokala posten får ett server-id.
+document.addEventListener('lokalt-sparad', ({ detail }) => {
+  const post = hittaTask(detail.lokaltId)
+  if (!post || post.version !== detail.lokalVersion) return
+  post.id = detail.serverId
+  post.version = detail.version
+  if (valdId === detail.lokaltId) {
+    valdId = post.id
+    synkaAdress()
+  }
+  ritaUppgifter()
+})

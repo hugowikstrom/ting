@@ -179,7 +179,7 @@ async function start() {
   const filmKnapp = el('button', 'skal-knapp skal-film')
   filmKnapp.type = 'button'
   // Nyhetssidan har ingen egen film; där visas skrivbordets.
-  filmKnapp.dataset.film = `intro-${app === 'nytt' ? 'start' : app}`
+  filmKnapp.dataset.film = `intro-${['nytt', 'flytta'].includes(app) ? 'start' : app}`
   filmKnapp.title = 'Introduktionsfilm'
   filmKnapp.setAttribute('aria-label', 'Se introduktionsfilmen')
   const spela = el('span', 'skal-spela')
@@ -213,7 +213,10 @@ async function start() {
     window.lokalBas ? 'Öppna webbvarianten' : 'Kör ting lokalt i webbläsaren')
   variant.href = window.webbAdress ?? '/lokalt/'
   kontoPanel.append(kontaktLänk, variant)
-  if (!window.lokalBas) kontoPanel.append(utKnapp)
+  if (!window.lokalBas) {
+    if (navigator.serviceWorker && window.caches) lokaltLäge(kontoPanel, anvandare.id).catch(() => {})
+    kontoPanel.append(utKnapp)
+  }
   const genväg = variant.cloneNode(true)
   genväg.setAttribute('role', 'menuitem')
   appPanel.append(genväg)
@@ -381,3 +384,73 @@ if (!window.lokalBas && 'serviceWorker' in navigator) {
 }
 
 start()
+
+async function lokaltLäge(panel, id) {
+  const sw = navigator.serviceWorker
+  await sw.ready
+  const konto = await (await caches.open('ting-lokal-anvandare')).match('/api/autentisering/jag')
+  const på = konto && (await konto.json()).anvandare?.id === id
+  const knapp = el('button', 'skal-kontolänk', på ? 'Stäng av arbete utan nät' : 'Arbeta utan nät')
+  knapp.type = 'button'
+  panel.querySelector('.skal-ut').before(knapp)
+  function skicka(typ, data) {
+    sw.controller?.postMessage({ typ: 'lokalt-' + typ, id, ...data })
+  }
+  knapp.onclick = () => {
+    const fråga = på ? 'Ta bort lokala läskopior och ladda om sidan?' :
+      'Använd bara på en egen enhet. Öppnade dokument, ark, uppgifter och kalendervyer sparas i webbläsaren. Oskickade ändringar ligger kvar även efter utloggning. Ladda om sidan och aktivera?'
+    if (confirm(fråga)) skicka(på ? 'stopp' : 'start')
+  }
+  const ruta = el('button', 'skal-lokalt')
+  ruta.type = 'button'
+  ruta.hidden = true
+  ruta.setAttribute('aria-live', 'polite')
+  sw.addEventListener('message', ({ data }) => {
+    if (data?.id !== id) return
+    if (data.typ === 'lokalt-sparad') {
+      document.dispatchEvent(new CustomEvent('lokalt-sparad', { detail: data }))
+    }
+    if (data.typ === 'lokalt-klart') {
+      if (på) localStorage.removeItem('ting-utan-nat')
+      else localStorage.setItem('ting-utan-nat', 'ja')
+      location.reload()
+    }
+    if (data.typ === 'lokalt-läge') {
+      knapp.disabled = data.antal > 0
+      if (data.fel && data.stig === '/api' + location.pathname + '/' + new URLSearchParams(location.search).get('id')) {
+        const konflikt = document.querySelector('#konflikt')
+        if (konflikt) {
+          konflikt.hidden = false
+          document.querySelector('#konflikt-text').textContent =
+            'Din lokala version kunde inte synkas. Spara den som kopia för att behålla båda versionerna.'
+          konflikt.dataset.lokalVersion = data.version
+        }
+      }
+      ruta.hidden = !data.antal && navigator.onLine
+      ruta.textContent = data.fel ? data.fel + ' · Hämta egen kopia' :
+        (navigator.onLine ? 'Väntar på synkning' : 'Utan nät') + ' · ' + data.antal + ' i kö'
+      ruta.onclick = () => data.fel ? skicka('kopia', { stig: data.stig }) : skicka('synka')
+    }
+    if (data.typ === 'lokalt-fil') {
+      const { lokal, stig } = data.post
+      const länk = el('a')
+      länk.href = URL.createObjectURL(new Blob([JSON.stringify(lokal, null, 2)], { type: 'application/json' }))
+      länk.download = 'egen-kopia.json'
+      länk.click()
+      setTimeout(() => URL.revokeObjectURL(länk.href), 30000)
+      setTimeout(() => {
+        if (confirm('Har du kontrollerat att kopian sparats och vill slänga köposten ”' + lokal.titel + '”? Ladda sedan om för att se serverns version.')) {
+          skicka('radera', { stig, version: lokal.version })
+        }
+      }, 1000)
+    }
+  })
+  if (!på) return
+  document.documentElement.dataset.lokalt = 'ja'
+  document.body.append(ruta)
+  const synka = () => skicka(navigator.onLine ? 'synka' : 'status')
+  window.addEventListener('online', synka)
+  window.addEventListener('offline', synka)
+  setInterval(() => { if (!document.hidden && navigator.onLine && knapp.disabled) synka() }, 30000)
+  synka()
+}

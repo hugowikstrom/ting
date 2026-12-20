@@ -4,7 +4,17 @@
 
 export async function api(stig, valjanden = {}) {
   // Även första sparningen måste kunna slutföras utan fliken.
-  const sparning = typeof valjanden.slutspara === 'boolean'
+  const redigering = ['POST', 'PUT'].includes(valjanden.method) &&
+    /^\/api\/(kalender|uppgifter\/uppgifter)(\/[\w-]+)?$/.test(stig)
+  const sparning = typeof valjanden.slutspara === 'boolean' ||
+    (redigering && kanKöaSparning() && document.documentElement.hasAttribute('data-lokalt'))
+  if (!valjanden.method && typeof window !== 'undefined' && !window.lokalBas) {
+    try {
+      if (localStorage.getItem('ting-utan-nat')) {
+        valjanden = { ...valjanden, headers: { ...valjanden.headers, 'x-ting-lokalt': '1' } }
+      }
+    } catch { /* Lagring är avstängd. */ }
+  }
   const svar = await (sparning ? slutspara : fetch)(stig, valjanden)
   if (svar.status === 204) return { svar, data: null }
 
@@ -64,4 +74,15 @@ function slutspara(stig, val) {
     if (pågår.get(stig) === id) pågår.delete(stig)
     arbetare.postMessage({ typ: 'kvittera-sparning', id })
   })
+}
+
+// Först när appens vanliga konfliktknapp har sparat en kopia får just den
+// köade versionen tas bort. En senare ändring i en annan flik bevaras.
+export async function kvitteraKopia(version) {
+  if (!version) return
+  const konto = await (await caches.open('ting-lokal-anvandare')).match('/api/autentisering/jag')
+  if (!konto) return
+  const id = (await konto.json()).anvandare.id
+  const stig = '/api' + location.pathname + '/' + new URLSearchParams(location.search).get('id')
+  navigator.serviceWorker.controller?.postMessage({ typ: 'lokalt-radera', id, stig, version: Number(version) })
 }

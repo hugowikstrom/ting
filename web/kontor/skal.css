@@ -357,3 +357,18 @@
     right: calc(50% - 25px);
   }
 }
+
+.skal-lokalt {
+  position: fixed;
+  z-index: 999;
+  bottom: max(42px, env(safe-area-inset-bottom));
+  right: 12px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--accent);
+  border-radius: var(--radie);
+  padding: 6px 12px;
+  font: 600 13px var(--granssnitt);
+  color: var(--bleck);
+  background: var(--ark);
+  cursor: pointer;
+}
