@@ -27,3 +27,6 @@ var/design-lyft.bundle
 
 # Lokalt mätverktyg för ägarens dokument
 /var/matsidor.mjs
+
+# Lokala sidmätningar och provfiler från varv 19
+/var/v19/

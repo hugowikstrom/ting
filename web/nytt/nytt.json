@@ -3,6 +3,97 @@
     "datum": "2026-12-20",
     "typ": "rattning",
     "app": "dokument",
+    "rubrik": "Fotnoterna stannar vid rätt text",
+    "text": "När sidorna räknades om kunde fotnoterna byta plats. Nu behåller de ordningen även när en rubrik och de första raderna i nästa stycke delar sida med en tidigare not."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Räkna baklänges med målsökning",
+    "text": "Välj en formel och ange vilket resultat du vill nå. Målsökning räknar ut vilket värde som behövs i en annan cell."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Egna regler för färger och inmatning",
+    "text": "Låt en formel styra vilka celler som får färg. Du kan också begränsa inmatningen till en lista, ett talintervall eller ett eget villkor och få besked om ett värde inte passar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Diagram följer med mellan arbetsböcker",
+    "text": "I ett prov med två blad gick fem sorters diagram att öppna igen i LibreOffice Calc. Placering och utseende kan fortfarande skilja sig."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Koppla ihop objekt på bilden",
+    "text": "Välj flera objekt i objektlistan även på mobilen. En koppling följer med när du flyttar en form. Du kan också låsa eller dölja underlaget."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Välj var linjen ska fästa",
+    "text": "Öppna Position och storlek och välj fästpunkt på formen. Kopplingen följer med när formen flyttas."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Spara som ODG och öppna SVG",
+    "text": "Du kan ta med en ritning till LibreOffice Draw och öppna en SVG i Rita. Spara originalet när du arbetar vidare i ett annat program eftersom vissa former och textstilar kan ändras."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "rita",
+    "rubrik": "Bilder i grupper följer med",
+    "text": "En bild inuti en grupp kunde saknas i den sparade SVG-filen. Nu följer även bilder längre in i gruppen med."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Tillåt en ensam rad vid sidbyte",
+    "text": "Placera markören i ett stycke och välj Tillåt ensam rad. Då kan styckets första eller sista rad stå ensam på en sida."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Bilder visas i tabellceller",
+    "text": "I en importerad tabell kunde bildtexten visas utan sin bild. Nu visas båda och små bildtexter får bättre plats."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Sortera från Ö till A",
+    "text": "Välj Namn Ö–A för att börja i slutet av alfabetet. Valet gäller även när sökresultatet sträcker sig över flera sidor."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från kalkyl till ritning",
+    "text": "Precis som i Excel och LibreOffice Calc kan du nu söka ett värde som ger önskat resultat. Jämfört med Draw och Inkscape finns färre val för lager och fästpunkter. Kontrollera grupper och kopplingar efter byte av program."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "dokument",
+    "rubrik": "Fler stycken hamnar på rätt sida",
+    "text": "I ett långt provdokument fick både Skrivaren och förlagan 51 sidor. Efter rättningarna stämde orden på 11 sidor mot tidigare 2, bland annat på sidorna 5–10. Sidbyten skiljer sig fortfarande, så kontrollera utskriften innan du hänvisar till en viss sida."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
     "rubrik": "Tomma titelrader får rätt höjd",
     "text": "En tom rad i en Word-fil kan ha mindre textstorlek än rubriken. Skrivaren tar nu hänsyn till det. I ett långt provdokument fick försättsbladet plats på en sida och sidantalet sjönk från 53 till 51."
   },
