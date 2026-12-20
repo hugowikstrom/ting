@@ -52,6 +52,9 @@
     "anvandare": "node scripts/anvandare.mjs",
     "nyckel": "node scripts/nyckel.mjs",
     "e2e:responsiv": "node scripts/e2e-responsiv.mjs",
-    "e2e:projekt": "node scripts/e2e-projekt.mjs"
+    "e2e:projekt": "node scripts/e2e-projekt.mjs",
+    "bygg:wasm": "npm ci --cache ./var/wasm/cache --prefix wasm --prefer-offline --no-audit --no-fund && node wasm/bygg.mjs",
+    "wasm": "npm run bygg:wasm && node scripts/wasm-server.mjs",
+    "e2e:wasm": "npm run bygg:wasm && node scripts/e2e-wasm.mjs"
   }
 }

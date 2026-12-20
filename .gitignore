@@ -13,3 +13,6 @@ var/design-skarmbilder/
 var/design-kontroll/
 var/design.git/
 var/design-lyft.bundle
+
+/dist/wasm/
+/var/wasm/
