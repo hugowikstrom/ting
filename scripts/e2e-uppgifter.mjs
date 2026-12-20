@@ -48,6 +48,16 @@ async function provaTräd(page, namn) {
   e2e.kolla(namn + ' visar beroendet efter omladdning',
     (await page.textContent('.beroende-rad')).includes('Öppen · Förarbete ' + namn) &&
     (await page.textContent('.uppgift-rad.vald')).includes('Väntar'))
+  const följd = await page.context().newPage()
+  try {
+    await följd.goto(new URL('/uppgifter?uppgift=' + id, page.url()).href)
+    await följd.press('#visa-efter', 'Enter')
+    await följd.waitForSelector('#efterfoljare a')
+    e2e.kolla(namn + ' visar vilket arbete som kan börja sedan',
+      (await följd.textContent('#efterfoljare')).includes('Träd ' + namn + ' · Kan börja'))
+  } finally {
+    await följd.close()
+  }
   await page.selectOption('#uppgift-beroendefilter', 'vantar')
   const väntande = await titlar(page)
   await page.selectOption('#uppgift-beroendefilter', 'redo')
@@ -459,6 +469,15 @@ async function nyheter(page, server, browser) {
   // En andra uppgift utan etiketter, så att filtret har något att välja bort.
   await läggTill(page, 'Beställ papper i morgon')
   await väntaPåTitel(page, 'Beställ papper')
+  const rader = page.locator('.uppgift-rad[draggable=true]')
+  const förstaId = await rader.first().getAttribute('data-id')
+  const flyttad = page.locator(`.uppgift-rad[data-id="${förstaId}"] .uppgift-kropp`)
+  await flyttad.press('Alt+ArrowDown')
+  e2e.kolla('Alt + ned flyttar uppgiften med fokus kvar',
+    await rader.nth(1).getAttribute('data-id') === förstaId && await flyttad.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Alt+ArrowUp')
+  e2e.kolla('Alt + upp flyttar tillbaka', await rader.first().getAttribute('data-id') === förstaId)
+
   const före = Number((await page.textContent('#uppgift-antal')).split(' ')[0])
   await page.click('.etikettval:has-text("hälsa")')
   await page.waitForFunction((tidigare) =>
@@ -617,6 +636,11 @@ async function main() {
     await page.click('#uppgift-ansvarig input')
     await page.type('#uppgift-ansvarig input', 'anna')
     await page.waitForSelector('.personvaljare-rad')
+    e2e.kolla('förslagslistan har ett namn', await page.getByRole('listbox', { name: 'Sök ansvarig' }).count() === 1)
+    await page.press('#uppgift-ansvarig input', 'Enter')
+    e2e.kolla('fokus följer valet av ansvarig', await page.locator('#uppgift-ansvarig .personchip-bort:focus').count() === 1)
+    await page.press('#uppgift-ansvarig .personchip-bort', 'Enter')
+    await page.fill('#uppgift-ansvarig input', 'anna')
     await page.click('.personvaljare-rad')
     await page.waitForSelector('.uppgift-rad .uppgift-avatar')
     e2e.kolla('ansvarig kan väljas', true)

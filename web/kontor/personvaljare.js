@@ -39,6 +39,7 @@ export function skapaPersonvaljare({
   const lista = el('div', 'personvaljare-lista')
   lista.hidden = true
   lista.setAttribute('role', 'listbox')
+  lista.setAttribute('aria-label', platshållare)
   lista.id = `personlista-${++löpnummer}`
   falt.setAttribute('aria-label', platshållare)
   falt.setAttribute('aria-controls', lista.id)
@@ -164,7 +165,8 @@ export function skapaPersonvaljare({
     }
     falt.value = ''
     ritaChips()
-    falt.focus()
+    if (falt.hidden) chips.querySelector('button')?.focus()
+    else falt.focus()
   }
 
   async function sök() {

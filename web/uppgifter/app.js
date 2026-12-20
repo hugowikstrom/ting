@@ -400,7 +400,7 @@ function kanDras() {
     !prioritetsval && !valdaEtiketter.size && !beroendefilter.value
 }
 
-async function omorndaUppgifter(dragId, släppId) {
+function ordnaOmUppgifter(dragId, släppId) {
   const från = öppnaVisade.findIndex((task) => task.id === dragId)
   const till = öppnaVisade.findIndex((task) => task.id === släppId)
   if (från === -1 || till === -1 || från === till) return
@@ -449,7 +449,7 @@ function skapaRad(task) {
     rad.addEventListener('drop', (händelse) => {
       händelse.preventDefault()
       rad.classList.remove('drag-over')
-      if (dragId) omorndaUppgifter(dragId, task.id)
+      if (dragId) ordnaOmUppgifter(dragId, task.id)
     })
   }
 
@@ -478,6 +478,19 @@ function skapaRad(task) {
 
   const kropp = el('button', 'uppgift-kropp')
   kropp.type = 'button'
+  if (rad.draggable) {
+    kropp.title = 'Flytta med Alt + pil upp eller ned'
+    kropp.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown')
+    kropp.addEventListener('keydown', e => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return
+      e.preventDefault()
+      const index = öppnaVisade.findIndex(u => u.id === task.id)
+      const mål = index + (e.key === 'ArrowUp' ? -1 : 1)
+      if (!öppnaVisade[mål]) return
+      ordnaOmUppgifter(task.id, öppnaVisade[mål].id)
+      besked.visa(`Plats ${mål + 1} av ${öppnaVisade.length}`)
+    })
+  }
   const titel = el('span', 'uppgift-titel', task.titel)
   kropp.append(titel)
   const meta = el('span', 'uppgift-radmeta')
@@ -670,7 +683,38 @@ const nyttBeroende = document.querySelector('#beroende-nytt')
 const beroendeVal = document.querySelector('#beroende-val')
 let valSerie = 0
 
+const visaEfter = document.querySelector('#visa-efter')
+const efterföljare = document.querySelector('#efterfoljare')
+let följdSerie = 0
+
+visaEfter.addEventListener('click', async () => {
+  const id = valdId
+  const serie = ++följdSerie
+  efterföljare.textContent = 'Hämtar…'
+  try {
+    const { svar, data } = await api('/api/uppgifter?status=oppna')
+    if (serie !== följdSerie || valdId !== id) return
+    if (!svar.ok) return efterföljare.textContent = felmeddelande(svar, data)
+    efterföljare.replaceChildren()
+    for (const u of data.uppgifter) {
+      if (!u.beroenden?.includes(id)) continue
+      const andra = u.foregangare.filter(f => !f.klar && f.id !== id)
+      const länk = el('a', '', u.titel)
+      länk.href = '/uppgifter?uppgift=' + encodeURIComponent(u.id)
+      const rad = el('p', '')
+      rad.append(länk, andra.length ? ' · Väntar även på ' + andra.map(f => f.titel).join(', ') : ' · Kan börja')
+      efterföljare.append(rad)
+    }
+    if (!efterföljare.childElementCount) efterföljare.textContent = 'Inga öppna uppgifter väntar på denna.'
+  } catch {
+    if (serie === följdSerie) efterföljare.textContent = 'Kunde inte läsa uppgifterna.'
+  }
+})
+
 function visaBeroenden(task) {
+  följdSerie++
+  efterföljare.replaceChildren()
+  visaEfter.hidden = task.klar
   valSerie++
   nyttBeroende.hidden = task.klar
   beroendeVal.hidden = true

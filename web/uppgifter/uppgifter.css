@@ -762,3 +762,6 @@
     min-height: 32px;
   }
 }
+
+#efterfoljare { overflow-wrap: anywhere; }
+#efterfoljare a { color: var(--accent); }
