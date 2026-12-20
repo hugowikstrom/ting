@@ -6,7 +6,10 @@ function klipp(värde, min, max) {
   return Math.min(max, Math.max(min, värde))
 }
 
-export function kopplaInteraktion({ stage, modell, duk, index, påÄndra }) {
+// rutnät() ger rutans storlek i dukens pixlar, eller 0 när inget rutnät är
+// på. Rita använder det; Presentationer skickar inget och fäster bara mot
+// bildens kanter, mitten och de andra objekten som förut.
+export function kopplaInteraktion({ stage, modell, duk, index, påÄndra, rutnät = () => 0 }) {
   let aktiv = null
   let senasteKlick = null
 
@@ -48,6 +51,15 @@ export function kopplaInteraktion({ stage, modell, duk, index, påÄndra }) {
     const H = data.storlek.hojd
     const xs = [0, (W - bredd) / 2, W - bredd]
     const ys = [0, (H - hojd) / 2, H - hojd]
+    // Ett påslaget rutnät fäster alltid, inte bara inom SNAP: annars
+    // hamnar objekten mellan rutorna och rutnätet blir meningslöst.
+    // Stödlinjer och de andra objekten får fortfarande ta över när de
+    // ligger närmare.
+    const steg = rutnät()
+    if (steg > 0) {
+      x = Math.round(x / steg) * steg
+      y = Math.round(y / steg) * steg
+    }
     for (const element of data.slides[index()]?.element ?? []) {
       if (egna.includes(element.id)) continue
       xs.push(element.x, element.x + element.bredd / 2 - bredd / 2, element.x + element.bredd - bredd)
@@ -261,10 +273,14 @@ export function kopplaInteraktion({ stage, modell, duk, index, påÄndra }) {
       }
     }
 
-    x = Math.round(x)
-    y = Math.round(y)
-    bredd = Math.round(bredd)
-    hojd = Math.round(hojd)
+    const steg = rutnät()
+    const till = (värde, minsta = 0) => (steg > 0
+      ? Math.max(minsta, Math.round(värde / steg) * steg)
+      : Math.round(värde))
+    x = till(x, -Infinity)
+    y = till(y, -Infinity)
+    bredd = till(bredd, steg || 20)
+    hojd = till(hojd, steg || 20)
 
     modell.uppdateraElement(indexNu, id, { x, y, bredd, hojd }, `drag:${id}`)
     duk.ändraStorlek(id, x, y, bredd, hojd)

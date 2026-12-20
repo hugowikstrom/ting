@@ -1,6 +1,7 @@
 import '../film.js'
 import { redigerbar, ritaLager, ritaKopplingar } from './lager.js'
 import { kopplaMarkering } from './markering.js'
+import { ritningTillSvg } from './svg.js'
 import { api, jsonKropp } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { kopplaMeny } from '../kontor/meny.js'
@@ -44,8 +45,53 @@ const KLIENT = globalThis.crypto?.randomUUID?.() ??
 const bilddialog = document.querySelector('#bilddialog')
 const bildsok = document.querySelector('#bildsok')
 const bildlista = document.querySelector('#bildlista')
+const formdialog = document.querySelector('#formdialog')
+const formlista = document.querySelector('#formlista')
+
+// Formbiblioteket. Rutorna ritas med dukens egna klasser, så paletten
+// visar exakt den form som infogas.
+const FORMBIBLIOTEK = [
+  ['rektangel', 'Rektangel'],
+  ['rundad-rektangel', 'Rundad'],
+  ['ellips', 'Ellips'],
+  ['triangel', 'Triangel'],
+  ['romb', 'Romb'],
+  ['hexagon', 'Hexagon'],
+  ['parallellogram', 'Parallellogram'],
+  ['chevron', 'Processteg'],
+  ['plus', 'Plus'],
+  ['stjärna', 'Stjärna'],
+  ['pil', 'Pil'],
+  ['dubbelpil', 'Dubbelpil'],
+  ['linje', 'Linje'],
+]
 
 const besked = skapaBesked(document.querySelector('#besked'))
+
+// Rutnätet ritas i duken och objekten fäster mot det. Valet sparas i
+// webbläsaren, inte i ritningen: det är ett arbetsläge, inte innehåll.
+const RUTNÄTSNYCKEL = 'ting-rita-rutnat'
+const rutnätVal = document.querySelector('#rutnat')
+let rutnätSteg = 0
+
+function sättRutnät(steg) {
+  rutnätSteg = [10, 20, 40].includes(Number(steg)) ? Number(steg) : 0
+  if (rutnätVal) rutnätVal.value = String(rutnätSteg)
+  dukEl.classList.toggle('rita-rutnat', rutnätSteg > 0)
+  dukEl.style.setProperty('--rutnat', `${rutnätSteg || 20}px`)
+  try {
+    localStorage.setItem(RUTNÄTSNYCKEL, String(rutnätSteg))
+  } catch {
+    // Spärrad lagring: valet gäller då bara den öppna sidan.
+  }
+}
+
+try {
+  sättRutnät(localStorage.getItem(RUTNÄTSNYCKEL))
+} catch {
+  sättRutnät(0)
+}
+rutnätVal?.addEventListener('change', () => sättRutnät(rutnätVal.value))
 
 let ritning = null
 let modell = null
@@ -366,6 +412,7 @@ async function öppna(id) {
     duk,
     index: () => index,
     påÄndra: (typ) => påÄndring(typ),
+    rutnät: () => rutnätSteg,
   })
 
   verktyg = kopplaVerktyg({
@@ -561,6 +608,40 @@ async function fyllBilder(text = '') {
   }
 }
 
+function infogaForm(form) {
+  const extra = form === 'linje'
+    ? { form, bredd: 400, hojd: 40, fyllning: 'transparent', linje: { farg: '#202124', bredd: 3 } }
+    : { form }
+  const id = modell.läggTillElement(index, tomtElement('form', extra))
+  if (id) duk.välj(id)
+  påÄndring('struktur')
+}
+
+function öppnaFormbibliotek() {
+  if (!modell) return
+  if (!formlista.children.length) {
+    for (const [form, namn] of FORMBIBLIOTEK) {
+      const knapp = document.createElement('button')
+      knapp.type = 'button'
+      knapp.dataset.form = form
+      const prov = document.createElement('span')
+      prov.className = `formprov p-form p-form-${form}`
+      prov.setAttribute('aria-hidden', 'true')
+      if (form === 'ellips') prov.style.borderRadius = '50%'
+      if (form === 'rundad-rektangel') prov.style.borderRadius = '8px'
+      const etikett = document.createElement('span')
+      etikett.textContent = namn
+      knapp.append(prov, etikett)
+      knapp.addEventListener('click', () => {
+        formdialog.close()
+        infogaForm(form)
+      })
+      formlista.append(knapp)
+    }
+  }
+  if (!formdialog.open) formdialog.showModal()
+}
+
 function öppnaBildDialog() {
   clearTimeout(bildsokTimer)
   bildsok.value = ''
@@ -623,6 +704,7 @@ function sättPennaAktiv(aktiv) {
 }
 
 pennaKnapp?.addEventListener('click', () => sättPennaAktiv(!pennaAktiv))
+document.querySelector('#formbibliotek-knapp')?.addEventListener('click', öppnaFormbibliotek)
 
 function kopplaPenna() {
   dukEl.addEventListener('pointerdown', (händelse) => {
@@ -881,6 +963,25 @@ async function laddaNerPng() {
   a.remove()
 }
 
+async function laddaNerSvg() {
+  if (!modell) return
+  const data = modell.data()
+  try {
+    const svg = await ritningTillSvg(data.slides[index], data.storlek, data.tema)
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${titelFalt.value.trim() || 'ritning'}.svg`
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    besked.visa('SVG-filen är hämtad.')
+  } catch {
+    besked.visa('Kunde inte skriva SVG-filen.')
+  }
+}
+
 // --- Händelser ------------------------------------------------------
 
 kopplaMeny(document)
@@ -1055,6 +1156,7 @@ document.addEventListener('click', (händelse) => {
   }
 
   if (kommando === 'ny') nyRitning()
+  else if (kommando === 'formbibliotek') öppnaFormbibliotek()
   else if (kommando === 'matt') visaMått()
   else if (kommando === 'koppla') koppla()
   else if (kommando === 'lager') visaLager()
@@ -1062,6 +1164,7 @@ document.addEventListener('click', (händelse) => {
     stängSorterare()
     markeraAlla()
   } else if (kommando === 'ladda-ner') laddaNerPng()
+  else if (kommando === 'ladda-ner-svg') laddaNerSvg()
   else if (kommando === 'ta-bort') taBortRitning()
   else if (kommando === 'stang') window.location.href = '/'
   else if (kommando === 'helskarm') växlaHelskärm()

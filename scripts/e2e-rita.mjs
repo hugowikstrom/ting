@@ -47,6 +47,73 @@ async function meny(page, kommando) {
   await knapp.click()
 }
 
+// Formbiblioteket: paletten infogar formen och saneringen behåller den.
+async function kontrolleraFormbibliotek(page) {
+  await page.click('#formbibliotek-knapp')
+  await page.waitForSelector('#formdialog[open] .formlista button')
+  const antal = await page.locator('#formlista button').count()
+  e2e.kolla('formpaletten visar hela biblioteket', antal === 13, String(antal))
+  e2e.kolla(
+    'varje form har ett namn, inte bara en bild',
+    (await page.locator('#formlista button').allTextContents()).every((text) => text.trim().length > 2),
+  )
+  const före = await page.locator('#duk .p-el-form').count()
+  await page.click('#formlista button[data-form="romb"]')
+  await page.waitForTimeout(100)
+  e2e.kolla('paletten är stängd efter valet', !(await page.locator('#formdialog').evaluate((d) => d.open)))
+  e2e.kolla('romben infogas', (await page.locator('#duk .p-form-romb').count()) === 1)
+  e2e.kolla('den nya formen är markerad', await page.locator('#duk .p-element.vald .p-form-romb').count() === 1)
+  e2e.kolla('formen lades till utöver de gamla', (await page.locator('#duk .p-el-form').count()) === före + 1)
+  await page.click('#verktygsrad [data-kommando="angra"]')
+  await page.waitForTimeout(100)
+  e2e.kolla('ett ångra tar bort den infogade formen', (await page.locator('#duk .p-form-romb').count()) === 0)
+}
+
+// Rutnätet: syns i duken, fäster vid flytt och minns sig över omladdning.
+async function kontrolleraRutnat(page) {
+  await page.selectOption('#rutnat', '40')
+  e2e.kolla('rutnätet syns i duken', await page.locator('#duk.rita-rutnat').count() === 1)
+  const form = page.locator('#duk .p-el-form').first()
+  await form.click()
+  const läget = () => form.evaluate((el) => ({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) }))
+  const före = await läget()
+  await dra(page, form, 23, 17)
+  const efter = await läget()
+  e2e.kolla('objektet fäster mot rutnätet', efter.x % 40 === 0 && efter.y % 40 === 0, JSON.stringify(efter))
+  e2e.kolla('objektet flyttade sig faktiskt', efter.x !== före.x || efter.y !== före.y)
+  // Lämna tillbaka geometrin: senare kontroller läser samma ritning.
+  await page.keyboard.press('Control+z')
+  e2e.kolla('ett ångra återställer flytten', JSON.stringify(await läget()) === JSON.stringify(före))
+
+  await page.reload()
+  await page.waitForSelector('#duk .p-element')
+  e2e.kolla('rutnätsvalet minns sig', (await page.inputValue('#rutnat')) === '40' &&
+    await page.locator('#duk.rita-rutnat').count() === 1)
+  await page.selectOption('#rutnat', '0')
+  e2e.kolla('rutnätet går att stänga av', await page.locator('#duk.rita-rutnat').count() === 0)
+  // Omladdningen tog bort markeringen; välj om inför nästa kontroll.
+  await page.locator('#duk .p-el-form').first().click()
+}
+
+// SVG-exporten: riktiga figurer, inget <foreignObject>, inga skript.
+async function kontrolleraSvg(page) {
+  const text = await page.evaluate(async () => {
+    const svar = await fetch(`/api/ritningar/${new URLSearchParams(location.search).get('id')}`)
+    const ritning = await svar.json()
+    const { ritningTillSvg } = await import('/rita/svg.js')
+    return ritningTillSvg(ritning.sidor[0], ritning.storlek, ritning.tema)
+  })
+  e2e.kolla('svg börjar med en xml-deklaration', text.startsWith('<?xml'))
+  e2e.kolla('svg har rätt storlek', /width="960" height="540"/.test(text), text.slice(0, 200))
+  e2e.kolla('svg innehåller riktiga figurer', /<rect |<ellipse |<polygon |<line /.test(text))
+  e2e.kolla('svg använder inte foreignObject', !/foreignObject/.test(text))
+  e2e.kolla('svg innehåller inga skript', !/<script|javascript:/i.test(text))
+  const taggar = [...text.matchAll(/<(\w+)[\s/>]/g)].map((m) => m[1])
+  e2e.kolla('svg bär med sig texten som text', taggar.includes('text'), taggar.join(','))
+  const dukEfter = await page.locator('body > div[style*="-20000px"]').count()
+  e2e.kolla('mätkopian städas bort efter exporten', dukEfter === 0)
+}
+
 async function kontrolleraMått(page) {
   await meny(page, 'matt')
   await page.fill('#matt [name=x]', '420')
@@ -286,6 +353,9 @@ async function main() {
     const storlekEfter = await rektangel.evaluate((el) => ({ w: el.style.width, h: el.style.height }))
     e2e.kolla('formen ändrar storlek', storlekFöre.w !== storlekEfter.w)
 
+    await kontrolleraFormbibliotek(page)
+    await kontrolleraRutnat(page)
+    await kontrolleraSvg(page)
     await kontrolleraMått(page)
     // Frihandspenna: aktivera verktyget och dra ett stråk över duken.
     await page.click('#penna-knapp')

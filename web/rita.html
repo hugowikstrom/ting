@@ -33,6 +33,7 @@
           <div class="meny-lista">
             <button type="button" data-kommando="ny">Ny ritning</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner PNG</button>
+            <button type="button" data-kommando="ladda-ner-svg">Ladda ner SVG</button>
             <button type="button" data-kommando="ta-bort">Ta bort ritningen</button>
             <button type="button" data-kommando="stang">Till skrivbordet</button>
           </div>
@@ -48,6 +49,7 @@
             <button type="button" data-kommando="pil">Pil</button>
             <button type="button" data-kommando="triangel">Triangel</button>
             <button type="button" data-kommando="stjarna">Stjärna</button>
+            <button type="button" data-kommando="formbibliotek">Fler former…</button>
             <button type="button" data-kommando="bild">Bild från Drive…</button>
           </div>
         </details>
@@ -166,6 +168,7 @@
         <button type="button" data-kommando="pil" title="Pil" aria-label="Pil"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#pil"/></svg></button>
         <button type="button" data-kommando="triangel" title="Triangel" aria-label="Triangel"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#triangel"/></svg></button>
         <button type="button" data-kommando="stjarna" title="Stjärna" aria-label="Stjärna"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#stjarna"/></svg></button>
+        <button type="button" id="formbibliotek-knapp" title="Fler former" aria-label="Fler former">Former…</button>
         <button type="button" id="penna-knapp" title="Frihandspenna" aria-label="Frihandspenna" aria-pressed="false"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#penna"/></svg></button>
         <button type="button" data-kommando="bild" title="Bild…" aria-label="Bild"><svg class="ikon" width="18" height="18" aria-hidden="true"><use href="/kontor/ikoner.svg#bild"/></svg></button>
       </div>
@@ -184,6 +187,16 @@
       <label class="bakgrund-falt">
         Bakgrund
         <input id="bakgrund" type="color" value="#ffffff" aria-label="Bakgrundsfärg" />
+      </label>
+
+      <label class="falt-liten" title="Rutnät och fäste">
+        Rutnät
+        <select id="rutnat" class="talformat" aria-label="Rutnät och fäste">
+          <option value="0">Av</option>
+          <option value="10">10 px</option>
+          <option value="20">20 px</option>
+          <option value="40">40 px</option>
+        </select>
       </label>
 
       <select id="justera" class="talformat" aria-label="Justera mot sidan">
@@ -260,7 +273,7 @@
           <select id="underlag">
             <option value="">Redigerbart</option>
             <option value="last">Låst</option>
-            <option value="dolt">Dolt även i PNG</option>
+            <option value="dolt">Dolt även i PNG och SVG</option>
           </select>
         </label>
         <div class="dialog-knappar">
@@ -284,6 +297,16 @@
           <button type="submit" class="knapp">Använd</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="formdialog" class="dialog" aria-labelledby="formrubrik">
+      <div class="dialog-innehall">
+        <h2 id="formrubrik">Former</h2>
+        <div id="formlista" class="formlista"></div>
+        <div class="dialog-knappar">
+          <form method="dialog"><button type="submit">Stäng</button></form>
+        </div>
+      </div>
     </dialog>
 
     <dialog id="bilddialog" class="dialog bilddialog">
