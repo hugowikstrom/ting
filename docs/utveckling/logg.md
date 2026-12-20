@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 17. Inga nya vägval. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren. För kontroll av sidmålet behövs en testkopia av affärsplanen och gärna förlagans PDF utanför skarpa data.
+
 Varv 16. Inga nya beslut behövs. Delningsmodell, registreringspolicy, CardDAV och TURN kvarstår hos ägaren.
 
 Varv 15. Inga nya beslut behövs. Delningsmodell, registrering, CardDAV och TURN ligger kvar hos ägaren.
@@ -19,6 +21,28 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 17 · Kalender, Uppgifter, Skrivaren och Kontakter
+
+**Nästa trio är Projekt, Kontakter och startsidan/skalet/inloggningen.** Prioritera samtidiga projektändringar, kontaktsammanslagning med två vCard-original och tangentbord i skalet. Meet stod på tur men var reserverat för ett parallellt arbete. Ta upp återanslutningen när den filgränsen är hävd.
+
+### Mål och underlag
+
+Få ett möte från inbjudan till svar, visa vad som behöver göras först, bevara kontaktkort och komma närmare Words sidindelning. Kraven var att kunna följa flödena i Chrome, läsa tillbaka sparade filer och undvika försämring för befintliga dokument. Separata deluppdrag för Skrivaren, Uppgifter och Kontakter, med en andra granskning av kalenderkoden. Backlog default hade åtta öppna uppgifter, inga pågående, minnen eller dokument. Prioritering och jämförelselänkar i [idélistan](ideer.md). Endast designträdet. Inga ändringar av inloggning, delning, CardDAV, TURN eller de reserverade Meet-filerna.
+
+### Resultat och kvarstående arbete
+
+- **Kalender.** Vanlig export saknade mötesfunktion. Separata REQUEST och REPLY går nu via filer med UID, SEQUENCE, ORGANIZER och ATTENDEE. Vidarebefordrade inbjudningar kan öppnas. Svar innehåller inte lokala anteckningar. Arrangören granskar avsändaren och väljer svaret aktivt. Okänd gäst eller fel version godtas inte. CANCEL kunde skapa en ny händelse och hoppas nu över. Ändringar och avbokningar av enstaka tillfällen fungerar redan lokalt. Automatiska utskick, uppdatering av tidigare importerade möten, svar per tillfälle och tidzonssäker export återstår. Fri/upptagen visar kända bokningar i ting för flera personer. Systemnotiser kräver öppen kalenderflik och tillstånd. En ny påminnelse inom en minut efter senaste läsningen kunde utebli. Reproducerad med fast klocka och simulerad notismottagare, nu uppdateras listan vid ändringar.
+- **Uppgifter.** Beroenden per förekomst. Cirklar, för tidig avbockning och borttagning av en föregångare stoppas. Sökning missade delmoment och olika Unicode-former. Daterade uppgifter i kalendern och flera nivåer av underuppgifter fanns redan. Datum per delmoment och återkommande beroenden kvarstår.
+- **Kontakter.** Grupputskick i Till med synliga adresser, högst 50, samlad dubblettvy och befintlig jämförelse och sammanslagning. Sökning på delord fanns. vCard tappade foto, okända fält och visningsnamn när N kom före FN. Texten BEGIN:VCARD mitt i ett fält kunde dela kortet. Oredigerade fält sparas nu och inbäddade rasterfoton visas. Ändrade fält normaliseras. Andra kortets extrafält följer ännu inte med vid sammanslagning.
+- **Skrivaren.** Rektangulärt textomflöde kring ankrade textrutor, högerställda tabbstopp och utfyllnad per nivå i innehållsförteckningen. keepNext och widowControl läses och skrivs. Vanliga stycken kan delas radvis. Zoom påverkade marginalerna och manuella sidbyten räknades dubbelt i förteckningen. Tester med DOCX och utskriftskopia i Chrome. Exakta fria positioner och konturer, listor och radvis delning med noter eller aktivt omflöde återstår. Affärsplanen fanns inte tillgänglig i designträdet. Förändringen från 53 till 51 sidor är inte uppmätt. Jämförde samma sex DOCX-filer mot LibreOffice Writer före (a8f12be) och efter med npm run jamfor:dokument-visuell. Identiska resultat per fil, SSIM i snitt 0,9621 och lägst 0,9119. Sidbrytningsprovet har fortsatt två sidor mot Writers tre.
+- **Drive och Presentationer.** Snabb omladdning vid ODP-öppning gav ett sidfel på ett tomt svar. Nu visas listan och ett besked. De äldre Drive-proven gäller SVG. Typen identifieras från innehållet men filen skickas som bilaga vid direktöppning sedan varv 1. Ingen ändring av de proven. Svartvits färgprov redan rättade och verifierade i båda lägen. Skalcache v48 och 14 poster på /nytt.
+
+### Verifiering
+
+- Chrome mot egen demo på 8297. Kalenderns inbjudan, svar och tidsförslag samt Skrivarens layoutprov i tio teman, ljust och mörkt, 390 och 1280 px. Uppgifter och Kontakter i ting, Candy och Svartvit vid samma bredder och lägen. Isolerade Chrome-prov omfattar bland annat samtidiga flikar, ångra, omladdning, historik, tangentbord, stora filer och nätfel. Ingen fullständig manuell genomgång av varje kombination av funktion och kantfall. Inga externa kalenderprogram öppnades. Libical läste båda mötesfilerna utan fel och godkände regelkontrollen. Ingen verklig e-post skickad och inga notiser verifierade på en fysisk telefon.
+- Alla 21 webbläsarkommandon i package.json gröna efter omprov. Kalender 99/99, Uppgifter 217/217, Skrivaren 119/119, Kontakter 55/55, Drive 100/100, Presentationer 118/118, Nytt 74/74 och teman 564/564. Först kvotfel i temporära filer, därefter egen TMPDIR i designträdet. I Nytt väntar provet på färgövergången. I Wasm kunde testen börja innan Drive var färdig, nu inväntas tomvyn. Även 20 MiB, omstart, mobil och offline gick igenom. Sist npm test 675/675 inklusive båda äldre Drive-proven. Inga överhopp.
+- Egen demo stoppad. Provdata kan finnas kvar i demokopian. Ingen push eller driftsättning. Ordinarie index är skrivskyddat även vid `git reset HEAD -- .`. Incheckningar med separat index och atomisk uppdatering av design-lyft. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v17/index" git status`. Kontrollera först eventuella nya ändringar och synka ordinarie index med `git reset HEAD -- .` när det är skrivbart igen. Lokala provresultat i `var/design-kontroll/v17`.
 
 ## 2026-12-20 · Varv 16 · Filimport och samtidiga strukturändringar
 

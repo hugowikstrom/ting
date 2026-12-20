@@ -354,8 +354,16 @@ Kalendern är gemensam och har månads-, vecko- och agendavy.
 - **Meet** — en händelse kan skapa ett Meet-rum; länken öppnas från dialogen.
 - **Uppgifter** — öppna uppgifter med förfallodatum visas som egna chips och
   öppnar uppgiften i Uppgifter.
-- **Tid** — flytande lokal tid och inkluderande slutdatum. Ingen upprepning,
-  tidszon eller påminnelse.
+- **Tid** — lokal tid och inkluderande slutdatum. Redigera ett tillfälle,
+  följande tillfällen eller en hel serie. Hitta en ledig tid visar kända
+  bokningar per deltagare i ting. Systemnotiser kräver tillstånd och en
+  öppen kalenderflik.
+- **Mötesfiler** — öppna ett sparat möte som arrangör och hämta en inbjudan
+  (REQUEST). Bifoga den själv i ett brev. Mottagaren importerar filen,
+  öppnar mötet, väljer svar och hämtar en REPLY att skicka tillbaka.
+  Kontrollera avsändaren innan du kryssar i ett svar för import. Filen i sig
+  bevisar ingen identitet. Kontrollera tiden vid olika tidszoner. Vanlig
+  export är fortfarande en kalenderkopia. Avbokningar hoppas över.
 
 ## Meet
 
@@ -390,6 +398,9 @@ Uppgifter är en att göra-lista i stil med Google Tasks.
 - **Kopplingar** — uppgiftens ansvarige väljs ur katalogen och förfallodatumet
   syns i kalendern. Därifrån går det tillbaka till uppgiften.
 
+- **Beroenden** — välj uppgifter som måste vara klara före avbockning.
+  Beroendet avser en förekomst. Ta bort länken innan föregångaren raderas.
+
 ## Kontakter
 
 Kontakter är den gemensamma katalogen för användare och externa kontakter.
@@ -399,6 +410,10 @@ Alla appar använder samma lista för mottagare, deltagare och ansvariga.
   kontakter med företag, titel, telefon och anteckning.
 - **Sök och redigera** — sökning på namn, e-post, företag och titel. Egna
   profiluppgifter kan ändras; administratörer kan ändra alla användare.
+- **Grupper och dubbletter** — öppna ett brev med synliga adresser i Till
+  från gruppen eller jämför möjliga dubbletter. Vid vCard-export bevaras
+  orörda originalfält och foton. Spara en kopia före sammanslagning eftersom
+  extrafält från det borttagna kortet kan gå förlorade.
 - **Personväljare** — autocomplete med chips används i mail, kalender och
   uppgifter. Externa e-postadresser kan läggas till i mailens mottagarfält.
 
@@ -741,14 +756,11 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   sida. Bilder i dem följer inte med.
 - Skrivbordet är en startplats: dokument öppnas i skrivaren. Den gamla
   snabbeditorn finns inte kvar, eftersom den inte kunde bevara blockmodellen.
-- Exakt radbrytning och delning av ett stycke över en sidgräns kräver en
-  layoutmotor. ting paginerar per block och mäts mot Writer; pixeljämförelsen
-  är sekundär och sidbrytningen kan skilja (två sidor mot Writers tre i
-  fixturen). Den svagaste dokumentfixturen når 0,943 mot målet 0,95. I
-  utskrift får stycken och listor delas, men skärmvyn paginerar fortfarande
-  per block. Långa innehållsförteckningar och tabeller delas rad för rad.
-  `keepNext` och änkor/horungar följs inte, så en rubrik kan hamna sist på
-  en sida.
+- Skrivaren mäter rader vid sidgränsen. Vanliga textstycken kan delas
+  med skydd mot ensamma rader. Stycken med noter eller aktivt omflöde och
+  listor hanteras fortfarande som block. Grupper med `keepNext` flyttas
+  tillsammans om de ryms. Innehållsförteckningen använder högerställda
+  tabbstopp per nivå och visar utfyllnad enligt tabbstoppet.
 - Anpassade Word-stilar mappas till Normal eller närmaste rubriknivå.
   Teckensnitt som inte finns på maskinen får en ersättningskedja i
   `web/dokument/typsnitt.js`: Calibri→Carlito, Cambria→Caladea,
@@ -757,9 +769,9 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   som har det installerat får det.
 - Ankrade bilder med textomflöde (wrapSquare, wrapTight, wrapThrough)
   flyter till vänster eller höger och texten löper bredvid, och skrivs
-  tillbaka som ankrade objekt. Ankrade textrutor (Words former) läses som
-  vanliga block i textflödet: texten finns kvar men svepas inte, så ett
-  försättsblad hamnar något annorlunda.
+  tillbaka som ankrade objekt. Ankrade textrutor med textomflöde
+  grupperas per ankare och får en rektangulär yta till höger eller vänster.
+  Fri placering och exakta konturer kan skilja sig från Word.
 - Fotnoter placeras längst ned på den sida där noten står, med avskiljande
   linje och dokumentets egen notstil.
 - Tabellernas kolumnbredder, cellernas justering och lodräta läge följer

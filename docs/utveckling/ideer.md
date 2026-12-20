@@ -3,6 +3,39 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 17 · Möten, förberedelser, kontaktkort och utskrift
+
+Prioriteringen bygger på offentliga manualer och egna Chrome-prov i ting. Inga externa kalenderprogram öppnades. Nyare resultat här ersätter äldre öppna punkter nedan.
+
+### Kalender
+
+- [x] P1 Läs och skriv REQUEST och REPLY som filer. Bevara mötesidentitet och sekvens, visa arrangör och möjlig vidarebefordran, kräv aktivt val för inkommande svar. [Thunderbird](https://support.mozilla.org/en-US/kb/inviting-other-people-events) låter arrangören bjuda in och följa svar.
+- [x] P1 Visa kända bokningar per deltagare och be om lov för systemnotiser. Redigera eller avboka en förekomst, ändra följande och visa uppgifter med datum fanns redan. Även BYDAY, COUNT, import av ändrade förekomster och förhandsgranskning finns.
+- [ ] P1 Hantera ändringar och avbokningar mot tidigare inlästa UID och RECURRENCE-ID efter jämförelse. Prova verkliga svar från flera tidszoner och ändrade förekomster. Hantera okända gäster efter vidarebefordran med arrangörens godkännande.
+- [ ] P2 Erbjud direktutskick och svar från Mail som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/workspace/userguides/calendar-module/calendar) och [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/en/groupware/calendar.html). Följ även upp påminnelser när alla flikar är stängda.
+- [ ] P2 [Google Kalender](https://support.google.com/calendar/answer/6294878?hl=en) och [Outlook](https://support.microsoft.com/en-us/outlook/calendar/schedule-a-meeting-or-event-in-outlook) jämför tillgängliga scheman. Visa flera dagar sida vid sida, skilj osäkra tider från helt lediga och visa föreslagen tid i gästernas tidszoner.
+- [ ] P3 Egen idé. Visa när en mötesförberedelse är blockerad och föreslå ny tid först efter sista beroendet.
+
+### Uppgifter
+
+- [x] P1 Beroenden med kontroll av cirklar, radering och avbockning. Sök i delmoment. Träd och visning i Kalender fanns redan.
+- [ ] P2 Ge delmoment egna datum och visa dem i Kalender. Jämför [Google Tasks](https://support.google.com/tasks/answer/12132599?hl=en) med återkommande uppgifter och [Microsoft To Do](https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks) med steg och räknare. Prova återkommande beroenden och samtidiga offlineändringar.
+- [ ] P3 Egen vy över vad som just blev möjligt att göra och vilken avklarad uppgift som öppnade vägen.
+
+### Kontakter
+
+- [x] P1 Bevara bilder och orörda vCard-fält vid import och export. Sök på delord och sammanslagning per kort fanns. Ny gemensam dubblettvy och grupputskick.
+- [ ] P1 Jämför foton och okända extrafält från båda korten innan de slås ihop. Lägg till möjlighet att själv byta foto och ångra sammanslagning. Jämför [Google Kontakter](https://support.google.com/contacts/answer/7078226?hl=en).
+- [ ] P2 Dold kopia för grupper som i [Thunderbird](https://support.mozilla.org/en-US/kb/how-create-and-use-mailing-lists-thunderbird). Bjud in hela gruppen från Kalender som i [Outlook](https://support.microsoft.com/en-us/outlook/send-a-message-or-a-meeting-invite-to-a-contact-group-in-outlook).
+- [ ] P3 Egen idé. Visa ändrade gruppmedlemmar sedan förra utskicket innan någon skickar igen. CardDAV avvaktar ägaren.
+
+### Skrivaren
+
+- [x] P1 Läs och skriv ankrade textrutor, styckevillkor och förteckningens högerställda tabbstopp. Mät enkla stycken radvis och följ grupper som ryms. Jämför [Writers textflöde](https://help.libreoffice.org/latest/en-GB/text/swriter/01/05090300.html).
+- [ ] P1 Mät affärsplanen med exakt samma fil och teckensnitt som förlagan. Granska första avvikande rad per sida. Målet 51 sidor kvarstår.
+- [ ] P2 Dela även listor och stycken med noter eller aktivt omflöde. Hantera fria koordinater, konturer och kollisioner mellan former.
+- [ ] P3 Egen idé. Klicka på en sidgräns för att se vilket styckevillkor, vilken marginal eller vilken form som flyttade texten.
+
 ## Varv 16 · Öppna filer och behåll samtidiga ändringar
 
 P1 skyddar pågående arbete, P2 gör vardagsflöden enklare och P3 är egna försök. Jämförelsen avser produktdokumentation och egna prov med LibreOffice.
