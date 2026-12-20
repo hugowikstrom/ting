@@ -2,11 +2,9 @@
 ;(() => {
   const besked = 'Mail, Meet, delning mellan användare och AI finns i webbvarianten av ting.'
   const serverapp = /^(mail|meet|dela|inloggning)(?:\.html)?(?:\/|$)/
-  const app = stig => stig.slice(lokalBas.length).match(serverapp)?.[1]
-  if (app(location.pathname)) {
-    location.replace(lokalBas)
-    return
-  }
+  const app = stig => stig.startsWith(lokalBas) && stig.slice(lokalBas.length).match(serverapp)?.[1]
+  const direkt = app(location.pathname)
+  if (direkt) history.replaceState(null, '', lokalBas)
 
   function visaWebblänk(mål) {
     const dialog = document.createElement('dialog')
@@ -31,6 +29,7 @@
   }, true)
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (direkt && direkt !== 'inloggning') visaWebblänk(direkt === 'dela' ? '' : direkt)
     const etikett = document.querySelector('.kalender-etikett')
     if (etikett) etikett.textContent = 'Lokal kalender'
 

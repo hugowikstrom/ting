@@ -49,7 +49,10 @@ async function paketera(bas, ut, webb) {
   const väg = new RegExp('(["\x27`])/(?=(?:api|' + namn.join('|') + ')(?=[/?#"`\x27]))', 'g')
   for (const fil of await readdir(ut, { recursive:true })) {
     if (!/\.(html|js|css|webmanifest)$/.test(fil) || fil === 'service-worker.js') continue
-    let text = await readFile(ut + '/' + fil, 'utf8')
+    // Djuplänkar till serverappar ska aldrig starta deras inloggning
+    // eller nätkod. Visa den lokala startsidan med en väg till webben.
+    const endastWebb = ['inloggning.html', 'mail.html', 'meet.html', 'dela.html'].includes(fil)
+    let text = await readFile(endastWebb ? webb + '/index.html' : ut + '/' + fil, 'utf8')
     if (fil.endsWith('.html')) {
       text = text.replace('<head>', `<head>
     <script src="/lokal.js"></script>
