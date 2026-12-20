@@ -3,6 +3,42 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 16 · Öppna filer och behåll samtidiga ändringar
+
+P1 skyddar pågående arbete, P2 gör vardagsflöden enklare och P3 är egna försök. Jämförelsen avser produktdokumentation och egna prov med LibreOffice.
+
+### Presentationer
+
+- [x] P1 Läs bildmallarnas textinställningar, styckeavstånd, listor, kapitäler, krympning och bildformer. Bevara resultatet vid PPTX-export. [Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/masterpage.html) kan ändra en gemensam bakgrund för flera bilder. ting sparar idag varje objekts resultat.
+- [x] P2 Öppna ODP direkt och från Drive. [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/presentation-editor/helpful-hints/supported-formats) och [PowerPoint](https://support.microsoft.com/en-us/powerpoint/use-powerpoint-to-save-or-open-a-presentation-in-the-opendocument-presentation-odp-format) stöder formatet. Prova vad som faktiskt följer med mellan formaten.
+- [ ] P1 Gör ODP-exporten lika användbar som inläsningen. Kontrollera inbäddade bilder, rotation, listor, kopplingar och grupper i Impress efter export från ting. Visa varning före export av sådant som går förlorat.
+- [ ] P2 Låt användaren ändra en gemensam bildmall och tillämpa ändringen på utvalda bilder. Utöka bildmasker, automatisk numrering och provning av olika skriftsystem.
+- [ ] P3 Visa en klickbar karta över rader som får en annan brytning efter typsnittsbyte. Föreslå minsta möjliga justering för varje textruta.
+
+### Rita
+
+- [x] P1 Läs flersidiga ODG-filer från Draw. Behåll bland annat mått, text, sneda streck, bilder och grupper.
+- [ ] P1 Jämför roterade grupper, bildfyllningar, sammansatta banor, symboler, tabeller och inbäddade objekt mot Draw. Visa en rapport över överhoppade objekt per sida.
+- [ ] P2 Spara som ODG för fortsatt arbete i Draw, inklusive lager, förbindelser och sidformat. Kontrollera med [Draws handbok](https://help.libreoffice.org/latest/en-US/text/sdraw/guide/layers.html).
+- [ ] P3 Visa vilka märken i en teknisk ritning som flyttas om man ändrar ett mått och låt användaren låsa de viktigaste.
+
+### Mail
+
+- [x] P1 Låt bara senaste sökningen fylla listan vid val av bilaga.
+- [x] P2 Återanvänd sökord, bilagor, datum och lässtatus i aktuell mapp. [Gmail](https://support.google.com/mail/answer/7190?hl=en) har kombinerbara sökoperatorer.
+- [ ] P2 Visa sparade sökningar som namngivna sökmappar med antal olästa som i [Outlook](https://support.microsoft.com/en-us/outlook/mail/use-search-folders-to-find-messages-or-other-outlook-items). Ge plats åt fler träffar med ett valbart kompakt läge som i [Nextcloud Mail](https://docs.nextcloud.com/server/stable/user_manual/en/groupware/mail.html).
+- [ ] P3 Visa vad som tillkommit i varje sparad sökning sedan användaren senast arbetade med den, även om någon annan redan har läst brevet.
+
+### Kalkylark
+
+- [x] P1 Följ ändrade celladresser genom samtidiga infogningar, borttagningar och bladnamn. Sammanför köad offlinekopia och nytt serverläge. Skydda blad som ändrats under bekräftelse.
+- [ ] P1 Vid motstridiga cellvärden, visa lokal version, gemensamt utgångsvärde och serverversion och välj som i [Calc](https://help.libreoffice.org/latest/en-US/text/shared/guide/collab.html). Gör synkning oberoende av en öppen arkflik. Prova även sortering, längre frånvaro och ångra över en omflyttning.
+
+### Projekt
+
+- [x] P1 Låt fasval följa med andra ändringar av samma kort. Visa båda alternativen vid motstridiga flyttar. Skydda inflyttade uppgifter medan fasradering bekräftas.
+- [ ] P1 Behåll lokala projektutkast efter stängd flik och lös fler oberoende fält i samma kort. Visa ändrade datum tillsammans och låt användaren jämföra före och efter.
+
 ## Varv 15 · Arbeta tillsammans samtidigt
 
 Ordinarie trio plus Projekt. Ordningen nedan väger risken att förlora en ändring högre än fler verktyg.

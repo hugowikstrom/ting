@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 16. Inga nya beslut behövs. Delningsmodell, registreringspolicy, CardDAV och TURN kvarstår hos ägaren.
+
 Varv 15. Inga nya beslut behövs. Delningsmodell, registrering, CardDAV och TURN ligger kvar hos ägaren.
 
 Varv 14. Inga nya beslut behövs. Tidigare frågor om delning, registrering, CardDAV och TURN kvarstår.
@@ -17,6 +19,29 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 16 · Filimport och samtidiga strukturändringar
+
+**Nästa trio är Meet, Kalender och Uppgifter.** Kontrollera först vilka filer som fortfarande ägs av parallella arbeten. Börja med återanslutning i Meet, samtidiga flyttar av återkommande händelser och offlineändringar i underuppgifter. Inga ändringar av TURN eller delningsmodell.
+
+### Mål och avgränsning
+
+Presentationer, Rita och Mail stod på tur. Kalkylark och Projekt tillkom. Målet var att användare ska kunna fortsätta redigera importerade filer och arbeta samtidigt även vid nätavbrott. Kontrollerna jämför innehåll före och efter export, provar filer sparade av LibreOffice och läser tillbaka den gemensamma versionen efter samtidiga ändringar. De största riskerna var förlorat mallarv och celladresser som byter betydelse. Tre deluppdrag för PPTX, OpenDocument och Kalkylark, med separat granskning av Kalkylark och Projekt. Backlog default för ting pekar på huvudträdet och hade åtta öppna uppgifter, inga pågående, minnen eller dokument. Varvets prioriteringar och källor ligger i [idélistan](ideer.md). Endast arbete i designträdet. Inga ändringar i de undantagna appfilerna, inloggningen eller skarpa data. Skalcache v46 och elva poster på /nytt.
+
+### Resultat
+
+- **Presentationer.** Egna PPTX-paket prövar arv från layout och bildbakgrund, överstyrning per nivå, teckenlistor, numrering, avstängda punkter, mjuka radbrytningar, avstånd före och efter stycken, radavstånd, versaler, kapitäler, krympning och bildmasker. Även nollmarginaler och procent med procenttecken. Vid export skrivs de effektiva värdena på objekten. Mallkopplingen blir därmed inte redigerbar som en gemensam mall. Ovanliga nummersystem visas med siffror och andra masknamn än de tio som ritas kan visas rektangulärt. Ingen tillgång till den verkliga investerarpresentationen i uppdraget.
+- **Presentationer och Rita.** Öppna ODP och ODG direkt, i Drive eller genom import. Tidigare gav Drive en enda textruta per ODP-sida. Nu läses sidmått, många stilar, text, figurer, grupper och inbäddade rasterbilder som separata objekt. Bland annat sneda linjer, kurvor i Draw och talaranteckningar. Upprepad öppning från Drive återanvänder arbetskopian. Ritningen listas i Rita medan originalet ligger kvar i Drive. Begränsat stöd för ovanliga former, sammansatta banor, komplexa transformationer och inbäddade objekt. ODP-exporten är fortfarande förenklad. ODG-export ingick inte.
+- **Mail.** Spara och återanvänd sökord, bilagefilter, datum och lässtatus i aktuell mapp. Lokalt per konto i webbläsaren, endast i minnet om identiteten saknas. Ett fördröjt svar kunde ersätta de senaste träffarna i bilageväljaren. Reproducerat före rättning. Nu ignoreras gamla svar och nätfel hanteras.
+- **Kalkylark.** Identifiera blad även efter namnbyte. Spela om samtidiga rad- och kolumnändringar på kopior, flytta formler och jämför cellvärden mot gemensam bas. Köade kopior behåller basen. Testerna hittade fel vid referenser från nya blad, tappat svar efter lyckad infogning, byte av aktivt blad vid fjärrnamnbyte och borttagning trots ny cell under bekräftelsen. Alla fyra reproducerade och rättade. När samma position får två infogningar kommer serverns först. Vid överlappande borttagningar, olika cellvärden, otydligt bladursprung eller otillräcklig historik (64 steg per blad) förklaras konflikten och kopia erbjuds. En arkflik behöver vara öppen för att lösa köade versionskonflikter med formelmotorn. Annars väntar kön. Ångrahistoriken börjar om när hela boken ersätts.
+- **Projekt.** Sammanför fasbyte och övriga ändringar på samma uppgift även under öppen dialog. Olika fasval visas tillsammans. Borttagna beroenden ger ett besked och utkastet finns kvar. Bekräftelse av fasradering avbryts om fasen eller medlemskapet ändrats under tiden. Prov före och efter rättning med uppgift som flyttas in under bekräftelsen. Andra motstridiga kortändringar kräver fortfarande manuell jämförelse. Hämta JSON-kopian innan fliken stängs.
+
+### Verifiering
+
+- Chrome mot egen demo på 8297. ODP och ODG sparade i Impress respektive Draw. I både Rita och Presentationer kontrollerades text, sned linje och laddad bild före och efter omladdning. Mail återläste sparad sökning efter dubbelklick och omladdning. 390 och 1280 px, ljust och mörkt, ting, Candy och Svartvit. Även långa titlar, åäö, emoji, tangentbord, ångra/gör om i titelfält och bakåt. Inte en fullständig provning av varje menyval och stor fil i varje kombination.
+- Kalkylark i tre flikar med Hugo, Anna och Erik, 60 000 celler, avbrott, ångra, samtidiga infogningar och ändrad cell. Även stängd och återöppnad lokal kopia mot ändrad serverbok i de isolerade offlineproven på mobil och skrivbord. Projekt i tre flikar med mobil utan nät, namnbyte, fasbyte och avvikande tredje val. Oberoende granskning av Kalkylark provade också 800 par av radsekvenser, varav 622 sammanfördes och 178 gav konflikt.
+- Alla 21 webbläsarkommandon i package.json gröna inklusive Wasm, logga och omprov. Bland annat Presentationer 118/118, Rita 85/85 efter kompletterat SVG-prov, Drive 99/99, Projekt 132/132, Mail 98/98, Kalkylark 104/104 plus import och tre flikar, Nytt 74/74 och teman 564/564. Svartvits färgprov redan rättade och verifierade i båda lägen. TING_TEST_LO=1 node --test tests/import/odf-grafik.test.mjs gav 6/6 med LibreOffice. Sist npm test 653/653, inga överhopp. Båda gamla Drive-proven gröna utan teständring. SVG identifierades rätt men tilläts tidigare vid direktvisning. Sedan varv 1 skickas SVG som bilaga.
+- Demoprocessen stoppad, provdata finns kvar i demokopian. Ingen push eller driftsättning. Resultat, skärmbilder och separat Git-index i `var/design-kontroll/v16`. Ordinarie index är skrivskyddat även vid `git reset HEAD -- .`. Grenen uppdaterades atomiskt. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v16/index" git status`. Kontrollera först eventuella nya ändringar och synka ordinarie index med `git reset HEAD -- .` när det är skrivbart igen.
 
 ## 2026-12-20 · Varv 15 · Arbeta tillsammans samtidigt
 
