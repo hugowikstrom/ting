@@ -36,6 +36,21 @@ function lokalFormel(formel) {
   return uttryck
 }
 
+// Begränsa redan under expansionen. Många korta XML-noder med
+// text:c får tillsammans aldrig skapa en obegränsat lång cell.
+function celltext(cell) {
+  let kvar = 32767
+  function del(nod) {
+    const typ = lokal(nod.namn)
+    const antalBlanksteg = typ === 's' ? antal(nod, 'c', 32767) : 0
+    const egen = typ === 'tab' ? '\t' : typ === 'line-break' ? '\n' : nod.text
+    kvar -= antalBlanksteg || egen.length
+    if (kvar < 0) throw new Error('En cell får innehålla högst 32 767 tecken')
+    return antalBlanksteg ? ' '.repeat(antalBlanksteg) : egen + nod.barn.map(del).join('')
+  }
+  return barn(cell, 'p').map(del).join('\n')
+}
+
 function läsBlad(tabell, gräns) {
   const celler = {}
   let r = 1
@@ -46,11 +61,12 @@ function läsBlad(tabell, gräns) {
     for (const cell of rad.barn) {
       if (!['table-cell', 'covered-table-cell'].includes(lokal(cell.namn))) continue
       const bredd = antal(cell, 'number-columns-repeated', 16384)
-      let v = attribut(cell, 'string-value') ?? barn(cell, 'p').map(text).join('\n')
+      let v = attribut(cell, 'string-value') ?? celltext(cell)
       if (attribut(cell, 'value') !== undefined) v = Number(attribut(cell, 'value'))
       if (attribut(cell, 'boolean-value') !== undefined) v = attribut(cell, 'boolean-value') === 'true'
       if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('Ogiltigt tal i kalkylarket')
       if (v === '') v = attribut(cell, 'date-value') ?? attribut(cell, 'time-value') ?? ''
+      if (typeof v === 'string' && v.length > 32767) throw new Error('En cell får innehålla högst 32 767 tecken')
       const formel = gräns.formler && attribut(cell, 'formula')
       const f = formel ? lokalFormel(formel) : undefined
       if (formel && !f && v === '') throw new Error('En okänd formel saknar sparat resultat')

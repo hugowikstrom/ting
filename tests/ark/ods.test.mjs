@@ -48,3 +48,12 @@ test('ODS med för många celler, fel dokumenttyp eller oläsbar formel utan res
   await assert.rejects(importeraArk(rot, ods('<table-row><table-cell formula="of:=OKÄND()"/></table-row>')), /formel/)
   assert.equal((await listaArk(rot)).length, 0)
 })
+
+test('långt mellanrum klarar tur och retur och för lång text stoppas före lagring', async t => {
+  const rot = await katalog(t)
+  const text = 'A' + ' '.repeat(257) + 'B'
+  const fil = odf({ typ: 'ark', blad: [{ namn: 'Blad', celler: { A1: { v: text } } }] })
+  assert.equal((await importeraArk(rot, fil)).blad[0].celler.A1.v, text)
+  await assert.rejects(importeraArk(rot, ods('<table-row><table-cell><p>' + 'x'.repeat(32768) +
+    '</p></table-cell></table-row>')), /32 767/)
+})
