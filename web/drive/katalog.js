@@ -214,12 +214,26 @@ export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {
     for (const post of poster) element.append(skapaObjekt(post))
   }
 
+  function markeraAlla() {
+    for (const rad of element.querySelectorAll('.objekt')) {
+      valda.add(rad.dataset.id)
+      rad.classList.add('vald')
+      rad.querySelector('.objekt-val').checked = true
+    }
+    påVal()
+  }
+
   // Tangentbordsnavigering: pil upp/ner flyttar fokus mellan rader, Delete
   // tar bort den fokuserade raden, Enter öppnar den. Bara när fokus ligger
   // på själva radcontainern (inte på kryssrutan/knapparna i den, som redan
   // har sin egen tangentbordshantering).
   element.addEventListener('keydown', (händelse) => {
     const rad = händelse.target.closest?.('.objekt')
+    if (rad && (händelse.ctrlKey || händelse.metaKey) && händelse.key.toLowerCase() === 'a') {
+      händelse.preventDefault()
+      markeraAlla()
+      return
+    }
     if (!rad || händelse.target !== rad) return
     const rader = [...element.querySelectorAll('.objekt')]
     const index = rader.indexOf(rad)
@@ -243,6 +257,7 @@ export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {
   return {
     rita,
     sättLäge,
+    markeraAlla,
     läge: () => läge,
     valda: () => [...valda],
     rensaVal: () => {

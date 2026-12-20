@@ -121,6 +121,13 @@
   font-weight: 600;
 }
 
+#tomt { max-width: min(34rem, 100%); }
+
+.brot, .lage, #tomt, #deladialog {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .brot {
   display: flex;
   align-items: center;
@@ -155,6 +162,7 @@
 }
 
 .drive-verktyg {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -194,6 +202,7 @@
 }
 
 .bulk {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -731,7 +740,7 @@
   }
   .ny-knapp { margin: 0; }
   .drive-huvud { padding: 12px; overflow: auto; }
-  .drive-verktyg { flex-wrap: wrap; gap: 8px; }
+  .drive-verktyg { gap: 8px; }
   .lagring { order: 1; }
   .drive-app .sokfalt { order: 1; flex-basis: 100%; max-width: none; }
 }
