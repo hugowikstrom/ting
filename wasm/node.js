@@ -120,3 +120,8 @@ export {
   kräverServer as readFileSync, kräverServer as writeFileSync, kräverServer as mkdirSync,
   kräverServer as chmodSync, kräverServer as fileURLToPath, kräverServer as relative,
 }
+
+// Lokala anrop är redan köade i en separat webbarbetare. QuickJS har
+// varken Nodes arbetstrådar eller dess hashfunktion för bekräftelselistor.
+export const Worker = null
+export const createHash = null

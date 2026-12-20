@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { lasRitning } from './rita.mjs'
 import { createHash, randomUUID } from 'node:crypto'
-import { listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
+import { crc32, listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { skrivZip } from './ooxml/zip-skriv.mjs'
 import { lasDokument, listaDokument, skapaDokument, taBortDokument } from './dokument.mjs'
 import { importeraArk, lasArk, listaArk, skapaArk, taBortArk } from './ark.mjs'
@@ -1382,7 +1382,13 @@ export function skapaDrive({
       }
     }
     if (!post.kastad || !objekt.has(id)) throw fel(409, 'Papperskorgen har ändrats')
-    const kod = träffar.length ? createHash('sha256').update(JSON.stringify([idn, träffar])).digest('hex') : ''
+    // Koden knyter bekräftelsen till listan. I den lokala utgåvan
+    // räcker en kontrollsumma för att upptäcka ändringar mellan dialogerna.
+    let kod = ''
+    if (träffar.length) {
+      const lista = Buffer.from(JSON.stringify([idn, träffar]))
+      kod = createHash ? createHash('sha256').update(lista).digest('hex') : String(crc32(lista))
+    }
     return { kod, anvandning: träffar.map(([, namn]) => namn), idn }
   }
 
@@ -1454,7 +1460,7 @@ export function skapaDrive({
     mappar,
     laddaUpp,
     kopieraObjekt,
-    batchZip: zipIndex ? batchZip : köaZip,
+    batchZip: zipIndex || !Worker ? batchZip : köaZip,
     versioner,
     nyVersion,
     versionInnehall,
