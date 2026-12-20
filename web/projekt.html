@@ -74,6 +74,7 @@
             <option value="manad">Månad</option>
           </select>
         </label>
+        <button id="ga-till-idag" type="button" class="knapp-liten" title="Visa dagens datum i schemat">Idag</button>
       </div>
       <div class="verktygsgrupp kritisk-linje-legend" title="Uppgifter som direkt avgör projektets sluttid — en försening här försenar hela projektet.">
         <span class="kritisk-linje-prick" aria-hidden="true"></span>
@@ -96,7 +97,21 @@
           <button id="ladda-om" class="knapp-liten" type="button">Ladda om</button>
         </div>
 
-        <div class="projekt-split">
+        <div id="projekt-lage" class="projekt-lage" role="status" aria-label="Projektets läge" hidden>
+          <span class="projekt-lage-matare" aria-hidden="true"><span id="projekt-lage-fyllning"></span></span>
+          <span id="projekt-lage-text"></span>
+        </div>
+
+        <div id="projekt-split" class="projekt-split">
+          <div id="tomt-projekt" class="tomt-projekt" hidden>
+            <h2>Börja med en uppgift</h2>
+            <p>Lägg till det som ska göras, med start och slut. Uppgifterna hamnar i en lista och ritas som staplar i schemat. Faser samlar uppgifter som hör ihop.</p>
+            <div class="tomt-projekt-knappar">
+              <button type="button" class="knapp" data-kommando="ny-uppgift">Ny uppgift</button>
+              <button type="button" class="knapp-liten" data-kommando="ny-fas">Ny fas</button>
+            </div>
+          </div>
+
           <aside id="uppgiftslista-rot" class="uppgiftslista-rot" aria-label="Uppgifter">
             <div class="uppgiftslista-huvud">
               <span>Uppgift</span>
@@ -173,7 +188,8 @@
 
         <div class="faltrad">
           <label for="uppgift-beroenden">Beroende av</label>
-          <select id="uppgift-beroenden" multiple size="4"></select>
+          <select id="uppgift-beroenden" multiple size="4" aria-describedby="uppgift-beroenden-hjalp"></select>
+          <span id="uppgift-beroenden-hjalp" class="falthjalp">Uppgifter som redan beror på den här går inte att välja.</span>
         </div>
 
         <div class="faltrad">

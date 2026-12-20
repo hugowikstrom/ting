@@ -30,7 +30,7 @@
         id="sok"
         class="sokfalt"
         type="search"
-        placeholder="Sök namn, e-post eller företag"
+        placeholder="Sök namn, e-post, telefon eller företag"
         aria-label="Sök personer"
         autocomplete="off"
       />
@@ -46,6 +46,7 @@
         <button type="button" class="nav-val aktiv" data-typ="alla">Alla</button>
         <button type="button" class="nav-val" data-typ="anvandare">Användare</button>
         <button type="button" class="nav-val" data-typ="kontakt">Kontakter</button>
+        <button type="button" class="nav-val" data-typ="fodelsedagar">Födelsedagar</button>
         <div id="grupp-filter" class="grupp-filter" aria-label="Filtrera på grupp"></div>
         <p id="katalog-antal" class="katalog-antal"></p>
       </aside>
@@ -110,7 +111,7 @@
         </div>
         <div class="faltrad">
           <label for="person-farg">Färg</label>
-          <input id="person-farg" type="color" value="#1a73e8" />
+          <input id="person-farg" type="color" value="#06605b" />
         </div>
 
         <p id="person-fel" class="dialog-fel" role="alert" hidden></p>

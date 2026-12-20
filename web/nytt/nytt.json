@@ -1,0 +1,394 @@
+[
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Sidan Nytt i ting",
+    "text": "Här samlas dag för dag vad som har hänt i ting: nya funktioner, rättade fel och vad genomgångarna av apparna har kommit fram till. Filtrera på app och typ eller sök i texten. Sidan nås från appväxlaren och från skrivbordet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Nytt utseende i alla appar",
+    "text": "ting har fått ett eget uttryck med linne, bläck och petrol i stället för de lånade färgerna. Knappar, fält, menyer och tomma lägen ser likadana ut i alla appar, och skrivbordet och inloggningen har fått ett skärgårdsmotiv."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Tio teman att välja mellan",
+    "text": "Palettknappen uppe till höger byter tema direkt: ting, Strikt, Candy, Cartoon, Google, Microsoft, LibreOffice, Flower Power, 8-bit och Svartvit. Alla finns i ljust och mörkt läge. Valet sparas i webbläsaren och gäller även inloggningen och delade filer."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "En gemensam logga",
+    "text": "Ordmärket ting skrivs nu likadant överallt, med blå text och röd prick över i:et. Samma logga finns på appikonerna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Mobilgränssnitt med bottenrad",
+    "text": "På telefonen finns Drive, Mail, Kalender och Uppgifter i en rad längst ner, och resten av apparna under Mer. Listor öppnar en detaljvy med tillbakaknapp, verktygsrader rullar i sidled och knapparna har fått större tryckytor. ting går också att installera som webbapp på hemskärmen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "ting lokalt med WebAssembly",
+    "text": "Det finns en variant av ting som kör helt i webbläsaren, utan server och utan inloggning. Filerna sparas lokalt och apparna fungerar utan nät. Hela arbetsytan kan exporteras till en fil och läsas in igen. Mail, Meet, delning och AI finns bara i webbvarianten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "26 nya introduktionsfilmer",
+    "text": "Varje app har en berättad introduktionsfilm som startas med filmknappen uppe till höger. Filmerna finns i liggande format för datorn och stående format för telefonen, och rätt format väljs efter skärmen. Två filmer förklarar WebAssembly-varianten och skillnaden mellan varianterna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Logga in med mejllänk eller gemensamt lösenord",
+    "text": "Skriv din e-postadress på inloggningssidan så kommer en länk som loggar in dig. Enheten du öppnar länken på blir ihågkommen. Som alternativ går det att logga in med e-post och kontorets gemensamma lösenord."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Bättre kontrast i text och markeringar",
+    "text": "Initialer, statusmarkeringar och text på inloggningssidan hade på några ställen för svag kontrast. De är nu tydligt läsbara i både ljust och mörkt läge."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ting",
+    "rubrik": "Genomgång av Uppgifter, Projekt och Kontakter",
+    "text": "De tre apparna har gåtts igenom funktion för funktion i Chrome, på datorskärm och telefonbredd, i ljust och mörkt läge och i flera teman, med långa namn, emoji, dubbelklick, bakåtknapp, omladdning och två flikar. Det som hittades står som rättningar och iakttagelser här nedanför."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Tilldelade mig",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "text": "En ny vy i Uppgifter samlar alla öppna uppgifter där du står som ansvarig, oavsett lista och datum. Det du lägger till där får dig som ansvarig direkt."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Byt namn på, arkivera och ta bort listor",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "text": "När du står i en lista finns nu knapparna Byt namn, Arkivera och Ta bort listan bredvid rubriken, även på telefon. En lista som innehåller uppgifter tas aldrig bort i tysthet: flytta eller ta bort uppgifterna först, eller arkivera listan."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Snabbtillägget förstår fler datum",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "text": "Skriv ”Ring banken i morgon”, ”Boka resa om 2 veckor”, ”Fira den 6 juni” eller ”Julklappar 24/12” så sätts förfallodatumet av sig självt. Både ”i dag” och ”idag” fungerar."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Omladdning och bakåtknappen",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "text": "Vyn och den öppna uppgiften står nu i adressen. Laddar du om sidan hamnar du där du var, och bakåtknappen stänger uppgiften i stället för att lämna Uppgifter. Escape stänger också."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Listan håller sig färsk",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "text": "När du kommer tillbaka till fliken läses uppgifterna om, så att det kollegor eller en annan flik har ändrat syns utan omladdning."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Ändringar försvann vid snabbt byte av uppgift",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "Om du ändrade en titel eller anteckning och genast klickade på en annan uppgift kunde ändringen gå förlorad. Nu sparas den alltid först. Det gäller även om du laddar om sidan mitt i en redigering."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Falskt besked om ändring i en annan flik",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "Ett dubbelklick på en kryssruta, eller två ändringar tätt efter varandra, kunde ge beskedet att uppgiften ändrats i en annan flik. Ändringar i samma flik sparas nu i tur och ordning."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Långa namn sprängde listan",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "En uppgift med ett långt ord utan mellanslag gjorde hela listan bredare än fönstret, så att datum och kryssrutor hamnade utanför. Långa namn kortas nu av med tre punkter."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Återkommande uppgifter dubblerades",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "Om du bockade av en återkommande uppgift, ångrade dig och bockade av den igen skapades två kopior av nästa tillfälle. Nu skapas bara en."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Delmoment följer med till nästa tillfälle",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "När en återkommande uppgift bockas av får nästa tillfälle samma delmoment, obockade. Tidigare försvann de."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Varannan vecka förblev varannan vecka",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "En uppgift som upprepas med ett eget intervall eller slutdatum tappade det när något annat fält ändrades. Nu behålls upprepningen så länge du inte själv byter den."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Nya uppgifter hamnade i en arkiverad lista",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "Om den första listan var arkiverad hamnade det du lade till i I dag eller Kommande där, och syntes inte. Nya uppgifter läggs nu i den första lista som inte är arkiverad."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Tangentbordet tappade platsen i listan",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "text": "När du bockade av en uppgift med mellanslag hoppade fokus tillbaka till sidans början. Nu stannar du kvar i listan, på nästa rad. Listan Slutförda fälls inte heller ihop varje gång något ändras, och listan blinkar inte till efter varje ändring."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Uppgifter jämfört med andra kontor",
+    "typ": "jamforelse",
+    "app": "uppgifter",
+    "text": "Vi har jämfört med Google Tasks, Microsoft To Do och Planner samt Nextcloud Tasks. ting har redan delmoment, upprepning, ansvarig och datum i klartext. Det som saknas mest är påminnelser som når dig utanför fliken, ångra efter avbockning och borttagning, tavla med kolumner, etiketter och att se sina uppgifter i kalendern åt båda håll."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Påminnelser syns bara i den öppna fliken",
+    "typ": "iakttagelse",
+    "app": "uppgifter",
+    "text": "En påminnelse visas i dag som ett kort besked när Uppgifter är öppet, och bara för uppgifter i den vy du står i. Flera påminnelser samtidigt skriver över varandra. Riktiga påminnelser via mejl eller notis står högt på listan över förbättringar."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Ordna om utan mus",
+    "typ": "iakttagelse",
+    "app": "uppgifter",
+    "text": "Egen ordning kräver i dag att man drar raderna med musen. Det går inte med tangentbord och fungerar dåligt på pekskärm. Flytta upp och ned med knappar eller tangenter är inte gjort än."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Projektets läge i en rad",
+    "typ": "funktion",
+    "app": "projekt",
+    "text": "Ovanför schemat står nu hur många uppgifter som är klara, hur stor del av arbetet som är gjort, vad som är försenat och när planen tar slut. Försenade uppgifter märks ut i listan och i schemat, och projektlistan visar samma läge för varje projekt."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Styr schemat med tangentbordet och hoppa till idag",
+    "typ": "funktion",
+    "app": "projekt",
+    "text": "Markera en stapel och flytta uppgiften en dag i taget med piltangenterna. Med skift ändras bara slutdatumet. Knappen Idag rullar schemat till dagens datum, och schemat öppnas där i stället för vid projektets första dag."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Ändringar försvann om sidan lämnades direkt",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "Den som ändrade något och genast laddade om, stängde fliken eller gick vidare kunde tappa ändringen. Nu sparas den på vägen ut."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Halvskriven uppgift försvann när någon annan sparade",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "När en kollega sparade i samma projekt laddades sidan om, och en öppen dialog med text gick förlorad. Nu hämtas kollegans ändringar in utan omladdning och dialogen ligger kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Listan och schemat hamnade i otakt",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "Uppgiftsraderna var smalare än listan, kolumnerna stämde inte med rubrikerna och raderna låg en bit ovanför sina staplar. Nu linjerar rader, kolumner och staplar, och månadens namn följer med när man rullar i sidled."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Ett felskrivet årtal kunde låsa projektet",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "En uppgift med slutdatum långt in i framtiden gjorde schemat så stort att sidan hängde sig och projektet inte gick att öppna. Schemat visar nu högst tre år, säger till när det är avkortat, och dialogen stoppar uppgifter som är längre än så."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Beroenden kunde gå runt i en cirkel",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "Två uppgifter kunde bero på varandra, och då försvann den kritiska linjen utan förklaring. Uppgifter som redan beror på den man redigerar går inte längre att välja."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Enter öppnar uppgiften från schemat",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "Staplarna gick att nå med tabb men inte att öppna utan mus. Nu öppnar Enter och mellanslag uppgiften, och markeringen ligger kvar på stapeln efter en ändring."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Klar betyder 100 procent",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "En uppgift kunde stå som Klar med 0 procent framsteg, eller som Ej påbörjad med 100. Status och framsteg följer nu varandra i dialogen."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Tryggare CSV-export",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "Uppgiftsnamn som börjar med likhetstecken, plus, minus eller snabel-a tolkas inte längre som formler när filen öppnas i ett kalkylprogram, och namn med semikolon hamnar i rätt kolumn."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Ett nytt projekt säger hur man börjar",
+    "typ": "rattning",
+    "app": "projekt",
+    "text": "Ett tomt projekt visade bara en tom lista och ett tomt schema. Nu finns en kort förklaring och knappar för första uppgiften och första fasen."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Projekt jämfört med andra planeringsverktyg",
+    "typ": "jamforelse",
+    "app": "projekt",
+    "text": "Jämfört med Microsoft Project och Planner, ProjectLibre, GanttProject, OpenProject och Nextcloud Deck har ting det grundläggande: faser, milstolpar, beroenden, kritisk linje, dra i staplar och samtidig redigering. Det som saknas mest är att efterföljande uppgifter flyttas automatiskt när en föregångare flyttas, en tavla med kort per status, arbetsdagar och helgdagar, underuppgifter, en baslinje att jämföra mot och utskrift av schemat."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Kritisk linje syns dåligt i temat Svartvit",
+    "typ": "iakttagelse",
+    "app": "projekt",
+    "text": "Den kritiska linjen märks ut med röd ram. I temat Svartvit blir ramen grå och svår att skilja från andra staplar. Den behöver ett mönster eller en tjockare ram som inte hänger på färgen."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "CSV-filen öppnas i en enda kolumn i svenskt Excel",
+    "typ": "iakttagelse",
+    "app": "projekt",
+    "text": "Exporten skiljer kolumnerna med komma. Excel med svenska inställningar väntar sig semikolon och lägger då allt i första kolumnen. LibreOffice frågar vid öppning och klarar båda. En export till kalkylark i ting eller till xlsx vore säkrare."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Födelsedagar på gång",
+    "typ": "funktion",
+    "app": "kontakter",
+    "text": "Kontakter har fått vyn Födelsedagar. Den visar vilka i katalogen som fyller år de närmaste 60 dagarna, i ordning, med veckodag och hur mycket de fyller. Hos varje person står också födelseåret och, när dagen närmar sig, hur många dagar det är kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Kopiera e-post, telefon och adress med ett klick",
+    "typ": "funktion",
+    "app": "kontakter",
+    "text": "Bredvid e-post, telefonnummer och adress finns nu knappen Kopiera. Uppgiften hamnar i urklipp och kan klistras in var som helst. Knapparna är stora nog att träffa med tummen på telefonen."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Länk till en person, och bakåtknappen fungerar",
+    "typ": "funktion",
+    "app": "kontakter",
+    "text": "Den person du har öppnat står nu i adressfältet. Du kan ladda om sidan utan att tappa bort dig, skicka länken till en kollega och gå tillbaka till listan med webbläsarens eller telefonens bakåtknapp. Tidigare lämnade bakåtknappen Kontakter helt."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Export och import tappar inte längre uppgifter",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "En exporterad kontakt (.vcf) saknade extra telefonnummer, adress, födelsedag och grupp, och vid import försvann även anteckningen. Nu följer alla uppgifter med åt båda hållen, också från kort som skapats i andra program."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Exportera alla tar med hela katalogen",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Exportera alla stannade tidigare vid 200 personer utan att säga till. Nu kommer alla med."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Kalkylblad med semikolon går att importera",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "CSV-filer sparade med svenska inställningar (semikolon mellan kolumnerna) eller från vissa kalkylprogram lästes inte in: alla rader hoppades över. Nu känns skiljetecknet igen, och kolumner för titel, grupp, adress, födelsedag och anteckning tas med. Stora filer importeras också betydligt snabbare."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Sök på telefonnummer, grupp och anteckning",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Sökfältet hittade bara namn, e-post, företag och titel. Nu går det att söka på telefonnummer (oavsett mellanslag och bindestreck), grupp, avdelning, adress och anteckning."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Nya kontakter får egna färger",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Alla kontakter som skapades i formuläret fick samma blå färg. Nu får varje ny kontakt en egen färg om du inte väljer en själv."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Gruppen syns hos kontakten",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Gruppen gick att fylla i men visades aldrig bland kontaktens uppgifter. Nu står den där."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Namn med emoji eller siffror i bokstavsskenan",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Ett namn som började med en emoji gav ett trasigt tecken i bokstavsraden till höger om listan. Sådana namn, och namn som börjar med en siffra, samlas nu under #."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Stabilare lista när mycket händer samtidigt",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Skrev man fort i sökfältet kunde ett äldre svar hinna ikapp och visa fel träffar. Dubbelklick på Visa fler gav dubbletter, och en stjärnmarkering fällde ihop en lång lista till de första femtio. Allt detta är rättat, och antalet visas nu som till exempel 50 av 230 personer."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Två flikar krockar inte längre",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Om en kontakt ändrats i en annan flik medan du redigerade fastnade formuläret med ett kort felbesked. Nu förklarar det vad som hänt och låter dig spara dina ändringar eller avbryta. En kontakt som redan tagits bort på annat håll går också att ta bort utan fel."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Piltangenter i listan",
+    "typ": "rattning",
+    "app": "kontakter",
+    "text": "Pil upp och ned samt Home och End flyttar nu mellan personerna i listan, och det syns tydligt vilken rad som har fokus."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Kontakter jämfört med Google Kontakter, Outlook, Nextcloud och Thunderbird",
+    "typ": "jamforelse",
+    "app": "kontakter",
+    "text": "Grunderna finns: sökning, grupper, favoriter, import och export. Det som de andra har och ting saknar är framför allt kontakter utan e-postadress, flera adresser och nummer med etikett per person, bild, sammanslagning av dubbletter, papperskorg och synk med telefonens adressbok (CardDAV). ting har å andra sidan något de saknar: aktivitet med senaste kontakt och kommande gemensamma möten direkt hos personen."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "En kontakt måste ha en e-postadress",
+    "typ": "iakttagelse",
+    "app": "kontakter",
+    "text": "Det går inte att spara någon som du bara har ett telefonnummer till, och sådana rader hoppas över vid import. Det är den vanligaste invändningen mot Kontakter i genomgången och står högst på listan över förbättringar."
+  },
+  {
+    "datum": "2026-12-20",
+    "rubrik": "Ett påbörjat formulär sparas inte vid omladdning",
+    "typ": "iakttagelse",
+    "app": "kontakter",
+    "text": "Laddas sidan om mitt i en redigering försvinner det du hunnit skriva. Ett utkast som ligger kvar till nästa gång är föreslaget men inte byggt."
+  }
+]

@@ -1,5 +1,6 @@
 // E2E för uppgiftslistan: snabbtillägg, vyer, listor, detaljredigering,
-// ansvarig och borttagning.
+// ansvarig och borttagning, samt kantfall: långa namn, snabba klick,
+// omladdning, bakåtknappen, två flikar, tangentbord, mobil och teman.
 
 import {
   skapaDataKatalog,
@@ -9,6 +10,330 @@ import {
 } from './e2e/hjalp.mjs'
 
 const e2e = skapaE2E()
+
+function titlar(page) {
+  return page.locator('.uppgift-titel').allTextContents()
+}
+
+async function väntaPåTitel(page, text) {
+  await page.waitForFunction((sökt) =>
+    [...document.querySelectorAll('.uppgift-titel')].some((nod) => nod.textContent === sökt), text)
+}
+
+async function läggTill(page, text) {
+  await page.fill('#ny-uppgift', text)
+  await page.press('#ny-uppgift', 'Enter')
+  await page.waitForFunction(() => document.querySelector('#ny-uppgift').value === '')
+  await page.waitForSelector('.uppgift-rad.vald')
+}
+
+function datum(dagar) {
+  const d = new Date()
+  d.setDate(d.getDate() + dagar)
+  const två = (tal) => String(tal).padStart(2, '0')
+  return `${d.getFullYear()}-${två(d.getMonth() + 1)}-${två(d.getDate())}`
+}
+
+async function kantfall(page, server, browser) {
+  const api = `${server.bas}/api/uppgifter`
+  const anrop = page.request
+
+  // --- Långa namn, å/ä/ö och emoji ---------------------------------
+  await page.click('.uppgifter-nav [data-vy="alla"]')
+  await page.waitForSelector('.uppgifter-nav [data-vy="alla"].aktiv')
+  const långt = `Åäö 🎉 ${'Superlångtnamnutanmellanslag'.repeat(8)}`
+  await läggTill(page, långt)
+  await väntaPåTitel(page, långt)
+  const spill = await page.evaluate(() => {
+    const huvud = document.querySelector('.uppgifter-huvud')
+    return huvud.scrollWidth - huvud.clientWidth
+  })
+  e2e.kolla('ett långt namn utan mellanslag spränger inte listan', spill <= 0, `${spill}px`)
+  await läggTill(page, '<img src=x onerror=alert(1)> & "citat"')
+  e2e.kolla(
+    'specialtecken visas som text',
+    (await titlar(page)).includes('<img src=x onerror=alert(1)> & "citat"') &&
+      (await page.locator('.uppgiftslista img').count()) === 0,
+  )
+
+  // --- Snabbt byte av uppgift mitt i en redigering ------------------
+  await läggTill(page, 'Första')
+  await läggTill(page, 'Andra')
+  await page.click('.uppgift-rad:has-text("Första") .uppgift-kropp')
+  await page.fill('#uppgift-titel', 'Första, ändrad')
+  await page.click('.uppgift-rad:has-text("Andra") .uppgift-kropp')
+  await page.waitForTimeout(900)
+  const efterByte = await titlar(page)
+  e2e.kolla(
+    'en ändring sparas även om man genast väljer en annan uppgift',
+    efterByte.includes('Första, ändrad') && efterByte.includes('Andra'),
+    efterByte.join(' | '),
+  )
+  e2e.kolla(
+    'detaljpanelen visar den nyvalda uppgiften',
+    (await page.inputValue('#uppgift-titel')) === 'Andra',
+  )
+
+  // --- Dubbelklick på kryssrutan -----------------------------------
+  await page.dblclick('.uppgift-rad:has-text("Andra") .uppgift-kryss')
+  await page.waitForTimeout(700)
+  const beskedText = await page.textContent('#besked')
+  e2e.kolla(
+    'dubbelklick på kryssrutan ger inget falskt konfliktbesked',
+    !beskedText.includes('annan flik') && !e2e.sidfel.some((text) => text.includes('409')),
+    beskedText,
+  )
+
+  // --- Tangentbord: fokus stannar i listan --------------------------
+  await page.focus('.uppgift-rad:has-text("Första, ändrad") .uppgift-kryss')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() =>
+    document.querySelector('.slutforda')?.textContent.includes('Första, ändrad'))
+  e2e.kolla(
+    'fokus stannar i listan när en uppgift bockas av med tangentbordet',
+    await page.evaluate(() => Boolean(document.activeElement?.closest('.uppgiftslista'))),
+  )
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  e2e.kolla(
+    'Enter på en rad öppnar uppgiften',
+    await page.evaluate(() => Boolean(document.querySelector('.uppgift-rad.vald'))),
+  )
+
+  // --- Slutförda förblir utfälld -----------------------------------
+  await page.click('.slutforda summary')
+  await page.click('.slutforda .uppgift-rad:has-text("Första, ändrad") .uppgift-kropp')
+  await page.fill('#uppgift-titel', 'Första, klar')
+  await väntaPåTitel(page, 'Första, klar')
+  e2e.kolla(
+    'Slutförda förblir utfälld när en klar uppgift ändras',
+    await page.evaluate(() => document.querySelector('.slutforda')?.open === true),
+  )
+
+  // --- Snabbdatum --------------------------------------------------
+  const fall = [
+    ['Ring banken i dag', 'Ring banken', datum(0)],
+    ['Skicka brev i morgon', 'Skicka brev', datum(1)],
+    ['Boka resa om 2 veckor', 'Boka resa', datum(14)],
+  ]
+  for (const [text, titel, väntat] of fall) {
+    await läggTill(page, text)
+    await väntaPåTitel(page, titel)
+    const fick = await page.inputValue('#uppgift-forfaller')
+    e2e.kolla(`snabbdatum: "${text}" ger ${väntat}`, fick === väntat, fick)
+  }
+  await läggTill(page, 'Julklappar 24/12')
+  await väntaPåTitel(page, 'Julklappar')
+  e2e.kolla(
+    'snabbdatum: dag/månad tolkas som nästa sådant datum',
+    /^\d{4}-12-24$/.test(await page.inputValue('#uppgift-forfaller')) &&
+      (await page.inputValue('#uppgift-forfaller')) >= datum(0),
+    await page.inputValue('#uppgift-forfaller'),
+  )
+
+  // --- Upprepning med intervall överlever en redigering --------------
+  const { listor } = await (await anrop.get(`${api}/listor`)).json()
+  const arbete = listor.find((lista) => lista.namn === 'Arbete')
+  const varannan = await (await anrop.post(`${api}/uppgifter`, {
+    data: {
+      listaId: arbete.id,
+      titel: 'Varannan vecka',
+      forfaller: datum(3),
+      upprepning: { typ: 'vecka', intervall: 2, slutDatum: datum(300) },
+    },
+  })).json()
+  // Omläsningen vid fokus hålls igen en sekund efter den senaste läsningen.
+  await page.waitForTimeout(1100)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await väntaPåTitel(page, 'Varannan vecka')
+  e2e.kolla('listan uppdateras när fönstret får fokus igen', true)
+  await page.click('.uppgift-rad:has-text("Varannan vecka") .uppgift-kropp')
+  await page.fill('#uppgift-anteckning', 'Ta med nycklar')
+  await page.waitForTimeout(900)
+  const sparadVarannan = (await (await anrop.get(`${api}/uppgifter/${varannan.uppgift.id}`)).json()).uppgift
+  e2e.kolla(
+    'upprepningens intervall och slutdatum behålls när uppgiften redigeras',
+    sparadVarannan.anteckning === 'Ta med nycklar' &&
+      sparadVarannan.upprepning?.intervall === 2 &&
+      sparadVarannan.upprepning?.slutDatum === datum(300),
+    JSON.stringify(sparadVarannan.upprepning),
+  )
+
+  // --- Omladdning --------------------------------------------------
+  await page.fill('#uppgift-titel', 'Varannan vecka, omladdad')
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForSelector('.uppgift-rad.vald')
+  await page.waitForFunction(() => document.querySelector('#uppgift-titel').value.includes('omladdad'), null, { timeout: 5000 })
+    .catch(() => {})
+  e2e.kolla(
+    'omladdning behåller vyn och den valda uppgiften',
+    (await page.textContent('#vy-titel')) === 'Alla' &&
+      (await page.locator('.uppgift-rad.vald').count()) === 1,
+    await page.textContent('#vy-titel'),
+  )
+  const omladdad = (await (await anrop.get(`${api}/uppgifter/${varannan.uppgift.id}`)).json()).uppgift
+  e2e.kolla(
+    'en ändring mitt i en redigering sparas vid omladdning',
+    (await page.inputValue('#uppgift-titel')) === 'Varannan vecka, omladdad' &&
+      omladdad.titel === 'Varannan vecka, omladdad' &&
+      (await titlar(page)).includes('Varannan vecka, omladdad'),
+    `${await page.inputValue('#uppgift-titel')} / ${omladdad.titel}`,
+  )
+
+  // --- Ny funktion: Tilldelade mig ----------------------------------
+  await page.click('.uppgifter-nav [data-vy="mina"]')
+  await page.waitForSelector('.uppgifter-nav [data-vy="mina"].aktiv')
+  await page.waitForSelector('#uppgiftslista .tillstand-tomt')
+  e2e.kolla('Tilldelade mig är tom från början', (await page.textContent('#vy-titel')) === 'Tilldelade mig')
+  await läggTill(page, 'Min egen sak')
+  await väntaPåTitel(page, 'Min egen sak')
+  e2e.kolla(
+    'en uppgift som läggs till i Tilldelade mig får mig som ansvarig',
+    (await page.locator('#uppgift-ansvarig .personchip').count()) === 1 &&
+      (await titlar(page)).length === 1,
+  )
+  const { anvandare } = await (await anrop.get(`${server.bas}/api/anvandare`)).json()
+  const anna = anvandare.find((post) => post.epost === 'test-anna@example.org')
+  await anrop.post(`${api}/uppgifter`, { data: { listaId: arbete.id, titel: 'Annas sak', ansvarigId: anna.id } })
+  await page.waitForTimeout(1100)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.waitForTimeout(500)
+  e2e.kolla(
+    'andras uppgifter visas inte i Tilldelade mig',
+    !(await titlar(page)).includes('Annas sak'),
+  )
+
+  // --- Ny funktion: byt namn på och ta bort en lista ---------------
+  e2e.kolla('liståtgärderna är dolda utanför en lista', await page.isHidden('#lista-atgarder'))
+  await page.click('#ny-lista')
+  await page.waitForSelector('#fragadialog[open]')
+  await page.fill('#fraga-falt', 'Tillfällig')
+  await page.click('#fragadialog button[value="ok"]')
+  await page.waitForSelector('#lista-atgarder:not([hidden])')
+  await page.click('#lista-byt-namn')
+  await page.waitForSelector('#fragadialog[open]')
+  e2e.kolla('namndialogen är förifylld', (await page.inputValue('#fraga-falt')) === 'Tillfällig')
+  await page.fill('#fraga-falt', 'Resor 🧳 åäö')
+  await page.click('#fragadialog button[value="ok"]')
+  await page.waitForFunction(() => document.querySelector('#vy-titel').textContent === 'Resor 🧳 åäö')
+  e2e.kolla(
+    'listan kan byta namn',
+    (await page.locator('#listor .listnamn').allTextContents()).includes('Resor 🧳 åäö'),
+  )
+  await läggTill(page, 'Packa')
+  await page.click('#lista-ta-bort')
+  await page.waitForSelector('#bekraftelsedialog[open]')
+  await page.click('#bekraftelsedialog button[value="ok"]')
+  await page.waitForFunction(() => !document.querySelector('#besked').hidden)
+  e2e.kolla(
+    'en lista med uppgifter tas inte bort utan besked',
+    (await page.textContent('#besked')).includes('innehåller uppgifter') &&
+      (await page.textContent('#vy-titel')) === 'Resor 🧳 åäö',
+    await page.textContent('#besked'),
+  )
+  await page.click('#uppgift-ta-bort')
+  await page.waitForSelector('#bekraftelsedialog[open]')
+  await page.click('#bekraftelsedialog button[value="ok"]')
+  await page.waitForSelector('#uppgiftslista .tillstand-tomt')
+  await page.click('#lista-ta-bort')
+  await page.waitForSelector('#bekraftelsedialog[open]')
+  await page.click('#bekraftelsedialog button[value="ok"]')
+  await page.waitForFunction(() =>
+    ![...document.querySelectorAll('#listor .listnamn')].some((nod) => nod.textContent.startsWith('Resor')))
+  e2e.kolla(
+    'en tom lista kan tas bort och vyn går till I dag',
+    (await page.textContent('#vy-titel')) === 'I dag',
+    await page.textContent('#vy-titel'),
+  )
+
+  // --- Arkiverad första lista --------------------------------------
+  // Snabbtillägget i I dag får inte lägga uppgiften i en arkiverad lista.
+  const första = (await (await anrop.get(`${api}/listor`)).json()).listor[0]
+  await page.click(`#listor [data-lista="${första.id}"]`)
+  await page.waitForSelector('#lista-atgarder:not([hidden])')
+  await page.click('#lista-arkivera')
+  await page.waitForFunction((id) => !document.querySelector(`#listor [data-lista="${id}"]`), första.id)
+  e2e.kolla(
+    'listan kan arkiveras från listhuvudet och vyn går till I dag',
+    (await page.textContent('#vy-titel')) === 'I dag' && await page.isHidden('#lista-atgarder'),
+  )
+  await läggTill(page, 'Syns efter arkivering')
+  await väntaPåTitel(page, 'Syns efter arkivering')
+  e2e.kolla('snabbtillägget hoppar över arkiverade listor', true)
+  await page.click('#visa-arkiverade')
+  await page.hover(`#listor [data-lista="${första.id}"]`)
+  await page.click(`#listor [data-lista="${första.id}"] .lista-arkiv`)
+  await page.waitForFunction(() => document.querySelector('#visa-arkiverade').hidden)
+  e2e.kolla('en arkiverad lista kan återställas', true)
+
+  // --- Två flikar ---------------------------------------------------
+  const { page: flik2 } = await e2e.nySida(browser)
+  await flik2.goto(`${server.bas}/uppgifter`, { waitUntil: 'networkidle' })
+  await flik2.click('.uppgift-rad:has-text("Syns efter arkivering") .uppgift-kropp')
+  await flik2.fill('#uppgift-titel', 'Ändrad i flik två')
+  await väntaPåTitel(flik2, 'Ändrad i flik två')
+  await page.click('.uppgift-rad:has-text("Syns efter arkivering") .uppgift-kropp')
+  await page.fill('#uppgift-anteckning', 'Gammal version')
+  await page.waitForFunction(
+    () => document.querySelector('#besked').textContent.includes('annan flik'),
+    null,
+    { timeout: 5000 },
+  ).catch(() => {})
+  e2e.kolla(
+    'en krock mellan två flikar ger besked och den senaste versionen',
+    (await page.textContent('#besked')).includes('annan flik') &&
+      (await titlar(page)).includes('Ändrad i flik två'),
+    await page.textContent('#besked'),
+  )
+  e2e.sidfel.splice(0, e2e.sidfel.length, ...e2e.sidfel.filter((text) => !text.includes('409')))
+  await flik2.context().close()
+
+  // --- Mobil: bakåtknappen, nya funktioner, teman -------------------
+  const TEMAN = [
+    'ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice',
+    'flower-power', '8-bit', 'svartvit',
+  ]
+  for (const [nr, tema] of TEMAN.entries()) {
+    const läge = nr % 2 ? 'dark' : 'light'
+    const { page: mobil, kontext } = await e2e.nySida(browser, { viewport: { width: 390, height: 844 } })
+    await kontext.addCookies((await page.context().cookies()))
+    await mobil.emulateMedia({ colorScheme: läge })
+    await mobil.goto(`${server.bas}/uppgifter`, { waitUntil: 'domcontentloaded' })
+    await mobil.evaluate((id) => window.valjTema(id), tema)
+    await mobil.click('.uppgifter-nav [data-vy="mina"]')
+    await mobil.waitForSelector('.uppgift-rad')
+    const namn = `mobil ${tema} ${läge === 'dark' ? 'mörkt' : 'ljust'}`
+    e2e.kolla(`${namn}: Tilldelade mig visar min uppgift`, (await titlar(mobil)).includes('Min egen sak'))
+    await mobil.click(`#listor [data-lista="${arbete.id}"]`)
+    await mobil.waitForSelector('#lista-atgarder:not([hidden])')
+    const mått = await mobil.evaluate(() => {
+      const rot = document.documentElement
+      const små = [...document.querySelectorAll('#lista-atgarder button, .uppgifter-nav [data-vy]')]
+        .map((knapp) => knapp.getBoundingClientRect())
+        .filter((yta) => yta.width < 44 || yta.height < 44).length
+      const knapp = document.querySelector('#lista-byt-namn')
+      const stil = getComputedStyle(knapp)
+      return { spill: rot.scrollWidth - rot.clientWidth, små, färg: stil.color, bakgrund: stil.backgroundColor }
+    })
+    e2e.kolla(`${namn}: liståtgärderna ryms utan sidspill`, mått.spill === 0, `${mått.spill}px`)
+    e2e.kolla(`${namn}: nya knappar är minst 44 × 44 px`, mått.små === 0, `${mått.små} för små`)
+    e2e.kolla(`${namn}: knapptexten syns mot bakgrunden`, mått.färg !== mått.bakgrund, mått.färg)
+    if (tema === 'ting') {
+      await mobil.click('.uppgift-rad .uppgift-kropp')
+      await mobil.waitForSelector('.uppgift-detalj.öppen')
+      await mobil.goBack()
+      await mobil.waitForFunction(() => !document.querySelector('.uppgift-detalj.öppen'))
+      e2e.kolla(
+        'bakåtknappen stänger detaljpanelen och stannar i Uppgifter',
+        new URL(mobil.url()).pathname === '/uppgifter' &&
+          (await mobil.textContent('#vy-titel')) === 'Arbete',
+        mobil.url(),
+      )
+      await e2e.taSkarmbild(mobil, 'e2e-uppgifter-mobil')
+    }
+    await kontext.close()
+  }
+}
 
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-uppgifter-')
@@ -91,6 +416,8 @@ async function main() {
       ![...document.querySelectorAll('.uppgift-titel')]
         .some((nod) => nod.textContent === 'Skriv offert till Lars'))
     e2e.kolla('uppgiften kan tas bort', true)
+
+    await kantfall(page, server, browser)
 
     e2e.kolla(
       'inga sidfel i uppgifterna',

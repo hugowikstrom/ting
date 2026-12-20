@@ -13,10 +13,19 @@ const SKAL = [
   '/ikon-512.png',
   '/manifest.webmanifest',
 ]
+// Kräver inloggning och får därför saknas utan att installationen faller.
+const VALFRIA = [
+  '/nytt/nytt.css',
+  '/nytt/app.js',
+  '/nytt/nytt.json',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SKAL)).then(() => self.skipWaiting()),
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(SKAL)
+        .then(() => Promise.all(VALFRIA.map((stig) => cache.add(stig).catch(() => {})))))
+      .then(() => self.skipWaiting()),
   )
 })
 
@@ -70,7 +79,7 @@ self.addEventListener('fetch', (event) => {
 
   if (begäran.mode === 'navigate') {
     event.respondWith(fetch(begäran).catch(offline))
-  } else if (SKAL.includes(url.pathname)) {
+  } else if (SKAL.includes(url.pathname) || VALFRIA.includes(url.pathname)) {
     event.respondWith(fetch(begäran).catch(() => caches.match(url.pathname, { cacheName: CACHE })))
   }
 })

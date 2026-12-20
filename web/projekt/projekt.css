@@ -61,10 +61,125 @@
   color: var(--app-farg, var(--g-primary, #137333));
 }
 
+.projektrad-namn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+}
+
 .projektrad-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 12px;
+}
+
+.projektrad-meta > span {
   white-space: nowrap;
+}
+
+.projektrad-matare,
+.projekt-lage-matare {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 6px;
+  border: var(--linjebredd, 1px) solid var(--linje-stark);
+  border-radius: 4px;
+  background: var(--ark);
+  overflow: hidden;
+}
+
+.projektrad-matare > span,
+.projekt-lage-matare > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+
+.projektrad-sena {
+  color: var(--fel);
+  font-weight: 600;
+}
+
+/* --- Projektets läge och tomt projekt ------------------------------- */
+
+.projekt-lage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 1rem;
+  border-top: 1px solid var(--g-border, var(--linje));
+  background: var(--ark);
+  color: var(--bleck);
+  font-size: 13px;
+}
+
+.projekt-lage[hidden],
+.tomt-projekt[hidden],
+.falthjalp[hidden] {
+  display: none;
+}
+
+.projekt-lage-matare {
+  width: 120px;
+  height: 8px;
+}
+
+/* Ligger ovanpå den tomma listan och det tomma schemat, som finns kvar under. */
+.tomt-projekt {
+  position: absolute;
+  inset: 12% 0 auto;
+  z-index: 8;
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.5rem;
+  border: var(--linjebredd, 1px) solid var(--linje);
+  border-radius: var(--panelradie, var(--radie));
+  background: var(--ark);
+  box-shadow: var(--g-shadow-1);
+  text-align: center;
+  color: var(--damp);
+}
+
+.tomt-projekt h2 {
+  margin: 0 0 0.6rem;
+  color: var(--bleck);
+  font-family: var(--tecken);
+  font-size: 1.5rem;
+  font-weight: var(--rubrikvikt, 600);
+}
+
+.tomt-projekt p {
+  margin: 0 0 1.2rem;
+  line-height: 1.55;
+}
+
+.tomt-projekt-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.dold-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.falthjalp {
+  color: var(--damp);
+  font-size: 12px;
 }
 
 .knapp-liten.farlig {
@@ -84,6 +199,7 @@
 }
 
 .projekt-split {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -102,9 +218,14 @@
 
 .uppgiftslista-huvud {
   display: grid;
-  grid-template-columns: 1fr 96px 84px 84px 72px;
+  grid-template-columns: minmax(0, 1fr) 96px 84px 84px 72px;
+  align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  /* Samma höjd som schemats huvud, så att raderna hamnar i höjd med staplarna. */
+  box-sizing: border-box;
+  height: var(--gantt-huvud);
+  flex: none;
+  padding: 0 10px;
   border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
   background: var(--g-surface-alt, #f8f9fa);
   color: var(--g-text-muted, var(--damp, #5f6368));
@@ -122,13 +243,18 @@
 
 .uppgiftsrad {
   display: grid;
-  grid-template-columns: 1fr 96px 84px 84px 72px;
+  grid-template-columns: minmax(0, 1fr) 96px 84px 84px 72px;
   align-items: center;
   gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
   height: 36px;
   padding: 0 10px;
+  border: 0;
   border-bottom: 1px solid var(--g-border-ljus, #edf0f3);
+  border-radius: 0;
   background: none;
+  font-family: inherit;
   cursor: pointer;
   font-size: 13px;
   text-align: left;
@@ -136,6 +262,29 @@
 
 .uppgiftsrad:hover {
   background: var(--g-surface-alt, #f8f9fa);
+}
+
+.uppgiftsrad:focus-visible,
+.gantt-stapel:focus-visible,
+.gantt-milstolpe:focus-visible,
+.projektrad-namn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.gantt-stapel:focus-visible,
+.gantt-milstolpe:focus-visible {
+  outline-color: var(--bleck);
+  outline-offset: 2px;
+}
+
+/* Understrykningen bär märkningen också i teman utan färg. */
+.uppgiftsrad-sen {
+  color: var(--fel);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
 .uppgiftsrad-titel {
@@ -186,6 +335,7 @@
 .uppgiftsrad-datum {
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .uppgiftsrad-framsteg {
@@ -205,8 +355,12 @@
 .fasrad {
   display: flex;
   align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
   height: 36px;
   padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
   border-bottom: 1px solid var(--g-border-ljus, #edf0f3);
   font-size: 12px;
   font-weight: 600;
@@ -214,15 +368,23 @@
 }
 
 .fasrad-prick {
+  flex: none;
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 8px;
+  margin-right: 2px;
   border-radius: 50%;
   background: currentColor;
 }
 
+.fasrad-namn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .fasrad-bort {
+  flex: none;
   margin-left: auto;
   padding: 2px 6px;
   border: none;
@@ -246,10 +408,17 @@
   position: relative;
 }
 
+.projekt-app {
+  --gantt-huvud: 44px;
+}
+
 .gantt-huvud {
   position: sticky;
   top: 0;
   z-index: 5;
+  box-sizing: border-box;
+  height: var(--gantt-huvud);
+  overflow: clip;
   background: var(--g-surface, var(--ark, #fff));
   border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
 }
@@ -261,13 +430,21 @@
 
 .gantt-manad {
   flex: 0 0 auto;
+  box-sizing: border-box;
+  height: 23px;
   padding: 4px 6px;
+  line-height: 15px;
   border-right: 1px solid var(--g-border-ljus, #edf0f3);
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: clip;
+}
+
+.gantt-manadtext {
+  position: sticky;
+  left: 6px;
 }
 
 .gantt-dag {
@@ -391,6 +568,35 @@ body.gantt-drar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gantt-stapel.forsenad::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.28) 6px 9px);
+  pointer-events: none;
+}
+
+.gantt-milstolpe.forsenad {
+  outline: 2px dashed var(--fel);
+  outline-offset: 2px;
+}
+
+.gantt-avkortad {
+  position: sticky;
+  left: 0;
+  bottom: 0;
+  z-index: 6;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--linje);
+  background: var(--ark);
+  color: var(--bleck);
+  font-size: 12px;
 }
 
 .gantt-stapel.kritisk {
@@ -595,5 +801,29 @@ body.gantt-drar {
   .uppgiftslista-rot {
     width: 100%;
     max-height: 40vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .projektrad {
+    flex-wrap: wrap;
+  }
+
+  .projektrad-namn {
+    flex-basis: 100%;
+  }
+
+  .projektrad-meta {
+    flex: 1;
+    justify-content: flex-start;
+  }
+
+  .projekt-lage {
+    padding-inline: 10px;
+  }
+
+  /* Staplarna är 44 px höga på telefon (tryckyta); raderna är 48 px. */
+  .projekt-ram .gantt-stapel {
+    top: 2px;
   }
 }

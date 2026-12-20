@@ -10,6 +10,324 @@ import {
 
 const e2e = skapaE2E()
 
+const TEMAN = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']
+
+// Kör en kontroll som med avsikt får servern att svara med en felkod, och
+// plockar bort just de konsolraderna så att övriga sidfel fortfarande syns.
+async function medVäntatSvar(status, fn) {
+  const före = e2e.sidfel.length
+  try {
+    return await fn()
+  } finally {
+    const mönster = new RegExp(`^Failed to load resource: the server responded with a status of (${status.join('|')}) `)
+    const nya = e2e.sidfel.splice(före).filter((text) => !mönster.test(text))
+    e2e.sidfel.push(...nya)
+  }
+}
+
+// En kontroll som kastar (t.ex. väntar förgäves) räknas som röd i stället
+// för att avbryta resten av körningen.
+async function prova(namn, fn) {
+  try {
+    const resultat = await fn()
+    e2e.kolla(namn, resultat !== false, resultat === false ? 'villkoret höll inte' : '')
+  } catch (fel) {
+    e2e.kolla(namn, false, String(fel.message).split('\n')[0])
+  }
+}
+
+function idagPlus(dagar, år) {
+  const d = new Date()
+  d.setDate(d.getDate() + dagar)
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${år}-${mm}-${dd}`
+}
+
+// Kontroller från genomgången i december 2026: fel som rättats och de nya
+// funktionerna (födelsedagar, kopiera uppgifter, länk till en person).
+async function genomgång(browser, server) {
+  const { page, kontext } = await e2e.nySida(browser)
+  await kontext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.bas })
+  page.setDefaultTimeout(8000)
+  const api = (stig, data, metod = 'post') => page.request[metod](server.bas + stig, data ? { data } : undefined)
+  const skapa = async (data) => (await (await api('/api/kontakter', data)).json()).kontakt
+
+  const räv = await skapa({
+    namn: '🦊 Åsa-Örjan Ärligsson von Ångermanland-Östergötland af Väldigtlångtefternamnsomaldrigtarslut',
+    epost: 'asa@example.com',
+    telefon: '070-111 22 33',
+    adress: 'Storgatan 1, 111 22 Älvsjö',
+    grupp: 'Familj',
+    fodelsedag: idagPlus(3, 1980),
+  })
+  const idagBarn = await skapa({ namn: 'Idag Fyller', epost: 'idag@example.com', fodelsedag: idagPlus(0, 1990) })
+  await skapa({ namn: 'Långt Bort', epost: 'bort@example.com', fodelsedag: idagPlus(120, 1970) })
+  await skapa({ namn: '3M Kontoret', epost: 'tre@example.com' })
+
+  await page.goto(`${server.bas}/kontakter`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('.katalog-rad')
+
+  await prova('bokstavsskenan klarar namn som börjar med emoji eller siffra', async () => {
+    const bokstäver = await page.locator('.az-bokstav').allTextContents()
+    return bokstäver.every((b) => b.isWellFormed() && [...b].length === 1) &&
+      bokstäver.includes('#') && bokstäver.at(-1) === '#'
+  })
+
+  await prova('en ny kontakt får en egen färg när ingen är vald', async () => {
+    await page.click('#ny-kontakt')
+    await page.fill('#person-namn', 'Färg Lös')
+    await page.fill('#person-epost', 'farg@example.com')
+    const [begäran] = await Promise.all([
+      page.waitForRequest((r) => r.url().endsWith('/api/kontakter') && r.method() === 'POST'),
+      page.click('#person-spara'),
+    ])
+    await page.waitForSelector('.detalj-namn:has-text("Färg Lös")')
+    return !begäran.postDataJSON().farg
+  })
+
+  await prova('gruppen visas bland kontaktens uppgifter', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await page.waitForSelector('.detalj-namn:has-text("Åsa-Örjan")')
+    return (await page.locator('.detalj-fält', { hasText: 'Grupp' }).textContent()).includes('Familj')
+  })
+
+  await prova('sökningen hittar telefonnummer', async () => {
+    await page.fill('#sok', '0701112233')
+    await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length === 1)
+    await page.fill('#sok', '')
+    await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length > 3)
+  })
+
+  // --- Länk till en person, bakåtknappen och omladdning --------------
+  await prova('vald person syns i adressen och bakåtknappen går till listan', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await page.waitForURL((url) => url.searchParams.get('person') === räv.id)
+    await page.click(`.katalog-rad[data-id="${idagBarn.id}"]`)
+    await page.waitForURL((url) => url.searchParams.get('person') === idagBarn.id)
+    await page.goBack()
+    await page.waitForSelector('#katalog-detalj .tillstand-tomt')
+    return new URL(page.url()).pathname === '/kontakter' && !new URL(page.url()).searchParams.has('person')
+  })
+
+  await prova('omladdning och direktlänk öppnar samma person', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForSelector('.detalj-namn:has-text("Åsa-Örjan")')
+    return (await page.locator('.katalog-rad.vald').count()) === 1
+  })
+
+  await prova('en länk till en borttagen person ger listan och ett besked', () => medVäntatSvar([404], async () => {
+    await page.goto(`${server.bas}/kontakter?person=00000000-0000-4000-8000-000000000000`, { waitUntil: 'networkidle' })
+    await page.waitForSelector('#besked:not([hidden])')
+    return (await page.locator('.katalog-rad').count()) > 3 && !new URL(page.url()).searchParams.has('person')
+  }))
+
+  // --- Kapplöpningar -------------------------------------------------
+  await prova('ett sent söksvar skriver inte över ett nyare', async () => {
+    await page.route(/\/api\/personer\?.*q=idag/, async (rutt) => {
+      await new Promise((klar) => setTimeout(klar, 900))
+      await rutt.continue()
+    })
+    await page.fill('#sok', 'idag')
+    await page.waitForTimeout(300)
+    await page.fill('#sok', 'långt bort')
+    await page.waitForTimeout(1400)
+    await page.unroute(/\/api\/personer\?.*q=idag/)
+    const namn = await page.locator('.katalog-rad-namn').allTextContents()
+    await page.fill('#sok', '')
+    await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length > 3)
+    return namn.length === 1 && namn[0] === 'Långt Bort'
+  })
+
+  await prova('en kontakt som redan tagits bort i en annan flik går att ta bort utan fel', () => medVäntatSvar([404], async () => {
+    const dubbel = await skapa({ namn: 'Två Flikar', epost: 'tva@example.com' })
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.click(`.katalog-rad[data-id="${dubbel.id}"]`)
+    await page.click('.detalj-knappar button:has-text("Redigera")')
+    await page.waitForSelector('#person-dialog[open]')
+    await api(`/api/kontakter/${dubbel.id}`, null, 'delete')
+    await page.click('#person-ta-bort')
+    await page.click('#bekraftelsedialog button[value="ok"]')
+    await page.waitForSelector('#person-dialog', { state: 'hidden' })
+    return (await page.locator(`.katalog-rad[data-id="${dubbel.id}"]`).count()) === 0
+  }))
+
+  await prova('en ändring i en annan flik ger ett tydligt besked och går att spara över', () => medVäntatSvar([409], async () => {
+    const delad = await skapa({ namn: 'Delad Kontakt', epost: 'delad@example.com' })
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.click(`.katalog-rad[data-id="${delad.id}"]`)
+    await page.click('.detalj-knappar button:has-text("Redigera")')
+    await page.waitForSelector('#person-dialog[open]')
+    await api(`/api/kontakter/${delad.id}`, { version: 1, namn: 'Delad Kontakt', epost: 'delad@example.com', titel: 'Annan flik' }, 'put')
+    await page.fill('#person-titel', 'Min flik')
+    await page.click('#person-spara')
+    await page.waitForSelector('#person-fel:not([hidden])')
+    const besked = await page.textContent('#person-fel')
+    await page.click('#person-spara')
+    await page.waitForSelector('#person-dialog', { state: 'hidden' })
+    await page.waitForFunction(() => document.querySelector('.detalj-undertitel')?.textContent.includes('Min flik'))
+    return /annan flik|annat håll/i.test(besked)
+  }))
+
+  await prova('dubbelklick på Visa fler ger inga dubbletter och favoritmarkering behåller listan', async () => {
+    let csv = 'namn,epost\n'
+    for (let i = 0; i < 70; i += 1) csv += `Massa ${String(i).padStart(2, '0')},massa${i}@example.com\n`
+    await page.request.post(`${server.bas}/api/personer/importera?namn=m.csv`, {
+      headers: { 'content-type': 'text/plain; charset=utf-8' }, data: csv,
+    })
+    await page.goto(`${server.bas}/kontakter`, { waitUntil: 'networkidle' })
+    await page.waitForSelector('.visa-fler-knapp')
+    const antalText = await page.textContent('#katalog-antal')
+    await page.evaluate(() => {
+      const knapp = document.querySelector('.visa-fler-knapp')
+      knapp.click()
+      knapp.click()
+    })
+    await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length > 50)
+    await page.waitForTimeout(400)
+    const id = await page.locator('.katalog-rad').evaluateAll((rader) => rader.map((rad) => rad.dataset.id))
+    const före = id.length
+    await page.locator('.katalog-rad .kontakt-stjarna').last().click()
+    await page.waitForSelector('.katalog-rad .kontakt-stjarna.aktiv')
+    const efter = await page.locator('.katalog-rad').count()
+    return new Set(id).size === före && efter === före && /50 av \d+ personer/.test(antalText)
+  })
+
+  // --- Tangentbord ---------------------------------------------------
+  await prova('pilarna flyttar mellan raderna i listan', async () => {
+    await page.locator('.katalog-rad').first().focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    const tredje = await page.locator('.katalog-rad').nth(2).getAttribute('data-id')
+    await page.keyboard.press('Enter')
+    await page.waitForURL((url) => url.searchParams.get('person') === tredje)
+    await page.keyboard.press('End')
+    return page.evaluate(() => document.activeElement === [...document.querySelectorAll('.katalog-rad')].at(-1))
+  })
+
+  // --- Ny funktion: kopiera uppgifter --------------------------------
+  await prova('e-post, telefon och adress kan kopieras med ett klick', async () => {
+    await page.goto(`${server.bas}/kontakter?person=${räv.id}`, { waitUntil: 'networkidle' })
+    await page.waitForSelector('.detalj-kopiera')
+    const urklipp = []
+    for (const etikett of ['Kopiera e-post', 'Kopiera telefon', 'Kopiera adress']) {
+      await page.getByRole('button', { name: etikett, exact: true }).click()
+      await page.waitForSelector('#besked:not([hidden])')
+      urklipp.push(await page.evaluate(() => navigator.clipboard.readText()))
+    }
+    return urklipp.join('|') === 'asa@example.com|070-111 22 33|Storgatan 1, 111 22 Älvsjö'
+  })
+
+  // --- Ny funktion: födelsedagar -------------------------------------
+  await prova('Födelsedagar visar de närmaste i ordning med ålder', async () => {
+    await page.click('.nav-val[data-typ="fodelsedagar"]')
+    await page.waitForSelector('.katalog-rad[data-id="' + idagBarn.id + '"]')
+    const rader = await page.locator('.katalog-rad').evaluateAll((noder) =>
+      noder.map((nod) => [nod.dataset.id, nod.querySelector('.katalog-rad-meta').textContent]))
+    const år = new Date().getFullYear()
+    return rader.length === 2 && rader[0][0] === idagBarn.id && /Idag/.test(rader[0][1]) &&
+      rader[0][1].includes(`fyller ${år - 1990}`) && rader[1][0] === räv.id && /Om 3 dagar/.test(rader[1][1])
+  })
+
+  await prova('födelsedagen visas med år och ålder hos personen', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    const text = await page.locator('.detalj-fält', { hasText: 'Födelsedag' }).textContent()
+    return text.includes('1980') && /fyller \d+ om 3 dagar/.test(text)
+  })
+
+  await prova('Födelsedagar har ett tomt läge när sökningen inte träffar', async () => {
+    await page.fill('#sok', 'zzz')
+    await page.waitForSelector('#katalog-lista .tillstand-tomt')
+    await page.fill('#sok', '')
+    await page.waitForSelector('.katalog-rad')
+  })
+  await e2e.taSkarmbild(page, 'e2e-kontakter-fodelsedagar')
+
+  await prova('nya delar syns med god kontrast i alla tio teman, ljust och mörkt', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    const svaga = []
+    for (const läge of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: läge })
+      for (const tema of TEMAN) {
+        await page.evaluate((id) => window.valjTema(id), tema)
+        // Färgerna tonas över vid temabyte; mät slutvärdet, inte mitt i tonen.
+        await page.waitForTimeout(350)
+        const kontraster = await page.evaluate(() => {
+          const duk = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+          const rgb = (färg) => {
+            duk.clearRect(0, 0, 1, 1)
+            duk.fillStyle = färg
+            duk.fillRect(0, 0, 1, 1)
+            return [...duk.getImageData(0, 0, 1, 1).data]
+          }
+          const ljus = ([r, g, b]) => [r, g, b]
+            .map((v) => v / 255)
+            .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((summa, v, i) => summa + v * [0.2126, 0.7152, 0.0722][i], 0)
+          const bakgrund = (nod) => {
+            for (let n = nod; n; n = n.parentElement) {
+              const färg = rgb(getComputedStyle(n).backgroundColor)
+              if (färg[3] > 250) return färg
+            }
+            return [255, 255, 255, 255]
+          }
+          return ['.detalj-kopiera', '.katalog-rad.vald .katalog-rad-meta', '.nav-val.aktiv'].map((väljare) => {
+            const nod = document.querySelector(väljare)
+            if (!nod) return [väljare, 0]
+            const a = ljus(rgb(getComputedStyle(nod).color))
+            const b = ljus(bakgrund(nod))
+            return [väljare, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]
+          })
+        })
+        for (const [väljare, kontrast] of kontraster) {
+          if (kontrast < 4.5) svaga.push(`${tema}/${läge} ${väljare} ${kontrast.toFixed(2)}`)
+        }
+      }
+    }
+    await page.evaluate(() => window.valjTema('ting'))
+    await page.emulateMedia({ colorScheme: 'light' })
+    if (svaga.length) throw new Error(svaga.join(', '))
+  })
+
+  // --- Mobil ---------------------------------------------------------
+  const mobil = await e2e.nySida(browser, { viewport: { width: 390, height: 844 } })
+  const m = mobil.page
+  m.setDefaultTimeout(8000)
+  await prova('mobil: födelsedagar, person och kopiera utan sidspill och med stora tryckytor', async () => {
+    await m.goto(`${server.bas}/kontakter`, { waitUntil: 'networkidle' })
+    await m.click('.nav-val[data-typ="fodelsedagar"]')
+    await m.waitForSelector(`.katalog-rad[data-id="${räv.id}"]`)
+    const spillLista = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    await m.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await m.waitForSelector('.detalj-kopiera')
+    await e2e.taSkarmbild(m, 'e2e-kontakter-mobil-person')
+    const mått = await m.evaluate(() => ({
+      spill: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      små: [...document.querySelectorAll('.detalj-kopiera')]
+        .map((knapp) => knapp.getBoundingClientRect())
+        .filter((yta) => yta.width < 44 || yta.height < 44).length,
+    }))
+    if (spillLista || mått.spill || mått.små) throw new Error(JSON.stringify({ spillLista, ...mått }))
+  })
+
+  await prova('mobil: webbläsarens bakåtknapp går från personen till listan', async () => {
+    await m.goBack()
+    await m.waitForSelector('.katalog-rad')
+    await m.waitForSelector('.katalog-rad.vald', { state: 'detached' })
+    return new URL(m.url()).pathname === '/kontakter' &&
+      await m.locator('.nav-val[data-typ="fodelsedagar"]').isVisible()
+  })
+
+  await prova('mobil: tillbakaknappen i skalet lämnar ingen extra post i historiken', async () => {
+    await m.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await m.waitForSelector('.detalj-namn')
+    await m.click('#mobil-bak')
+    await m.waitForSelector('.katalog-rad.vald', { state: 'detached' })
+    return !new URL(m.url()).searchParams.has('person')
+  })
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-kontakter-')
   const browser = await skapaWebbläsare()
@@ -89,6 +407,8 @@ async function main() {
       'personväljaren lägger till en person som chip',
       (await page.locator('.personchip').count()) === 1,
     )
+
+    await genomgång(browser, server)
 
     e2e.kolla(
       'inga sidfel i katalogen',

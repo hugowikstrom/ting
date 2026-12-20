@@ -7,7 +7,9 @@ import { bekräfta, fråga } from '../kontor/bekraftelse.js'
 import { initieraKommentarer } from '../kontor/kommentarer.js'
 import { skapaPersonvaljare } from '../kontor/personvaljare.js'
 import { skapaModell } from './modell.js'
-import { skapaGantt } from './gantt.js'
+import { skapaGantt, MAX_DAGAR } from './gantt.js'
+import { byggCsv } from './csv.js'
+import { projektläge, lägestext, ärFörsenad, idagIso } from './lage.js'
 import { beräknaKritiskLinje } from './kritisklinje.js'
 
 const FASFARGER = ['#1a73e8', '#188038', '#f29900', '#9334e6', '#d93025', '#007b83', '#e8710a', '#137333']
@@ -27,6 +29,10 @@ const laddaOm = document.querySelector('#ladda-om')
 const uppgiftslistaEl = document.querySelector('#uppgiftslista')
 const uppgiftslistaRotEl = document.querySelector('#uppgiftslista-rot')
 const ganttRotEl = document.querySelector('#gantt-rot')
+const lägeEl = document.querySelector('#projekt-lage')
+const lägeText = document.querySelector('#projekt-lage-text')
+const lägeFyllning = document.querySelector('#projekt-lage-fyllning')
+const tomtProjekt = document.querySelector('#tomt-projekt')
 
 const besked = skapaBesked(document.querySelector('#besked'))
 
@@ -117,17 +123,45 @@ function ritaProjektlista(lista) {
 
     const meta = document.createElement('span')
     meta.className = 'projektrad-meta'
-    meta.textContent = `${post.antalUppgifter ?? 0} uppgifter · ${klockslag(post.andrad)}`
+    const antal = post.antalUppgifter ?? 0
+    if (antal) {
+      const mätare = document.createElement('span')
+      mätare.className = 'projektrad-matare'
+      mätare.setAttribute('aria-hidden', 'true')
+      const fyllning = document.createElement('span')
+      fyllning.style.width = `${Math.max(0, Math.min(100, post.framsteg ?? 0))}%`
+      mätare.append(fyllning)
+      const läge = document.createElement('span')
+      läge.textContent = `${post.klara ?? 0} av ${antal} klara`
+      meta.append(mätare, läge)
+      if (post.forsenade) {
+        const sena = document.createElement('span')
+        sena.className = 'projektrad-sena'
+        sena.textContent = post.forsenade === 1 ? '1 försenad' : `${post.forsenade} försenade`
+        meta.append(sena)
+      }
+    } else {
+      meta.append(Object.assign(document.createElement('span'), { textContent: 'Inga uppgifter än' }))
+    }
+    meta.append(Object.assign(document.createElement('span'), {
+      className: 'projektrad-tid',
+      textContent: klockslag(post.andrad),
+    }))
 
     const bort = document.createElement('button')
     bort.type = 'button'
     bort.className = 'knapp-liten farlig'
     bort.textContent = 'Ta bort'
+    bort.setAttribute('aria-label', `Ta bort ${post.titel || 'Namnlöst'}`)
     bort.addEventListener('click', async () => {
       const ok = await bekräfta({ titel: 'Ta bort projekt', text: `Ta bort "${post.titel || 'Namnlöst'}"?` })
       if (!ok) return
+      bort.disabled = true
       const resultat = await api(`/api/projekt/${post.id}`, { method: 'DELETE' })
       if (!resultat.svar.ok) {
+        bort.disabled = false
+        // Någon annan kan ha hunnit ta bort projektet: läs om listan då.
+        if (resultat.svar.status === 404) return visaStart()
         besked.visa(resultat.data?.fel ?? 'Kunde inte ta bort projektet.')
         return
       }
@@ -156,11 +190,6 @@ async function nyttProjekt() {
 }
 
 // --- Redigeraren -------------------------------------------------------
-
-function idagIso() {
-  const nu = new Date()
-  return `${nu.getFullYear()}-${String(nu.getMonth() + 1).padStart(2, '0')}-${String(nu.getDate()).padStart(2, '0')}`
-}
 
 function läggTillDagarIso(iso, antal) {
   const [år, månad, dag] = iso.split('-').map(Number)
@@ -192,6 +221,7 @@ function byggRader() {
 
 function ritaUppgiftslista() {
   uppgiftslistaEl.replaceChildren()
+  const idag = idagIso()
   for (const rad of rader) {
     if (rad.typ === 'fas') {
       const header = document.createElement('div')
@@ -199,7 +229,11 @@ function ritaUppgiftslista() {
       header.style.background = rad.fas.farg
       const prick = document.createElement('span')
       prick.className = 'fasrad-prick'
-      header.append(prick, document.createTextNode(rad.fas.namn))
+      const fasnamn = document.createElement('span')
+      fasnamn.className = 'fasrad-namn'
+      fasnamn.textContent = rad.fas.namn
+      fasnamn.title = rad.fas.namn
+      header.append(prick, fasnamn)
       if (rad.fas.id) {
         const bort = document.createElement('button')
         bort.type = 'button'
@@ -220,7 +254,8 @@ function ritaUppgiftslista() {
     const u = rad.uppgift
     const knapp = document.createElement('button')
     knapp.type = 'button'
-    knapp.className = `uppgiftsrad status-${u.status}`
+    const sen = ärFörsenad(u, idag)
+    knapp.className = `uppgiftsrad status-${u.status}${sen ? ' forsenad' : ''}`
 
     const titel = document.createElement('span')
     titel.className = 'uppgiftsrad-titel'
@@ -253,6 +288,14 @@ function ritaUppgiftslista() {
     const slut = document.createElement('span')
     slut.className = 'uppgiftsrad-datum'
     slut.textContent = u.slut
+    if (sen) {
+      slut.classList.add('uppgiftsrad-sen')
+      slut.title = 'Försenad: slutdatumet har passerat'
+      const märke = document.createElement('span')
+      märke.className = 'dold-text'
+      märke.textContent = ' (försenad)'
+      slut.append(märke)
+    }
     knapp.append(slut)
 
     const framsteg = document.createElement('span')
@@ -270,13 +313,33 @@ function ritaUppgiftslista() {
 }
 
 function ritaGantt() {
-  gantt.rita(rader, beräknaKritiskLinje(modell?.data().uppgifter ?? []))
+  const uppgifter = modell?.data().uppgifter ?? []
+  const idag = idagIso()
+  const försenade = new Set(uppgifter.filter((u) => ärFörsenad(u, idag)).map((u) => u.id))
+  gantt.rita(rader, beräknaKritiskLinje(uppgifter), försenade)
 }
 
-function påÄndring() {
+// Sammanfattningen ovanför schemat och det tomma läget följer modellen.
+function ritaLäge() {
+  const data = modell.data()
+  const läge = projektläge(data.uppgifter)
+  lägeEl.hidden = läge.antal === 0
+  lägeText.textContent = lägestext(läge)
+  lägeFyllning.style.width = `${läge.framsteg}%`
+  lägeEl.classList.toggle('har-forsenade', läge.forsenade > 0)
+  const tomt = data.uppgifter.length === 0 && data.faser.length === 0
+  tomtProjekt.hidden = !tomt
+}
+
+function ritaAllt() {
   rader = byggRader()
   ritaUppgiftslista()
   ritaGantt()
+  ritaLäge()
+}
+
+function påÄndring() {
+  ritaAllt()
   autosparning?.schemalägg()
 }
 
@@ -305,16 +368,51 @@ kommentarer = initieraKommentarer({
   },
 })
 
+// När sidan lämnas (omladdning, länk, stängd flik) avbryter webbläsaren
+// vanliga anrop, och med tjänstearbetaren aktiv även fetch med keepalive.
+// sendBeacon lämnas däremot över till webbläsaren och går fram ändå. Den kan
+// bara skicka POST och svarar inte, så sparningen antas ha gått bra; kommer
+// sidan tillbaka ur webbläsarens minne läses projektet om (se pageshow).
+const BEACON_TAK = 60_000
+let lämnarSidan = false
+let pågåendeSparning = Promise.resolve()
+
+window.addEventListener('pagehide', () => {
+  lämnarSidan = true
+})
+window.addEventListener('pageshow', (händelse) => {
+  lämnarSidan = false
+  if (händelse.persisted && projekt) window.location.reload()
+})
+
+function sparaProjektet(json) {
+  const kropp = jsonKropp(json)
+  const adress = `/api/projekt/${projekt.id}`
+  if (lämnarSidan && kropp.body.length < BEACON_TAK && navigator.sendBeacon?.(
+    adress,
+    new Blob([kropp.body], { type: 'application/json' }),
+  )) {
+    return Promise.resolve({
+      svar: { ok: true, status: 200 },
+      data: { version: json.version + 1, andrad: new Date().toISOString() },
+    })
+  }
+  pågåendeSparning = api(adress, kropp)
+  return pågåendeSparning
+}
+
 async function öppna(id) {
   const { svar, data } = await api(`/api/projekt/${encodeURIComponent(id)}`)
   if (!svar.ok) {
     besked.visa(data?.fel ?? 'Projektet finns inte.')
+    // Adressen pekar inte längre på något: gå till listan så att en
+    // omladdning inte visar samma fel igen.
+    window.history.replaceState(null, '', '/projekt')
     return visaStart()
   }
 
   projekt = data
   modell = skapaModell(data)
-  rader = byggRader()
 
   autosparning = skapaAutosparning({
     data: () => {
@@ -322,7 +420,7 @@ async function öppna(id) {
       json.titel = titelFalt.value.trim()
       return json
     },
-    spara: (json) => api(`/api/projekt/${projekt.id}`, jsonKropp(json)),
+    spara: sparaProjektet,
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         setStatus('Sparar…')
@@ -348,8 +446,8 @@ async function öppna(id) {
   titelFalt.hidden = false
   titelFalt.value = data.titel ?? ''
   document.title = `${data.titel || 'Namnlöst'} · Projekt · ting`
-  ritaUppgiftslista()
-  ritaGantt()
+  ritaAllt()
+  gantt.gåTillIdag()
   kommentarer?.rita()
   setStatus('–')
 }
@@ -408,15 +506,49 @@ function anslutLiveStrom(id) {
   })
 }
 
-function hanteraFjärrSparat(payload) {
-  if (!projekt || payload.version <= projekt.version) return
-  if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) {
-    konflikt.hidden = false
-    konfliktText.textContent = 'Projektet har ändrats av någon annan. Ladda om för att fortsätta därifrån.'
-    setStatus('Konflikt', true)
-    return
+function visaFjärrkonflikt() {
+  konflikt.hidden = false
+  konfliktText.textContent = 'Projektet har ändrats av någon annan. Ladda om för att fortsätta därifrån.'
+  setStatus('Konflikt', true)
+}
+
+// Någon annan har sparat. Finns inget osparat här hämtas den nya versionen
+// in i den öppna sidan. Sidan laddas inte om: en öppen dialog med halvskriven
+// text, rullningsläget och zoomen ska finnas kvar.
+let hämtarFjärr = false
+
+async function hanteraFjärrSparat(payload) {
+  // Beskedet om den egna sparningen kan komma före svaret på den. Vänta in
+  // svaret, annars ser den egna versionen ut som någon annans.
+  await pågåendeSparning.catch(() => {})
+  if (!projekt || payload.version <= projekt.version || hämtarFjärr) return
+  if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return visaFjärrkonflikt()
+
+  hämtarFjärr = true
+  try {
+    const { svar, data } = await api(`/api/projekt/${encodeURIComponent(projekt.id)}`)
+    if (svar.status === 404) {
+      besked.visa('Projektet har tagits bort.')
+      window.location.href = '/projekt'
+      return
+    }
+    if (!svar.ok || !data) return
+    if (data.version <= projekt.version) return
+    // En ändring kan ha gjorts här medan svaret var på väg.
+    if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return visaFjärrkonflikt()
+
+    projekt = data
+    modell = skapaModell(data)
+    if (document.activeElement !== titelFalt) titelFalt.value = data.titel ?? ''
+    document.title = `${data.titel || 'Namnlöst'} · Projekt · ting`
+    ritaAllt()
+    kommentarer?.rita()
+    setStatus(`Uppdaterat ${klockslag(data.andrad)}`)
+  } catch {
+    // Nästa sparning får i stället en vanlig versionskonflikt.
+  } finally {
+    hämtarFjärr = false
   }
-  window.location.reload()
 }
 
 // --- Uppgiftsdialogen --------------------------------------------------
@@ -446,7 +578,19 @@ const uf = {
   taBort: document.querySelector('#uppgift-ta-bort'),
 }
 
+// Status och framsteg hålls ihop: Klar betyder 100 %, och 100 % betyder Klar.
+// Sänks framsteget på en klar uppgift går den tillbaka till Pågår.
 uf.framsteg.addEventListener('input', () => {
+  const värde = Number(uf.framsteg.value)
+  uf.framstegVärde.textContent = `${värde} %`
+  if (värde >= 100) uf.status.value = 'klar'
+  else if (uf.status.value === 'klar') uf.status.value = 'pagar'
+  else if (värde > 0 && uf.status.value === 'ej-paborjad') uf.status.value = 'pagar'
+})
+
+uf.status.addEventListener('change', () => {
+  if (uf.status.value === 'klar') uf.framsteg.value = '100'
+  else if (Number(uf.framsteg.value) >= 100) uf.framsteg.value = uf.status.value === 'pagar' ? '95' : '0'
   uf.framstegVärde.textContent = `${uf.framsteg.value} %`
 })
 
@@ -478,14 +622,36 @@ function fyllFasVal(valtId) {
   }
 }
 
+// Alla uppgifter som direkt eller i flera led beror på den givna. De kan
+// inte väljas som beroenden: då skulle kedjan gå runt i en cirkel.
+function beroendeAv(uppgiftId) {
+  const uppgifter = modell.data().uppgifter
+  const ut = new Set()
+  const kö = [uppgiftId]
+  while (kö.length) {
+    const id = kö.pop()
+    for (const u of uppgifter) {
+      if (!ut.has(u.id) && (u.beroenden ?? []).includes(id)) {
+        ut.add(u.id)
+        kö.push(u.id)
+      }
+    }
+  }
+  return ut
+}
+
 function fyllBeroendenVal(uppgiftId, valda) {
   uf.beroenden.replaceChildren()
+  const spärrade = uppgiftId ? beroendeAv(uppgiftId) : new Set()
   for (const u of modell.data().uppgifter) {
     if (u.id === uppgiftId) continue
-    const opt = new Option(u.titel, u.id)
-    if (valda.includes(u.id)) opt.selected = true
+    const spärrad = spärrade.has(u.id)
+    const opt = new Option(spärrad ? `${u.titel} (beror på den här)` : u.titel, u.id)
+    opt.disabled = spärrad
+    if (!spärrad && valda.includes(u.id)) opt.selected = true
     uf.beroenden.append(opt)
   }
+  document.querySelector('#uppgift-beroenden-hjalp').hidden = spärrade.size === 0
 }
 
 function öppnaUppgiftDialog(id) {
@@ -541,6 +707,12 @@ uppgiftForm.addEventListener('submit', (händelse) => {
   }
 
   const milstolpe = uf.milstolpe.checked
+  const längd = (Date.parse(`${uf.slut.value}T00:00:00Z`) - Date.parse(`${uf.start.value}T00:00:00Z`)) / 86_400_000
+  if (!Number.isFinite(längd) || (!milstolpe && längd > MAX_DAGAR)) {
+    uf.fel.textContent = 'En uppgift kan vara högst tre år lång. Kontrollera årtalen.'
+    uf.fel.hidden = false
+    return
+  }
   const indata = {
     titel,
     typ: milstolpe ? 'milstolpe' : 'uppgift',
@@ -551,13 +723,13 @@ uppgiftForm.addEventListener('submit', (händelse) => {
     status: uf.status.value,
     framsteg: milstolpe ? (uf.status.value === 'klar' ? 100 : 0) : Number(uf.framsteg.value),
     tilldelad: personValjare?.värdet() ?? [],
-    beroenden: [...uf.beroenden.selectedOptions].map((o) => o.value),
+    beroenden: [...uf.beroenden.selectedOptions].filter((o) => !o.disabled).map((o) => o.value),
     farg: uf.fargAuto.checked ? null : uf.farg.value,
   }
 
-  if (uf.id.value) {
-    modell.uppdateraUppgift(uf.id.value, indata)
-  } else {
+  // Uppgiften kan ha tagits bort av någon annan medan dialogen var öppen.
+  // Då läggs den till igen i stället för att ändringen tyst försvinner.
+  if (!uf.id.value || !modell.uppdateraUppgift(uf.id.value, indata)) {
     modell.läggTillUppgift(indata)
   }
   uppgiftDialog.close()
@@ -603,42 +775,17 @@ async function taBortProjekt() {
 
 // --- CSV-export ----------------------------------------------------------
 
-function csvFält(värde) {
-  const text = String(värde ?? '')
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 function exporteraCsv() {
   if (!modell) return
-  const data = modell.data()
-  const fasNamn = new Map(data.faser.map((f) => [f.id, f.namn]))
-  const rader = [
-    ['Uppgift', 'Typ', 'Fas', 'Tilldelad', 'Start', 'Slut', 'Framsteg', 'Status', 'Beroende av'],
-    ...data.uppgifter.map((u) => [
-      u.titel,
-      u.typ === 'milstolpe' ? 'Milstolpe' : 'Uppgift',
-      u.fas ? fasNamn.get(u.fas) ?? '' : '',
-      (u.tilldelad ?? []).map((p) => p.namn).join('; '),
-      u.start,
-      u.slut,
-      `${u.framsteg}%`,
-      { 'ej-paborjad': 'Ej påbörjad', pagar: 'Pågår', klar: 'Klar' }[u.status] ?? u.status,
-      (u.beroenden ?? [])
-        .map((id) => data.uppgifter.find((annan) => annan.id === id)?.titel)
-        .filter(Boolean)
-        .join('; '),
-    ]),
-  ]
-  // BOM:en först så att Excel tolkar filen som UTF-8 i stället för
-  // Windows-1252 (annars blir å/ä/ö fel vid öppning).
-  const csv = `﻿${rader.map((rad) => rad.map(csvFält).join(',')).join('\r\n')}`
+  const csv = byggCsv(modell.data())
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const länk = document.createElement('a')
   länk.href = url
   länk.download = `${titelFalt.value.trim() || 'projekt'}.csv`
   länk.click()
-  URL.revokeObjectURL(url)
+  // Webbläsaren hinner börja läsa blobben innan adressen släpps.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // --- Händelser ----------------------------------------------------------
@@ -657,6 +804,11 @@ titelFalt.addEventListener('input', () => {
 zoomval.addEventListener('change', () => {
   gantt.sättZoom(zoomval.value)
   ritaGantt()
+  gantt.gåTillIdag()
+})
+
+document.querySelector('#ga-till-idag').addEventListener('click', () => {
+  if (!gantt.gåTillIdag()) besked.visa('Dagens datum ligger utanför projektets tidslinje.')
 })
 
 document.addEventListener('click', (händelse) => {

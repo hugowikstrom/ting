@@ -25,6 +25,29 @@ function fel(status, meddelande) {
   throw Object.assign(new Error(meddelande), { status })
 }
 
+// En födelsedag är tom eller ett verkligt datum som ÅÅÅÅ-MM-DD.
+export function giltigFodelsedag(varde) {
+  const träff = /^(\d{4})-(\d{2})-(\d{2})$/.exec(varde)
+  if (!träff) return false
+  const [år, månad, dag] = träff.slice(1).map(Number)
+  const datum = new Date(Date.UTC(år, månad - 1, dag))
+  return år >= 1000 && datum.getUTCFullYear() === år &&
+    datum.getUTCMonth() === månad - 1 && datum.getUTCDate() === dag
+}
+
+function saneraFodelsedag(varde) {
+  const text = saneraEnkelText(varde, 40)
+  if (!text) return ''
+  if (!giltigFodelsedag(text)) fel(400, 'Ogiltig födelsedag. Ange datumet som ÅÅÅÅ-MM-DD.')
+  return text
+}
+
+// Äldre poster kan ha ett ogiltigt värde sparat. Det ska inte hindra att
+// andra fält ändras, så det töms i stället för att ge fel.
+function medGiltigFodelsedag(post) {
+  return giltigFodelsedag(post?.fodelsedag ?? '') ? post : { ...post, fodelsedag: '' }
+}
+
 export function anvandarMapp(dataDir) {
   return join(dataDir, 'anvandare')
 }
@@ -74,7 +97,7 @@ function saneraAnvandare(indata, { id, version, skapad, andrad, losenordHash }) 
     telefon: saneraEnkelText(indata?.telefon, 40),
     telefonExtra: saneraEnkelText(indata?.telefonExtra, 40),
     adress: saneraEnkelText(indata?.adress, 200),
-    fodelsedag: saneraEnkelText(indata?.fodelsedag, 10),
+    fodelsedag: saneraFodelsedag(indata?.fodelsedag),
     farg: saneraFarg(indata?.farg, personfarg(epost)),
     roll: ROLLER.includes(indata?.roll) ? indata.roll : 'medlem',
     grupper: Array.isArray(indata?.grupper)
@@ -100,7 +123,7 @@ function saneraKontakt(indata, { id, version, skapad, andrad, favorit }) {
     telefon: saneraEnkelText(indata?.telefon, 40),
     telefonExtra: saneraEnkelText(indata?.telefonExtra, 40),
     adress: saneraEnkelText(indata?.adress, 200),
-    fodelsedag: saneraEnkelText(indata?.fodelsedag, 10),
+    fodelsedag: saneraFodelsedag(indata?.fodelsedag),
     foretag: saneraEnkelText(indata?.foretag, 120),
     titel: saneraEnkelText(indata?.titel, 120),
     grupp: saneraEnkelText(indata?.grupp, 60),
@@ -194,7 +217,7 @@ export async function sparaAnvandare(dataDir, id, indata, {
     }
     const uppdaterad = saneraAnvandare(
       {
-        ...befintlig,
+        ...medGiltigFodelsedag(befintlig),
         ...indata,
         epost,
         roll: ärAdmin ? indata?.roll ?? befintlig.roll : befintlig.roll,
@@ -263,7 +286,7 @@ export async function sparaKontakt(dataDir, id, indata) {
       fel(409, 'E-postadressen används redan')
     }
     const uppdaterad = saneraKontakt(
-      { ...befintlig, ...indata, epost },
+      { ...medGiltigFodelsedag(befintlig), ...indata, epost },
       {
         id,
         version: befintlig.version + 1,
@@ -311,6 +334,7 @@ export async function lasPerson(dataDir, id) {
 
 export async function sökPersoner(dataDir, { q = '', typ = '', grupp = '', offset = 0, limit = 50 } = {}) {
   const text = saneraEnkelText(q, 100).toLowerCase()
+  const siffror = /^[\d\s()+-]+$/.test(text) ? text.replace(/\D/g, '') : ''
   const anvandare = typ === 'kontakt' ? [] : await listaAnvandare(dataDir)
   const kontakter = typ === 'anvandare' ? [] : await listaKontakter(dataDir)
   const alla = [
@@ -320,8 +344,12 @@ export async function sökPersoner(dataDir, { q = '', typ = '', grupp = '', offs
   const träffar = alla.filter((post) => {
     if (grupp && (post.grupp ?? '') !== grupp) return false
     if (!text) return true
-    return [post.namn, post.epost, post.foretag, post.titel]
-      .some((varde) => String(varde ?? '').toLowerCase().includes(text))
+    if ([post.namn, post.epost, post.foretag, post.titel, post.avdelning, post.grupp,
+      post.telefon, post.telefonExtra, post.adress, post.anteckning]
+      .some((varde) => String(varde ?? '').toLowerCase().includes(text))) return true
+    // Telefonnummer hittas oavsett mellanslag och bindestreck.
+    return siffror.length >= 3 && [post.telefon, post.telefonExtra]
+      .some((varde) => String(varde ?? '').replace(/\D/g, '').includes(siffror))
   })
   träffar.sort((a, b) => {
     const favoritSkillnad = Number(Boolean(b.favorit)) - Number(Boolean(a.favorit))
@@ -336,6 +364,47 @@ export async function sökPersoner(dataDir, { q = '', typ = '', grupp = '', offs
     totalt: träffar.length,
     harFler: säkerOffset + säkerLimit < träffar.length,
   }
+}
+
+// Hela katalogen utan sidindelning, för export.
+export async function listaAllaPersoner(dataDir) {
+  const [anvandare, kontakter] = await Promise.all([listaAnvandare(dataDir), listaKontakter(dataDir)])
+  return [...anvandare.map(publikAnvandare), ...kontakter.map(publikKontakt)]
+    .sort((a, b) => String(a.namn ?? '').localeCompare(String(b.namn ?? ''), 'sv'))
+}
+
+const DYGN = 24 * 60 * 60 * 1000
+
+// Födelsedagar de närmaste dagarna, räknat från `idag` (ÅÅÅÅ-MM-DD, annars
+// serverns datum). Den som är född 29 februari firas 28 februari när året
+// inte är skottår.
+export async function kommandeFodelsedagar(dataDir, { idag = '', dagar = 30 } = {}) {
+  const start = giltigFodelsedag(idag) ? idag : new Date().toLocaleDateString('sv-SE')
+  const [år, månad, dag] = start.split('-').map(Number)
+  const nu = Date.UTC(år, månad - 1, dag)
+  const fönster = Math.min(366, Math.max(1, Math.floor(Number(dagar)) || 30))
+  const poster = []
+  for (const person of await listaAllaPersoner(dataDir)) {
+    if (!giltigFodelsedag(person.fodelsedag ?? '')) continue
+    const [fött, m, d] = person.fodelsedag.split('-').map(Number)
+    for (const firas of [år, år + 1]) {
+      const skott = new Date(Date.UTC(firas, 1, 29)).getUTCMonth() === 1
+      const tid = Date.UTC(firas, m - 1, m === 2 && d === 29 && !skott ? 28 : d)
+      const dagarKvar = Math.round((tid - nu) / DYGN)
+      if (dagarKvar < 0) continue
+      if (dagarKvar <= fönster && firas >= fött) {
+        poster.push({
+          person,
+          datum: new Date(tid).toISOString().slice(0, 10),
+          dagarKvar,
+          fyller: firas - fött,
+        })
+      }
+      break
+    }
+  }
+  return poster.sort((a, b) => a.dagarKvar - b.dagarKvar ||
+    String(a.person.namn).localeCompare(String(b.person.namn), 'sv'))
 }
 
 export async function listaGrupper(dataDir) {
@@ -357,12 +426,12 @@ function vCardEscape(värde) {
 }
 
 function vCardUnescape(värde) {
-  return String(värde).replace(/\\([\\;,n])/g, (_, c) => (c === 'n' ? '\n' : c))
+  return String(värde).replace(/\\([\\;,nN])/g, (_, c) => (c === 'n' || c === 'N' ? '\n' : c))
 }
 
 // Delar ett strukturerat vCard-värde (N/ORG) på semikolon som INTE är
 // bakstrecksescapade, och avkodar varje del för sig.
-function delaVCardStruktur(värde) {
+function delaVCardStruktur(värde, skilje = ';') {
   const delar = []
   let aktuell = ''
   for (let i = 0; i < värde.length; i += 1) {
@@ -371,7 +440,7 @@ function delaVCardStruktur(värde) {
       i += 1
       continue
     }
-    if (värde[i] === ';') {
+    if (värde[i] === skilje) {
       delar.push(vCardUnescape(aktuell))
       aktuell = ''
       continue
@@ -397,6 +466,12 @@ export function genereraVCard(person) {
   kort += `N:${vCardEscape(efternamn)};${vCardEscape(förnamn)};;;\r\n`
   kort += vCardRad('EMAIL;TYPE=INTERNET', person.epost)
   kort += vCardRad('TEL', person.telefon)
+  kort += vCardRad('TEL', person.telefonExtra)
+  // ADR har sju delar; hela adressen ligger i gatudelen eftersom ting har
+  // ett enda adressfält.
+  if (person.adress) kort += `ADR:;;${vCardEscape(person.adress)};;;;\r\n`
+  if (giltigFodelsedag(person.fodelsedag ?? '')) kort += `BDAY:${person.fodelsedag}\r\n`
+  kort += vCardRad('CATEGORIES', person.grupp)
   kort += vCardRad('TITLE', person.titel)
   kort += vCardRad('ORG', person.typ === 'kontakt' ? person.foretag : person.avdelning)
   kort += vCardRad('NOTE', person.anteckning)
@@ -419,7 +494,8 @@ function tolkaVCardText(text) {
     for (const rad of rader) {
       const skilje = rad.indexOf(':')
       if (skilje < 0) continue
-      const nyckel = rad.slice(0, skilje).split(';')[0].toUpperCase().trim()
+      // "item1.EMAIL" (Apple) och "EMAIL;TYPE=work" är båda EMAIL.
+      const nyckel = rad.slice(0, skilje).split(';')[0].split('.').pop().toUpperCase().trim()
       const rå = rad.slice(skilje + 1).trim()
       if (nyckel === 'FN' && !post.namn) post.namn = vCardUnescape(rå)
       else if (nyckel === 'N' && !post.namn) {
@@ -427,6 +503,16 @@ function tolkaVCardText(text) {
         post.namn = [för, efter].filter(Boolean).join(' ').trim()
       } else if (nyckel === 'EMAIL' && !post.epost) post.epost = vCardUnescape(rå)
       else if (nyckel === 'TEL' && !post.telefon) post.telefon = vCardUnescape(rå)
+      else if (nyckel === 'TEL' && !post.telefonExtra) post.telefonExtra = vCardUnescape(rå)
+      else if (nyckel === 'ADR' && !post.adress) {
+        const [box, extra, gata, ort, region, postnummer, land] = delaVCardStruktur(rå)
+        post.adress = [box, extra, gata, [postnummer, ort].filter(Boolean).join(' '), region, land]
+          .map((del) => String(del ?? '').trim()).filter(Boolean).join(', ')
+      } else if (nyckel === 'BDAY' && !post.fodelsedag) {
+        const träff = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(rå)
+        if (träff) post.fodelsedag = `${träff[1]}-${träff[2]}-${träff[3]}`
+      } else if (nyckel === 'CATEGORIES' && !post.grupp) post.grupp = delaVCardStruktur(rå, ',')[0] ?? ''
+      else if (nyckel === 'NOTE' && !post.anteckning) post.anteckning = vCardUnescape(rå)
       else if (nyckel === 'ORG' && !post.foretag) post.foretag = delaVCardStruktur(rå)[0] ?? ''
       else if (nyckel === 'TITLE' && !post.titel) post.titel = vCardUnescape(rå)
     }
@@ -434,7 +520,7 @@ function tolkaVCardText(text) {
   }).filter((post) => post.namn || post.epost)
 }
 
-function tolkaCSVRad(rad) {
+function tolkaCSVRad(rad, skilje = ',') {
   const fält = []
   let aktuellt = ''
   let inomCitat = false
@@ -443,7 +529,7 @@ function tolkaCSVRad(rad) {
     if (tecken === '"') {
       if (inomCitat && rad[i + 1] === '"') { aktuellt += '"'; i++ }
       else inomCitat = !inomCitat
-    } else if (tecken === ',' && !inomCitat) {
+    } else if (tecken === skilje && !inomCitat) {
       fält.push(aktuellt)
       aktuellt = ''
     } else {
@@ -454,23 +540,39 @@ function tolkaCSVRad(rad) {
   return fält.map((v) => v.trim())
 }
 
+// Kalkylprogram med svenska inställningar sparar ofta med semikolon, andra
+// med tabb. Det tecken som förekommer oftast i rubrikraden gäller.
+function csvSkilje(rubrikrad) {
+  const utanCitat = rubrikrad.replace(/"[^"]*"/g, '')
+  const antal = (tecken) => utanCitat.split(tecken).length - 1
+  return [',', ';', '\t'].reduce((bäst, tecken) => (antal(tecken) > antal(bäst) ? tecken : bäst))
+}
+
 function tolkaCSVText(text) {
-  const rader = String(text ?? '').split(/\r?\n/).filter((rad) => rad.trim())
+  const rader = String(text ?? '').replace(/^\ufeff/, '').split(/\r?\n/).filter((rad) => rad.trim())
   if (!rader.length) return []
-  const rubriker = tolkaCSVRad(rader[0]).map((r) => r.toLowerCase())
+  const skilje = csvSkilje(rader[0])
+  const rubriker = tolkaCSVRad(rader[0], skilje).map((r) => r.toLowerCase())
   const index = (namn) => rubriker.findIndex((r) => namn.includes(r))
-  const iNamn = index(['namn', 'name'])
-  const iEpost = index(['epost', 'e-post', 'email', 'mail'])
-  const iTelefon = index(['telefon', 'phone', 'tel'])
-  const iForetag = index(['företag', 'foretag', 'company', 'org'])
+  const kolumner = {
+    namn: index(['namn', 'name', 'full name', 'display name', 'visningsnamn']),
+    fornamn: index(['förnamn', 'fornamn', 'first name', 'given name']),
+    efternamn: index(['efternamn', 'last name', 'family name']),
+    epost: index(['epost', 'e-post', 'email', 'e-mail', 'mail', 'e-postadress', 'e-mail address', 'e-mail 1 - value']),
+    telefon: index(['telefon', 'phone', 'tel', 'mobil', 'mobile phone', 'phone 1 - value']),
+    foretag: index(['företag', 'foretag', 'company', 'org', 'organization', 'organization name']),
+    titel: index(['titel', 'title', 'job title', 'organization title']),
+    grupp: index(['grupp', 'group', 'kategori', 'categories', 'labels']),
+    adress: index(['adress', 'address']),
+    fodelsedag: index(['födelsedag', 'fodelsedag', 'birthday']),
+    anteckning: index(['anteckning', 'anteckningar', 'notes', 'note']),
+  }
   return rader.slice(1).map((rad) => {
-    const kol = tolkaCSVRad(rad)
-    return {
-      namn: iNamn >= 0 ? kol[iNamn] : '',
-      epost: iEpost >= 0 ? kol[iEpost] : '',
-      telefon: iTelefon >= 0 ? kol[iTelefon] : '',
-      foretag: iForetag >= 0 ? kol[iForetag] : '',
-    }
+    const kol = tolkaCSVRad(rad, skilje)
+    const post = {}
+    for (const [fält, i] of Object.entries(kolumner)) post[fält] = i >= 0 ? kol[i] ?? '' : ''
+    if (!post.namn) post.namn = [post.fornamn, post.efternamn].filter(Boolean).join(' ')
+    return post
   }).filter((post) => post.namn || post.epost)
 }
 
@@ -480,28 +582,44 @@ export function tolkaImportfil(text, filnamn = '') {
     : tolkaCSVText(text)
 }
 
+// Hela importen körs i samma kö som övrigt skapande. Upptagna adresser läses
+// en gång i stället för en gång per rad, så att stora filer går fort.
 export async function importeraPersoner(dataDir, poster) {
-  let skapade = 0
-  const hoppade = []
-  for (const rad of poster) {
-    const namn = saneraEnkelText(rad.namn, 120)
-    const epost = normaliseraEpost(rad.epost)
-    if (!namn || !epost) {
-      hoppade.push({ namn: rad.namn || '(utan namn)', orsak: 'saknar namn eller giltig e-post' })
-      continue
+  return serialisera('personer-skapande', async () => {
+    const upptagna = new Set(
+      [...await listaAnvandare(dataDir), ...await listaKontakter(dataDir)].map((post) => post.epost),
+    )
+    let skapade = 0
+    const hoppade = []
+    for (const rad of poster) {
+      const namn = saneraEnkelText(rad.namn, 120)
+      const epost = normaliseraEpost(rad.epost)
+      if (!namn || !epost) {
+        hoppade.push({ namn: namn || '(utan namn)', orsak: 'saknar namn eller giltig e-post' })
+        continue
+      }
+      if (upptagna.has(epost)) {
+        hoppade.push({ namn, orsak: 'e-postadressen finns redan' })
+        continue
+      }
+      const nu = nuIso()
+      const kontakt = saneraKontakt({
+        namn,
+        epost,
+        telefon: rad.telefon ?? '',
+        telefonExtra: rad.telefonExtra ?? '',
+        adress: rad.adress ?? '',
+        // En födelsedag som inte går att tolka ska inte stoppa hela raden.
+        fodelsedag: giltigFodelsedag(rad.fodelsedag ?? '') ? rad.fodelsedag : '',
+        foretag: rad.foretag ?? '',
+        titel: rad.titel ?? '',
+        grupp: rad.grupp ?? '',
+        anteckning: rad.anteckning ?? '',
+      }, { id: skapaId(), version: 1, skapad: nu, andrad: nu, favorit: false })
+      await skrivJson(join(kontaktMapp(dataDir), `${kontakt.id}.json`), kontakt)
+      upptagna.add(epost)
+      skapade++
     }
-    if (await epostUpptagen(dataDir, epost)) {
-      hoppade.push({ namn, orsak: 'e-postadressen finns redan' })
-      continue
-    }
-    await skapaKontakt(dataDir, {
-      namn,
-      epost,
-      telefon: rad.telefon ?? '',
-      foretag: rad.foretag ?? '',
-      titel: rad.titel ?? '',
-    })
-    skapade++
-  }
-  return { skapade, hoppade }
+    return { skapade, hoppade }
+  })
 }
