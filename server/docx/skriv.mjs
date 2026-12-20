@@ -180,13 +180,35 @@ function skrivBild(block, ctx) {
   const cx = Math.round(Number(block.bredd) * 9525)
   const cy = Math.round(Number(block.hojd) * 9525)
 
-  const inline = element('wp:inline', {
-    distT: '0',
-    distB: '0',
-    distL: '0',
-    distR: '0',
-  },
+  // En flytande bild skrivs som ett ankrat objekt med textomflöde, så att
+  // Word och LibreOffice låter texten löpa bredvid den igen.
+  const flytande = block.flyt === 'vanster' || block.flyt === 'hoger'
+  const placering = flytande
+    ? element('wp:simplePos', { x: '0', y: '0' }) +
+      element('wp:positionH', { relativeFrom: 'column' },
+        element('wp:align', null, block.flyt === 'hoger' ? 'right' : 'left')) +
+      element('wp:positionV', { relativeFrom: 'paragraph' },
+        element('wp:posOffset', null, '0'))
+    : ''
+  const omflöde = flytande
+    ? sjalvstangande('wp:wrapSquare', { wrapText: 'bothSides' })
+    : ''
+
+  const inline = element(flytande ? 'wp:anchor' : 'wp:inline', flytande
+    ? {
+      distT: '0', distB: '0', distL: '114300', distR: '114300',
+      simplePos: '0', relativeHeight: '0', behindDoc: '0',
+      locked: '0', layoutInCell: '1', allowOverlap: '1',
+    }
+    : {
+      distT: '0',
+      distB: '0',
+      distL: '0',
+      distR: '0',
+    },
+    placering +
     sjalvstangande('wp:extent', { cx: String(cx), cy: String(cy) }) +
+    omflöde +
     sjalvstangande('wp:docPr', {
       id: String(info.index + 1),
       name: `Bild ${info.index + 1}`,

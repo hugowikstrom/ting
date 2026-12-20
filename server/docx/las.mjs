@@ -468,6 +468,26 @@ function läsBild(nod, ctx, rels) {
   const docPr = hitta(nod, 'docPr')
   const text = attribut(docPr, 'descr') ?? attribut(docPr, 'title') ?? ''
 
+  // Ett ankrat objekt med textomflöde (wrapSquare, wrapTight, wrapThrough)
+  // flyter vid sidan av texten. Sidan avgörs av wp:align eller av hur långt
+  // till höger objektet står i spalten.
+  const ankare = forsta(nod, 'anchor')
+  let flyt = null
+  if (ankare) {
+    const omflöde = ['wrapSquare', 'wrapTight', 'wrapThrough']
+      .some((namn) => forsta(ankare, namn))
+    if (omflöde) {
+      const positionH = forsta(ankare, 'positionH')
+      const align = forsta(positionH, 'align')?.text?.trim()
+      if (align === 'right' || align === 'left') flyt = align === 'right' ? 'hoger' : 'vanster'
+      else {
+        const offset = tal(forsta(positionH, 'posOffset')?.text, 0) / EMU_PER_PX * 0.75
+        const mitt = (ctx.textbredd || 480) / 2
+        flyt = offset > mitt ? 'hoger' : 'vanster'
+      }
+    }
+  }
+
   // Words beskrivning är alternativtext för skärmläsare, inte en bildtext.
   // Ritas den under bilden får varje bild en grå rad som inte finns i
   // originalet ("A room with green trays … automatically generated").
@@ -477,6 +497,7 @@ function läsBild(nod, ctx, rels) {
     bredd: bredd > 0 ? bredd : 320,
     hojd: hojd > 0 ? hojd : 180,
     alt: String(text).slice(0, 500),
+    ...(flyt ? { flyt } : {}),
   }
 }
 
@@ -929,6 +950,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   const sect = allaSect.length ? allaSect[allaSect.length - 1] : null
   const sida = läsSida(sect)
   const textbredd = sida.bredd - sida.marginal.vanster - sida.marginal.hoger
+  ctx.textbredd = textbredd
 
   // Ett TOC-fält spänner över ett stycke per rad i förteckningen. Raderna är
   // en fryst kopia av rubrikerna; i ting blir de ett förteckningsblock som

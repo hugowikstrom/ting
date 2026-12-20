@@ -660,3 +660,48 @@ test('Words egen förteckning får ingen extra rubrik från ting', () => {
   // Tings egen förteckning behåller sin rubrik.
   assert.equal(saneraDokument({ block: [{ typ: 'innehallsforteckning' }] }).block[0].utanRubrik, undefined)
 })
+
+test('en ankrad bild med textomflöde blir en flytande bild och förblir det', () => {
+  const bild = Buffer.from('89504e470d0a1a0a', 'hex')
+  const ankrad = (offset) => '<w:drawing><wp:anchor>' +
+    `<wp:positionH relativeFrom="column"><wp:posOffset>${offset}</wp:posOffset></wp:positionH>` +
+    '<wp:extent cx="1092200" cy="1092200"/><wp:wrapSquare wrapText="bothSides"/>' +
+    '<a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId9"/></pic:blipFill></pic:pic>' +
+    '</a:graphicData></a:graphic></wp:anchor></w:drawing>'
+  const inbäddad = '<w:drawing><wp:inline><wp:extent cx="1092200" cy="1092200"/>' +
+    '<a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId9"/></pic:blipFill></pic:pic>' +
+    '</a:graphicData></a:graphic></wp:inline></w:drawing>'
+  const dok = lasDocx(byggDocx({
+    'word/_rels/document.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId9" Type="bild" Target="media/bild.png"/></Relationships>',
+    'word/media/bild.png': bild,
+    'word/document.xml': kropp(
+      `<w:p><w:r>${ankrad(4695825)}</w:r></w:p>` +
+      `<w:p><w:r>${ankrad(0)}</w:r></w:p>` +
+      `<w:p><w:r>${inbäddad}</w:r></w:p>`,
+    ),
+  }), { titel: 'flyt' })
+
+  const bilder = dok.block.filter((del) => del.typ === 'bild')
+  assert.equal(bilder.length, 3)
+  assert.equal(bilder[0].flyt, 'hoger')
+  assert.equal(bilder[1].flyt, 'vanster')
+  // En vanlig inbäddad bild flyter inte.
+  assert.equal(bilder[2].flyt, undefined)
+
+  const rensad = saneraDokument(dok)
+  const media = new Map(rensad.block.filter((d) => d.typ === 'bild')
+    .map((d) => [d.fil, { data: bild, mime: 'image/png' }]))
+  const xml = lasZip(skrivDocx(rensad, media)).get('word/document.xml').toString('utf8')
+  assert.match(xml, /<wp:anchor[^>]*>/)
+  assert.match(xml, /<wp:wrapSquare wrapText="bothSides"\/>/)
+  assert.match(xml, /<wp:align>right<\/wp:align>/)
+  assert.match(xml, /<wp:align>left<\/wp:align>/)
+  assert.match(xml, /<wp:inline/)
+
+  const igen = lasDocx(skrivDocx(rensad, media), { titel: 'igen' })
+  assert.deepEqual(
+    igen.block.filter((d) => d.typ === 'bild').map((d) => d.flyt ?? 'inbakad'),
+    ['hoger', 'vanster', 'inbakad'],
+  )
+})

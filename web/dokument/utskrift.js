@@ -102,6 +102,14 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
   for (const barn of [...rot.children]) {
     if (barn.classList.contains('dok-sidspacer')) continue
     if (noter && barn === noter.global) continue
+    // En flytande bild ligger bredvid texten och tar ingen egen höjd i
+    // flödet; räknas den som ett block blir sidan för tidigt full. Den
+    // måste ändå rymmas på sidan, annars sticker den ut under sidfoten.
+    if (barn.dataset?.flyt) {
+      const flytHöjd = höjdMedMarginal(barn) / z
+      if (kursor > 0 && kursor + flytHöjd > tillgänglig) lägg(barn)
+      continue
+    }
     const blockHöjd = höjdMedMarginal(barn) / z
     const egnaNoter = noter?.perBlock.get(barn) ?? []
     const reserv = noter ? notHöjd(noter.global, [...sidnoter, ...egnaNoter], z) : 0

@@ -389,6 +389,7 @@ function saneraBlock(block, djup = 0) {
       hojd: heltal(block.hojd, 1, 2000, 180),
       text: saneraText(block.text, 500),
       ...(alt ? { alt } : {}),
+      ...(block.flyt === 'vanster' || block.flyt === 'hoger' ? { flyt: block.flyt } : {}),
       ...(block.justering ? { justering: saneraJustering(block.justering) } : {}),
       ...luft,
     }

@@ -785,4 +785,37 @@ export async function testaClaude2({ e2e, browser, server }) {
     await page.evaluate(() => document.querySelector('#dok-utskrift')?.remove())
   })
 
+  await avsnitt('Word-trohet: ankrad bild flyter vid sidan av texten', async () => {
+    const fil = await (await fetch(`${bas}/api/drive/filer?namn=punkt.png`, {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64'),
+    })).json()
+    const dok = await skapa(bas, {
+      titel: 'Flytande bild',
+      block: [
+        stycke('Inledning.'),
+        { typ: 'bild', fil: fil.id, bredd: 120, hojd: 120, flyt: 'hoger' },
+        { ...stycke('Texten ska löpa bredvid bilden. '.repeat(14)), justering: 'justera' },
+      ],
+    })
+    await öppna(page, bas, dok.id)
+    await page.waitForTimeout(300)
+    const mått = await page.evaluate(() => {
+      const bild = document.querySelector('.dok-bild')
+      const text = document.querySelectorAll('.dok-stycke')[1]
+      return {
+        flyt: bild && getComputedStyle(bild).float,
+        bildHöger: bild && text
+          ? bild.getBoundingClientRect().right > text.getBoundingClientRect().right - 2 : false,
+        delarRad: bild && text
+          ? bild.getBoundingClientRect().top < text.getBoundingClientRect().bottom : false,
+      }
+    })
+    e2e.kolla('en ankrad bild flyter till höger och texten löper bredvid',
+      mått.flyt === 'right' && mått.bildHöger && mått.delarRad, JSON.stringify(mått))
+  })
+
 }

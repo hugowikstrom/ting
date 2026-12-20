@@ -711,10 +711,11 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   Arial→Liberation Sans, Times New Roman→Liberation Serif, Tahoma→DejaVu
   Sans Condensed. Kedjan börjar alltid med det begärda snittet, så den
   som har det installerat får det.
-- Flytande, ankrade objekt (Words textrutor och bilder med textomflöde)
-  läses som vanliga block i textflödet. Texten finns kvar men ligger i
-  flödet i stället för att svepas av brödtexten, så ett försättsblad eller
-  ett porträtt mitt i en spalt hamnar något annorlunda.
+- Ankrade bilder med textomflöde (wrapSquare, wrapTight, wrapThrough)
+  flyter till vänster eller höger och texten löper bredvid, och skrivs
+  tillbaka som ankrade objekt. Ankrade textrutor (Words former) läses som
+  vanliga block i textflödet: texten finns kvar men svepas inte, så ett
+  försättsblad hamnar något annorlunda.
 - Fotnoter placeras längst ned på den sida där noten står, med avskiljande
   linje och dokumentets egen notstil.
 - Jämförelsen bortser från 1×1-dekorationsbilder och räknar varje unik

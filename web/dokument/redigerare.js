@@ -825,6 +825,10 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       if (block.justering && block.justering !== 'vanster') {
         figur.dataset.justering = block.justering
       }
+      // Ett ankrat objekt i Word med textomflöde flyter vid sidan av texten.
+      if (block.flyt === 'vanster' || block.flyt === 'hoger') {
+        figur.dataset.flyt = block.flyt
+      }
       sättLuft(figur, block)
       const bild = document.createElement('img')
       bild.src = `/api/drive/objekt/${block.fil}/innehall`

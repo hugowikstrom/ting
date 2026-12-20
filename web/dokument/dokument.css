@@ -402,6 +402,17 @@ tr.dok-sidspacer td {
   text-align: left;
 }
 
+/* Ett ankrat objekt med textomflöde flyter vid sidan av texten. */
+.dok-bild[data-flyt="hoger"] {
+  float: right;
+  margin: 0.2rem 0 0.6rem 1rem;
+}
+
+.dok-bild[data-flyt="vanster"] {
+  float: left;
+  margin: 0.2rem 1rem 0.6rem 0;
+}
+
 /* Bilden ärver styckets justering från Word: utan det hamnar varje
    centrerad bild i vänstermarginalen. */
 .dok-bild[data-justering="center"] { margin-inline: auto; }
