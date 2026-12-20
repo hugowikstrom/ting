@@ -246,6 +246,10 @@ export async function sparaAnvandare(dataDir, id, indata, {
         ...indata,
         epost,
         roll: ärAdmin ? indata?.roll ?? befintlig.roll : befintlig.roll,
+        // Gruppen theoffice delas ut av inloggningen när adressen på en känd
+        // domän har verifierats med en kod. Den får man därför inte sätta på
+        // sig själv — bara admin ändrar grupper.
+        grupper: ärAdmin ? indata?.grupper ?? befintlig.grupper : befintlig.grupper,
       },
       {
         id,

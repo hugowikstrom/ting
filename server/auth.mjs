@@ -167,11 +167,19 @@ function omdirigera(res, plats) {
   res.end()
 }
 
+// Spärrarna mot lösenordsgissning och mot att mejla runt nycklas på den här
+// adressen. X-Forwarded-For sätter vem som helst själv, så den litar vi bara
+// på när anropet kommer från den egna maskinen, alltså från den omvända
+// proxyn (samma avvägning som X-Forwarded-Host i origin.mjs). Proxyn lägger
+// sitt led SIST, så det ledet är klientens adress; allt innan kan vara påhittat.
 function klientIp(req) {
-  const vidarebefordrad = String(req.headers['x-forwarded-for'] ?? '')
-    .split(',')[0]
-    .trim()
-  return vidarebefordrad || req.socket?.remoteAddress || 'okänd'
+  const direkt = req.socket?.remoteAddress || 'okänd'
+  if (!ärLoopback(req)) return direkt
+  const led = String(req.headers['x-forwarded-for'] ?? '')
+    .split(',')
+    .map((del) => del.trim())
+    .filter(Boolean)
+  return led.at(-1) ?? direkt
 }
 
 function ärLoopback(req) {
@@ -285,10 +293,16 @@ export function skapaAuth({
     return anvandare
   }
 
+  // Adressen hamnar i inloggningslänken, och länken bär en token som loggar
+  // in. Host-huvudet kommer från anroparen, så utan inställd TING_PUBLIK_URL
+  // duger det bara för den lokala utvecklings- och demokopian — annars
+  // skulle ett förfalskat Host kunna peka någon annans inloggningslänk till
+  // en främmande domän. Svarar null när ingen adress går att lita på.
   function publikBas(req) {
     if (MEJL.publikUrl) return MEJL.publikUrl
-    const protokoll = ärSäker(req) ? 'https' : 'http'
-    return `${protokoll}://${req.headers.host}`
+    const host = String(req.headers.host ?? '')
+    if (!ärLoopback(req) || !/^(127\.0\.0\.1|\[::1\]|localhost)(:\d+)?$/.test(host)) return null
+    return `${ärSäker(req) ? 'https' : 'http'}://${host}`
   }
   let dummyHash = null
   let test = null
@@ -673,7 +687,15 @@ export function skapaAuth({
         nasta: normaliseraNasta(kropp?.nasta),
         utgång: nu + LÄNK_TTL_MS,
       })
-      const länk = `${publikBas(req)}/inloggning?lank=${token}`
+      const bas = publikBas(req)
+      if (!bas) {
+        länkar.delete(sha256(token))
+        return {
+          hanterad: true,
+          svar: svara(res, 500, { fel: 'Serverns publika adress är inte inställd (TING_PUBLIK_URL). Be administratören ställa in den.' }),
+        }
+      }
+      const länk = `${bas}/inloggning?lank=${token}`
       try {
         await skicka({
           till: epost,
