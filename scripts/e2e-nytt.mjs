@@ -41,6 +41,11 @@ async function main() {
     e2e.kolla('sidan har skalet med temaväljare och konto',
       await page.locator('#temaknapp').count() === 1 && await page.locator('.skal-avatar').count() === 1)
 
+    await page.keyboard.press('Tab')
+    e2e.kolla('Första tabbstoppet hoppar över skalet', await page.locator('.skal-hoppa:focus').count())
+    await page.keyboard.press('Enter')
+    e2e.kolla('Hopplänken fokuserar innehållet', await page.locator('main:focus').count())
+
     // Posterna.
     e2e.kolla('alla poster visas', await synliga(page) === poster.length, `${await synliga(page)} av ${poster.length}`)
     e2e.kolla('posterna är grupperade per dag', await page.locator('.nytt-dag').count() === dagar.size)
@@ -117,6 +122,17 @@ async function main() {
       await synliga(page) === poster.length && await page.inputValue('#sok') === '' &&
       new URL(page.url()).search === '')
 
+    e2e.kolla('Rensa filter återför fokus till sökfältet', await page.locator('#sok:focus').count())
+    e2e.kolla('Kortkommandot kan stängas av', await page.locator('#snabbsok').count())
+    if (await page.locator('#snabbsok').count()) {
+      await page.uncheck('#snabbsok')
+      await page.reload()
+      await page.waitForSelector('.nytt-post')
+      await page.keyboard.press('/')
+      e2e.kolla('Avstängt kortkommando överlever omladdning', !await page.locator('#sok:focus').count())
+      await page.check('#snabbsok')
+    }
+
     // Tangentbord: snedstreck till sökfältet, Escape tömmer, filtren nås med Tab.
     await page.locator('.nytt-topp h1').click()
     await page.keyboard.press('/')
@@ -176,10 +192,15 @@ async function main() {
     e2e.kolla('en trasig nyhetsfil ger ett fel med Försök igen',
       (await prov.textContent('.tillstand-fel')).includes('gick inte att tolka') &&
       await prov.locator('.tillstand-fel button').count() === 1)
+    await prov.fill('#sok', 'Åäö')
+    e2e.kolla('Sökning vid läsfel lämnar Försök igen åtkomlig', await prov.isVisible('.tillstand-fel button'))
+    await prov.fill('#sok', '')
     await prov.unroute('**/nytt/nytt.json')
     await prov.click('.tillstand-fel button')
     await prov.waitForSelector('.nytt-post')
     e2e.kolla('Försök igen läser in nyheterna', await synliga(prov) === poster.length)
+
+    e2e.kolla('Försök igen återför fokus till sökfältet', await prov.locator('#sok:focus').count())
 
     // Teman: sidan ska läsa temats färger i ljust och mörkt läge.
     for (const läge of ['light', 'dark']) {

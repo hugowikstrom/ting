@@ -65,7 +65,7 @@
   width: 100%;
   height: 42px;
   padding: 0 12px;
-  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border: var(--linjebredd) solid var(--damp);
   border-radius: var(--g-radius-sm);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
@@ -254,4 +254,13 @@
   min-height: 48px;
   color: var(--ark);
   background: var(--accent);
+}
+
+.inloggningskort :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lank-val .lank-knapp {
+  min-height: 44px;
 }

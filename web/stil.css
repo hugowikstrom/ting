@@ -420,7 +420,7 @@ textarea::placeholder {
   min-width: 0;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--linje-stark);
+  border: 1px solid var(--damp);
   border-radius: var(--radie);
   background: var(--papper);
   color: var(--bleck);
@@ -430,3 +430,26 @@ textarea::placeholder {
 .start #filsok:focus-visible { outline: 2px solid var(--accent); }
 .start .sidopanel p { margin: 0; font-size: .9rem; }
 .start .sidopanel [role="alert"] { color: var(--fel); overflow-wrap: anywhere; }
+
+:is(.start, .nytt-app, .inloggning-sida) input::placeholder {
+  color: var(--damp);
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .start .ram :focus-visible {
+    scroll-margin-block: 8px calc(var(--botten) + 10px);
+  }
+}
+
+/* Ge kontoknappen fri yta bredvid den fasta mikrofonen. */
+@media (min-width: 481px) and (max-width: 640px) {
+  body.start header.topp { padding-right: 74px; }
+}
+
+@media (max-width: 350px) {
+  .start .topp { flex-wrap: wrap; }
+  .start .topp #ting-skal { flex-basis: 100%; }
+  .start .topp > .filmknapp { font-size: 11px; }
+  .start .topp > .filmknapp::before { content: none; }
+}

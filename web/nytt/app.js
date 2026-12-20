@@ -29,12 +29,22 @@ export const APPAR = {
 const DATUM = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const sok = document.querySelector('#sok')
+const snabbsök = document.querySelector('#snabbsok')
+try {
+  snabbsök.checked = localStorage.getItem('ting-nytt-snabbsok') !== 'av'
+} catch { /* Valet gäller tills sidan stängs när lagring är spärrad. */ }
+snabbsök.addEventListener('change', () => {
+  try {
+    localStorage.setItem('ting-nytt-snabbsok', snabbsök.checked ? 'på' : 'av')
+  } catch { /* Valet gäller på den öppna sidan. */ }
+})
+
 const typFilter = document.querySelector('#typ-filter')
 const appFilter = document.querySelector('#app-filter')
 const antal = document.querySelector('#nytt-antal')
 const lista = document.querySelector('#nytt-lista')
 
-let poster = []
+let poster = null
 const val = { typ: 'alla', app: 'alla', q: '' }
 
 function el(tagg, klass = '', text = '') {
@@ -83,12 +93,10 @@ function dagRubrik(datum) {
   return nära ? `${nära} · ${text}` : text.charAt(0).toLocaleUpperCase('sv') + text.slice(1)
 }
 
-function träffar(post) {
+function träffar(post, sökord) {
   if (val.typ !== 'alla' && post.typ !== val.typ) return false
   if (val.app !== 'alla' && post.app !== val.app) return false
-  if (!val.q) return true
-  const hö = gemener(`${post.rubrik} ${post.text} ${appNamn(post.app)} ${TYPER[post.typ]} ${post.datum}`)
-  return gemener(val.q).split(/\s+/).filter(Boolean).every((ord) => hö.includes(ord))
+  return sökord.every(ord => post.söktext.includes(ord))
 }
 
 function harFilter() {
@@ -128,6 +136,7 @@ function rensaFilter() {
   visaKontroller()
   skrivAdress()
   rita()
+  sok.focus()
 }
 
 function postNod(post) {
@@ -146,7 +155,10 @@ function postNod(post) {
 }
 
 function rita() {
-  const synliga = poster.filter(träffar)
+  // Ett filterbyte får inte ta bort laddningsstatus eller knappen Försök igen.
+  if (!poster) return
+  const sökord = gemener(val.q).split(/\s+/).filter(Boolean)
+  const synliga = poster.filter(post => träffar(post, sökord))
   if (!poster.length) {
     antal.textContent = ''
     visaTomt(lista, 'Inget att visa än', 'Här hamnar nya funktioner och rättningar så snart de finns.')
@@ -198,6 +210,7 @@ function fyllAppar() {
 }
 
 async function ladda() {
+  if (lista.contains(document.activeElement)) sok.focus()
   visaLaddning(lista, 'Läser nyheterna…')
   antal.textContent = ''
   try {
@@ -206,10 +219,13 @@ async function ladda() {
     if (!svar.ok) throw new Error(`Det gick inte att läsa nyheterna (fel ${svar.status}).`)
     poster = städa(await svar.json())
   } catch (fel) {
-    poster = []
+    poster = null
     const text = fel instanceof SyntaxError ? 'Nyhetslistan gick inte att tolka.' : fel.message
     visaFel(lista, text || 'Det gick inte att läsa nyheterna.', { försök: ladda })
     return
+  }
+  for (const post of poster) {
+    post.söktext = gemener(`${post.rubrik} ${post.text} ${appNamn(post.app)} ${TYPER[post.typ]} ${post.datum}`)
   }
   fyllAppar()
   läsAdress()
@@ -240,7 +256,7 @@ sok.addEventListener('input', () => {
 
 document.addEventListener('keydown', (händelse) => {
   const iFält = händelse.target.closest?.('input, select, textarea, [contenteditable]')
-  if (händelse.key === '/' && !iFält && !händelse.ctrlKey && !händelse.metaKey && !händelse.altKey) {
+  if (snabbsök.checked && händelse.key === '/' && !iFält && !händelse.ctrlKey && !händelse.metaKey && !händelse.altKey) {
     händelse.preventDefault()
     sok.focus()
     sok.select()

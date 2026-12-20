@@ -12,8 +12,8 @@
   height: 34px;
   margin-left: auto;
   padding: 0 14px;
-  border: var(--linjebredd) solid var(--linje);
-  background: var(--g-surface-2);
+  border: var(--linjebredd) solid var(--damp);
+  background: var(--ark);
   color: var(--bleck);
   font: inherit;
   font-size: 13px;
@@ -71,7 +71,7 @@
 .nytt-val {
   min-height: var(--g-control-h);
   padding: 0 14px;
-  border: var(--linjebredd) solid var(--linje-stark);
+  border: var(--linjebredd) solid var(--damp);
   border-radius: var(--knappradie);
   background: var(--ark);
   color: var(--bleck);
@@ -106,7 +106,7 @@
 .nytt-appval select {
   min-height: var(--g-control-h);
   padding: 0 8px;
-  border: var(--linjebredd) solid var(--linje-stark);
+  border: var(--linjebredd) solid var(--damp);
   border-radius: var(--knappradie);
   background: var(--ark);
   color: var(--bleck);
@@ -247,18 +247,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Typvalen rullar i sidled i stället för att bryta i flera rader. */
-  .nytt-typer {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 3px;
-    margin: -3px;
-  }
-
-  .nytt-val {
-    flex: none;
-  }
-
   .nytt-appval select {
     flex: 1;
     min-width: 0;
@@ -269,4 +257,26 @@
   .nytt-val {
     transition: background-color 0.12s, color 0.12s;
   }
+}
+
+.nytt-genvag {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 6px;
+  color: var(--damp);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nytt-genvag input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.nytt-val[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
