@@ -531,6 +531,20 @@ async function varvKontroller(browser, server, page) {
     e2e.kolla('ändring mellan hämtning och liveanslutning visas', true)
   })
 
+  await prova('ändrad fas under bekräftelse', async () => {
+    const plan = await skapa({ titel: 'Fasradering', faser: [{ namn: 'Bygg' }], uppgifter: [{ titel: 'Tak' }] })
+    await öppna(page, plan.id)
+    await page.click('.fasrad-bort')
+    await page.waitForSelector('#bekraftelsedialog[open]')
+    plan.uppgifter[0].fas = plan.faser[0].id
+    await anrop.put(server.bas + '/api/projekt/' + plan.id, { data: { ...plan, titel: 'Flyttad' } })
+    await page.waitForFunction(() => document.title.startsWith('Flyttad'))
+    await page.click('.bekraftelse-ok')
+    await page.waitForSelector('#bekraftelsedialog', { state: 'hidden' })
+    e2e.kolla('gammal bekräftelse tar inte bort en nyss inflyttad uppgifts fas',
+      await page.isVisible('.fasrad:has-text("Bygg") + .uppgiftsrad:has-text("Tak")'))
+  })
+
   await prova('fasbyte i tre flikar med nätavbrott', async () => {
     const plan = await skapa({ titel: 'Fasval', faser: [{ namn: 'Bygg' }, { namn: 'Test' }],
       uppgifter: [{ titel: 'Start' }] })

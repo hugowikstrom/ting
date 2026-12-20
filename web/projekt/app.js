@@ -324,8 +324,13 @@ function ritaUppgiftslista() {
         bort.className = 'fasrad-bort'
         bort.textContent = 'Ta bort fas'
         bort.addEventListener('click', async () => {
+          const medlemmar = () => modell.data().uppgifter.filter(u => u.fas === rad.fas.id).map(u => u.id)
+          const före = medlemmar()
           const ok = await bekräfta({ titel: 'Ta bort fas', text: `Ta bort fasen "${rad.fas.namn}"? Uppgifterna behålls.` })
           if (!ok) return
+          if (!lika(före, medlemmar()) || !modell.data().faser.some(f => lika(f, rad.fas))) {
+            return besked.visa('Fasen har ändrats. Kontrollera uppgifterna innan du tar bort fasen.')
+          }
           modell.taBortFas(rad.fas.id)
           påÄndring()
         })
