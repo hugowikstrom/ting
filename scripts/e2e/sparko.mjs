@@ -15,13 +15,13 @@ export async function provaSparKö(page, e2e, stig) {
     await grind.promise
     await rutt.fulfill({ response })
   }
-  await page.route('**' + stig, fördröj)
+  await page.context().route('**' + stig, fördröj)
   try {
-    const start = page.waitForRequest(sparar)
+    const start = page.context().waitForEvent('request', sparar)
     await page.fill('#titel', 'Åäö 🦉')
     await page.keyboard.press('Control+s')
     await start
-    const nästa = page.waitForRequest(sparar)
+    const nästa = page.context().waitForEvent('request', sparar)
     await page.fill('#titel', titel)
     await page.keyboard.press('Control+s')
     e2e.kolla('omladdning varnar under sparning', await varnar())
@@ -31,7 +31,7 @@ export async function provaSparKö(page, e2e, stig) {
     await nästa
     e2e.kolla('första svaret kvitterar inte hela kön',
       await varnar() && await page.textContent('#sparat') === 'Sparar…')
-    const slut = page.waitForResponse(svar => sparar(svar.request()))
+    const slut = page.context().waitForEvent('response', svar => sparar(svar.request()))
     andra.resolve()
     e2e.kolla('andra sparningen använder rätt version', (await slut).ok())
     await page.waitForFunction(() => document.querySelector('#sparat').textContent.startsWith('Sparat'))
@@ -39,6 +39,6 @@ export async function provaSparKö(page, e2e, stig) {
   } finally {
     första.resolve()
     andra.resolve()
-    await page.unroute('**' + stig, fördröj)
+    await page.context().unroute('**' + stig, fördröj)
   }
 }

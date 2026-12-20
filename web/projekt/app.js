@@ -368,36 +368,16 @@ kommentarer = initieraKommentarer({
   },
 })
 
-// När sidan lämnas (omladdning, länk, stängd flik) avbryter webbläsaren
-// vanliga anrop, och med tjänstearbetaren aktiv även fetch med keepalive.
-// sendBeacon lämnas däremot över till webbläsaren och går fram ändå. Den kan
-// bara skicka POST och svarar inte, så sparningen antas ha gått bra; kommer
-// sidan tillbaka ur webbläsarens minne läses projektet om (se pageshow).
-const BEACON_TAK = 60_000
-let lämnarSidan = false
 let pågåendeSparning = Promise.resolve()
 
-window.addEventListener('pagehide', () => {
-  lämnarSidan = true
-})
 window.addEventListener('pageshow', (händelse) => {
-  lämnarSidan = false
   if (händelse.persisted && projekt) window.location.reload()
 })
 
-function sparaProjektet(json) {
-  const kropp = jsonKropp(json)
-  const adress = `/api/projekt/${projekt.id}`
-  if (lämnarSidan && kropp.body.length < BEACON_TAK && navigator.sendBeacon?.(
-    adress,
-    new Blob([kropp.body], { type: 'application/json' }),
-  )) {
-    return Promise.resolve({
-      svar: { ok: true, status: 200 },
-      data: { version: json.version + 1, andrad: new Date().toISOString() },
-    })
-  }
-  pågåendeSparning = api(adress, kropp)
+function sparaProjektet(json, slutspara) {
+  pågåendeSparning = api(`/api/projekt/${projekt.id}`, {
+    ...jsonKropp({ ...json, version: projekt.version }), slutspara,
+  })
   return pågåendeSparning
 }
 

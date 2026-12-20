@@ -1,4 +1,4 @@
-import { api, jsonKropp, felmeddelande } from '../kontor/api.js'
+import { api, kanKöaSparning, jsonKropp, felmeddelande } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
 import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
@@ -655,8 +655,15 @@ function skrivPayload() {
 }
 
 window.addEventListener('pagehide', () => {
-  if (!skriv?.ändrad || skriv.sparar || tomtUtkast()) return
+  if (!skriv?.ändrad || (!skriv.sparar && tomtUtkast())) return
   clearTimeout(skriv.timer)
+  if (skriv.sparar) {
+    if (kanKöaSparning()) {
+      skriv.ändrad = false
+      skriv.överlämnat = sparaVersion(true)
+    }
+    return
+  }
   sparaUtkast({ tyst: true, slutspara: true })
 })
 
@@ -687,12 +694,15 @@ async function sparaUtkast({ tyst = false, slutspara = false } = {}) {
     do {
       skriv.ändrad = false
       skrivStatusText('Sparar…')
-      if (!await sparaVersion(slutspara)) {
+      const svar = skriv.överlämnat ?? sparaVersion(slutspara)
+      skriv.överlämnat = null
+      if (!await svar) {
+        skriv.överlämnat = null
         skriv.ändrad = true
         return null
       }
       clearTimeout(skriv.timer)
-    } while (skriv.ändrad)
+    } while (skriv.ändrad || skriv.överlämnat)
     skrivStatusText('Utkast sparat')
     if (!tyst) besked.visa('Utkastet sparades')
     return skriv.id

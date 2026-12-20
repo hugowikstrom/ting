@@ -1,3 +1,5 @@
+import { kanKöaSparning } from './api.js'
+
 // Debounced autosparning med serialisering och versionskonflikt.
 //
 // Mönstret kommer från web/ark/app.js: ändringar skjuts upp 700 ms, sparningar
@@ -27,6 +29,7 @@ export function skapaAutosparning({
   let konflikt = false
   let väntande = false
   let antalIKö = 0
+  const ejSkickade = new Set()
   const lyssnare = new AbortController()
 
   function varna(event) {
@@ -56,7 +59,13 @@ export function skapaAutosparning({
   }
 
   function sparaNu(slutspara = false) {
-    if (konflikt || !väntande) return kö
+    if (konflikt) return kö
+    // Vid sidbyte kan fliken försvinna innan kön körs. Lämna då över
+    // alla ännu oskickade jobb i ordning. Kön tar emot svaren som vanligt
+    // om fliken bara gömdes eller återkommer ur bakåtcachen.
+    const överlämna = slutspara === true && kanKöaSparning()
+    if (överlämna) for (const skicka of ejSkickade) skicka()
+    if (!väntande) return kö
     clearTimeout(timer)
     timer = null
 
@@ -71,8 +80,17 @@ export function skapaAutosparning({
     }
 
     väntande = false
+    let överlämnat
+    function skicka() {
+      ejSkickade.delete(skicka)
+      överlämnat = spara(ögonblick, true)
+      överlämnat.catch(() => {}) // fångas i kön nedan
+    }
+    if (överlämna) skicka()
+    else ejSkickade.add(skicka)
     antalIKö++
     kö = kö.then(async () => {
+      ejSkickade.delete(skicka)
       if (konflikt) {
         antalIKö--
         return null
@@ -80,7 +98,7 @@ export function skapaAutosparning({
       try {
         let resultat
         try {
-          resultat = await spara(ögonblick, slutspara === true)
+          resultat = await (överlämnat ?? spara(ögonblick, slutspara === true))
         } finally {
           antalIKö--
         }

@@ -1,4 +1,4 @@
-import { api, jsonKropp, felmeddelande } from '../kontor/api.js'
+import { api, kanKöaSparning, jsonKropp, felmeddelande } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
 import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
@@ -209,7 +209,8 @@ async function laddaOmAllt() {
 // flik (ett dubbelklick, eller titel och datum tätt efter varandra) inte
 // krockar med varandra och ser ut som en ändring i en annan flik.
 function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', slutspara = false } = {}) {
-  const körning = skrivKö.then(async () => {
+  const start = slutspara && kanKöaSparning() ? Promise.resolve() : skrivKö
+  const körning = start.then(async () => {
     const task = hittaTask(id)
     if (!task) return null
     const fält = typeof ändring === 'function' ? ändring(task) : ändring

@@ -1,21 +1,40 @@
 // Kontrollera lagringen från en annan klient, även när fliken är helt borta.
+import { createServer, request } from 'node:http'
 import { rm } from 'node:fs/promises'
 import { skapaDataKatalog, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
 const katalog = await skapaDataKatalog()
 const server = await startaServer(katalog)
 const chrome = await skapaWebbläsare()
-const kontext = await chrome.newContext({ baseURL: server.bas })
+let fördröj
+const mellanhand = createServer((inåt, utåt) => {
+  const anrop = request(server.bas + inåt.url, { method: inåt.method, headers: inåt.headers }, async svar => {
+    if (fördröj && ['POST', 'PUT'].includes(inåt.method)) await fördröj()
+    utåt.writeHead(svar.statusCode, svar.headers)
+    svar.pipe(utåt)
+  })
+  anrop.on('error', () => utåt.destroy())
+  utåt.on('close', () => anrop.destroy())
+  inåt.pipe(anrop)
+})
+await new Promise(klar => mellanhand.listen(0, '127.0.0.1', klar))
+const kontext = await chrome.newContext({ baseURL: 'http://127.0.0.1:' + mellanhand.address().port })
 const appar = {
   dokument: ['#nytt-dokument', 'dokument'],
   presentation: ['#ny-presentation', 'presentationer'],
   rita: ['#ny-presentation', 'ritningar'],
   ark: ['#startvy [data-kommando="nytt-ark"]', 'ark'],
-  drive: [], uppgifter: [], mail: [], kalender: [],
+  projekt: [], drive: [], uppgifter: [], mail: [], kalender: [],
 }
 
 async function öppna(sida, app, namn) {
   if (app === 'drive') await kontext.request.post('/api/drive/mappar', { data: { namn: 'Före ' + namn } })
+  if (app === 'projekt') {
+    const { id } = await (await kontext.request.post('/api/projekt', { data: { titel: 'Före' } })).json()
+    await sida.goto('/projekt?id=' + id)
+    await sida.waitForSelector('#titel:visible')
+    return ['#titel', '/api/projekt/' + id]
+  }
   await sida.goto('/' + app)
   await sida.waitForFunction(() => navigator.serviceWorker.controller !== null)
   const [knapp, api] = appar[app]
@@ -85,6 +104,51 @@ async function prova(app, sätt) {
   return hittat
 }
 
+// Håll kvar första svaret även efter att servern har skrivit. Nästa
+// version (och ett nytt utkasts id) är fortfarande okänd för fliken.
+async function långsamtSvar(app, { extra = false, töm = false } = {}) {
+  const sida = await kontext.newPage()
+  sida.setDefaultTimeout(5000)
+  sida.on('dialog', dialog => dialog.accept())
+  const namn = töm ? '(Inget ämne)' : 'Sista 🌿 ' + app + (extra ? ' tre' : '')
+  const [fält, stig] = await öppna(sida, app, namn)
+  const första = Promise.withResolvers()
+  const släpp = Promise.withResolvers()
+  fördröj = () => {
+    första.resolve()
+    return släpp.promise
+  }
+  try {
+    await sida.fill(fält, 'Första ' + app)
+
+    await Promise.race([första.promise, sida.waitForTimeout(4000).then(() => { throw Error('Ingen sparning') })])
+    if (extra) {
+      await sida.fill(fält, 'Mellan')
+      await sida.keyboard.press('Control+s')
+    }
+    await sida.fill(fält, töm ? '' : namn)
+    if (extra) {
+      // Återgå till samma flik. Även mellanliggande jobb måste få
+      // sina svar i rätt ordning utan konflikt med den egna versionen.
+      await sida.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+      fördröj = null
+      släpp.resolve()
+      await sida.waitForFunction(() => document.querySelector('#sparat').textContent.startsWith('Sparat'))
+      if (await sida.isVisible('#konflikt')) return false
+    }
+    await Promise.all([sida.waitForEvent('close'), sida.close({ runBeforeUnload: true })])
+  } finally {
+    fördröj = null
+    släpp.resolve()
+  }
+  for (let i = 0; i < 30; i++) {
+    const text = await (await kontext.request.get(stig)).text()
+    if (text.includes('"' + namn + '"') && !(app === 'mail' && text.includes('Första mail'))) return true
+    await new Promise(klar => setTimeout(klar, 60))
+  }
+  return false
+}
+
 async function tvåKalenderutkast() {
   const flikar = await Promise.all([kontext.newPage(), kontext.newPage()])
   for (const [i, sida] of flikar.entries()) {
@@ -108,6 +172,13 @@ async function tvåKalenderutkast() {
 }
 
 try {
+  for (const app of ['presentation', 'rita', 'dokument', 'projekt', 'mail', 'uppgifter']) {
+    const ok = await långsamtSvar(app).catch(fel => { console.error(app, fel.message); return false })
+    console.log(app, 'långsamt svar', ok)
+    if (!ok) process.exitCode = 1
+  }
+  if (!await långsamtSvar('mail', { töm: true })) throw Error('Tömt ämne återkom')
+  if (!await långsamtSvar('presentation', { extra: true })) throw Error('Tre ändringar i samma kö')
   await tvåKalenderutkast()
   for (const sätt of ['ladda om', 'länk', 'stäng']) {
     for (const app of Object.keys(appar)) {
@@ -119,6 +190,7 @@ try {
   }
 } finally {
   await chrome.close()
+  mellanhand.close()
   server.barn.kill()
   await rm(katalog, { recursive: true, force: true })
 }
