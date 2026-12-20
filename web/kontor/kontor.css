@@ -121,7 +121,20 @@ body.kontor-app {
   text-decoration: none;
 }
 
+.besked button {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--knappradie);
+  padding: .4rem .8rem;
+  min-height: 40px;
+  cursor: pointer;
+}
+
 .besked {
+  width: max-content;
+  max-width: 92vw;
+  overflow-wrap: anywhere;
   position: fixed;
   bottom: 1.5rem;
   left: 50%;
