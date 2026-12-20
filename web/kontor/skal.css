@@ -258,3 +258,5 @@
     grid-template-columns: repeat(3, 80px);
   }
 }
+
+.skal-panel .skal-variant { grid-column: 1 / -1; text-align: center; }
