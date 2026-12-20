@@ -43,6 +43,9 @@ async function provaTräd(page, namn) {
     await page.press('#delmoment-nytt', 'Enter')
     await page.locator('.delmoment-rad').nth(nr).waitFor()
   }
+  await page.fill('#uppgift-sok', 'TÅG 🚄')
+  e2e.kolla(namn + ' söker även i barnbarn', (await titlar(page)).includes('Träd ' + namn))
+  await page.fill('#uppgift-sok', '')
   const vik = page.locator('.delmoment-vik').first()
   await vik.press('Enter')
   e2e.kolla(namn + ' viker hela grenen', await page.locator('.delmoment-rad').count() === 1)

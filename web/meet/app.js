@@ -596,7 +596,14 @@ async function laddaSenaste() {
   const rum = data.moten ?? []
   if (!rum.length) return
   lobbySenaste.append(el('p', 'lobby-etikett', 'Senaste rum'))
-  for (const post of rum.slice(0, 5)) {
+  const sök = el('input', 'sokfalt')
+  sök.type = 'search'
+  sök.placeholder = 'Sök bland de 20 senaste rummen'
+  sök.setAttribute('aria-label', sök.placeholder)
+  const tomt = el('p', 'lobby-under', 'Inga rum matchar sökningen.')
+  tomt.setAttribute('role', 'status')
+  lobbySenaste.append(sök, tomt)
+  const knappar = rum.map(post => {
     const knapp = el('button', 'senaste-rad')
     knapp.type = 'button'
     knapp.append(
@@ -604,8 +611,19 @@ async function laddaSenaste() {
       el('span', 'senaste-meta', `${post.aktiva ?? 0} anslutna`),
     )
     knapp.addEventListener('click', lobbyVal(() => laddaRum(post.id)))
-    lobbySenaste.append(knapp)
+    return knapp
+  })
+  const lista = el('div')
+  lobbySenaste.append(lista)
+  function filtrera() {
+    const ord = sök.value.trim().normalize().toLowerCase()
+    const valda = ord ? knappar.filter((_, i) => rum[i].namn.normalize().toLowerCase().includes(ord))
+      : knappar.slice(0, 5)
+    tomt.hidden = valda.length > 0
+    lista.replaceChildren(...valda)
   }
+  sök.addEventListener('input', filtrera)
+  filtrera()
 }
 
 async function laddaRum(id) {

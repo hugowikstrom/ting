@@ -1,5 +1,5 @@
 import { testaTillgänglighet } from './e2e/tillganglighet.mjs'
-import { testaKontorssök, testaFilsök, testaVäxlare, testaStartfel } from './e2e/start.mjs'
+import { testaInnehåll, testaKontorssök, testaFilsök, testaVäxlare, testaStartfel } from './e2e/start.mjs'
 import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
 const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']
@@ -106,6 +106,7 @@ try {
   }
   await testaTillgänglighet(page, teman, e2e.kolla, 'start')
   await testaKontorssök(page, server.bas)
+  await testaInnehåll(page, server.bas)
   await page.goto(server.bas + '/nytt')
   await page.waitForSelector('.nytt-post')
   await testaTillgänglighet(page, teman, e2e.kolla, 'nytt')

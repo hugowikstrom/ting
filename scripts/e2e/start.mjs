@@ -25,6 +25,7 @@ export async function testaVäxlare(sida) {
 
 export async function testaStartfel(sida, bas, kolla) {
   let försök = 0
+  await sida.route('**/api/sok/dokument?*', anrop => anrop.fulfill({ status: 503 }))
   await sida.route('**/api/dokument', async anrop => {
     if (anrop.request().method() === 'POST') försök++
     await anrop.fulfill({ json: { fel: 'Tillfälligt fel' }, status: 503 })
@@ -136,4 +137,55 @@ export async function testaKontorssök(sida, bas) {
   assert.equal(await sida.innerText('.lasare-amne'), titel)
   await sida.goBack()
   await sida.waitForSelector('#senaste a')
+}
+
+export async function testaInnehåll(sida, bas) {
+  const skapa = async (väg, data) => {
+    const svar = await sida.request.post(bas + '/api/' + väg, { data })
+    assert.ok(svar.ok(), väg + ' ' + svar.status())
+    return svar.json()
+  }
+  await skapa('dokument', { titel: 'Protokoll', text: 'Sjöbodar <em>prov</em> på ön' })
+  await skapa('ark', { titel: 'Tabell', blad: [{ namn: 'Blad1', celler: {} },
+    { namn: 'Vår', celler: { C5: { v: 'Sjöbodar' } } }] })
+  await skapa('presentationer', { slides: [{}, { element: [{ typ: 'text', runs: [{ text: 'Sjöbodar' }] }] }],
+    kommentarer: [{ text: 'Kopparplåt' }] })
+  await skapa('projekt', { uppgifter: [{ titel: 'Plan', beskrivning: 'Sjöbodar' }] })
+  await skapa('kalender', { titel: 'Visning', beskrivning: 'Sjöbodar', startDatum: '2026-03-15', helaDagen: true })
+  await skapa('mail/meddelanden', { amne: 'Skärgård', text: 'Sjöbodar' })
+  await skapa('moten', { namn: 'Sjöbodar 🌿' })
+  for (let i = 0; i < 5; i++) await skapa('moten', { namn: 'Annat ' + i })
+  for (const width of [390, 1280]) {
+    await sida.setViewportSize({ width, height: 844 })
+    for (const [app, mål, fråga = 'sjöboden'] of [
+      ['dokument', '#sok'], ['ark', '#namnruta'], ['presentation', '#bildstatus'],
+      ['presentation', '.kommentarspanel .kommentar', 'kopparplåt'],
+      ['projekt', '#uppgift-dialog[open]'], ['kalender', '#handelse-dialog[open]'],
+      ['mail', '.meddelande.traff'], ['meet', '#lobby-rum-namn'],
+    ]) {
+      await sida.goto(bas)
+      await sida.click('.skal-sok')
+      await sida.selectOption('.sokfilter select:first-child', app)
+      await sida.selectOption('.sokfilter select:last-child', '7')
+      await sida.fill('.kontorssok input', fråga)
+      await sida.press('.kontorssok input', 'Enter')
+      await sida.waitForSelector('.kontorssok mark', { timeout: 5000 })
+      assert.equal(await sida.locator('.kontorssok h3').count(), 1)
+      assert.equal(await sida.locator('.kontorssok em').count(), 0)
+      await sida.click('.kontorssok a')
+      await sida.waitForSelector(mål, { timeout: 6000, state: 'attached' })
+      if (app === 'ark' || app === 'dokument') await sida.waitForFunction(([s,v]) => document.querySelector(s)?.value === v, [mål, app === 'ark' ? 'C5' : 'Sjöbod'])
+      if (mål === '#bildstatus') await sida.waitForFunction(() => document.querySelector('#bildstatus')?.textContent.includes('2/2'))
+      if (app === 'ark') assert.equal(await sida.inputValue(mål), 'C5')
+      if (app === 'dokument') assert.equal(await sida.inputValue(mål), 'Sjöbod')
+      if (mål === '#bildstatus') assert.match(await sida.textContent(mål), /2\/2/)
+      if (app === 'kalender') assert.equal(await sida.inputValue('#handelse-titel'), 'Visning')
+      if (app === 'meet') {
+        await sida.fill('#lobby-senaste input', 'Ingentinghär')
+        assert.equal(await sida.locator('.senaste-rad').count(), 0)
+        await sida.fill('#lobby-senaste input', 'SJÖBOD')
+        assert.match(await sida.innerText('.senaste-rad'), /Sjöbodar/)
+      }
+    }
+  }
 }

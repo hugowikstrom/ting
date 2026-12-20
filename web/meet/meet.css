@@ -1174,3 +1174,7 @@ div.omrostning-rad {
 .rum.vantar .rum-panel {
   display: none;
 }
+
+.lobby-senaste .sokfalt { box-sizing: border-box; width: 100%; margin-block: 6px; }
+.senaste-namn { overflow-wrap: anywhere; min-width: 0; }
+.senaste-meta { flex: none; margin-inline-start: .5rem; }

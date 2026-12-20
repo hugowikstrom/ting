@@ -563,6 +563,13 @@ async function öppna(id) {
   kommentarer?.rita()
   setStatus('–')
   öppnaDokumentStröm(id)
+  const träff = new URLSearchParams(location.hash.slice(1)).get('text')
+  if (träff) {
+    sokFalt.value = träff.slice(0, 100)
+    uppdateraSökmarkeringar()
+    const första = CSS.highlights?.get('sok-traff')?.values().next().value
+    första?.startContainer.parentElement.scrollIntoView({ block: 'center' })
+  }
 
   if (data.block.length === 1 && (data.block[0].runs ?? []).length === 0) {
     redigerare.fokusera(0, null, 0)

@@ -1950,6 +1950,11 @@ async function start() {
   }
   await ladda()
   återställUtkast()
+  const valtId = params.get('handelse')
+  if (valtId && !dialog.open) {
+    const vald = handelser.find(post => post.id === valtId)
+    if (vald) öppnaBefintlig(vald)
+  }
 }
 
 start()

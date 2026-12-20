@@ -552,6 +552,8 @@ function ritaLäsare(meddelanden, { nya = 0 } = {}) {
   // En träff i ämnet gäller alla brev i tråden och pekar inte ut något.
   const träffar = new Set(meddelanden.filter((post) => ärSökträff(post, sökord())).map((post) => post.id))
   if (träffar.size === meddelanden.length) träffar.clear()
+  const brev = new URLSearchParams(location.search).get('brev')
+  if (!sökord().length && meddelanden.some(post => post.id === brev)) träffar.add(brev)
   const sista = meddelanden.length - 1
   const förstaNya = nya > 0 ? Math.max(0, meddelanden.length - nya) : -1
   let målkort = null

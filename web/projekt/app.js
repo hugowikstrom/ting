@@ -1040,7 +1040,10 @@ document.addEventListener('click', (händelse) => {
 
 const id = new URLSearchParams(window.location.search).get('id')
 if (id) {
-  öppna(id).catch((fel) => {
+  öppna(id).then(() => {
+    const vald = new URLSearchParams(location.search).get('uppgift')
+    if (vald && modell?.data().uppgifter.some(u => u.id === vald)) öppnaUppgiftDialog(vald)
+  }).catch((fel) => {
     console.error(fel)
     besked.visa('Kunde inte öppna projektet.')
     visaStart()

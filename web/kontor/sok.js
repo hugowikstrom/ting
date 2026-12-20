@@ -1,6 +1,13 @@
 import { filappar, filväg, startaFilval } from './filval.js'
 
-// Sök först vid bekräftelse. Varje källa använder samma API och urval som sin app.
+const sökappar = [
+  ['dokument', 'Skrivaren'], ['ark', 'Kalkylark'], ['presentation', 'Presentationer'],
+  ['rita', 'Rita'], ['projekt', 'Projekt'], ['drive', 'Drive'], ['kalender', 'Kalender'],
+  ['uppgifter', 'Uppgifter'], ['kontakter', 'Kontakter'], ['mail', 'Mail'], ['meet', 'Meet'],
+]
+
+// Lokala utgåvan har egna API:er utan serverindex.
+
 function källor(fråga) {
   const q = encodeURIComponent(fråga)
   const innehåller = text => text?.normalize().toLowerCase().includes(fråga)
@@ -20,17 +27,13 @@ function källor(fråga) {
     ['Kontakter', `/api/personer?q=${q}`, data => data.personer
       .map(p => [p.namn + ' · ' + p.epost, '/kontakter?person=' + encodeURIComponent(p.id)])],
   )
-  if (!window.lokalBas) appar.push(
-    ['Mail', `/api/mail/tradar?mapp=alla&q=${q}`, data => data.tradar
-      .map(t => [t.amne || 'Utan ämne', '/mail?trad=' + encodeURIComponent(t.trad)])],
-    ['Meet', '/api/moten', data => data.moten.filter(r => innehåller(r.namn))
-      .map(r => [r.namn, '/meet?rum=' + encodeURIComponent(r.id)])],
-  )
   return appar
 }
 
 export function monteraSökning(rad, konto) {
   startaFilval(konto)
+  const kommentar = new URLSearchParams(location.hash.slice(1)).get('kommentar')
+  if (kommentar) visaKommentar(kommentar)
   const knapp = document.createElement('button')
   knapp.className = 'skal-knapp skal-sok'
   knapp.type = 'button'
@@ -49,12 +52,25 @@ export function monteraSökning(rad, konto) {
       <input type="search" aria-label="Sök i ting" placeholder="Namn eller sökord" maxlength="100" autofocus required>
       <button>Sök</button>
     </form>
+    <div class="sokfilter">
+      <select aria-label="App"><option value="">Alla appar</option></select>
+      <select aria-label="Tidsperiod" title="Senast ändrad eller brevets datum"><option value="">När som helst</option>
+        <option value="1">Senaste dygnet</option><option value="7">Senaste veckan</option>
+        <option value="30">Senaste 30 dagarna</option><option value="365">Senaste året</option>
+      </select>
+    </div>
     <p role="status"></p>
     <section aria-label="Sökresultat"></section>`
   document.body.append(dialog)
   const fält = dialog.querySelector('input')
   const resultat = dialog.querySelector('section')
   const status = dialog.querySelector('p')
+  const [app, tid] = dialog.querySelectorAll('select')
+  if (window.lokalBas) app.parentElement.remove()
+  else for (const [id, namn] of sökappar) app.add(new Option(namn, id))
+  app.onchange = tid.onchange = () => {
+    if (fält.value.trim()) dialog.querySelector('form').requestSubmit()
+  }
   let pågående
   function rensa() {
     pågående?.abort()
@@ -64,6 +80,7 @@ export function monteraSökning(rad, konto) {
   knapp.onclick = () => {
     rensa()
     fält.value = ''
+    app.value = tid.value = ''
     dialog.showModal()
     fält.focus()
   }
@@ -90,7 +107,11 @@ export function monteraSökning(rad, konto) {
     const fel = []
     let antal = 0
     let begränsat = false
-    await Promise.all(källor(fråga).map(async ([namn, adress, välj]) => {
+    const urval = window.lokalBas ? källor(fråga) : sökappar
+      .filter(([id]) => !app.value || app.value === id)
+      .map(([id, namn]) => [namn, '/api/sok/' + id + '?' + new URLSearchParams({ q: fråga, dagar: tid.value }),
+        data => data.träffar.map(t => [t.titel, t.väg, t])])
+    await Promise.all(urval.map(async ([namn, adress, välj]) => {
       const grupp = document.createElement('div')
       resultat.append(grupp)
       try {
@@ -102,10 +123,23 @@ export function monteraSökning(rad, konto) {
         rubrik.textContent = namn
         grupp.append(rubrik)
         if (träffar.length > 10) begränsat = true
-        for (const [titel, väg] of träffar.slice(0, 10)) {
+        for (const [titel, väg, post] of träffar.slice(0, 10)) {
           const länk = document.createElement('a')
           länk.href = väg
           länk.textContent = titel
+          if (post) {
+            const utdrag = document.createElement('span')
+            const träff = document.createElement('mark')
+            träff.textContent = post.träff
+            utdrag.append(post.plats ? post.plats + ' · ' : '', post.före, träff, post.efter)
+            länk.append(utdrag)
+            if (Number.isInteger(post.bild)) länk.onclick = () => {
+              const id = new URL(länk.href).searchParams.get('id')
+              try { sessionStorage.setItem('ting-presentation-bild-' + id, post.bild) } catch {}
+            }
+            if (post.plats === 'Kommentar') länk.hash = 'kommentar=' + encodeURIComponent(post.träff)
+            else if (post.plats === 'Text') länk.hash = 'text=' + encodeURIComponent(post.träff)
+          }
           grupp.append(länk)
           antal++
         }
@@ -118,4 +152,24 @@ export function monteraSökning(rad, konto) {
       (begränsat ? ' Högst tio per app. Prova ett mer specifikt sökord.' : '') +
       (fel.length ? ' Kunde inte söka i ' + fel.join(', ') + '.' : '')
   }
+}
+
+// Apparna monterar panelen när filen har lästs in.
+function visaKommentar(text) {
+  const visa = () => {
+    const knapp = document.querySelector('#kommentar-knapp')
+    const sök = document.querySelector('.kommentarfilter input')
+    if (!knapp || !sök || !knapp.getClientRects().length) return false
+    if (sök.closest('aside').hidden) knapp.click()
+    sök.value = text.slice(0, 100)
+    sök.dispatchEvent(new Event('input'))
+    sök.focus()
+    return true
+  }
+  if (visa()) return
+  const bevakare = new MutationObserver(() => {
+    if (visa()) bevakare.disconnect()
+  })
+  bevakare.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+  setTimeout(() => bevakare.disconnect(), 10000)
 }

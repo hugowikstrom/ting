@@ -40,7 +40,7 @@ dialog.kontorssok {
 .kontorssok > :is(div, form) { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; }
 .kontorssok h2 { margin: 0 auto 0 0; font: 600 1.4rem var(--tecken); }
 .kontorssok h3 { margin: 1rem 0 .25rem; font-size: 1rem; }
-.kontorssok :is(button, input) {
+.kontorssok :is(button, input, select) {
   font: inherit;
   color: inherit;
   border: 1px solid currentColor;
@@ -55,3 +55,9 @@ dialog.kontorssok {
 .kontorssok form button { background: var(--accent); color: var(--ark); }
 .kontorssok a { display: block; padding-block: .6rem; overflow-wrap: anywhere; color: var(--accent); }
 .kontorssok :focus-visible, .start .filrad :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.kontorssok select { flex: 1; min-width: 0; max-width: 100%; }
+.kontorssok a { text-decoration: none; font-weight: 600; }
+.kontorssok a:hover { text-decoration: underline; }
+.kontorssok a span { display: block; color: var(--bleck); font-size: .92em; font-weight: 400; }
+.kontorssok mark { color: var(--ark); background: var(--bleck); }

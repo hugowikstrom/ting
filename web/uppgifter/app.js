@@ -517,7 +517,7 @@ function sökTräff(task) {
     }
   }
   if (!sökText) return true
-  const text = `${task.titel} ${task.anteckning ?? ''} ${etiketterAv(task).join(' ')}`.toLowerCase()
+  const text = `${task.titel} ${task.anteckning ?? ''} ${etiketterAv(task).join(' ')} ${(task.delmoment ?? []).map(d => d.text).join(' ')}`.normalize().toLowerCase()
   return text.includes(sökText)
 }
 
@@ -1120,7 +1120,7 @@ visaArkiveradeKnapp.addEventListener('click', () => {
 })
 
 sokFält.addEventListener('input', () => {
-  sökText = sokFält.value.trim().toLowerCase()
+  sökText = sokFält.value.trim().normalize().toLowerCase()
   ritaUppgifter()
   ritaEgnaVyer()
 })
