@@ -29,17 +29,9 @@
   --g-error-container: color-mix(in srgb, var(--ark), var(--fel) 10%);
   --g-success: #286541;
   --g-warning: #885114;
-  --g-radius-sm: 7px;
-  --g-radius-md: var(--radie);
-  --g-shadow-1: 0 2px 6px rgb(15 44 43 / 9%);
-  --g-shadow-2: 0 12px 36px rgb(15 44 43 / 16%);
   --g-font-ui: var(--granssnitt);
-  --g-font-size-ui: 13px;
   --g-font-size-status: 12px;
 
-  --g-topbar-h: 48px;
-  --g-toolbar-h: 40px;
-  --g-control-h: 32px;
 
   --g-focus: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-primary);
 }

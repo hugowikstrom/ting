@@ -794,6 +794,8 @@ export function skapaAuth({
       stig === '/ikon-192.png' ||
       stig === '/ikon-180.png' ||
       stig === '/ikon-512.png' ||
+      stig === '/teman.js' ||
+      stig === '/teman.css' ||
       stig === '/stil.css' ||
       stig === '/granssnitt.css'
   }

@@ -1,0 +1,306 @@
+:root, [data-tema="ting"] {
+  color-scheme: light dark;
+
+  --linjebredd: 1px;
+  --knappradie: var(--g-radius-sm);
+  --kort-radie: 12px;
+  --panelradie: 16px;
+  --kort-hojd: 102px;
+  --kort-gleshet: 12px;
+  --kort-skugga: none;
+  --knapp-skugga: none;
+  --rubrikvikt: 600;
+  --motiv: block;
+  --himmel: #e3eee6;
+  --sol: #ed956e;
+  --berg: #8db5a8;
+  --skog: #427e78;
+  --vatten: #b9d8cd;
+  --udde: #144c4c;
+  --strand: #0b393b;
+  --g-radius-sm: 7px;
+  --g-radius-md: var(--radie);
+  --g-shadow-1: 0 2px 6px rgb(15 44 43 / 9%);
+  --g-shadow-2: 0 12px 36px rgb(15 44 43 / 16%);
+  --g-font-size-ui: 13px;
+  --g-topbar-h: 48px;
+  --g-toolbar-h: 40px;
+  --g-control-h: 32px;
+
+  /* Linne, bläck och petrol. */
+  --papper: #f5f3ed;
+  --ark: #fffefa;
+  --bleck: #192f30;
+  --damp: #506160;
+  --linje: #d7dcd5;
+  --linje-stark: #899a93;
+  --accent: #06605b;
+  --accent-mjuk: #daeee7;
+  --fel: #a33324;
+  --radie: 10px;
+  --tecken: Georgia, "Iowan Old Style", "Liberation Serif", serif;
+  --granssnitt: system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root, [data-tema="ting"] {
+    --himmel: #244744;
+    --sol: #ffd499;
+    --berg: #437672;
+    --skog: #285654;
+    --vatten: #427e78;
+    --udde: #103537;
+    --strand: #091f25;
+    --papper: #121e20;
+    --ark: #1c2b2d;
+    --bleck: #f6f4eb;
+    --damp: #b7c8c4;
+    --linje: #394d4e;
+    --linje-stark: #768f8b;
+    --accent: #8ce2cb;
+    --accent-mjuk: #244744;
+    --fel: #ffaf9e;
+  }
+}
+
+/* Gemensam grund för de alternativa uttrycken. */
+[data-tema]:not([data-tema="ting"]) {
+  --tecken: var(--granssnitt);
+  --panelradie: var(--radie);
+  --kort-radie: var(--radie);
+}
+
+[data-tema="strikt"],
+[data-tema="microsoft"],
+[data-tema="libreoffice"] {
+  --motiv: none;
+  --g-topbar-h: 42px;
+  --g-toolbar-h: 34px;
+  --g-control-h: 28px;
+  --kort-hojd: 76px;
+  --kort-gleshet: 6px;
+  --g-radius-sm: 2px;
+  --g-shadow-1: none;
+}
+
+[data-tema="strikt"] {
+  --papper: #f3f3f3;
+  --ark: #fff;
+  --bleck: #191a1b;
+  --damp: #52565a;
+  --linje: #d3d5d6;
+  --linje-stark: #787b80;
+  --accent: #354d5e;
+  --accent-mjuk: #e4e9ec;
+  --granssnitt: "Helvetica Neue", "Liberation Sans", sans-serif;
+  --radie: 2px;
+  --g-shadow-2: 0 0 0 1px var(--linje-stark);
+  --kort-gleshet: 0px;
+}
+
+[data-tema="candy"] {
+  --papper: #fff1f7;
+  --ark: #fffafd;
+  --bleck: #402349;
+  --damp: #704968;
+  --linje: #ebc7e1;
+  --linje-stark: #a46193;
+  --accent: #88246b;
+  --accent-mjuk: #f9d9ed;
+  --kort-tva: #e9e2ff;
+  --kort-tre: #d3f7ed;
+  --granssnitt: ui-rounded, "Avenir Next", system-ui, sans-serif;
+  --radie: 26px;
+  --g-radius-sm: 15px;
+  --knappradie: 24px;
+  --g-control-h: 36px;
+  --g-topbar-h: 56px;
+  --g-shadow-1: 0 5px 14px rgb(143 52 117 / 12%);
+  --g-shadow-2: 0 14px 42px rgb(114 39 116 / 21%);
+  --kort-skugga: var(--g-shadow-1);
+  --knapp-skugga: var(--g-shadow-1);
+  --himmel: #f9d9ed;
+  --sol: #ff977e;
+  --berg: #d0a6ed;
+  --skog: #9c76c4;
+  --vatten: #92decf;
+  --udde: #754d9a;
+  --strand: #562562;
+}
+
+[data-tema="cartoon"] {
+  --papper: #ffeb88;
+  --ark: #fffef7;
+  --bleck: #17142a;
+  --damp: #423858;
+  --linje: #211b36;
+  --linje-stark: #17142a;
+  --accent: #252fa3;
+  --accent-mjuk: #9eeaff;
+  --kort-tva: #ffabb7;
+  --kort-tre: #88f2bf;
+  --granssnitt: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --rubrikvikt: 900;
+  --radie: 14px;
+  --linjebredd: 2px;
+  --g-radius-sm: 9px;
+  --g-shadow-1: 3px 3px 0 var(--linje);
+  --g-shadow-2: 6px 6px 0 var(--linje);
+  --kort-skugga: var(--g-shadow-1);
+  --knapp-skugga: var(--g-shadow-1);
+  --himmel: #69d7ff;
+  --sol: #ffe126;
+  --berg: #23cc9b;
+  --skog: #147c86;
+  --vatten: #36bafd;
+  --udde: #212569;
+  --strand: #17142a;
+}
+
+[data-tema="google"] {
+  --papper: #f6f8fc;
+  --ark: #fff;
+  --bleck: #1e2025;
+  --damp: #474d56;
+  --linje: #d8dce2;
+  --linje-stark: #747982;
+  --accent: #0955bb;
+  --accent-mjuk: #d8e8ff;
+  --radie: 20px;
+  --knappradie: 999px;
+  --g-radius-sm: 12px;
+  --g-control-h: 36px;
+  --g-topbar-h: 56px;
+  --g-shadow-1: 0 1px 3px rgb(25 37 61 / 18%);
+  --g-shadow-2: 0 4px 14px rgb(25 37 61 / 19%);
+  --himmel: #e0edff;
+  --sol: #ffc944;
+  --berg: #8ed8c3;
+  --skog: #4b91df;
+  --vatten: #b1dbff;
+  --udde: #265cac;
+  --strand: #183976;
+}
+
+[data-tema="microsoft"] {
+  --papper: #f5f5f5;
+  --ark: #fff;
+  --bleck: #242424;
+  --damp: #505050;
+  --linje: #dcdcdc;
+  --linje-stark: #737373;
+  --accent: #005a9e;
+  --accent-mjuk: #dbeeff;
+  --radie: 4px;
+  --g-radius-sm: 4px;
+  --g-shadow-1: 0 1px 3px rgb(0 0 0 / 14%);
+  --g-shadow-2: 0 4px 16px rgb(0 0 0 / 16%);
+  --kort-skugga: var(--g-shadow-1);
+  --topplinje: 3px solid var(--accent);
+}
+
+[data-tema="libreoffice"] {
+  --papper: #dededb;
+  --ark: #fafaf9;
+  --bleck: #232722;
+  --damp: #444942;
+  --linje: #b5b6b1;
+  --linje-stark: #777972;
+  --accent: #17562b;
+  --accent-mjuk: #d3eacf;
+  --granssnitt: "Liberation Sans", sans-serif;
+  --radie: 0px;
+  --g-radius-sm: 0px;
+  --g-shadow-2: 0 0 0 1px var(--linje-stark);
+  --toppbakgrund: var(--papper);
+  --kort-hojd: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-tema="strikt"] {
+    --papper: #161718;
+    --ark: #232426;
+    --bleck: #f1f2f3;
+    --damp: #bcbec1;
+    --linje: #414448;
+    --linje-stark: #838890;
+    --accent: #b2cadd;
+    --accent-mjuk: #303c46;
+  }
+
+  [data-tema="candy"] {
+    --papper: #23152a;
+    --ark: #38213d;
+    --bleck: #fff4fb;
+    --damp: #e4bfd9;
+    --linje: #654267;
+    --linje-stark: #b88eaf;
+    --accent: #ffbce8;
+    --accent-mjuk: #5b2b4d;
+    --kort-tva: #412f60;
+    --kort-tre: #203f43;
+    --himmel: #51315f;
+    --sol: #ffafd8;
+    --berg: #825594;
+    --skog: #604077;
+    --vatten: #3a8986;
+    --udde: #382551;
+    --strand: #201128;
+  }
+
+  [data-tema="cartoon"] {
+    --papper: #24214a;
+    --ark: #373264;
+    --bleck: #fffdf6;
+    --damp: #e1dcff;
+    --linje: #09091a;
+    --linje-stark: #aea5ff;
+    --accent: #ffec6e;
+    --accent-mjuk: #20496d;
+    --kort-tva: #70264d;
+    --kort-tre: #104c4a;
+    --himmel: #4936ac;
+    --berg: #14658b;
+    --skog: #144678;
+    --vatten: #327dc1;
+  }
+
+  [data-tema="google"] {
+    --papper: #181a1d;
+    --ark: #232529;
+    --bleck: #f1f4fa;
+    --damp: #c1c6ce;
+    --linje: #45494f;
+    --linje-stark: #9198a1;
+    --accent: #a4caff;
+    --accent-mjuk: #203e62;
+    --himmel: #253761;
+    --berg: #3e7397;
+    --skog: #285396;
+    --vatten: #527bb8;
+    --udde: #182e5d;
+    --strand: #101e3c;
+  }
+
+  [data-tema="microsoft"] {
+    --papper: #1b1b1b;
+    --ark: #282828;
+    --bleck: #fafafa;
+    --damp: #c8c8c8;
+    --linje: #454545;
+    --linje-stark: #909090;
+    --accent: #87ceff;
+    --accent-mjuk: #143f5d;
+  }
+
+  [data-tema="libreoffice"] {
+    --papper: #30322f;
+    --ark: #222421;
+    --bleck: #f1f3eb;
+    --damp: #c4c9bf;
+    --linje: #535650;
+    --linje-stark: #92978d;
+    --accent: #a4e7a9;
+    --accent-mjuk: #25452e;
+  }
+}

@@ -1,35 +1,3 @@
-:root {
-  color-scheme: light dark;
-
-  /* Linne, bläck och petrol. */
-  --papper: #f5f3ed;
-  --ark: #fffefa;
-  --bleck: #192f30;
-  --damp: #506160;
-  --linje: #d7dcd5;
-  --linje-stark: #899a93;
-  --accent: #06605b;
-  --accent-mjuk: #daeee7;
-  --fel: #a33324;
-  --radie: 10px;
-  --tecken: Georgia, "Iowan Old Style", "Liberation Serif", serif;
-  --granssnitt: system-ui, sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --papper: #121e20;
-    --ark: #1c2b2d;
-    --bleck: #f6f4eb;
-    --damp: #b7c8c4;
-    --linje: #394d4e;
-    --linje-stark: #768f8b;
-    --accent: #8ce2cb;
-    --accent-mjuk: #244744;
-    --fel: #ffaf9e;
-  }
-}
-
 * {
   box-sizing: border-box;
 }
