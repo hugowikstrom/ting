@@ -118,3 +118,15 @@ test('avbruten import tar undan bilagor som inte fick något brev', async t => {
   assert.deepEqual((await driv.papperskorg()).objekt.map(fil => fil.namn), ['ett.txt'])
   assert.equal((await listaMeddelanden(data)).length, 0)
 })
+
+test('förhandsgranskningen varnar om fler än tio bilagor i samma brev', async t => {
+  const data = await mkdtemp('var/mail-bilagor-')
+  t.after(() => rm(data, { recursive: true, force: true }))
+  const driv = skapaDrive({ dataDir: data })
+  const rå = 'From: Bo <bo@example.org>\nContent-Type: multipart/mixed; boundary="b"\n\n' +
+    '--b\nContent-Disposition: attachment; filename="prov.txt"\n\n1\n'.repeat(11) + '--b--'
+  const filer = [{ stig: 'elva.eml', base64: Buffer.from(rå).toString('base64') }]
+  const { poster } = await importera(data, driv, { filer })
+  assert.match(poster[0].varning, /10.*Drive/)
+  assert.equal((await driv.lista()).objekt.length, 0)
+})

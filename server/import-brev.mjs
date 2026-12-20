@@ -53,7 +53,7 @@ function adresser(rå = '') {
 
 const brevId = id => 'import-' + createHash('sha256').update(id).digest('hex')
 
-function lästext({ huvud, kropp }, bilagefiler, djup = 0) {
+function lästext({ huvud, kropp }, bilagor, djup = 0) {
   if (!huvud || djup > 6) return ''
   const disposition = huvud['content-disposition'] ?? ''
   if (/^attachment\b/i.test(disposition)) {
@@ -61,7 +61,8 @@ function lästext({ huvud, kropp }, bilagefiler, djup = 0) {
     let namn = rubrik(/filename\s*=\s*"([^"]+)"/i.exec(disposition)?.[1] ??
       /filename\s*=\s*([^;]+)/i.exec(disposition)?.[1]) || 'Bilaga'
     try { if (kodat) namn = decodeURIComponent(kodat) } catch {}
-    if (bilagefiler.length < 10) bilagefiler.push({
+    if (bilagor.filer.length >= 10) bilagor.fler = true
+    else bilagor.filer.push({
       namn: namn.replace(/[\\/]/g, '_'),
       data: avkodaBytes(kropp, huvud['content-transfer-encoding']),
     })
@@ -74,7 +75,7 @@ function lästext({ huvud, kropp }, bilagefiler, djup = 0) {
     let läsbar = ''
     for (const del of ('\n' + kropp).split('\n--' + gräns, 101).slice(1)) {
       if (del.startsWith('--')) break
-      const text = lästext(dela(del.replace(/^\r?\n/, '').replace(/\r$/, '')), bilagefiler, djup + 1)
+      const text = lästext(dela(del.replace(/^\r?\n/, '').replace(/\r$/, '')), bilagor, djup + 1)
       if (text && !läsbar) läsbar = text
     }
     return läsbar
@@ -102,14 +103,15 @@ export function* tolkaBrev(bytes, mbox) {
     const externId = brevId(id)
     const referenser = (h.references ?? '').match(/<[^<>\s]+>/g) ?? []
     const förälder = /<[^<>\s]+>/.exec(h['in-reply-to'])?.[0] ?? referenser.at(-1)
-    const bilagefiler = []
+    const bilagor = { filer: [], fler: false }
+    const text = lästext(brev, bilagor)
     yield {
       kanal: 'epost', externId, datum: h.date, fran: { namn: namn || epost, epost },
       amne: rubrik(h.subject) || '(Inget ämne)',
-      till: adresser(h.to), kopia: adresser(h.cc), bilagefiler,
+      till: adresser(h.to), kopia: adresser(h.cc), bilagefiler: bilagor.filer, flerBilagor: bilagor.fler,
       externTrad: brevId(referenser[0] ?? förälder ?? id),
       förälderId: förälder && brevId(förälder),
-      text: lästext(brev, bilagefiler) || 'Se originalbrevet i Drive.',
+      text: text || 'Se originalbrevet i Drive.',
     }
   }
 }

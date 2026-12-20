@@ -77,6 +77,11 @@ async function behandla(urval) {
       const väg = document.createElement('small')
       väg.textContent = rad.app + ' · ' + rad.stig
       post.append(väg)
+      if (rad.varning) {
+        const varning = document.createElement('strong')
+        varning.textContent = rad.varning
+        post.append(varning)
+      }
       poster.append(post)
     }
     besked.textContent = (urval ? 'Förhandsgranskning. ' : 'Resultat. ') +

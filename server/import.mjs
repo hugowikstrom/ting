@@ -129,8 +129,9 @@ async function planera(data, driv, filer, anvandare) {
       } else {
         brev ??= new Set((await listaJson(mailMapp(data))).filter(p => p.kanal === 'epost').map(p => p.externId))
         for (const p of tolkaBrev(bytes, typ === 'mbox')) {
-          lägg(stig, p?.amne || namn, 'Mail', !p ? 'Ogiltig' : brev.has(p.externId) ? 'Dubblett' : 'Ny',
+          const rad = lägg(stig, p?.amne || namn, 'Mail', !p ? 'Ogiltig' : brev.has(p.externId) ? 'Dubblett' : 'Ny',
             () => importeraBrev(data, driv, p))
+          if (p?.flerBilagor) rad.varning = 'Bara de första 10 bilagorna följer med till Mail. Hela originalet sparas i Drive.'
           if (p) brev.add(p.externId)
         }
         if (!poster.slice(antal).some(p => p.status !== 'Ogiltig')) {

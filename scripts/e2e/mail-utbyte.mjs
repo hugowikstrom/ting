@@ -33,6 +33,15 @@ export async function provaMailutbyte(page, bas, kolla) {
     '--del', 'Content-Type: text/plain', '', 'Hej från ön',
     '--del', 'Content-Disposition: attachment; filename="mat.txt"', '', 'Bröd', '--del--',
   ].join('\r\n')
+  const många = rå.replace('--del--',
+    '--del\r\nContent-Disposition: attachment; filename="stor.txt"\r\n\r\n' +
+    'x'.repeat(5 * 1024 * 1024) + '\r\n' +
+    '--del\r\nContent-Disposition: attachment; filename="extra.txt"\r\n\r\ny\r\n'.repeat(9) + '--del--')
+  await page.setInputFiles('#filer', [{ name: 'stor.eml', mimeType: 'message/rfc822', buffer: Buffer.from(många) }])
+  await page.waitForSelector('#poster strong')
+  kolla('granskning av stort brev varnar före import av elva bilagor',
+    (await page.textContent('#poster strong')).includes('10 bilagorna'))
+  await page.click('#rensa')
   await page.setInputFiles('#filer', [{ name: 'meny.eml', mimeType: 'message/rfc822', buffer: Buffer.from(rå) }])
   await page.click('#spara')
   await page.waitForSelector('#poster li:has-text("Importerad")')
