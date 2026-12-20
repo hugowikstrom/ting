@@ -35,6 +35,31 @@
   white-space: nowrap;
 }
 
+/* Dialogernas knappar ritades med webbläsarens standardyta, som i mörkt
+   läge gav för svag kontrast mot temats accentfärg. */
+.drive-app .dialog-knappar button {
+  min-height: var(--g-control-h, 2rem);
+  padding: 0.3rem 0.85rem;
+  border: var(--linjebredd, 1px) solid var(--linje-stark);
+  border-radius: var(--knappradie, 6px);
+  background: var(--ark);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.drive-app .dialog-knappar button:hover {
+  border-color: var(--accent);
+}
+
+.drive-app .dialog-knappar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.drive-app .dialog-knappar form {
+  display: flex;
+}
+
 .knapp-liten:hover {
   border-color: var(--accent);
 }
@@ -443,6 +468,42 @@
   right: 0.2rem;
 }
 
+/* I rutnätet ligger menyn i hörnet. Stjärnan får en egen plats bredvid,
+   annars ritas de två ovanpå varandra. */
+.rutnat .objekt-stjarna {
+  position: absolute;
+  top: 0.35rem;
+  right: 2.3rem;
+}
+
+/* En meny nära fönstrets nederkant öppnas uppåt så att alla val går att nå. */
+.radmeny.uppat .radmeny-lista {
+  top: auto;
+  bottom: calc(100% + 0.2rem);
+}
+
+.radmeny-lista {
+  overflow-y: auto;
+}
+
+/* På telefonen blir radmenyn ett blad längst ner. En meny som hänger under
+   sin rad hamnar annars bakom appraden och de sista valen går inte att nå. */
+@media (max-width: 760px) {
+  .radmeny-lista {
+    position: fixed;
+    top: auto;
+    right: 0.5rem;
+    bottom: calc(var(--botten, 64px) + 0.5rem);
+    left: 0.5rem;
+    z-index: 90;
+    max-height: 60vh;
+  }
+
+  .radmeny-lista button {
+    padding-block: 0.7rem;
+  }
+}
+
 /* Släppzon */
 
 .slappzon {
@@ -544,6 +605,126 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.forhands-bladdra {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  margin-left: auto;
+}
+
+.forhands-bladdra button {
+  min-width: 2rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.forhands-bladdra button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.forhands-plats {
+  color: var(--damp);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forhands-plats[hidden],
+.forhands-bladdra button[hidden] {
+  display: none;
+}
+
+/* Versioner */
+
+.versions-dialog {
+  width: min(34rem, 94vw);
+}
+
+#versioner-namn {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.versioner-hjalp,
+.versioner-status {
+  margin: 0;
+  color: var(--damp);
+  font-size: 0.85rem;
+}
+
+.versioner-status:empty {
+  display: none;
+}
+
+.versioner-fel {
+  margin: 0;
+  color: var(--fel);
+}
+
+.versioner-lista {
+  display: grid;
+  gap: 0;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.version-rad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.1rem;
+  border-bottom: var(--linjebredd, 1px) solid var(--linje);
+}
+
+.version-info {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.version-rubrik {
+  font-weight: 600;
+}
+
+.version-meta {
+  color: var(--damp);
+  font-size: 0.78rem;
+}
+
+.version-knappar {
+  display: flex;
+  flex: none;
+  gap: 0.4rem;
+}
+
+.version-knappar {
+  align-items: stretch;
+}
+
+.version-knappar a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+@media (max-width: 520px) {
+  .version-rad {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .forhands-topp {
+    gap: 0.5rem;
+    padding-inline: 0.6rem;
+  }
 }
 
 .dialog-stang {
@@ -743,4 +924,39 @@
   .drive-verktyg { gap: 8px; }
   .lagring { order: 1; }
   .drive-app .sokfalt { order: 1; flex-basis: 100%; max-width: none; }
+}
+
+/* Svartvit ---------------------------------------------------------- */
+
+/* Temats regel för Kalkylarkets rutnät (.rutnat: alltid vit grund) träffar
+   också Drives rutnätsvy, som har samma klassnamn. I mörkt läge blev korten
+   vita med vit text. Drive ärver i stället temats egna värden. */
+html[data-tema="svartvit"] .katalog.rutnat {
+  --text: inherit;
+  --rad: inherit;
+  --panel: inherit;
+  --panel-kant: inherit;
+  --dämpad: inherit;
+  --fel: inherit;
+  --bla: inherit;
+  --bla-ljus: inherit;
+  --cirkel: inherit;
+  --bleck: inherit;
+  --ark: inherit;
+}
+
+/* Gråskalan läggs på mappens ikon och färgkant, inte på hela raden. Ett
+   filter på raden gör den till ram för radmenyn, som på telefonen ska
+   ligga fast i fönstrets nederkant. */
+html[data-tema="svartvit"] .katalog .objekt[data-slag="mapp"] {
+  filter: none;
+  border-left-color: color-mix(in srgb, var(--bleck) 55%, transparent);
+}
+
+html[data-tema="svartvit"] .katalog .objekt[data-slag="mapp"]:not([style*="--objekt-farg"]) {
+  border-left-color: transparent;
+}
+
+html[data-tema="svartvit"] .katalog .objekt-ikon {
+  filter: grayscale(1);
 }

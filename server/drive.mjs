@@ -11,16 +11,26 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { skrivZip } from './ooxml/zip-skriv.mjs'
-import { lasDokument, listaDokument, skapaDokument } from './dokument.mjs'
-import { importeraArk, lasArk, listaArk, skapaArk } from './ark.mjs'
-import { lasPresentation, skapaPresentation } from './presentation.mjs'
+import { lasDokument, listaDokument, skapaDokument, taBortDokument } from './dokument.mjs'
+import { importeraArk, lasArk, listaArk, skapaArk, taBortArk } from './ark.mjs'
+import { lasPresentation, skapaPresentation, taBortPresentation } from './presentation.mjs'
 import { lasDocx } from './docx/las.mjs'
+import { skrivDocx } from './docx/skriv.mjs'
 import { lasPptx } from './pptx/las.mjs'
+import { skrivPptx } from './pptx/skriv.mjs'
+import { skrivXlsx } from './xlsx/skriv.mjs'
 import { normaliseraEpost } from './lagring.mjs'
 
 export const STANDARD_FILTAK = 64 * 1024 * 1024
 export const STANDARD_TAK = 10 * 1024 * 1024 * 1024
 export const MAX_NAMN = 200
+// Så många äldre versioner av en uppladdad fil sparas. Den äldsta gallras.
+export const MAX_VERSIONER = 10
+// Ett zip-arkiv byggs i minnet; urvalet får därför inte vara hur stort som helst.
+export const STANDARD_ZIPTAK = 256 * 1024 * 1024
+const MAX_ZIP_POSTER = 2000
+
+const SLAG_ANDELSE = { dokument: '.docx', ark: '.xlsx', presentation: '.pptx' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -70,6 +80,18 @@ export function normaliseraFilnamn(namn) {
   if (tecken.length > MAX_NAMN) text = tecken.slice(0, MAX_NAMN).join('').trim()
   if (text === '' || text === '.' || text === '..') text = 'Namnlös'
   return text
+}
+
+// Ett namn i ett zip-arkiv får aldrig bli en sökväg. Filnamnet i Drive är
+// fritt (det är bara metadata), så avgränsare och enhetsbokstäver byts ut
+// först här, där namnet blir en plats i någons filsystem.
+export function zipNamn(namn) {
+  const rent = String(namn ?? '')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+  if (rent === '' || /^\.+$/.test(rent)) return 'Namnlös'
+  return rent
 }
 
 function börjarMed(buffer, text) {
@@ -182,6 +204,7 @@ export function skapaDrive({
   dataDir,
   filTak = STANDARD_FILTAK,
   tak = STANDARD_TAK,
+  zipTak = STANDARD_ZIPTAK,
 } = {}) {
   if (!dataDir) throw new Error('Drive kräver en datakatalog')
 
@@ -189,6 +212,7 @@ export function skapaDrive({
   const innehallMapp = join(dataDir, 'drive', 'innehall')
   const objekt = new Map()
   const nativeNycklar = new Map()
+  const öppningar = new Map()
   let använt = 0
   let init = null
 
@@ -203,6 +227,27 @@ export function skapaDrive({
   function hämta(id) {
     if (!giltigtUuid(id)) return null
     return objekt.get(id) ?? null
+  }
+
+  // Ett objekt ligger i papperskorgen om det självt eller någon mapp ovanför
+  // är kastad. Barnen till en kastad mapp märks inte var för sig, så varje
+  // vy, delningslänk och åtgärd måste fråga den här funktionen.
+  function iKorgen(post) {
+    const sedda = new Set()
+    let kvar = post
+    while (kvar) {
+      if (kvar.kastad) return true
+      if (!kvar.foralder || sedda.has(kvar.id)) return false
+      sedda.add(kvar.id)
+      kvar = objekt.get(kvar.foralder)
+    }
+    return false
+  }
+
+  function versionsStorlek(post) {
+    let summa = 0
+    for (const version of post.versioner ?? []) summa += Number(version.storlek) || 0
+    return summa
   }
 
   function giltigtObjekt(data) {
@@ -266,7 +311,7 @@ export function skapaDrive({
     if (foralder === null || foralder === undefined) return null
     if (!giltigtUuid(foralder)) throw fel(400, 'Ogiltig mapp')
     const mapp = objekt.get(foralder)
-    if (!mapp || mapp.kastad || mapp.slag !== 'mapp') throw fel(400, 'Mappen finns inte')
+    if (!mapp || iKorgen(mapp) || mapp.slag !== 'mapp') throw fel(400, 'Mappen finns inte')
 
     if (utomId) {
       let kvar = foralder
@@ -455,6 +500,7 @@ export function skapaDrive({
         if (!giltigtObjekt(data)) continue
         registrera(data)
         if (data.blob) använt += Number(data.storlek) || 0
+        använt += versionsStorlek(data)
       } catch {
         // Trasiga objektfilerna hoppas över; de får inte stoppa starten.
       }
@@ -474,7 +520,7 @@ export function skapaDrive({
     if (foralder) {
       if (!giltigtUuid(foralder)) throw fel(404, 'Mappen finns inte')
       mapp = objekt.get(foralder)
-      if (!mapp || mapp.kastad || mapp.slag !== 'mapp') throw fel(404, 'Mappen finns inte')
+      if (!mapp || iKorgen(mapp) || mapp.slag !== 'mapp') throw fel(404, 'Mappen finns inte')
     }
 
     const poster = [...objekt.values()]
@@ -506,7 +552,7 @@ export function skapaDrive({
     }
     let antalBinar = 0
     for (const post of objekt.values()) {
-      if (post.kastad || post.slag === 'mapp') continue
+      if (post.slag === 'mapp' || iKorgen(post)) continue
       if (post.slag === 'binar') antalBinar += 1
       const kategori = kategoriFörMime(post.mime)
       perTyp[kategori].antal += 1
@@ -524,7 +570,7 @@ export function skapaDrive({
   async function mappar() {
     await säkerställ()
     return [...objekt.values()]
-      .filter((post) => !post.kastad && post.slag === 'mapp')
+      .filter((post) => post.slag === 'mapp' && !iKorgen(post))
       .map((post) => ({ id: post.id, namn: post.namn, vagen: vagen(post.id) }))
       .sort((a, b) => jämförNamn(a.namn, b.namn))
   }
@@ -586,33 +632,287 @@ export function skapaDrive({
     }
   }
 
+  async function bilderFör(block, bilder) {
+    if (!block || typeof block !== 'object') return
+    if (block.typ === 'bild' && block.fil && !bilder.has(block.fil)) {
+      try {
+        const { post, data } = await läsInnehåll(block.fil)
+        bilder.set(block.fil, { data, mime: post.mime, namn: post.namn })
+      } catch {
+        // En saknad bild ska inte stoppa exporten.
+      }
+    }
+    if (block.typ === 'tabell') {
+      for (const rad of block.rader ?? []) {
+        for (const cell of rad) {
+          for (const del of cell.block ?? []) await bilderFör(del, bilder)
+        }
+      }
+    }
+  }
+
+  // Ett ting-dokument paketeras i sitt utbytesformat, samma som Ladda ner ger.
+  async function exporteraNative(post) {
+    const { typ, id } = post.mal ?? {}
+    if (typ === 'ark') {
+      const bok = await lasArk(dataDir, id)
+      return bok ? skrivXlsx(bok) : null
+    }
+    if (typ === 'dokument') {
+      const dok = await lasDokument(dataDir, id)
+      if (!dok) return null
+      const bilder = new Map()
+      for (const block of [...(dok.block ?? []), ...(dok.sidhuvud ?? []), ...(dok.sidfot ?? [])]) {
+        await bilderFör(block, bilder)
+      }
+      return skrivDocx(dok, bilder)
+    }
+    if (typ === 'presentation') {
+      const presentation = await lasPresentation(dataDir, id)
+      if (!presentation) return null
+      const bilder = new Map()
+      for (const slide of presentation.slides ?? []) {
+        for (const element of slide.element ?? []) await bilderFör(element, bilder)
+      }
+      return skrivPptx(presentation, bilder)
+    }
+    return null
+  }
+
+  // Paketerar urvalet: uppladdade filer som de är, mappar med hela sitt
+  // innehåll och ting-dokument som docx, xlsx eller pptx. Det som inte går
+  // att ta med räknas upp i `utelamnade` i stället för att försvinna tyst.
   async function batchZip(idLista) {
     await säkerställ()
-    const poster = []
-    const namnSedda = new Set()
+    const valda = []
+    const valdaId = new Set()
     for (const id of idLista ?? []) {
       const post = hämtaObjekt(id)
-      if (post.slag !== 'binar' || !post.blob) continue
-      let namn = post.namn
-      let n = 2
-      while (namnSedda.has(namn)) {
-        const punkt = post.namn.lastIndexOf('.')
-        const bas = punkt > 0 ? post.namn.slice(0, punkt) : post.namn
-        const ändelse = punkt > 0 ? post.namn.slice(punkt) : ''
-        namn = `${bas} (${n})${ändelse}`
-        n += 1
-      }
-      namnSedda.add(namn)
-      const data = await readFile(blobVag(post.blob))
-      poster.push({ namn, data })
+      if (valdaId.has(post.id)) continue
+      valdaId.add(post.id)
+      valda.push(post)
     }
-    if (!poster.length) throw fel(400, 'Inga filer att paketera')
-    return skrivZip(poster)
+
+    // Ett objekt som redan följer med via en vald mapp tas inte med en gång till.
+    function ingårIVald(post) {
+      const sedda = new Set()
+      let kvar = post.foralder
+      while (kvar && !sedda.has(kvar)) {
+        if (valdaId.has(kvar)) return true
+        sedda.add(kvar)
+        kvar = objekt.get(kvar)?.foralder ?? null
+      }
+      return false
+    }
+
+    const poster = []
+    const utelamnade = []
+    const upptagna = new Set()
+    let storlek = 0
+
+    function ledigt(mapp, namn) {
+      const punkt = namn.lastIndexOf('.')
+      const bas = punkt > 0 ? namn.slice(0, punkt) : namn
+      const ändelse = punkt > 0 ? namn.slice(punkt) : ''
+      let kandidat = namn
+      for (let n = 2; upptagna.has(`${mapp}${kandidat}`.toLocaleLowerCase('sv')); n += 1) {
+        kandidat = `${bas} (${n})${ändelse}`
+      }
+      upptagna.add(`${mapp}${kandidat}`.toLocaleLowerCase('sv'))
+      return kandidat
+    }
+
+    function räkna(antalByte) {
+      storlek += antalByte
+      if (storlek > zipTak) {
+        throw fel(413, `Urvalet är för stort för att paketeras (högst ${Math.floor(zipTak / (1024 * 1024))} MB). Välj färre filer.`)
+      }
+      if (poster.length >= MAX_ZIP_POSTER) {
+        throw fel(413, `Urvalet har för många filer för att paketeras (högst ${MAX_ZIP_POSTER}). Välj färre filer.`)
+      }
+    }
+
+    async function läggTill(post, mapp, djup) {
+      if (post.slag === 'mapp') {
+        if (djup > 50) return
+        const namn = ledigt(mapp, zipNamn(post.namn))
+        const barn = [...objekt.values()]
+          .filter((annat) => annat.foralder === post.id && !annat.kastad)
+          .sort((a, b) => jämförNamn(a.namn, b.namn))
+        for (const annat of barn) await läggTill(annat, `${mapp}${namn}/`, djup + 1)
+        return
+      }
+      if (post.slag === 'binar') {
+        if (!post.blob || !giltigtUuid(post.blob)) {
+          utelamnade.push(post.namn)
+          return
+        }
+        räkna(Number(post.storlek) || 0)
+        let data
+        try {
+          data = await readFile(blobVag(post.blob))
+        } catch {
+          utelamnade.push(post.namn)
+          return
+        }
+        poster.push({ namn: `${mapp}${ledigt(mapp, zipNamn(post.namn))}`, data })
+        return
+      }
+      let data = null
+      try {
+        data = await exporteraNative(post)
+      } catch (felExport) {
+        console.error('drive: kunde inte exportera till zip:', felExport.message)
+      }
+      if (!data) {
+        utelamnade.push(post.namn)
+        return
+      }
+      räkna(data.length)
+      const ändelse = SLAG_ANDELSE[post.slag] ?? ''
+      const rent = zipNamn(post.namn)
+      const namn = rent.toLowerCase().endsWith(ändelse) ? rent : `${rent}${ändelse}`
+      poster.push({ namn: `${mapp}${ledigt(mapp, namn)}`, data })
+    }
+
+    for (const post of valda) {
+      if (ingårIVald(post)) continue
+      await läggTill(post, '', 0)
+    }
+    if (!poster.length) {
+      throw fel(400, utelamnade.length
+        ? 'Inget i urvalet gick att paketera'
+        : 'Det finns inga filer att paketera i urvalet')
+    }
+    return { data: skrivZip(poster), antal: poster.length, utelamnade }
+  }
+
+  // --- Versioner av uppladdade filer ------------------------------------
+  // Aktuellt innehåll ligger som förut i post.blob. Äldre innehåll sparas i
+  // post.versioner (äldst först). Objekt utan fältet är version 1 utan historik.
+
+  function versionslista(post) {
+    const äldre = (post.versioner ?? []).map((version) => ({
+      nr: version.nr,
+      storlek: version.storlek,
+      mime: version.mime,
+      sparad: version.sparad,
+      aktuell: false,
+    }))
+    return [
+      {
+        nr: post.versionsnr ?? 1,
+        storlek: post.storlek,
+        mime: post.mime,
+        sparad: post.innehallSparat ?? post.skapad,
+        aktuell: true,
+      },
+      ...äldre.reverse(),
+    ]
+  }
+
+  function binärPost(id) {
+    const post = hämtaObjekt(id)
+    if (post.slag !== 'binar' || !post.blob || !giltigtUuid(post.blob)) {
+      throw fel(409, 'Bara uppladdade filer har versioner')
+    }
+    return post
+  }
+
+  function läggUndanAktuell(post) {
+    post.versioner = [...(post.versioner ?? []), {
+      nr: post.versionsnr ?? 1,
+      blob: post.blob,
+      storlek: post.storlek,
+      mime: post.mime,
+      sparad: post.innehallSparat ?? post.skapad,
+    }]
+  }
+
+  async function versioner(id) {
+    await säkerställ()
+    return { versioner: versionslista(binärPost(id)), tak: MAX_VERSIONER }
+  }
+
+  async function nyVersion(id, data) {
+    await säkerställ()
+    const post = binärPost(id)
+    const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data ?? [])
+    if (bytes.length > filTak) {
+      throw fel(413, `Filen är för stor (${bytes.length} byte, högst ${filTak} tillåtna)`)
+    }
+    if (använt + bytes.length > tak) throw fel(507, 'Driven har inte plats för en ny version')
+
+    const blob = randomUUID()
+    await skrivBlob(blob, bytes)
+    const före = { ...post, versioner: [...(post.versioner ?? [])] }
+    const högsta = Math.max(post.versionsnr ?? 1, ...(post.versioner ?? []).map((v) => v.nr || 0))
+    läggUndanAktuell(post)
+    const gallrade = post.versioner.splice(0, Math.max(0, post.versioner.length - MAX_VERSIONER))
+    post.blob = blob
+    post.storlek = bytes.length
+    post.mime = bestamMime(bytes).mime
+    post.versionsnr = högsta + 1
+    post.innehallSparat = new Date().toISOString()
+    // En tidigare import till ett ting-dokument gällde det gamla innehållet.
+    post.oppnad = null
+    post.version += 1
+    post.andrad = post.innehallSparat
+    try {
+      await skrivObjekt(post)
+    } catch (felSkriv) {
+      Object.assign(post, före)
+      await rm(blobVag(blob), { force: true })
+      throw felSkriv
+    }
+    använt += bytes.length
+    for (const version of gallrade) {
+      await rm(blobVag(version.blob), { force: true })
+      använt = Math.max(0, använt - (Number(version.storlek) || 0))
+    }
+    return { objekt: post, versioner: versionslista(post) }
+  }
+
+  function hittaVersion(post, nr) {
+    const tal = Number(nr)
+    const version = (post.versioner ?? []).find((v) => v.nr === tal)
+    if (!Number.isInteger(tal) || !version || !giltigtUuid(version.blob)) {
+      throw fel(404, 'Versionen finns inte')
+    }
+    return version
+  }
+
+  function versionInnehall(id, nr) {
+    const post = binärPost(id)
+    if (Number(nr) === (post.versionsnr ?? 1)) return { post, version: null, fil: blobVag(post.blob) }
+    const version = hittaVersion(post, nr)
+    return { post, version, fil: blobVag(version.blob) }
+  }
+
+  // Återställning gör den gamla versionen till en ny aktuell version. Det som
+  // var aktuellt läggs i historiken, så inget innehåll går förlorat.
+  async function återställVersion(id, nr) {
+    await säkerställ()
+    const post = binärPost(id)
+    const version = hittaVersion(post, nr)
+    const högsta = Math.max(post.versionsnr ?? 1, ...(post.versioner ?? []).map((v) => v.nr || 0))
+    läggUndanAktuell(post)
+    post.versioner = post.versioner.filter((v) => v !== version)
+    post.blob = version.blob
+    post.storlek = version.storlek
+    post.mime = version.mime
+    post.versionsnr = högsta + 1
+    post.innehallSparat = new Date().toISOString()
+    post.oppnad = null
+    post.version += 1
+    post.andrad = post.innehallSparat
+    await skrivObjekt(post)
+    return { objekt: post, versioner: versionslista(post), aterstalld: version.nr }
   }
 
   function hämtaObjekt(id) {
     const post = hämta(id)
-    if (!post || post.kastad) throw fel(404, 'Objektet finns inte')
+    if (!post || iKorgen(post)) throw fel(404, 'Objektet finns inte')
     return post
   }
 
@@ -663,7 +963,30 @@ export function skapaDrive({
     }
   }
 
-  async function oppna(id) {
+  // Ett dubbelklick skickar två öppningar. De körs i tur och ordning, så att
+  // den andra hittar dokumentet som den första importerade.
+  function oppna(id) {
+    const före = öppningar.get(id) ?? Promise.resolve()
+    const nästa = före.catch(() => {}).then(() => oppnaEn(id))
+    const kö = nästa.catch(() => {}).finally(() => {
+      if (öppningar.get(id) === kö) öppningar.delete(id)
+    })
+    öppningar.set(id, kö)
+    return nästa
+  }
+
+  // En trasig eller fientlig fil ska ge ett besked, inte ett internt fel.
+  function tolkaImport(las) {
+    try {
+      return las()
+    } catch (felImport) {
+      if (felImport.status) throw felImport
+      const orsak = felImport instanceof RangeError ? 'filen är för djupt nästlad' : felImport.message
+      throw fel(400, `Kunde inte läsa filen: ${orsak}`)
+    }
+  }
+
+  async function oppnaEn(id) {
     await säkerställ()
     const post = hämtaObjekt(id)
     if (post.slag !== 'binar') throw fel(409, 'Objektet är redan ett ting-dokument')
@@ -700,7 +1023,7 @@ export function skapaDrive({
     const titel = utanÄndelse(post.namn) || standardNamn('dokument')
 
     if (typ.filtyp === 'docx') {
-      const importerad = lasDocx(data, { titel })
+      const importerad = tolkaImport(() => lasDocx(data, { titel }))
       const karta = await laddaUppBilder(importerad.bilder)
       for (const block of importerad.block ?? []) bytBildReferenser(block, karta)
       for (const block of importerad.sidhuvud ?? []) bytBildReferenser(block, karta)
@@ -722,7 +1045,7 @@ export function skapaDrive({
     }
 
     if (typ.filtyp === 'pptx') {
-      const importerad = lasPptx(data, { titel })
+      const importerad = tolkaImport(() => lasPptx(data, { titel }))
       const karta = await laddaUppBilder(importerad.bilder)
       for (const slide of importerad.slides ?? []) {
         for (const element of slide.element ?? []) {
@@ -747,7 +1070,13 @@ export function skapaDrive({
       throw fel(415, 'Filen går inte att öppna som ett ting-dokument')
     }
 
-    const innehallDok = await importeraArk(dataDir, data, { titel })
+    let innehallDok
+    try {
+      innehallDok = await importeraArk(dataDir, data, { titel })
+    } catch (felImport) {
+      if (felImport.status) throw felImport
+      throw fel(400, `Kunde inte läsa filen: ${felImport.message}`)
+    }
     const länk = await skapaLänk('ark', innehallDok.id, post.foralder, innehallDok.titel || titel)
     post.oppnad = { typ: 'ark', id: innehallDok.id, länk: länk.id }
     post.version += 1
@@ -886,7 +1215,7 @@ export function skapaDrive({
   function lösDelningstoken(token) {
     if (typeof token !== 'string' || !token) return null
     for (const post of objekt.values()) {
-      if (post.kastad || !post.delning) continue
+      if (!post.delning || iKorgen(post)) continue
       if (post.delning.lank?.token === token) {
         return { post, rattighet: post.delning.lank.rattighet, extern: null }
       }
@@ -908,7 +1237,7 @@ export function skapaDrive({
     await säkerställ()
     return {
       objekt: [...objekt.values()]
-        .filter((post) => !post.kastad && post.slag !== 'mapp' && post.oppnadSenast)
+        .filter((post) => post.slag !== 'mapp' && post.oppnadSenast && !iKorgen(post))
         .sort((a, b) => String(b.oppnadSenast ?? '').localeCompare(String(a.oppnadSenast ?? '')))
         .slice(0, Math.max(1, Math.min(500, antal))),
     }
@@ -928,7 +1257,7 @@ export function skapaDrive({
     await säkerställ()
     return {
       objekt: [...objekt.values()]
-        .filter((post) => !post.kastad && post.stjarna)
+        .filter((post) => post.stjarna && !iKorgen(post))
         .sort((a, b) => jämförNamn(a.namn, b.namn)),
     }
   }
@@ -958,7 +1287,7 @@ export function skapaDrive({
 
     let foralder = post.foralder
     const mapp = foralder ? objekt.get(foralder) : null
-    if (!mapp || mapp.kastad || mapp.slag !== 'mapp') foralder = null
+    if (!mapp || iKorgen(mapp) || mapp.slag !== 'mapp') foralder = null
 
     post.kastad = null
     post.foralder = foralder
@@ -994,6 +1323,19 @@ export function skapaDrive({
         await rm(blobVag(aktuell.blob), { force: true })
         if (aktuell.slag === 'binar') använt = Math.max(0, använt - (Number(aktuell.storlek) || 0))
       }
+      for (const version of aktuell.versioner ?? []) {
+        if (!giltigtUuid(version.blob)) continue
+        await rm(blobVag(version.blob), { force: true })
+        använt = Math.max(0, använt - (Number(version.storlek) || 0))
+      }
+      // Länken till ett ting-dokument är dokumentets plats i Drive. Raderas
+      // den för alltid ska dokumentet följa med; annars skapar nästa synk en
+      // ny länk och det raderade dyker upp igen.
+      if (aktuell.mal?.typ && aktuell.mal?.id) {
+        if (aktuell.mal.typ === 'dokument') await taBortDokument(dataDir, aktuell.mal.id)
+        else if (aktuell.mal.typ === 'ark') await taBortArk(dataDir, aktuell.mal.id)
+        else if (aktuell.mal.typ === 'presentation') await taBortPresentation(dataDir, aktuell.mal.id)
+      }
       await rm(objektVag(objektId), { force: true })
       objekt.delete(objektId)
       if (aktuell.mal?.typ && aktuell.mal?.id) {
@@ -1008,7 +1350,7 @@ export function skapaDrive({
     const text = String(q ?? '').normalize('NFC').trim().toLocaleLowerCase('sv')
     if (!text) return { objekt: [] }
     const poster = [...objekt.values()]
-      .filter((post) => !post.kastad && post.namn.toLocaleLowerCase('sv').includes(text))
+      .filter((post) => post.namn.toLocaleLowerCase('sv').includes(text) && !iKorgen(post))
       .sort((a, b) => jämförNamn(a.namn, b.namn))
       .slice(0, 200)
     return { objekt: poster }
@@ -1018,7 +1360,7 @@ export function skapaDrive({
     await säkerställ()
     return {
       objekt: [...objekt.values()]
-        .filter((post) => !post.kastad)
+        .filter((post) => !iKorgen(post))
         .sort((a, b) => String(b.andrad ?? '').localeCompare(String(a.andrad ?? '')))
         .slice(0, Math.max(1, Math.min(500, antal))),
     }
@@ -1037,6 +1379,10 @@ export function skapaDrive({
     laddaUpp,
     kopieraObjekt,
     batchZip,
+    versioner,
+    nyVersion,
+    versionInnehall,
+    återställVersion,
     hämta: hämtaObjekt,
     innehall,
     läsInnehåll,
@@ -1057,5 +1403,6 @@ export function skapaDrive({
     sok,
     filTak,
     tak,
+    zipTak,
   }
 }

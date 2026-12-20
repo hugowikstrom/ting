@@ -30,6 +30,7 @@ const bulkEl = document.querySelector('#bulk')
 const bulkAntal = document.querySelector('#bulk-antal')
 const bulkTaBort = document.querySelector('#bulk-ta-bort')
 const bulkZip = document.querySelector('#bulk-zip')
+const bulkFlytta = document.querySelector('#bulk-flytta')
 const bulkRensa = document.querySelector('#bulk-rensa')
 const lagringDetalj = document.querySelector('#lagring-detalj')
 const nyKnapp = document.querySelector('#ny-knapp')
@@ -92,6 +93,76 @@ const katalog = skapaKatalog({
   påÅtgärd: (åtgärd, post) => körÅtgärd(åtgärd, post),
   påVal: () => uppdateraBulk(),
   påStjärna: (post) => växlaStjärna(post),
+  påFörhandsvisa: (post) => {
+    if (post.slag !== 'mapp') förhandsvisning.öppna(post)
+  },
+})
+
+// --- Vyer och webbläsarens historik -------------------------------------
+// Varje vy har en adress: /drive, ?mapp=<id>, ?vy=senaste och ?q=sökord.
+// Bakåt och framåt i webbläsaren går mellan dem, och en adress går att
+// öppna direkt eller ladda om.
+
+const LISTVYER = ['senaste', 'oppnade', 'stjarnmarkta', 'lagring']
+
+function adressFör(tillstånd) {
+  const fråga = new URLSearchParams()
+  if (tillstånd.vy === 'mapp' && tillstånd.mapp) fråga.set('mapp', tillstånd.mapp)
+  else if (tillstånd.vy === 'sok' && tillstånd.q) fråga.set('q', tillstånd.q)
+  else if (LISTVYER.includes(tillstånd.vy)) fråga.set('vy', tillstånd.vy)
+  const text = fråga.toString()
+  return window.location.pathname + (text ? `?${text}` : '')
+}
+
+function tillståndUrAdress() {
+  const fråga = new URLSearchParams(window.location.search)
+  const q = (fråga.get('q') ?? '').trim()
+  if (q) return { vy: 'sok', q }
+  const mappId = fråga.get('mapp')
+  if (mappId) return { vy: 'mapp', mapp: mappId }
+  const val = fråga.get('vy')
+  if (LISTVYER.includes(val)) return { vy: val }
+  return { vy: 'start' }
+}
+
+function nuvarandeTillstånd() {
+  if (vy === 'sok') return { vy, q: sok }
+  if (vy === 'mapp' && mapp) return { vy, mapp: mapp.id }
+  if (LISTVYER.includes(vy)) return { vy }
+  return { vy: 'start' }
+}
+
+// Visar en vy utan att röra historiken.
+function visa(tillstånd) {
+  if (tillstånd.vy === 'sok') {
+    clearTimeout(sokTimer)
+    if (sokFalt.value.trim() !== tillstånd.q) sokFalt.value = tillstånd.q
+    return sökNu(tillstånd.q)
+  }
+  if (tillstånd.vy === 'senaste') return visaSenaste()
+  if (tillstånd.vy === 'oppnade') return visaÖppnade()
+  if (tillstånd.vy === 'stjarnmarkta') return visaStjärnmärkta()
+  if (tillstånd.vy === 'lagring') return visaLagring()
+  return ladda(tillstånd.vy === 'mapp' ? tillstånd.mapp : null)
+}
+
+function gåTill(tillstånd, { ersätt = false, historik = null } = {}) {
+  const adress = adressFör(tillstånd)
+  if (adress !== window.location.pathname + window.location.search) {
+    window.history[ersätt ? 'replaceState' : 'pushState'](historik, '', adress)
+  }
+  return visa(tillstånd)
+}
+
+// Läser om den vy som visas, till exempel efter ett namnbyte. Sökningar och
+// listvyer ska ligga kvar; förr hamnade man i filens mapp.
+function laddaOm() {
+  return visa(nuvarandeTillstånd())
+}
+
+window.addEventListener('popstate', () => {
+  if (förhandsvisning.ärÖppen()) förhandsvisning.stäng()
+  visa(tillståndUrAdress())
 })
 
 async function växlaStjärna(post) {
@@ -141,13 +212,12 @@ async function kopiera(post) {
     return
   }
   besked.visa(`“${data.objekt.namn}” skapades`)
-  if (vy === 'senaste') await visaSenaste()
-  else await ladda(mapp?.id ?? null)
+  await laddaOm()
 }
 
-async function laddaNerZip() {
-  const idn = katalog.valda()
+async function laddaNerZip(idn = katalog.valda(), filnamn = 'drive.zip') {
   if (!idn.length) return
+  setStatus('Paketerar…')
   let svar
   try {
     svar = await fetch('/api/drive/zip', {
@@ -156,25 +226,40 @@ async function laddaNerZip() {
       body: JSON.stringify({ idn }),
     })
   } catch {
+    setStatus('Klart')
     besked.visa('Kunde inte paketera filerna.')
     return
   }
+  setStatus('Klart')
   if (!svar.ok) {
-    besked.visa('Kunde inte paketera filerna.')
+    let feltext = 'Kunde inte paketera filerna.'
+    try {
+      feltext = (await svar.json())?.fel ?? feltext
+    } catch {
+      // Behåll det allmänna beskedet.
+    }
+    besked.visa(feltext)
     return
   }
+  const antal = Number(svar.headers.get('x-ting-zip-antal')) || 0
+  const utelämnade = Number(svar.headers.get('x-ting-zip-utelamnade')) || 0
   const blob = await svar.blob()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'drive.zip'
+  a.download = filnamn
   document.body.append(a)
   a.click()
   a.remove()
   URL.revokeObjectURL(url)
+  if (utelämnade) {
+    besked.visa(`${antal} ${antal === 1 ? 'fil' : 'filer'} paketerades. ${utelämnade} kunde inte tas med.`)
+  } else if (antal) {
+    besked.visa(antal === 1 ? 'En fil paketerades.' : `${antal} filer paketerades.`)
+  }
 }
 
-bulkZip.addEventListener('click', laddaNerZip)
+bulkZip.addEventListener('click', () => laddaNerZip())
 
 async function taBortValda() {
   const idn = katalog.valda()
@@ -195,15 +280,43 @@ async function taBortValda() {
   }
   if (misslyckade) besked.visa(`${misslyckade} av ${idn.length} objekt kunde inte tas bort.`)
   katalog.rensaVal()
-  if (vy === 'senaste') await visaSenaste()
-  else if (vy === 'oppnade') await visaÖppnade()
-  else if (vy === 'stjarnmarkta') await visaStjärnmärkta()
-  else if (vy === 'sok') await sökNu(sok)
-  else await ladda()
+  await laddaOm()
+}
+
+async function flyttaValda() {
+  const valda = katalog.valda().map((id) => poster.find((post) => post.id === id)).filter(Boolean)
+  if (!valda.length) return
+  const { svar, data } = await api('/api/drive/mappar')
+  if (!svar.ok) {
+    besked.visa(data?.fel ?? 'Kunde inte läsa mapplistan.')
+    return
+  }
+  const mål = await frågaFlytta(valda, data.mappar ?? [])
+  if (mål === undefined) return
+  let flyttade = 0
+  let misslyckade = 0
+  for (const post of valda) {
+    if ((post.foralder ?? null) === mål) continue
+    try {
+      const resultat = await api(`/api/drive/objekt/${post.id}`, jsonKropp({
+        foralder: mål,
+        version: post.version,
+      }))
+      if (resultat.svar.ok) flyttade += 1
+      else misslyckade += 1
+    } catch {
+      misslyckade += 1
+    }
+  }
+  if (misslyckade) besked.visa(`${misslyckade} av ${valda.length} objekt kunde inte flyttas.`)
+  else if (flyttade) besked.visa(flyttade === 1 ? 'Ett objekt flyttades.' : `${flyttade} objekt flyttades.`)
+  katalog.rensaVal()
+  await laddaOm()
 }
 
 markeraAlla.addEventListener('click', katalog.markeraAlla)
 bulkTaBort.addEventListener('click', taBortValda)
+bulkFlytta.addEventListener('click', flyttaValda)
 bulkRensa.addEventListener('click', () => {
   katalog.rensaVal()
   rita()
@@ -213,12 +326,17 @@ const förhandsvisning = skapaFörhandsvisning({
   dialog: document.querySelector('#forhandsvisning'),
   påLaddaNer: laddaNer,
   påÖppna: öppnaITing,
+  // Bläddringen går genom filerna i den ordning katalogen visar dem.
+  hämtaLista: () => sorterade(poster).filter((post) => post.slag !== 'mapp'),
 })
 
 function rita() {
   katalog.rita(sorterade(poster))
   uppdateraBulk()
-  ritaBrödsmulor(brotEl, vagen, { påNavigera: (id) => ladda(id), sok })
+  ritaBrödsmulor(brotEl, vagen, {
+    påNavigera: (id) => gåTill(id ? { vy: 'mapp', mapp: id } : { vy: 'start' }),
+    sok,
+  })
 
   lageEl.textContent = vy === 'senaste'
     ? 'Senaste'
@@ -292,6 +410,8 @@ async function ladda(mappId = mapp?.id ?? null) {
   if (min !== serie) return
 
   if (svar.status === 404 && mappId) {
+    // Mappen är borttagen: adressen ska inte peka kvar på den.
+    window.history.replaceState(null, '', adressFör({ vy: 'start' }))
     return ladda(null)
   }
   if (!svar.ok) {
@@ -406,11 +526,8 @@ nyKnapp.addEventListener('click', (händelse) => {
 for (const knapp of navVyer) {
   knapp.addEventListener('click', () => {
     const val = knapp.dataset.vy
-    if (val === 'start') ladda(null)
-    else if (val === 'senaste') visaSenaste()
-    else if (val === 'oppnade') visaÖppnade()
-    else if (val === 'stjarnmarkta') visaStjärnmärkta()
-    else if (val === 'lagring') visaLagring()
+    if (val === 'start') gåTill({ vy: 'start' })
+    else if (LISTVYER.includes(val)) gåTill({ vy: val })
     else if (val === 'papperskorg') {
       for (const annan of navVyer) annan.classList.toggle('aktiv', annan === knapp)
       papperskorgKnapp.click()
@@ -425,7 +542,7 @@ function markeraOppnad(post) {
 }
 
 async function öppna(post) {
-  if (post.slag === 'mapp') return ladda(post.id)
+  if (post.slag === 'mapp') return gåTill({ vy: 'mapp', mapp: post.id })
   markeraOppnad(post)
   if (post.slag === 'binar') return förhandsvisning.öppna(post)
   return öppnaITing(post)
@@ -489,13 +606,13 @@ async function bytNamn(post) {
   }))
   if (svar.status === 409) {
     besked.visa('Objektet har ändrats i en annan flik. Laddar om…')
-    return ladda(post.foralder)
+    return laddaOm()
   }
   if (!svar.ok) {
     besked.visa(data?.fel ?? `Kunde inte byta namn (${svar.status})`)
     return
   }
-  return ladda(post.foralder)
+  return laddaOm()
 }
 
 async function flytta(post) {
@@ -504,7 +621,7 @@ async function flytta(post) {
     besked.visa(data?.fel ?? 'Kunde inte läsa mapplistan.')
     return
   }
-  const vald = await frågaFlytta(post, data.mappar ?? [])
+  const vald = await frågaFlytta([post], data.mappar ?? [])
   if (vald === undefined) return
 
   const { svar: svar2, data: data2 } = await api(`/api/drive/objekt/${post.id}`, jsonKropp({
@@ -513,13 +630,13 @@ async function flytta(post) {
   }))
   if (svar2.status === 409) {
     besked.visa('Objektet har ändrats i en annan flik. Laddar om…')
-    return ladda()
+    return laddaOm()
   }
   if (!svar2.ok) {
     besked.visa(data2?.fel ?? `Kunde inte flytta (${svar2.status})`)
     return
   }
-  return ladda()
+  return laddaOm()
 }
 
 async function taBort(post) {
@@ -534,7 +651,7 @@ async function taBort(post) {
     return
   }
   besked.visa(`“${post.namn}” ligger i papperskorgen.`)
-  return ladda()
+  return laddaOm()
 }
 
 async function mappfärg(post) {
@@ -546,13 +663,13 @@ async function mappfärg(post) {
   }))
   if (svar.status === 409) {
     besked.visa('Mappen har ändrats i en annan flik. Laddar om…')
-    return ladda(post.foralder)
+    return laddaOm()
   }
   if (!svar.ok) {
     besked.visa(data?.fel ?? `Kunde inte ändra mappfärgen (${svar.status})`)
     return
   }
-  return ladda(mapp?.id ?? null)
+  return laddaOm()
 }
 
 function körÅtgärd(åtgärd, post) {
@@ -564,6 +681,8 @@ function körÅtgärd(åtgärd, post) {
   if (åtgärd === 'kopiera') return kopiera(post)
   if (åtgärd === 'mappfarg') return mappfärg(post)
   if (åtgärd === 'dela') return dela(post)
+  if (åtgärd === 'zip') return laddaNerZip([post.id], `${post.namn.replace(/[\\/:*?"<>|]/g, '-')}.zip`)
+  if (åtgärd === 'versioner') return visaVersioner(post)
   if (åtgärd === 'ta-bort') return taBort(post)
   return undefined
 }
@@ -582,7 +701,7 @@ async function skapaMapp() {
     besked.visa(data?.fel ?? `Kunde inte skapa mappen (${svar.status})`)
     return
   }
-  return ladda()
+  return laddaOm()
 }
 
 async function skapaNative(typ) {
@@ -619,7 +738,10 @@ async function skapaNative(typ) {
 
 async function laddaUppFiler(filer) {
   if (!filer.length) return
-  const mål = mapp?.id
+  // Filerna hamnar i mappen som visas. Från Senaste, Stjärnmärkta, en
+  // sökning och de andra listvyerna hamnar de i Start.
+  const mål = vy === 'mapp' ? mapp?.id : null
+  const målNamn = vy === 'mapp' ? null : 'Start'
   const startSerie = serie
   let klara = 0
 
@@ -653,8 +775,9 @@ async function laddaUppFiler(filer) {
 
   setStatus('Klart')
   if (klara) {
-    besked.visa(klara === 1 ? 'Filen laddades upp.' : `${klara} filer laddades upp.`)
-    if (serie === startSerie) await ladda()
+    const plats = målNamn && vy !== 'start' ? ` till ${målNamn}` : ''
+    besked.visa(klara === 1 ? `Filen laddades upp${plats}.` : `${klara} filer laddades upp${plats}.`)
+    if (serie === startSerie) await laddaOm()
   }
 }
 
@@ -698,8 +821,14 @@ sokFalt.addEventListener('input', () => {
   clearTimeout(sokTimer)
   const text = sokFalt.value.trim()
   sokTimer = setTimeout(() => {
-    if (text) sökNu(text)
-    else ladda(mapp?.id ?? null)
+    if (text) {
+      // Första sökordet blir ett steg i historiken; fortsatt skrivande byter
+      // bara ut det, så Bakåt leder ut ur sökningen i ett steg.
+      gåTill({ vy: 'sok', q: text }, { ersätt: vy === 'sok', historik: { sok: true } })
+    } else if (vy === 'sok') {
+      if (window.history.state?.sok) window.history.back()
+      else gåTill({ vy: 'start' }, { ersätt: true })
+    }
   }, 250)
 })
 
@@ -760,7 +889,7 @@ async function fyllPapperskorg() {
         return
       }
       await fyllPapperskorg()
-      await ladda()
+      await laddaOm()
     })
 
     const radera = document.createElement('button')
@@ -770,7 +899,11 @@ async function fyllPapperskorg() {
     radera.addEventListener('click', async () => {
       const ok = await bekräfta({
         titel: 'Radera för alltid',
-        text: `Radera “${post.namn}” för alltid? Det går inte att ångra.`,
+        text: post.slag === 'mapp'
+          ? `Radera “${post.namn}” och allt i mappen för alltid? Det går inte att ångra.`
+          : post.slag === 'binar'
+            ? `Radera “${post.namn}” och alla dess versioner för alltid? Det går inte att ångra.`
+            : `Radera “${post.namn}” för alltid? Dokumentet försvinner även från appen. Det går inte att ångra.`,
       })
       if (!ok) return
       const resultat = await api(`/api/drive/objekt/${post.id}/permanent`, { method: 'DELETE' })
@@ -779,7 +912,7 @@ async function fyllPapperskorg() {
         return
       }
       await fyllPapperskorg()
-      await ladda()
+      await laddaOm()
     })
 
     knappar.append(återställ, radera)
@@ -833,16 +966,19 @@ function frågaText({ rubrik, etikett, värde = '', ok = 'Spara' }) {
 const flyttaDialog = document.querySelector('#flyttadialog')
 const flyttaFalt = document.querySelector('#flytta-mal')
 
-function frågaFlytta(post, mappar) {
+function frågaFlytta(valda, mappar) {
+  const flyttas = new Set(valda.map((post) => post.id))
+  document.querySelector('#flytta-rubrik').textContent =
+    valda.length === 1 ? 'Flytta' : `Flytta ${valda.length} objekt`
   flyttaFalt.replaceChildren()
   flyttaFalt.add(new Option('Drive (rot)', ''))
   for (const mappPost of mappar) {
-    if (mappPost.id === post.id) continue
-    if (mappPost.vagen.some((del) => del.id === post.id)) continue
+    // En mapp kan inte flyttas in i sig själv eller i något den innehåller.
+    if (mappPost.vagen.some((del) => flyttas.has(del.id))) continue
     const djup = Math.max(0, mappPost.vagen.length - 1)
-    flyttaFalt.add(new Option(`${'  '.repeat(djup)}${mappPost.namn}`, mappPost.id))
+    flyttaFalt.add(new Option(`${'\u00a0\u00a0'.repeat(djup)}${mappPost.namn}`, mappPost.id))
   }
-  flyttaFalt.value = post.foralder ?? ''
+  flyttaFalt.value = valda[0].foralder ?? ''
 
   return new Promise((klar) => {
     const påStäng = () => {
@@ -1010,8 +1146,143 @@ function dela(post) {
     delaEpostFält.value = ''
   }
 
+  delaEpostFält.onkeydown = (händelse) => {
+    if (händelse.key !== 'Enter') return
+    händelse.preventDefault()
+    delaBjudKnapp.click()
+  }
+
   delaStängKnapp.onclick = () => delaDialog.close()
 }
+
+// --- Versioner ---------------------------------------------------------
+// En uppladdad fil kan få nytt innehåll utan att byta namn, plats eller
+// delningslänk. Äldre innehåll ligger kvar och går att hämta eller återställa.
+
+const versionsDialog = document.querySelector('#versionsdialog')
+const versionsNamn = document.querySelector('#versioner-namn')
+const versionsLista = document.querySelector('#versioner-lista')
+const versionsFel = document.querySelector('#versioner-fel')
+const versionsStatus = document.querySelector('#versioner-status')
+const versionsNy = document.querySelector('#versioner-ny')
+const versionsFil = document.querySelector('#versionsfil')
+const VERSIONSDATUM = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })
+let versionsPost = null
+let versionerÄndrade = false
+
+function versionsDatum(iso) {
+  const datum = new Date(iso)
+  return Number.isNaN(datum.getTime()) ? '' : VERSIONSDATUM.format(datum)
+}
+
+function ritaVersioner(versioner) {
+  versionsLista.replaceChildren()
+  for (const version of versioner) {
+    const rad = document.createElement('li')
+    rad.className = 'version-rad'
+    rad.dataset.version = String(version.nr)
+
+    const info = document.createElement('div')
+    info.className = 'version-info'
+    const rubrik = document.createElement('span')
+    rubrik.className = 'version-rubrik'
+    rubrik.textContent = version.aktuell ? `Version ${version.nr} · aktuell` : `Version ${version.nr}`
+    const meta = document.createElement('span')
+    meta.className = 'version-meta'
+    meta.textContent = [versionsDatum(version.sparad), formateraStorlek(version.storlek)].filter(Boolean).join(' · ')
+    info.append(rubrik, meta)
+
+    const knappar = document.createElement('div')
+    knappar.className = 'version-knappar'
+    const hämta = document.createElement('a')
+    hämta.className = 'knapp-liten'
+    hämta.textContent = 'Ladda ner'
+    hämta.href = `/api/drive/objekt/${versionsPost.id}/versioner/${version.nr}/innehall`
+    hämta.download = ''
+    hämta.setAttribute('aria-label', `Ladda ner version ${version.nr}`)
+    knappar.append(hämta)
+    if (!version.aktuell) {
+      const återställ = document.createElement('button')
+      återställ.type = 'button'
+      återställ.className = 'knapp-liten'
+      återställ.textContent = 'Återställ'
+      återställ.setAttribute('aria-label', `Återställ version ${version.nr}`)
+      återställ.addEventListener('click', () => ändraVersion(
+        `/api/drive/objekt/${versionsPost.id}/versioner/${version.nr}/aterstall`,
+        { method: 'POST' },
+        `Version ${version.nr} är återställd som aktuell version.`,
+      ))
+      knappar.append(återställ)
+    }
+    rad.append(info, knappar)
+    versionsLista.append(rad)
+  }
+}
+
+async function ändraVersion(stig, val, klartext) {
+  versionsFel.hidden = true
+  versionsStatus.textContent = 'Sparar…'
+  const kontroller = versionsDialog.querySelectorAll('button')
+  for (const kontroll of kontroller) kontroll.disabled = true
+  try {
+    const svar = await fetch(stig, val)
+    let data = null
+    try {
+      data = await svar.json()
+    } catch {
+      data = null
+    }
+    if (!svar.ok || !data?.versioner) throw new Error(data?.fel ?? `Kunde inte spara (${svar.status})`)
+    versionerÄndrade = true
+    versionsPost = data.objekt
+    ritaVersioner(data.versioner)
+    versionsStatus.textContent = klartext
+  } catch (orsak) {
+    versionsStatus.textContent = ''
+    versionsFel.textContent = orsak.message
+    versionsFel.hidden = false
+  } finally {
+    for (const kontroll of kontroller) kontroll.disabled = false
+  }
+}
+
+async function visaVersioner(post) {
+  const { svar, data } = await api(`/api/drive/objekt/${post.id}/versioner`)
+  if (!svar.ok) {
+    besked.visa(data?.fel ?? `Kunde inte läsa versionerna (${svar.status})`)
+    return
+  }
+  versionsPost = post
+  versionerÄndrade = false
+  versionsNamn.textContent = post.namn
+  versionsFel.hidden = true
+  versionsStatus.textContent = ''
+  ritaVersioner(data.versioner ?? [])
+  versionsDialog.showModal()
+}
+
+versionsNy.addEventListener('click', () => versionsFil.click())
+
+versionsFil.addEventListener('change', () => {
+  const fil = versionsFil.files[0]
+  versionsFil.value = ''
+  if (!fil || !versionsPost) return
+  if (kvot && fil.size > kvot.filtak) {
+    versionsFel.textContent = `${fil.name} är för stor (högst ${formateraStorlek(kvot.filtak)}).`
+    versionsFel.hidden = false
+    return
+  }
+  ändraVersion(
+    `/api/drive/objekt/${versionsPost.id}/versioner`,
+    { method: 'POST', body: fil },
+    'Den nya versionen är uppladdad.',
+  )
+})
+
+versionsDialog.addEventListener('close', () => {
+  versionsPost = null
+  if (versionerÄndrade) laddaOm()
+})
 
 // --- Menyer och start ------------------------------------------------
 
@@ -1046,7 +1317,7 @@ vaxlaLage.addEventListener('click', () => {
   vaxlaLage.textContent = nytt === 'lista' ? 'Rutnät' : 'Lista'
 })
 
-ladda().catch((fel) => {
+Promise.resolve(visa(tillståndUrAdress())).catch((fel) => {
   console.error(fel)
   setStatus('Kunde inte läsa Drive', true)
 })

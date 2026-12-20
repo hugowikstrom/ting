@@ -88,6 +88,7 @@ function åtgärderFör(post) {
   const ut = []
   if (post.slag === 'mapp') {
     ut.push({ id: 'oppna', text: 'Öppna' })
+    ut.push({ id: 'zip', text: 'Ladda ner som zip' })
     ut.push({ id: 'mappfarg', text: 'Mappfärg…' })
   } else if (post.slag === 'binar') {
     ut.push({ id: 'forhandsvisa', text: 'Förhandsvisa' })
@@ -96,6 +97,7 @@ function åtgärderFör(post) {
       ut.push({ id: 'oppna-i-ting', text: 'Öppna i ting' })
     }
     ut.push({ id: 'kopiera', text: 'Kopiera' })
+    ut.push({ id: 'versioner', text: 'Versioner…' })
     ut.push({ id: 'dela', text: 'Dela…' })
   } else {
     ut.push({ id: 'oppna', text: 'Öppna' })
@@ -108,7 +110,14 @@ function åtgärderFör(post) {
   return ut
 }
 
-export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {}, påStjärna = () => {} }) {
+export function skapaKatalog({
+  element,
+  påÖppna,
+  påÅtgärd,
+  påVal = () => {},
+  påStjärna = () => {},
+  påFörhandsvisa = () => {},
+}) {
   let läge = 'lista'
   const valda = new Set()
   let postKarta = new Map()
@@ -174,7 +183,11 @@ export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {
     stjärna.type = 'button'
     stjärna.className = `objekt-stjarna ${post.stjarna ? 'aktiv' : ''}`.trim()
     stjärna.textContent = post.stjarna ? '★' : '☆'
-    stjärna.setAttribute('aria-label', post.stjarna ? 'Ta bort stjärna' : 'Stjärnmärk')
+    // Etiketten namnger filen; läget sägs med aria-pressed. Förr hette alla
+    // radernas knappar likadant för en skärmläsare.
+    stjärna.setAttribute('aria-label', `Stjärnmärk ${post.namn}`)
+    stjärna.setAttribute('aria-pressed', String(Boolean(post.stjarna)))
+    stjärna.title = post.stjarna ? 'Ta bort stjärna' : 'Stjärnmärk'
     stjärna.addEventListener('click', (händelse) => {
       händelse.stopPropagation()
       påStjärna(post)
@@ -202,6 +215,20 @@ export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {
     }
 
     meny.append(summary, lista)
+    meny.addEventListener('toggle', () => {
+      meny.classList.remove('uppat')
+      lista.style.maxHeight = ''
+      // På telefonen är menyn ett blad i fönstrets nederkant (se drive.css).
+      if (!meny.open || window.innerWidth <= 760) return
+      const knapp = summary.getBoundingClientRect()
+      const höjd = lista.getBoundingClientRect().height
+      const under = window.innerHeight - knapp.bottom - 12
+      const över = knapp.top - 12
+      if (höjd <= under) return
+      if (höjd <= över || över > under) meny.classList.add('uppat')
+      // Ryms menyn åt inget håll får den rulla i stället för att klippas.
+      lista.style.maxHeight = `${Math.max(120, Math.max(under, över))}px`
+    })
     rad.append(markering, öppna, stjärna, meny)
     return rad
   }
@@ -222,6 +249,28 @@ export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {
     }
     påVal()
   }
+
+  // Radmenyn är en <details> och stänger sig inte själv. Ett klick utanför,
+  // en annan rads meny eller Escape ska stänga den, annars ligger flera
+  // menyer öppna över varandra.
+  function stängRadmenyer(utom = null) {
+    for (const meny of element.querySelectorAll('.radmeny[open]')) {
+      if (meny !== utom) meny.open = false
+    }
+  }
+
+  document.addEventListener('click', (händelse) => {
+    stängRadmenyer(händelse.target.closest?.('.radmeny') ?? null)
+  })
+
+  element.addEventListener('keydown', (händelse) => {
+    if (händelse.key !== 'Escape') return
+    const öppen = händelse.target.closest?.('.radmeny[open]')
+    if (!öppen) return
+    händelse.preventDefault()
+    öppen.open = false
+    öppen.querySelector('summary').focus()
+  })
 
   // Tangentbordsnavigering: pil upp/ner flyttar fokus mellan rader, Delete
   // tar bort den fokuserade raden, Enter öppnar den. Bara när fokus ligger
@@ -247,6 +296,11 @@ export function skapaKatalog({ element, påÖppna, påÅtgärd, påVal = () => {
       händelse.preventDefault()
       const post = postKarta.get(rad.dataset.id)
       if (post) påÖppna(post)
+    } else if (händelse.key === ' ') {
+      // Mellanslag ger en snabb titt utan att lämna listan.
+      händelse.preventDefault()
+      const post = postKarta.get(rad.dataset.id)
+      if (post) påFörhandsvisa(post)
     } else if (händelse.key === 'Delete' || händelse.key === 'Backspace') {
       händelse.preventDefault()
       const post = postKarta.get(rad.dataset.id)

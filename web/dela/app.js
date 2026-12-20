@@ -13,6 +13,14 @@ const TYPNAMN = {
   mapp: 'mapp',
 }
 
+const BESTAMD = {
+  dokument: 'det här dokumentet',
+  ark: 'det här kalkylarket',
+  presentation: 'den här presentationen',
+  binar: 'den här filen',
+  mapp: 'den här mappen',
+}
+
 const token = window.location.pathname.split('/dela/')[1]?.split('/')[0] ?? ''
 
 const laddarEl = document.querySelector('#laddar')
@@ -61,7 +69,10 @@ async function start() {
 
   titelEl.textContent = data.titel || 'Namnlös'
   const typ = TYPNAMN[data.typ] ?? 'fil'
-  metaEl.textContent = `Delad ${typ} · ${data.rattighet === 'redigera' ? 'kan redigeras' : 'skrivskyddad'}`
+  const neutrum = data.typ === 'dokument' || data.typ === 'ark'
+  metaEl.textContent = `${neutrum ? 'Delat' : 'Delad'} ${typ} · ${
+    data.rattighet === 'redigera' ? 'kan redigeras' : neutrum ? 'skrivskyddat' : 'skrivskyddad'}`
+  document.title = `${data.titel || 'Namnlös'} · Delat i ting`
 
   if (data.typ === 'binar') {
     const url = `/api/dela/${encodeURIComponent(token)}/innehall`
@@ -82,9 +93,12 @@ async function start() {
     laddaNerEl.href = url
   } else {
     begränsningEl.hidden = false
+    // Bestämd form och pronomen skiljer sig mellan orden: "den här mappen"
+    // men "det här kalkylarket".
+    const bestämd = BESTAMD[data.typ] ?? BESTAMD.binar
     begränsningEl.textContent = data.rattighet === 'redigera'
-      ? `Den som delade gav redigeringsrättigheter, men gästredigering av ${typ} stöds inte ännu — logga in på ting för att öppna den.`
-      : `Logga in på ting för att se hela innehållet i det här ${typ}et.`
+      ? `Den som delade gav redigeringsrättigheter, men gäster kan inte redigera ännu. Logga in på ting för att öppna ${bestämd}.`
+      : `Logga in på ting för att se innehållet i ${bestämd}.`
   }
 }
 
