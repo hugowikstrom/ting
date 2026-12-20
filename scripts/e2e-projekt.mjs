@@ -377,7 +377,9 @@ async function varvKontroller(browser, server, page) {
       [...document.querySelectorAll('#uppgift-beroenden option')].map((o) => [o.textContent.replace(/ \(.*/, ''), o.disabled])))
     e2e.kolla('en uppgift kan inte bero på något som beror på den själv', val.Kommande === true && val['Klar sak'] === false, JSON.stringify(val))
     await page.keyboard.press('Escape')
-    e2e.kolla('kritisk linje visas', (await page.locator('.gantt-stapel.kritisk').count()) >= 1)
+    e2e.kolla('bara milstolpen saknar marginal i schemat',
+      await page.locator('.gantt-stapel.kritisk').count() === 0 &&
+      await page.locator('.gantt-milstolpe.kritisk').count() === 1)
   })
 
   await prova('datum långt fram i tiden låser inte schemat', async () => {
@@ -724,7 +726,7 @@ async function main() {
     e2e.kolla('beroendet sparas', påDisk.uppgifter[1].beroenden.includes(påDisk.uppgifter[0].id))
 
     // Kritisk linje: Kravspec → Design → Finjustering är en enda rak kedja,
-    // så hela den ska vara kritisk (ingen kortare parallell gren konkurrerar).
+    // utan någon ledig dag sedan Kravspec flyttades.
     e2e.kolla(
       'kritisk linje markerar hela den enda beroendekedjan',
       (await page.locator('.gantt-stapel.kritisk').count()) === 3,

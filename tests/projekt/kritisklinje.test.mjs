@@ -51,14 +51,23 @@ test('ett beroende som pekar på ett id utanför listan ignoreras', () => {
   assert.deepEqual([...beräknaKritiskLinje(uppgifter)], ['a'])
 })
 
-test('en milstolpe tillför ingen arbetsdag och alla lika långa grenar är kritiska', () => {
+test('även en milstolpe på slutdagen och dess direkta föregångare är kritiska', () => {
   const plan = [
     u('a', '2026-01-01', '2026-01-02'),
     u('b', '2026-01-01', '2026-01-02'),
     u('c', '2026-01-01', '2026-01-01'),
     { ...u('mål', '2026-01-02', '2026-01-02', ['c']), typ: 'milstolpe' },
   ]
-  assert.deepEqual(beräknaKritiskLinje(plan), new Set(['a', 'b']))
+  assert.deepEqual(beräknaKritiskLinje(plan), new Set(['a', 'b', 'c', 'mål']))
   plan[3].beroenden = ['a', 'b']
   assert.deepEqual(beräknaKritiskLinje(plan), new Set(['a', 'b', 'mål']))
+})
+
+test('en lång tidig kedja med väntetid styr inte slutdagen', () => {
+  const plan = [
+    u('tidig', '2026-03-01', '2026-03-27'),
+    u('sen', '2026-03-29', '2026-03-29'),
+    u('slut', '2026-03-30', '2026-03-30', ['tidig', 'sen']),
+  ]
+  assert.deepEqual(beräknaKritiskLinje(plan), new Set(['sen', 'slut']))
 })

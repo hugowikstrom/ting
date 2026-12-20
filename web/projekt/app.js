@@ -233,7 +233,7 @@ function uppgiftSynlig(u, idag) {
   if (filterStatus.value === 'forsenad') {
     if (!ärFörsenad(u, idag)) return false
   } else if (filterStatus.value === 'kritisk') {
-    if ((marginaler.get(u.id) ?? 0) !== 0) return false
+    if (marginaler.get(u.id) !== 0) return false
   } else if (filterStatus.value && u.status !== filterStatus.value) return false
   if (filterMina.checked) {
     const mina = (u.tilldelad ?? []).some((p) => p.id === jag?.id ||
@@ -416,7 +416,7 @@ function ritaGantt() {
   const uppgifter = modell?.data().uppgifter ?? []
   const idag = idagIso()
   const försenade = new Set(uppgifter.filter((u) => ärFörsenad(u, idag)).map((u) => u.id))
-  gantt.rita(rader, beräknaKritiskLinje(uppgifter), försenade, modell.data().baslinje)
+  gantt.rita(rader, beräknaKritiskLinje(uppgifter, marginaler), försenade, modell.data().baslinje)
 }
 
 // Sammanfattningen ovanför schemat och det tomma läget följer modellen.
