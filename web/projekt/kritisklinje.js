@@ -22,7 +22,7 @@ export function beräknaMarginal(uppgifter) {
   const kvar = new Map(uppgifter.map((u) => [u.id, 0]))
   for (const u of uppgifter) {
     for (const b of u.beroenden ?? []) {
-      if (!byId.has(b) || b === u.id) continue
+      if (!byId.has(b)) continue
       efter.get(b).push(u.id)
       kvar.set(u.id, kvar.get(u.id) + 1)
     }

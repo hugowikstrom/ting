@@ -71,3 +71,7 @@ test('en lång tidig kedja med väntetid styr inte slutdagen', () => {
   ]
   assert.deepEqual(beräknaKritiskLinje(plan), new Set(['sen', 'slut']))
 })
+
+test('en uppgift som beror på sig själv saknar beräkningsbar marginal', () => {
+  assert.deepEqual(beräknaKritiskLinje([u('a', '2026-03-01', '2026-03-02', ['a'])]), new Set())
+})
