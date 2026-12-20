@@ -15,6 +15,9 @@ const SKAL = [
 ]
 // Kräver inloggning och får därför saknas utan att installationen faller.
 const VALFRIA = [
+  '/meet/bakgrunder/kontor.svg',
+  '/meet/bakgrunder/himmel.svg',
+  '/meet/bakgrunder/skog.svg',
   '/nytt/nytt.css',
   '/nytt/app.js',
   '/nytt/marke.js',

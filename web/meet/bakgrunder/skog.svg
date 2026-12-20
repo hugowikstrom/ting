@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Skog</title>
+  <defs>
+    <linearGradient id="dagern" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cfdcd2"/>
+      <stop offset="0.5" stop-color="#a8bfb0"/>
+      <stop offset="1" stop-color="#7d9887"/>
+    </linearGradient>
+    <linearGradient id="dimma" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6eee8" stop-opacity="0"/>
+      <stop offset="1" stop-color="#e6eee8" stop-opacity="0.72"/>
+    </linearGradient>
+    <radialGradient id="vinjett" cx="0.5" cy="0.42" r="0.76">
+      <stop offset="0.55" stop-color="#14251c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#14251c" stop-opacity="0.3"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#dagern)"/>
+
+  <!-- Bortre granraden -->
+  <g fill="#8aa493" opacity="0.65">
+    <path d="M80 560 L140 210 L200 560 Z"/>
+    <path d="M232 560 L286 268 L340 560 Z"/>
+    <path d="M372 560 L436 186 L500 560 Z"/>
+    <path d="M540 560 L592 282 L644 560 Z"/>
+    <path d="M684 560 L748 200 L812 560 Z"/>
+    <path d="M846 560 L900 274 L954 560 Z"/>
+    <path d="M992 560 L1056 196 L1120 560 Z"/>
+    <path d="M1150 560 L1204 288 L1258 560 Z"/>
+  </g>
+
+  <!-- Närmare granar -->
+  <g fill="#53705f" opacity="0.88">
+    <path d="M-20 640 L72 232 L164 640 Z"/>
+    <path d="M250 640 L352 176 L454 640 Z"/>
+    <path d="M588 640 L676 254 L764 640 Z"/>
+    <path d="M900 640 L1004 164 L1108 640 Z"/>
+    <path d="M1162 640 L1248 258 L1334 640 Z"/>
+  </g>
+
+  <!-- Stammar -->
+  <g fill="#4a3b30" opacity="0.5">
+    <rect x="60" y="552" width="24" height="120" rx="6"/>
+    <rect x="340" y="536" width="28" height="140" rx="6"/>
+    <rect x="664" y="560" width="22" height="112" rx="6"/>
+    <rect x="992" y="528" width="30" height="148" rx="6"/>
+  </g>
+
+  <!-- Markdimma -->
+  <rect y="400" width="1280" height="320" fill="url(#dimma)"/>
+  <ellipse cx="420" cy="612" rx="440" ry="76" fill="#eef4ef" opacity="0.35"/>
+  <ellipse cx="960" cy="648" rx="420" ry="70" fill="#eef4ef" opacity="0.3"/>
+
+  <rect width="1280" height="720" fill="url(#vinjett)"/>
+</svg>
