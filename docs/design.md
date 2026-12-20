@@ -80,6 +80,14 @@ för app och rätta det som är hårdkodat.
 
 ## Teman
 
+De nio temana är ting, Strikt, Candy, Cartoon, Google, Microsoft, LibreOffice,
+Flower Power och 8-bit. Flower Power använder varma färger och blommande
+vågor. 8-bit har fast teckenbredd, stegade skuggor och en pixelritad vik.
+Båda motiven finns i `web/kontor/` och får laddas före inloggning.
+
+Ordmärket `.logga` i `granssnitt.css` är gemensamt för alla teman. Georgia 600,
+blått #1a73e8 och röd prick #d93025 blir #8ab4f8 och #ff897f i mörkt läge.
+
 Palettknappen i skalet byter tema direkt. Valet sparas i webbläsaren under
 `ting-tema` i localStorage och gäller även startsidan, inloggningen och delade
 filer. Det följer inte användarkontot till andra enheter. Ljust och mörkt läge
@@ -92,7 +100,7 @@ sidan. Både skriptet och `/teman.css` tillåts före inloggning i `server/auth.
 
 ### Lägg till ett tema
 
-1. Lägg ett stabilt id med små bokstäver och ett visningsnamn i `tingTeman` i
+1. Lägg ett stabilt id med små bokstäver, siffror eller bindestreck och ett visningsnamn i `tingTeman` i
    `web/teman.js`. Skalet bygger menyn från den listan.
 2. Lägg till en regel som `[data-tema="dimma"]` i `web/teman.css`. Använd
    samma selektor för mörka färger i `@media (prefers-color-scheme: dark)`.

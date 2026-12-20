@@ -62,6 +62,7 @@ body {
 }
 
 .logga {
+  transition: none;
   --logga-bla: light-dark(#1a73e8, #8ab4f8);
   font: 600 1.3rem Georgia, "Iowan Old Style", "Liberation Serif", serif;
   letter-spacing: 0;

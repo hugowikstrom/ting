@@ -1,6 +1,6 @@
 import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
-const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice']
+const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit']
 const e2e = skapaE2E()
 const dataDir = await skapaDataKatalog('ting-e2e-teman-')
 const browser = await skapaWebbläsare()
@@ -19,6 +19,8 @@ try {
   e2e.kolla('inloggningen läser temat och dess färger utan session',
     await aktivt() === 'candy' && await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() !== ''))
+  await kontrolleraAllaLoggor(page, 'inloggning')
+  await page.evaluate(() => valjTema('candy'))
   await loggaInSida(page, server.bas)
   e2e.kolla('startsidan behåller temat efter inloggning', await aktivt() === 'candy')
 
@@ -33,6 +35,7 @@ try {
       await page.click(`[data-temaval="${tema}"]`)
       const namn = `${tema} (${läge})`
       e2e.kolla(namn + ' väljs direkt', await aktivt() === tema)
+      await kontrolleraLogga(page, 'startsida ' + namn, läge)
       const färger = await page.evaluate(() => {
         const stil = getComputedStyle(document.documentElement)
         return Object.fromEntries(['accent', 'ark', 'papper', 'bleck', 'damp', 'accent-mjuk']
@@ -51,6 +54,8 @@ try {
       e2e.kolla(namn + ' överlever omladdning', await aktivt() === tema)
     }
   }
+  await page.goto(server.bas + '/mail')
+  await kontrolleraAllaLoggor(page, 'appskal')
   e2e.kolla('inga sidfel', !e2e.sidfel.length, e2e.sidfel.join(' | '))
 } finally {
   await e2e.stäng(browser, server, dataDir)
@@ -68,4 +73,35 @@ function kontrast(a, b) {
   const x = luminans(a)
   const y = luminans(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+async function kontrolleraAllaLoggor(page, vy) {
+  for (const läge of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: läge })
+    for (const tema of teman) {
+      await page.evaluate(id => valjTema(id), tema)
+      await kontrolleraLogga(page, vy + ' ' + tema + ' (' + läge + ')', läge)
+    }
+  }
+}
+
+async function kontrolleraLogga(page, namn, läge) {
+  const blå = läge === 'light' ? 'rgb(26, 115, 232)' : 'rgb(138, 180, 248)'
+  const röd = läge === 'light' ? 'rgb(217, 48, 37)' : 'rgb(255, 137, 127)'
+  const logga = await page.locator('.logga').evaluate(el => {
+    const stil = getComputedStyle(el)
+    const i = el.querySelector('.logga-i')
+    const prick = getComputedStyle(i, '::after')
+    return {
+      namn: el.getAttribute('aria-label'), text: el.textContent,
+      familj: stil.fontFamily.split(',')[0], vikt: stil.fontWeight,
+      färg: stil.color, stam: getComputedStyle(i, '::before').color,
+      prick: prick.color, synlig: prick.content !== 'none' && parseFloat(prick.width) > 0 &&
+        prick.backgroundImage.includes(prick.color),
+    }
+  })
+  e2e.kolla(namn + ' har sökbart och namngivet ordmärke', logga.namn === 'ting' && logga.text === 'ting')
+  e2e.kolla(namn + ' har Georgia 600 i blått', logga.familj === 'Georgia' &&
+    logga.vikt === '600' && logga.färg === blå && logga.stam === blå)
+  e2e.kolla(namn + ' har röd prick', logga.synlig && logga.prick === röd)
 }
