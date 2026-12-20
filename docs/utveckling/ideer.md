@@ -3,6 +3,46 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 13 · Hitta saker
+
+### Sök i ting
+
+- [x] P1 Sök i innehåll och kommentarer i inloggat läge. Visa markerat utdrag, begränsa efter app och tid och öppna rätt ställe. Undanta papperskorg, arkiverade uppgiftslistor och historik. Behåll andra appar vid läsfel i en källa.
+- [ ] P1 Mät minne med stora och varierade dokument och ark. Bygg index utanför huvudtråden om första sökningen stör redigering. Prova ändringar från andra serverprocesser och återställning från säkerhetskopia.
+- [ ] P2 Visa fler än tio träffar per app med Nästa sida, flera ställen i samma fil och hela ord som val. [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/es/webinterface.html) samlar träffar från flera appar. [Google Drive](https://support.google.com/drive/answer/2375114?co=GENIE.Platform%3DAndroid&hl=en) visar vägen till filter på person, ändringsdatum och filtyp.
+- [ ] P2 Indexera text i uppladdade PDF- och kontorsfiler. Börja med de format ting redan läser. Gör textigenkänning av skannade sidor till ett separat val.
+- [ ] P3 Egen idé. Visa hur ett beslut växte fram. Länka träffar i ett möte, ett protokoll, en uppgift och ett brev med samma projektreferens, med datum och källcitat för varje steg.
+
+### Mail
+
+- [x] P1 Bygg ett beständigt textindex vid skrivning och läs bara en sida brev efter omstart. Mät med 20 000 brev och kontrollera extern leverans.
+- [ ] P1 Mät sökning med mycket långa trådar och många korta sökord. Gör även kontaktens aktivitetsvy sidvis. Visa framsteg när gamla brevlådor läses in första gången.
+- [ ] P2 Spara kombinerade filter som virtuella mappar med antal olästa som i [Outlook](https://support.microsoft.com/en-us/outlook/mail/use-search-folders-to-find-messages-or-other-outlook-items).
+
+### Kalkylark
+
+- [x] P1 Respektera bladskydd och diagramtak. Håll områdesnamn och serier aktuella vid rad- och kolumnändringar.
+- [x] P2 Tvåaxlig pivottabell, uppdatering, totaler, valbara beräkningar, hopp via områdesnamn, yt- och ringdiagram samt redigerbara serier.
+- [ ] P1 Bevara pivotinställningar vid XLSX-utbyte och visa tydligt när ett format bara sparar resultatet. Varna om källan ändrats sedan senaste uppdateringen.
+- [ ] P2 Lägg till flera fält per axel, datumgrupper, filter och valbar resultatplats. Jämför [Calc om placering](https://help.libreoffice.org/latest/en-US/text/scalc/guide/datapilot_tipps.html) och [ONLYOFFICE om pivottabeller](https://helpcenter.onlyoffice.com/docs/userguides/spreadsheet-editor/editing-rows-columns/pivot-tables).
+- [ ] P2 Föreslå områdesnamn medan man skriver en formel. Lägg till separata källområden per serie som i [diagramguiden i Calc](https://help.libreoffice.org/latest/ug/text/schart/01/wiz_data_series.html).
+- [ ] P3 Egen idé. Låt ett tryck på en totalsumma öppna källraderna med en förklaring av beräkningen och hur siffran ändrats sedan sist.
+
+### Meet
+
+- [x] P2 Hitta ett rum bland de 20 senaste utan att klistra in koden. I skalet går det att söka även bland äldre rum.
+- [ ] P2 Visa kommande möten i lobbyn och markera om en länk gått ut. [Google Meet](https://support.google.com/meet/answer/10710509) skiljer på hur koder har skapats. Utgå från tings egna regler för åtkomst.
+
+### Kalender
+
+- [x] P2 Öppna den valda händelsen direkt från sökresultatet och prioritera ett återställt utkast.
+- [ ] P2 Filtrera på deltagare, plats samt händelsens datum som i [Google Kalender](https://support.google.com/calendar/answer/37176?hl=en). Låt återkommande händelser gå till nästa förekomst.
+
+### Uppgifter
+
+- [x] P2 Hitta huvuduppgiften via text i ett delmoment även när grenen är hopvikt. [Microsoft To Do](https://support.microsoft.com/en-us/todo/sort-and-search-in-lists) söker i steg, etiketter och anteckningar.
+- [ ] P2 Visa sökvägen till rätt underuppgift och veckla ut den tillfälligt utan att ändra användarens sparade vikning.
+
 ## Varv 12 · Stora listor, underuppgifter, kontakter och tillgänglighet
 
 Tidigare beskrivningar av platta delmoment, kravet på e-post och gränsen för sökträffar i Drive är historiska. Varv 12 prioriterade de fyra uttryckliga uppdragen. Källorna nedan är vägledning för egna lösningar.
@@ -14,7 +54,7 @@ Tidigare beskrivningar av platta delmoment, kravet på e-post och gränsen för 
 
 ### Mail
 - [x] P1 Hämta endast sidans brevtexter för listutdrag efter indexering. Återuppta efter trådens datum och id även om tidigare trådar tagits bort.
-- [ ] P1 Mät kallstart med långa brev, indexera brödtext så att nya fritextsökningar inte behöver läsa alla brev. Prova omstart och leverans utifrån under indexering.
+- [x] P1 Mät kallstart med långa brev, indexera brödtext så att nya fritextsökningar inte behöver läsa alla brev. Prova omstart och leverans utifrån under indexering.
 - [ ] P2 Spara en sökning som en mapp med antal olästa som i [Outlook](https://support.microsoft.com/en-us/outlook/mail/use-search-folders-to-find-messages-or-other-outlook-items). Börja med olästa brev med bilagor.
 
 ### Uppgifter
@@ -88,7 +128,7 @@ Tidigare beskrivningar av platta delmoment, kravet på e-post och gränsen för 
 - [ ] P1 Drive. Varning vid start klar i varv 11. Prova avbrott mellan innehåll och metadata, även vid ändring av flera filer.
 - [ ] P1 Samtliga appar. Verifiera felbesked och återförsök via gränssnittet vid verklig diskkvot och omstart. Simulera även giltig JSON med fel struktur.
 - [x] P2 Mail. Sidvis hämtning i API efter sökning och sortering.
-- [ ] P1 Mail. Klienten ansluten i varv 11. Undvik att läsa hela brevlådan på nytt per sida.
+- [x] P1 Mail. Klienten ansluten i varv 11. Undvik att läsa hela brevlådan på nytt per sida.
 - [x] P2 Drive. Rendera bara första sidan först, behåll flerval och filnavigering med tangentbord. Mät med 5 000 objekt i både lista och rutnät.
 - [ ] P2 Kalender och Uppgifter. Prova sidvis agenda och uppgiftslista på fysisk telefon. Mät även när samtliga poster infaller samma dag.
 - [ ] P2 Kontakter. Mät sökning under snabb inmatning. Katalogen läser fortfarande samtliga filer innan den skickar de första 50 träffarna.

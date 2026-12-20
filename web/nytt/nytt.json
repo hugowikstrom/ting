@@ -2,6 +2,76 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Hitta ord mitt i en fil eller ett brev",
+    "text": "Öppna Sök i ting och skriv ett eller flera ord. Du kan avgränsa till en app och en tidsperiod. Det markerade utdraget visar varför du fick träffen. Välj den för att exempelvis gå till rätt cell, presentationsbild eller brev."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Jämför två grupper i en pivottabell",
+    "text": "Markera en tabell med rubriker och välj Pivottabell under Data. Visa till exempel orter på rader och månader i kolumner. Välj samma kommando på resultatbladet för att uppdatera när källan ändras. Då ersätts hela resultatbladet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Hoppa till ett namngivet område",
+    "text": "Skriv områdets namn i namnrutan för att markera det. Namnen fungerar i formler oavsett stora och små bokstäver och följer med när du infogar rader."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Välj serier i diagrammet",
+    "text": "Ge serierna egna namn och välj vilka kolumner som ska visas. Du kan också byta till yt- eller ringdiagram. Ring och cirkel visar den första valda serien."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Snabbare att hitta ett brev efter omstart",
+    "text": "Mail sparar nu ett sökregister. När det är klart behöver Mail bara öppna breven på sidan du läser, även när du söker i brevtexten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Hitta ett tidigare rum",
+    "text": "Sök på en del av rumsnamnet i lobbyn. Du når de 20 senaste rummen även när bara fem visas från början."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Öppna händelsen direkt från en träff",
+    "text": "En träff i Sök i ting tar dig till händelsen i kalendern. Om du har ett osparat kalenderutkast får du tillbaka det först."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Sök i underuppgifter",
+    "text": "Prova ett ord från ett delmoment i sökfältet. Du hittar huvuduppgiften även om ordet bara står flera nivåer ner."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ting",
+    "rubrik": "Vad syns i sökresultatet?",
+    "text": "Den gemensamma sökningen visar upp till tio träffar per app. För uppladdade filer i Drive söker den i namnet. Text i en fotograferad sida går ännu inte att söka fram."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från sökord till rätt ställe",
+    "text": "Precis som i Nextcloud kan du söka i flera appar samtidigt. Google Drive har fler sätt att begränsa sökningen, till exempel efter person. I Kalkylark kan du nu jämföra grupper på två axlar som i LibreOffice Calc, men ännu inte lägga flera fält på samma axel."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "uppgifter",
     "rubrik": "Dela upp arbetet i flera nivåer",
     "text": "Lägg en underuppgift under en annan och vik ihop grenar när du vill få överblick. När du bockar av sista barnet blir även föräldern klar. Dina gamla delmoment finns kvar."

@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 13. Inga nya beslut behövs. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren.
+
 Varv 12. Inga nya beslut behövs. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren.
 
 Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos ägaren.
@@ -11,6 +13,46 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 13 · Hitta saker
+
+**Nästa ordinarie trio är Projekt, Kontakter och startsidan/skalet/inloggningen.** Börja med fler träffar per app, prov av stora blandade arbetsytor och snabb sökning i kontaktens aktivitet. Se [idélistan](ideer.md). Backlog-profilen pekar på huvudträdet. Varvets plan och resultat ligger här i design-lyft.
+
+### Vad som ändrats
+
+Målet var att en inloggad användare ska hitta innehåll, komma direkt till träffen och kunna jämföra data i Kalkylark. De tre uttryckliga uppdragen kombinerades med den ordinarie trion Meet, Kalender och Uppgifter. Arbetet gick parallellt med en separat granskning. Inloggning och delning är oförändrade. Inga ändringar i de undantagna webbmodulerna. Tio poster på /nytt och skalcache v39.
+
+- **Mail** skriver nu även till ett lokalt SQLite-index med FTS5 och trigram. JSON är fortfarande originalformatet. Se README om Node 24, åtkomst och återuppbyggnad. Fritext, filter, trådordning och sidgräns avgörs i indexet. Utdrag hämtas ur sidans sista brev per tråd. Provet med två rader läste först tolv filer och läser nu två. Vid parallella anrop från två kontor i samma process kunde en databas stängas för tidigt. Även bytet av aktivt index går nu genom kön. Prov med extern leverans under första bygget, redigering, omstart, radering, HTML och sammansatta Unicode-tecken.
+- **Sök i ting** går via inloggat API per app. Serverns gemensamma sökindex byggs per källa vid första frågan. Sparande och borttagning markerar berörda poster så att de läses om före nästa svar. Mail använder sin beständiga databas och Drive sitt befintliga register. Övriga källor har ett omvänt index med treteckensföljder i minnet. Sökningen bevarar å, ä och ö, normaliserar Unicode och versaler samt tar bort några vanliga svenska ändelser. Det ger också delordsträffar. Flera ord måste finnas i samma objekt. Utdraget markerar första sökordet. Tidsfiltret gäller ändringstid eller brevets datum.
+- Sökbara fält omfattar dokumenttext, tabeller, cellvärden, formler, bildtexter i presentationer, talaranteckningar, ritningstext, kommentarer, brevtext, uppgiftsanteckningar, projekt och deras uppgifter samt kontaktanteckningar. Navigation till bland annat cell, bild, kommentar, projektuppgift, kalenderhändelse och brev. Presentationer använder befintligt stöd i sessionStorage. Skrivaren markerar träffar inom en textnod. Vid delat ord över formateringsgräns kan hoppet utebli även om indexet hittar ordet.
+- Bara gemensamma fält för inloggade. Kontroll av utloggad sökning, historik, kontofält, papperskorg och radering med varmt index. Granskningen fann att arkiverade uppgifter dök upp och att sammanhängande siffror inte hittade telefonnummer med mellanslag. Båda proven gick från rött till grönt. Vid ny delningsmodell behöver urvalet omprövas. Lokal Wasm behåller sin tidigare sökning.
+- **Kalkylark** hade en enkel sammanställning, visst stöd för områdesnamn i formler och tre diagramtyper. Ny pivot med ett radfält, ett kolumnfält, summa, antal, medel, min eller max och totaler från källraderna. Data → Pivottabell på resultatbladet uppdaterar manuellt och ersätter bladet med varning och ångra. Även dolda rader ingår. Högst 500 kolumngrupper och 100 000 resultatrutor. Pivotinställningarna finns i ting, ännu inte i XLSX. Områdesnamn tål olika skiftläge, följer rad- och kolumnändringar och går att ta bort eller hoppa till via namnrutan. Diagram har fått yta, ring, byte av typ och upp till åtta namngivna serier ur markeringen. Cirkel och ring visar positiva tal från första serien. Dialogen begränsas till 5 000 rader och 100 kolumner. För stora äldre diagram visas besked. Bladskydd och gränsen 50 diagram kontrolleras nu direkt.
+- **Meet** söker efter rumsnamn bland de 20 senaste i lobbyn. **Kalender** öppnar vald händelse från en sökträff och ger ett återställt utkast företräde. **Uppgifter** hittar ord i underuppgifter på alla nivåer.
+
+### Mätningar
+
+Node 24.22.3, isolerade syntetiska arbetsytor, tid i serverfunktionerna utan nätverk eller rendering. Kör `node scripts/prestanda-mail.mjs` och `node scripts/prestanda-sok.mjs`. En mätserie, tiderna varierar med maskinlast.
+
+| Mail, 20 000 trådar med ett HTML-brev om 2 080 tecken vardera | ms | Lästa original |
+| --- | ---: | ---: |
+| Första indexbygget och första sidan | 6 791,9 | 20 050 |
+| Ny process, befintligt index, varm diskcache | 457,2 | 50 |
+| Andra sidan | 28,3 | 50 |
+| höStens Åmål, 20 000 träffar | 89,5 | 50 |
+| Andra söksidan | 88,7 | 50 |
+| färdplan, 20 träffar | 4,2 | 20 |
+| apelsin, ingen träff | 0,9 | 0 |
+
+Index 132 038 656 byte. Kallstart jämför metadata för alla filer. Den läser bara ändrade original och sidans brev när indexet finns. Ett eller två tecken kräver genomgång av indextexten. Första migreringen kräver läsning av hela brevlådan. Kontaktens aktivitetsvy kan fortfarande läsa alla brev.
+
+**Gemensamt index med 10 000 uppgifter** och cirka 500 tecken anteckning per post. Första sökning inklusive indexering 1 090,2 ms. Hundra olika sökningar med unik träff gav median 0,032 ms och p95 0,061 ms. Vanligt ord i alla poster 7,34 ms. Ändrad post 0,65 ms inklusive omläsning, gamla ordet borta. Mät även stora blandade dokument och minnesåtgång nästa gång. Indexet utanför Mail förutsätter en skrivande serverprocess. Starta om vid extern återläsning.
+
+### Verifiering och kvarstående arbete
+
+- 20/20 webbläsarskript gröna, även Wasm och responsivitet. Bland annat Kalkylark 104/104, Mail 95/95, Meet 184/184, Kalender 93/93, Uppgifter 195/195, Nytt 74/74 och teman 564/564. Temaprovet följer nu även innehållsträffar i Chrome vid 390 och 1280 px. Svartvits färgprov redan rättade och verifierade i båda lägen. Sist `npm test` 581/581, inga överhopp. Båda tidigare Drive-proven gröna. SVG identifieras av innehållet och laddas ned vid direktöppning sedan varv 1.
+- Demo 8297 med inloggning. `node scripts/prova-hitta.mjs` med TING_DEMOLOSEN i miljön gav 72/72 sökprov i ting, 8-bit och Svartvit, ljust och mörkt, 390 och 1280 px. Meet kördes också mot demot med simulerade medier, 184/184. Meet-provet skapar provrum och dokument. Kalkylark 36 dialogprov i demot samt sparad pivot med total 60, egna provark borttagna. Egen demoprocess stoppad.
+- De isolerade sviterna täcker bland annat tangentbord, två flikar, omladdning, bakåt, dubbelklick, ångra och stora filer. Alla funktioner och kantfall har inte spelats igenom i varje kombination mot demot. Ingen fysisk telefon eller skärmläsare. Fortsätt med detta och med gränsen tio synliga träffar per app. Uppladdade Drive-filer söks på namn, ingen OCR.
+- Körloggar och separat Git-index i `var/design-kontroll/v13`. Ordinarie index och HEAD.lock är skrivskyddade, även för `git reset HEAD -- .`. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v13/index" git status`. När det ordinarie indexet är skrivbart igen, kontrollera att ingen har lagt till egna ändringar och synka det med `git reset HEAD -- .`. Ingen push eller driftsättning.
 
 ## 2026-12-20 · Varv 12 · Drive, Mail, Uppgifter, Kontakter och tillgänglighet
 
