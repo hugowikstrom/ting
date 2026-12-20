@@ -75,3 +75,47 @@ test('vCard-exporten kan begränsas till ett urval', async () => {
     await m.s.stäng()
   }
 })
+
+test('avdelningsförslag avgränsas per företag och omfattar hela avdelningen oavsett sidstorlek', async () => {
+  const m = await miljö()
+  try {
+    const chef = await m.skapa({ namn: 'Åsa', foretag: 'A', avdelning: 'Sälj' })
+    const kollega = await m.skapa({ namn: 'Örjan', foretag: 'a', avdelning: 'sälj', chefId: chef.id })
+    await m.skapa({ namn: 'Ali', foretag: 'B', avdelning: 'Sälj' })
+    const { data } = await m.s.json('/api/personer?q=s%C3%A4lj&avdelningar=1&limit=1', { headers: m.headers })
+    assert.equal(data.personer.length, 1)
+    assert.deepEqual(data.avdelningar.find(a => a.foretag.toLowerCase() === 'a').medlemmar.map(p => p.id), [chef.id, kollega.id])
+    assert.equal(kollega.chefId, chef.id)
+    assert.match(await m.text('/api/personer/vcard'), /ORG:A;Sälj/)
+  } finally { await m.s.stäng() }
+})
+
+test('chef måste finnas och chefskedjan får inte bli cirkulär', async () => {
+  const m = await miljö()
+  try {
+    const a = await m.skapa({ namn: 'A', foretag: 'AB' })
+    const b = await m.skapa({ namn: 'B', foretag: 'AB', chefId: a.id })
+    for (const chefId of [a.id, b.id, 'saknas', '../']) {
+      const { svar } = await m.s.json('/api/kontakter/' + a.id, {
+        ...jsonInit({ version: 1, chefId }, 'PUT'), headers: m.headers,
+      })
+      assert.equal(svar.status, 400)
+    }
+  } finally { await m.s.stäng() }
+})
+
+test('en borttagen chef hindrar inte gruppbyte på ett befintligt kort', async () => {
+  const m = await miljö()
+  try {
+    const chef = await m.skapa({ namn: 'Chef', foretag: 'AB' })
+    const post = await m.skapa({ namn: 'Kim', foretag: 'AB', chefId: chef.id })
+    const bort = await m.s.json('/api/kontakter/' + chef.id + '?version=1', { method: 'DELETE', headers: m.headers })
+    assert.ok(bort.svar.ok)
+    const { svar, data } = await m.s.json('/api/kontakter/' + post.id, {
+      ...jsonInit({ version: 1, grupp: 'Kund' }, 'PUT'), headers: m.headers,
+    })
+    assert.equal(svar.status, 200)
+    assert.equal(data.kontakt.chefId, chef.id)
+    assert.equal(data.kontakt.grupp, 'Kund')
+  } finally { await m.s.stäng() }
+})

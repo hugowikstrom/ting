@@ -73,7 +73,7 @@
       <section id="katalog-detalj" class="katalog-detalj" aria-live="polite"></section>
     </main>
 
-    <dialog id="person-dialog" class="dialog">
+    <dialog id="person-dialog" aria-labelledby="person-dialog-titel" class="dialog">
       <form id="person-form" class="dialog-innehall" method="dialog">
         <h2 id="person-dialog-titel">Ny kontakt</h2>
         <input id="person-id" type="hidden" />
@@ -121,7 +121,11 @@
           <label for="person-etiketter">Fler grupper och etiketter, en per rad</label>
           <textarea id="person-etiketter" rows="2"></textarea>
         </div>
-        <div class="faltrad" data-for="anvandare">
+        <div class="faltrad" data-for="kontakt">
+          <label for="person-chef">Chef på samma företag</label>
+          <select id="person-chef"></select>
+        </div>
+        <div class="faltrad">
           <label for="person-avdelning">Avdelning</label>
           <input id="person-avdelning" type="text" maxlength="120" autocomplete="off" />
         </div>
@@ -141,6 +145,14 @@
           <button class="knapp-liten" type="button" data-dialog-stang>Avbryt</button>
           <button id="person-spara" class="knapp" type="submit">Spara</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="organisation" class="dialog" aria-labelledby="organisation-titel">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="organisation-titel"></h2>
+        <div id="organisation-innehall"></div>
+        <div class="dialog-knappar"><button class="knapp-liten" autofocus>Stäng</button></div>
       </form>
     </dialog>
 

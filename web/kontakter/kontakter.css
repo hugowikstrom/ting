@@ -813,3 +813,19 @@ a.detalj-varde {
   border-radius: inherit;
   object-fit: cover;
 }
+
+.foretag-huvud { flex-wrap: wrap; }
+.foretag-namn, #organisation { overflow-wrap: anywhere; }
+#person-chef, #person-form .faltrad, #organisation form > * { min-width: 0; max-width: 100%; }
+#organisation { width: min(36rem, 92vw); }
+#organisation-innehall { max-height: 60dvh; overflow: auto; }
+#organisation ul { margin: 0; padding: 0; list-style: none; }
+#organisation ul ul {
+  margin-left: .4rem;
+  padding-left: .8rem;
+  border-left: 2px solid var(--linje-stark);
+}
+#organisation ul:empty { display: none; }
+#organisation li { padding: .3rem; min-width: 9rem; }
+#organisation a { display: inline-block; padding-block: .4rem; color: var(--accent); }
+#organisation span { display: block; color: var(--damp); font-size: .9rem; }

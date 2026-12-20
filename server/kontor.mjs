@@ -164,7 +164,8 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
   try {
     // --- Personer (användare + kontakter) ---------------------------
     if (stig === '/api/personer' && req.method === 'GET') {
-      const { personer, totalt, harFler } = await sökPersoner(dataDir, {
+      const resultat = await sökPersoner(dataDir, {
+        avdelningar: url.searchParams.get('avdelningar') === '1',
         q: url.searchParams.get('q') ?? '',
         typ: url.searchParams.get('typ') ?? '',
         grupp: url.searchParams.get('grupp') ?? '',
@@ -172,7 +173,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         offset: Number(url.searchParams.get('offset')) || 0,
         limit: Number(url.searchParams.get('limit')) || 50,
       })
-      svara(res, 200, { personer, totalt, harFler })
+      svara(res, 200, resultat)
       return true
     }
 
@@ -1199,7 +1200,11 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
 
     // --- Kontakter ---------------------------------------------------
     if (stig === '/api/kontakter' && req.method === 'GET') {
-      const kontakter = (await listaKontakter(dataDir)).map(publikKontakt)
+      const poster = await listaKontakter(dataDir)
+      const kontakter = url.searchParams.get('organisation') === '1'
+        ? poster.map(({ id, namn, foretag, avdelning, chefId, titel, epost }) =>
+          ({ id, namn, foretag, avdelning, chefId, titel, epost }))
+        : poster.map(publikKontakt)
       svara(res, 200, { kontakter })
       return true
     }

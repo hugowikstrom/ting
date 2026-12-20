@@ -622,6 +622,16 @@ async function main() {
       (await page.locator('.personchip').count()) === 1,
     )
 
+    await prova('en inskriven adress och samma person från katalogen ger bara ett chip', async () => {
+      await page.goto(server.bas + '/mail')
+      await page.click('#skriv-knapp')
+      const fält = page.locator('#skriv-till input')
+      await fält.fill('test-hugo@example.org')
+      await fält.press('Enter')
+      await fält.fill('hugo')
+      await page.locator('#skriv-till .personvaljare-rad', { hasText: 'test-hugo@example.org' }).click()
+      return await page.locator('#skriv-till .personchip').count() === 1
+    })
     await genomgång(browser, server)
     for (const width of [390, 1280]) {
       await prova(`etiketter, sammanslagning, utskrift och papperskorg vid ${width} px`, async () => {
@@ -651,6 +661,45 @@ async function main() {
         await page.click('#bekraftelsedialog button[value="ok"]')
         await page.waitForSelector('#skriv-till .personchip')
         return (await page.locator('#skriv-till .personchip').count()) === 2
+      })
+      await prova(`organisation och avdelning i Mail vid ${width} px`, async () => {
+        const foretag = 'Ön AB ' + width
+        const avdelning = 'Frö 🌱 ' + width
+        const namn = 'Åsa ' + width
+        const skapa = async data => (await (await page.request.post(server.bas + '/api/kontakter', {
+          data: { foretag, avdelning, ...data },
+        })).json()).kontakt
+        const chef = await skapa({ namn: 'Chef', epost: 'chef' + width + '@example.org' })
+        await skapa({ namn: 'Utan adress' })
+        await skapa({ namn: 'Annat bolag', foretag: 'Annat', epost: 'annan' + width + '@example.org' })
+        await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' })
+        await page.goto(server.bas + '/kontakter')
+        await page.click('#ny-kontakt')
+        await page.fill('#person-namn', namn)
+        await page.fill('#person-epost', 'asa' + width + '@example.org')
+        await page.fill('#person-foretag', foretag)
+        await page.fill('#person-avdelning', avdelning)
+        await page.selectOption('#person-chef', chef.id)
+        await page.click('#person-spara')
+        await page.getByRole('button', { name: 'Visa organisation' }).click()
+        const länk = page.locator('#organisation li li a', { hasText: namn })
+        await länk.waitFor()
+        for (const tema of TEMAN) {
+          await page.evaluate(id => window.valjTema(id), tema)
+          if (!await länk.isVisible() || await page.locator('#organisation').evaluate(d => d.scrollWidth > d.clientWidth)) return false
+        }
+        await länk.press('Enter')
+        await page.locator('.detalj-namn', { hasText: namn }).waitFor()
+        await page.goto(server.bas + '/mail')
+        await page.click('#skriv-knapp')
+        const fält = page.locator('#skriv-till input')
+        await fält.fill(avdelning)
+        await page.locator('#skriv-till .personvaljare-rad', { hasText: 'Hela avdelningen' }).waitFor()
+        await fält.press('ArrowDown')
+        await fält.press('Enter')
+        const valda = await page.locator('#skriv-till .personchip-namn').allTextContents()
+        return valda.length === 2 && valda.includes(namn) && valda.includes('Chef') &&
+          (await page.textContent('#skriv-till [role=status]')).includes('1 utan e-post')
       })
       await prova(`kontakt utan e-post i Kontakter, Kalender och Mail vid ${width} px`, async () => {
         const namn = 'Åsa Ö ☎ ' + width

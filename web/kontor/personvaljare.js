@@ -111,7 +111,7 @@ export function skapaPersonvaljare({
       rad.type = 'button'
       rad.tabIndex = -1
       rad.id = lista.id + '-' + index
-      if (krävEpost && !person.epost) rad.setAttribute('aria-disabled', 'true')
+      if (krävEpost && !person.epost && !person.medlemmar?.some(p => p.epost)) rad.setAttribute('aria-disabled', 'true')
       rad.setAttribute('role', 'option')
       rad.setAttribute('aria-selected', index === aktiv ? 'true' : 'false')
       if (index === aktiv) rad.classList.add('aktiv')
@@ -120,7 +120,7 @@ export function skapaPersonvaljare({
       const text = el('span', 'personvaljare-text')
       text.append(
         el('span', 'personvaljare-namn', person.namn),
-        el('span', 'personvaljare-epost', person.epost || 'Saknar e-postadress'),
+        el('span', 'personvaljare-epost', person.beskrivning || person.epost || 'Saknar e-postadress'),
       )
       rad.append(avatar, text)
       rad.addEventListener('mousedown', (händelse) => händelse.preventDefault())
@@ -138,23 +138,31 @@ export function skapaPersonvaljare({
 
   function välj(person) {
     if (!person) return
-    if (krävEpost && !person.epost) {
-      stäng()
+    const grupp = person.medlemmar ?? [person]
+    const möjliga = grupp.filter(p => !krävEpost || p.epost)
+    const nya = möjliga.filter(p => !valda.some(post =>
+      (p.id && post.id === p.id) ||
+      (p.epost && post.epost?.toLowerCase() === p.epost.toLowerCase())))
+    stäng()
+    if (!möjliga.length) {
       besked.textContent = `${person.namn} saknar e-postadress. Lägg till den i Kontakter.`
       falt.focus()
       return
     }
-    const redan = valda.some((post) =>
-      (person.id && post.id === person.id) ||
-      (!person.id && post.epost && post.epost === person.epost && !post.id))
-    if (!redan) {
+    if (flera && valda.length + nya.length > 50) {
+      besked.textContent = 'Högst 50 personer kan väljas. Dela upp urvalet.'
+      falt.focus()
+      return
+    }
+    if (nya.length) {
       if (!flera) valda = []
-      valda.push(person)
+      valda.push(...nya)
       meddela()
     }
+    if (person.medlemmar) {
+      besked.textContent = `${nya.length} tillagda. ${grupp.length - möjliga.length} utan e-post hoppades över.`
+    }
     falt.value = ''
-    träffar = []
-    stäng()
     ritaChips()
     falt.focus()
   }
@@ -168,12 +176,22 @@ export function skapaPersonvaljare({
     }
     const minSerie = ++serie
     try {
-      const { svar, data } = await api(`/api/personer?q=${encodeURIComponent(text)}`)
+      const { svar, data } = await api(`/api/personer?q=${encodeURIComponent(text)}${flera ? '&avdelningar=1' : ''}`)
       if (minSerie !== serie) return
       träffar = svar.ok ? (data.personer ?? []).slice(0, 8) : []
       if (tillåtEpost && epostSerUtSomAdress(text) &&
           !träffar.some((person) => person.epost === text.toLowerCase())) {
         träffar = [{ id: null, typ: 'epost', namn: text, epost: text.toLowerCase() }, ...träffar]
+      }
+      // Behåll en person överst så att Enter inte väljer en hel avdelning av misstag.
+      if (flera && svar.ok) {
+        const grupper = (data.avdelningar ?? []).map(({ foretag, avdelning, medlemmar }) => ({
+          namn: 'Hela avdelningen ' + avdelning,
+          initialer: String(medlemmar.length),
+          beskrivning: `${foretag || 'Arbetsytan'} · ${medlemmar.length} personer`,
+          medlemmar,
+        }))
+        träffar.splice(1, 0, ...grupper)
       }
       aktiv = träffar.length ? 0 : -1
       ritaTräffar()
