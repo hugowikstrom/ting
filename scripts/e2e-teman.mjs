@@ -1,0 +1,71 @@
+import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
+
+const teman = ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice']
+const e2e = skapaE2E()
+const dataDir = await skapaDataKatalog('ting-e2e-teman-')
+const browser = await skapaWebbläsare()
+const server = await startaServer(dataDir, { inloggning: 'riktig' })
+
+try {
+  const { page } = await e2e.nySida(browser)
+  await page.goto(server.bas + '/inloggning')
+  const aktivt = () => page.getAttribute('html', 'data-tema')
+  e2e.kolla('ting är förvalt', await aktivt() === 'ting')
+  await page.evaluate(() => localStorage.setItem('ting-tema', 'okänt'))
+  await page.reload()
+  e2e.kolla('okända värden ger standardtemat', await aktivt() === 'ting')
+  await page.evaluate(() => localStorage.setItem('ting-tema', 'candy'))
+  await page.reload()
+  e2e.kolla('inloggningen läser temat och dess färger utan session',
+    await aktivt() === 'candy' && await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() !== ''))
+  await loggaInSida(page, server.bas)
+  e2e.kolla('startsidan behåller temat efter inloggning', await aktivt() === 'candy')
+
+  for (const läge of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: läge })
+    const accenter = new Set()
+    for (const tema of teman) {
+      await page.click('#temaknapp')
+      const prov = await page.locator(`[data-temaval="${tema}"] span`).evaluate(
+        el => getComputedStyle(el).getPropertyValue('--accent').trim(),
+      )
+      await page.click(`[data-temaval="${tema}"]`)
+      const namn = `${tema} (${läge})`
+      e2e.kolla(namn + ' väljs direkt', await aktivt() === tema)
+      const färger = await page.evaluate(() => {
+        const stil = getComputedStyle(document.documentElement)
+        return Object.fromEntries(['accent', 'ark', 'papper', 'bleck', 'damp', 'accent-mjuk']
+          .map(namn => [namn, stil.getPropertyValue('--' + namn).trim()]))
+      })
+      e2e.kolla(namn + ' har egen accent som motsvarar provet',
+        färger.accent === prov && !accenter.has(prov) && prov.length > 0)
+      accenter.add(prov)
+      for (const yta of ['ark', 'papper', 'accent-mjuk']) {
+        for (const text of ['bleck', 'damp', 'accent']) {
+          const kvot = kontrast(färger[text], färger[yta])
+          e2e.kolla(namn + ' ' + text + ' på ' + yta, kvot >= 4.5, kvot.toFixed(2))
+        }
+      }
+      await page.reload()
+      e2e.kolla(namn + ' överlever omladdning', await aktivt() === tema)
+    }
+  }
+  e2e.kolla('inga sidfel', !e2e.sidfel.length, e2e.sidfel.join(' | '))
+} finally {
+  await e2e.stäng(browser, server, dataDir)
+}
+e2e.sammanfatta()
+
+function kontrast(a, b) {
+  function luminans(hex) {
+    const [r, g, b] = hex.slice(1).match(hex.length === 4 ? /./g : /../g).map(del => {
+      const kanal = parseInt(del.padEnd(2, del), 16) / 255
+      return kanal <= 0.04045 ? kanal / 12.92 : ((kanal + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const x = luminans(a)
+  const y = luminans(b)
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}

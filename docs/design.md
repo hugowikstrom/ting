@@ -15,7 +15,8 @@ lämnas orörda.
 
 | Fil | Innehåll |
 | --- | --- |
-| `web/stil.css` | Grundfärger och typsnitt som CSS-variabler (`--papper`, `--ark`, `--bleck`, `--damp`, `--linje`, `--accent`, `--fel`, `--radie`, `--tecken`, `--granssnitt`), ljust och mörkt läge |
+| `web/stil.css` | Grundlayout, startsida och gemensamma textstilar |
+| `web/teman.css` | Grundfärger och typsnitt som CSS-variabler (`--papper`, `--ark`, `--bleck`, `--damp`, `--linje`, `--accent`, `--fel`, `--radie`, `--tecken`, `--granssnitt`), ljust och mörkt läge |
 | `web/granssnitt.css` | Gränssnittets variabler (`--g-…`) och gemensamma kontroller: knappar, fält, verktygsrader |
 | `web/kontor/skal.css` + `skal.js` | Skalet överst i varje app: logotyp, appväxlare, filmknapp, avatar |
 | `web/kontor/kontor.css` | Gemensam sidlayout för apparna |
@@ -76,3 +77,39 @@ för app och rätta det som är hårdkodat.
 - Ljust och mörkt läge och mobilbredd ser genomarbetade ut i varje app.
 - `npm run kontroll` ger samma resultat som före arbetet.
 - Före- och efterbilder finns att visa.
+
+## Teman
+
+Palettknappen i skalet byter tema direkt. Valet sparas i webbläsaren under
+`ting-tema` i localStorage och gäller även startsidan, inloggningen och delade
+filer. Det följer inte användarkontot till andra enheter. Ljust och mörkt läge
+följer systemets inställning.
+
+Alla HTML-sidor laddar `/teman.js` synkront före stilmallarna. Skriptet sätter
+`data-tema` på `html` och väljer ting om värdet saknas, är okänt eller inte går
+att läsa. Om lagring är spärrad kan användaren ändå byta tema på den öppna
+sidan. Både skriptet och `/teman.css` tillåts före inloggning i `server/auth.mjs`.
+
+### Lägg till ett tema
+
+1. Lägg ett stabilt id med små bokstäver och ett visningsnamn i `tingTeman` i
+   `web/teman.js`. Skalet bygger menyn från den listan.
+2. Lägg till en regel som `[data-tema="dimma"]` i `web/teman.css`. Använd
+   samma selektor för mörka färger i `@media (prefers-color-scheme: dark)`.
+   Selektorn träffar också färgprovet i menyn. Ange egna hexvärden för
+   `--ark`, `--papper`, `--bleck`, `--damp`, `--accent`, `--accent-mjuk`,
+   `--linje` och `--linje-stark`. Ange `--accent-mork` för mörka ytor, även
+   för mötesrummet som alltid är mörkt.
+3. Välj form och täthet. Grundvärdena finns i `:root`. Anpassa exempelvis
+   `--granssnitt`, `--tecken`, `--rubrikvikt`, `--radie`, `--knappradie`,
+   `--linjebredd`, `--g-shadow-1`, `--g-shadow-2`, `--radluft` och
+   `--g-control-h`. Apparna använder gemensamma variabler och kontroller
+   från `granssnitt.css`. Håll temaregler utanför själva dokumentet,
+   rutnätet, presentationsbilden och ritytan.
+4. Sätt motivets färger från `--himmel` till `--strand` eller dölj det med
+   `--motiv: none`. Samma värden styr viken på startsidan och inloggningen.
+5. Lägg till id:t i `scripts/e2e-teman.mjs`, höj cachenamnet i
+   `web/service-worker.js` och kör `npm run e2e:teman`. Testet kontrollerar
+   bland annat val, omladdning, färgprov och minst 4,5 i kontrastförhållande
+   för grundpalettens textpar. Granska också knappar, fokus, färgade kort
+   och redigeringsytor i båda lägena och på smal skärm.
