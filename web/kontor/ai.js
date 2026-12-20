@@ -31,6 +31,44 @@ const MÅL_ETIKETT = {
   dokument: 'skrivaren',
 }
 
+// Målet man kan låsa i panelen. Värdena är serverns (se AI_MÅL i
+// server/ai.mjs); etiketterna är det användaren ser.
+const MÅL = [
+  ['dokument', 'Alltid ett dokument'],
+  ['ark', 'Alltid ett kalkylark'],
+  ['presentation', 'Alltid en presentation'],
+  ['ritning', 'Alltid en ritning'],
+  ['kalender', 'Alltid en kalenderhändelse'],
+  ['uppgifter', 'Alltid uppgifter'],
+  ['mail', 'Alltid ett mejlutkast'],
+  ['kontakt', 'Alltid en kontakt'],
+  ['projekt', 'Alltid ett projekt'],
+]
+
+// Frågehistoriken ligger i webbläsaren, inte på servern: den följer inte
+// kontot till andra enheter och kräver ingen lagring av vad folk dikterar.
+const HISTORIKNYCKEL = 'ting-ai-historik'
+const MAX_HISTORIK = 10
+
+function läsHistorik() {
+  try {
+    const lagrad = JSON.parse(localStorage.getItem(HISTORIKNYCKEL) ?? '[]')
+    return Array.isArray(lagrad)
+      ? lagrad.filter((post) => post && typeof post.text === 'string').slice(0, MAX_HISTORIK)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function skrivHistorik(poster) {
+  try {
+    localStorage.setItem(HISTORIKNYCKEL, JSON.stringify(poster.slice(0, MAX_HISTORIK)))
+  } catch {
+    // Spärrad lagring: historiken gäller då bara den öppna sidan.
+  }
+}
+
 const MIKROFON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>`
 const STOPP = `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>`
 const SPINNER = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>`
@@ -78,6 +116,11 @@ export function initieraAI({ app = 'dokument' } = {}) {
       <option value="Gör en uppgiftslista med en uppgift per åtgärd.">Uppgiftslista</option>
       <option value="Skapa ett kort och tydligt mejlutkast.">Mejlutkast</option>
     </select>
+    <select class="ai-mal" aria-label="Vad som ska skapas">
+      <option value="">ting väljer själv vad som skapas</option>
+      ${MÅL.map(([värde, namn]) => `<option value="${värde}">${namn}</option>`).join('')}
+    </select>
+    <select class="ai-historik" aria-label="Tidigare frågor" hidden></select>
     <textarea aria-label="Uppgift till AI" class="ai-text" rows="4" placeholder="T.ex. skapa en hushållsbudget för fyra personer i Härnösand, tre vuxna och en ungdom"></textarea>
     <div class="ai-knappar">
       <button type="button" class="ai-mik">${MIKROFON}<span>Spela in</span></button>
@@ -95,12 +138,57 @@ export function initieraAI({ app = 'dokument' } = {}) {
   const stängKnapp = panel.querySelector('.ai-stang')
 
   const mall = panel.querySelector('.ai-mall')
+  const målVal = panel.querySelector('.ai-mal')
+  const historikVal = panel.querySelector('.ai-historik')
   mall.addEventListener('change', () => {
     if (!mall.value) return
     textFält.value = mall.value + '\n' + textFält.value
     mall.value = ''
     textFält.focus()
   })
+
+  let historik = läsHistorik()
+
+  function ritaHistorik() {
+    historikVal.replaceChildren()
+    historikVal.hidden = historik.length === 0
+    if (!historik.length) return
+    historikVal.add(new Option(`Tidigare frågor (${historik.length})…`, ''))
+    for (const [i, post] of historik.entries()) {
+      const kort = post.text.replace(/\s+/g, ' ').trim().slice(0, 60)
+      const när = post.tid ? new Date(post.tid).toLocaleDateString('sv-SE') : ''
+      historikVal.add(new Option(`${när ? `${när} · ` : ''}${kort}`, String(i)))
+    }
+    historikVal.add(new Option('Rensa historiken', 'rensa'))
+  }
+
+  function minnsFråga(text) {
+    const rensad = text.trim()
+    if (!rensad) return
+    historik = [{ text: rensad, tid: new Date().toISOString() }]
+      .concat(historik.filter((post) => post.text !== rensad))
+      .slice(0, MAX_HISTORIK)
+    skrivHistorik(historik)
+    ritaHistorik()
+  }
+
+  historikVal.addEventListener('change', () => {
+    const val = historikVal.value
+    historikVal.value = ''
+    if (val === 'rensa') {
+      historik = []
+      skrivHistorik(historik)
+      ritaHistorik()
+      status('Historiken är rensad.')
+      return
+    }
+    const post = historik[Number(val)]
+    if (!post) return
+    textFält.value = post.text
+    textFält.focus()
+  })
+
+  ritaHistorik()
 
   let begäran = null
   let navigering = null
@@ -132,7 +220,8 @@ export function initieraAI({ app = 'dokument' } = {}) {
       ? `${STOPP}<span>Stoppa</span>`
       : `${MIKROFON}<span>Spela in</span>`
     mikKnapp.disabled = Boolean(nytt && nytt !== 'spelar')
-    skapaKnapp.disabled = mall.disabled = textFält.readOnly = Boolean(nytt)
+    skapaKnapp.disabled = mall.disabled = målVal.disabled = historikVal.disabled =
+      textFält.readOnly = Boolean(nytt)
   }
 
   function formateraTid(ms) {
@@ -233,7 +322,10 @@ export function initieraAI({ app = 'dokument' } = {}) {
       status(data?.fel ?? `Kunde inte skapa (${svar.status})`, 'fel')
       return
     }
-    if (data?.transkript) textFält.value = data.transkript
+    if (data?.transkript) {
+      textFält.value = data.transkript
+      minnsFråga(data.transkript)
+    }
     const mål = MÅL_ETIKETT[data?.app] ?? 'skrivaren'
     status(`Klart: ${data.titel || 'Namnlös'} — öppnar ${mål}…`, 'klar')
     sättLäge('klar')
@@ -248,7 +340,8 @@ export function initieraAI({ app = 'dokument' } = {}) {
     const kontroll = new AbortController()
     abort = kontroll
     try {
-      const svar = await fetch(`/api/ai/skapa?app=${encodeURIComponent(app)}`, {
+      const mål = målVal.value ? `&mal=${encodeURIComponent(målVal.value)}` : ''
+      const svar = await fetch(`/api/ai/skapa?app=${encodeURIComponent(app)}${mål}`, {
         method: 'POST',
         headers: { 'content-type': blob.type || 'audio/webm' },
         body: blob,
@@ -271,6 +364,7 @@ export function initieraAI({ app = 'dokument' } = {}) {
       textFält.focus()
       return
     }
+    minnsFråga(text)
     sättLäge('tanker')
     status('Skapar innehåll…')
     const kontroll = new AbortController()
@@ -279,7 +373,7 @@ export function initieraAI({ app = 'dokument' } = {}) {
       const svar = await fetch('/api/ai/text', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, app }),
+        body: JSON.stringify({ text, app, ...(målVal.value ? { mal: målVal.value } : {}) }),
         signal: kontroll.signal,
       })
       await tolkaSvar(svar, kontroll.signal)

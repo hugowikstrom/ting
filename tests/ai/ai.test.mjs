@@ -269,3 +269,79 @@ test('transkribering lämnar inte ut svarets innehåll vid tjänstefel', async t
     return true
   })
 })
+
+test('ett svar som inte är ett JSON-objekt ger ett begripligt fel', async () => {
+  const { tolkaOchSkapa } = await import('../../server/ai.mjs')
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-ai-trasig-'))
+  const svar = { choices: [{ message: { content: 'null' } }] }
+  try {
+    process.env.TING_LLM_NYCKEL = 'prov'
+    const original = globalThis.fetch
+    globalThis.fetch = async () => new Response(JSON.stringify(svar), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })
+    try {
+      await assert.rejects(
+        tolkaOchSkapa(dataDir, 'Skriv något'),
+        (fel) => {
+          assert.match(fel.message, /giltig JSON/)
+          assert.doesNotMatch(fel.message, /Cannot set|undefined|TypeError/)
+          return true
+        },
+      )
+      svar.choices[0].message.content = '42'
+      await assert.rejects(tolkaOchSkapa(dataDir, 'Skriv något'), /giltig JSON/)
+      svar.choices[0].message.content = '["en lista"]'
+      await assert.rejects(tolkaOchSkapa(dataDir, 'Skriv något'), /giltig JSON/)
+    } finally {
+      globalThis.fetch = original
+      delete process.env.TING_LLM_NYCKEL
+    }
+  } finally {
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('modellens svar kan inte lägga HTML, skript eller stilar i en presentation', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-ai-sanera-'))
+  try {
+    const resultat = await skapaFranData(dataDir, {
+      mål: 'presentation',
+      titel: '<script>alert(1)</script>Rubrik',
+      presentation: {
+        slides: [{
+          bakgrund: 'url(javascript:alert(1))',
+          anteckningar: 'Noter<script>alert(2)</script>',
+          element: [
+            {
+              typ: 'text', x: 10, y: 10, bredd: 100, hojd: 50,
+              runs: [{
+                text: '<img src=x onerror=alert(3)>',
+                farg: 'red; background: url(//exempel.se)',
+                teckensnitt: 'Arial"><script>alert(4)</script>',
+              }],
+            },
+            { typ: 'script', x: 0, y: 0, bredd: 10, hojd: 10 },
+          ],
+        }],
+      },
+    }, 'prov')
+    const pres = JSON.parse(await readFile(join(dataDir, 'presentationer', `${resultat.id}.json`), 'utf8'))
+    const slide = pres.slides[0]
+    assert.equal(slide.element.length, 1, 'okänd elementtyp släpps')
+    assert.equal(slide.bakgrund, '#ffffff', 'bara hexfärger som bakgrund')
+    const run = slide.element[0].runs[0]
+    // Texten lagras som text och ritas med textContent; den får inte bli
+    // HTML. Färg och teckensnitt måste däremot avvisas: de hamnar i
+    // style-attribut på duken.
+    // Texten lagras som text och ritas med textContent. Färg och
+    // teckensnitt hamnar däremot i style-attribut på duken och måste
+    // därför avvisas av saneringen.
+    assert.equal(run.text, '<img src=x onerror=alert(3)>')
+    assert.equal(run.farg, undefined)
+    assert.equal(run.teckensnitt, undefined)
+    assert.equal(slide.anteckningar, 'Noter<script>alert(2)</script>')
+  } finally {
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})

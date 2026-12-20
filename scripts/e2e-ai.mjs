@@ -143,6 +143,36 @@ async function main() {
       return { antal, stopp, status: document.querySelector('.ai-status').textContent }
     })
     e2e.kolla('en mikrofonbegäran, sent svar stängs tyst', mikrofon.antal === 1 && mikrofon.stopp === 1 && !mikrofon.status)
+    // Målval och frågehistorik.
+    await page.evaluate(() => localStorage.removeItem('ting-ai-historik'))
+    await page.reload()
+    await page.waitForSelector('.ai-orb')
+    await page.click('.ai-orb')
+    e2e.kolla('historiken är dold innan något frågats', await page.locator('.ai-historik').isHidden())
+    await page.selectOption('.ai-mal', 'kalender')
+    const skickat = []
+    await page.route('**/api/ai/text', async (route) => {
+      skickat.push(JSON.parse(route.request().postData()))
+      await route.fulfill({ json: { app: 'kalender', titel: 'Möte', datum: '2026-12-21' } })
+    })
+    await page.fill('.ai-text', 'Boka ett möte med Åsa 🌲')
+    await page.click('.ai-skapa')
+    await page.waitForSelector('.ai-status[data-typ=klar]')
+    e2e.kolla('valt mål följer med anropet', skickat[0]?.mal === 'kalender', JSON.stringify(skickat[0]))
+    await page.click('.ai-stang')
+    await page.unroute('**/api/ai/text')
+    await page.click('.ai-orb')
+    await page.fill('.ai-text', '')
+    e2e.kolla('frågan hamnar i historiken', await page.locator('.ai-historik').isVisible() &&
+      (await page.locator('.ai-historik option').allTextContents()).some(t => t.includes('Boka ett möte med Åsa 🌲')))
+    await page.selectOption('.ai-historik', '0')
+    e2e.kolla('en tidigare fråga fyller i textrutan',
+      await page.inputValue('.ai-text') === 'Boka ett möte med Åsa 🌲')
+    await page.selectOption('.ai-historik', 'rensa')
+    e2e.kolla('historiken går att rensa', await page.locator('.ai-historik').isHidden() &&
+      await page.evaluate(() => JSON.parse(localStorage.getItem('ting-ai-historik')).length === 0))
+    await page.click('.ai-stang')
+
     await page.setViewportSize({ width: 390, height: 844 })
     await page.keyboard.press('Control+Alt+m')
     await page.fill('.kommentarspanel textarea', 'Örebro🌲'.repeat(50))
