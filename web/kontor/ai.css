@@ -7,14 +7,12 @@
   height: 3rem;
   display: grid;
   place-items: center;
-  border: 0;
   border-radius: 50%;
-  color: #fff;
+  color: var(--ark);
   cursor: pointer;
-  background: #06605b;
-  box-shadow:
-    0 12px 36px rgba(6, 96, 91, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+  background: var(--accent);
+  border: var(--prydnadsram, none);
+  box-shadow: var(--g-shadow-2);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -35,9 +33,6 @@
 
 .ai-orb:hover {
   transform: scale(1.07);
-  box-shadow:
-    0 16px 44px rgba(6, 96, 91, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.22) inset;
 }
 
 .ai-orb svg {
@@ -60,7 +55,7 @@
 }
 
 .ai-orb.tanker {
-  background: conic-gradient(from 0deg, #074343, #00c2a8, #06605b, #074343);
+  background: conic-gradient(from 0deg, var(--accent), var(--accent-mjuk), var(--accent));
   animation: ai-snurr 1.8s linear infinite;
 }
 
@@ -105,12 +100,10 @@
   width: min(25rem, calc(100vw - 2rem));
   padding: 1rem;
   border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--linje));
-  border-radius: 18px;
+  border-radius: var(--ytradie, 18px);
   background: color-mix(in srgb, var(--ark) 90%, transparent);
   color: var(--bleck);
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.28),
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  box-shadow: var(--g-shadow-2);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -171,7 +164,7 @@
   box-sizing: border-box;
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--linje-stark);
-  border-radius: 10px;
+  border-radius: var(--ytradie, 10px);
   background: var(--papper);
   color: var(--bleck);
   font: inherit;
@@ -197,7 +190,7 @@
   gap: 0.4rem;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--linje-stark);
-  border-radius: 10px;
+  border-radius: var(--ytradie, 10px);
   background: var(--papper);
   color: var(--bleck);
   font: inherit;
@@ -224,14 +217,14 @@
   margin-left: auto;
   padding: 0.55rem 0.95rem;
   border: 0;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #074343, #06766a 60%, #06605b);
-  color: #fff;
+  border-radius: var(--ytradie, 10px);
+  background: var(--accent);
+  color: var(--ark);
   font: inherit;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(6, 96, 91, 0.28);
+  box-shadow: var(--knapp-skugga);
 }
 
 .ai-skapa:hover:not(:disabled) {

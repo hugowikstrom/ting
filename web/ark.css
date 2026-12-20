@@ -29,8 +29,8 @@ body {
 
 body.ark-app {
   margin: 0;
-  font-family: 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  font-size: 13px;
+  font-family: var(--granssnitt);
+  font-size: var(--g-font-size-ui);
   color: var(--text);
   background: var(--bakgrund);
   display: flex;
@@ -281,6 +281,7 @@ select {
 }
 
 .formelfalt {
+  min-width: 0;
   flex: 1;
   height: 26px;
   border: 1px solid var(--panel-kant);

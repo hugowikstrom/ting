@@ -40,8 +40,8 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 10px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 10px);
   background: var(--g-surface, var(--ark, #fff));
 }
 
@@ -227,7 +227,7 @@
   padding: 2px 6px;
   border: none;
   background: rgb(255 255 255 / 0.25);
-  border-radius: 6px;
+  border-radius: var(--kontrollradie, 6px);
   color: #fff;
   font-size: 11px;
   cursor: pointer;
@@ -329,20 +329,20 @@
   align-items: center;
   padding: 0 8px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--kontrollradie, 5px);
   background: var(--stapel-farg, #06605b);
   color: #fff;
   font-size: 11px;
   cursor: grab;
   overflow: hidden;
   white-space: nowrap;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  box-shadow: var(--g-shadow-1);
   touch-action: none;
 }
 
 .gantt-stapel.dras {
   cursor: grabbing;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  box-shadow: var(--g-shadow-1);
   z-index: 4;
 }
 
@@ -406,7 +406,7 @@ body.gantt-drar {
   border: none;
   border-radius: 3px;
   background: var(--stapel-farg, #06605b);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  box-shadow: var(--g-shadow-1);
   cursor: grab;
   touch-action: none;
   transform: translate(-50%, -50%) rotate(45deg);
@@ -414,7 +414,7 @@ body.gantt-drar {
 
 .gantt-milstolpe.dras {
   cursor: grabbing;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  box-shadow: var(--g-shadow-1);
   z-index: 4;
 }
 
@@ -543,8 +543,8 @@ body.gantt-drar {
 .faltrad select {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 7px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 7px);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -556,7 +556,7 @@ body.gantt-drar {
 .faltrad select:focus {
   outline: none;
   border-color: var(--g-primary, var(--accent, #1a73e8));
-  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.16);
+  box-shadow: 0 0 0 3px var(--accent-mjuk);
 }
 
 .faltrad-sida {
@@ -581,7 +581,7 @@ body.gantt-drar {
 .dialog-fel {
   margin: 6px 0;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--kontrollradie, 7px);
   background: rgb(217 48 37 / 0.10);
   color: var(--fel, #d93025);
   font-size: 12px;

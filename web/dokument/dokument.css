@@ -107,7 +107,7 @@
   min-height: 0;
   overflow: auto;
   padding: 1.5rem;
-  background: color-mix(in srgb, var(--papper) 62%, var(--linje));
+  background: var(--arbetsyta, color-mix(in srgb, var(--papper) 62%, var(--linje)));
 }
 
 .redigerare {

@@ -2,6 +2,7 @@
   color-scheme: light dark;
 
   --linjebredd: 1px;
+  --radluft: 9px;
   --knappradie: var(--g-radius-sm);
   --kort-radie: 12px;
   --panelradie: 16px;
@@ -35,6 +36,7 @@
   --linje: #d7dcd5;
   --linje-stark: #899a93;
   --accent: #06605b;
+  --accent-mork: #8ce2cb;
   --accent-mjuk: #daeee7;
   --fel: #a33324;
   --radie: 10px;
@@ -57,7 +59,7 @@
     --damp: #b7c8c4;
     --linje: #394d4e;
     --linje-stark: #768f8b;
-    --accent: #8ce2cb;
+    --accent: var(--accent-mork);
     --accent-mjuk: #244744;
     --fel: #ffaf9e;
   }
@@ -66,6 +68,8 @@
 /* Gemensam grund för de alternativa uttrycken. */
 [data-tema]:not([data-tema="ting"]) {
   --tecken: var(--granssnitt);
+  --kontrollradie: var(--g-radius-sm);
+  --ytradie: var(--radie);
   --panelradie: var(--radie);
   --kort-radie: var(--radie);
 }
@@ -74,6 +78,8 @@
 [data-tema="microsoft"],
 [data-tema="libreoffice"] {
   --motiv: none;
+  --radluft: 5px;
+  --kort-riktning: column;
   --g-topbar-h: 42px;
   --g-toolbar-h: 34px;
   --g-control-h: 28px;
@@ -91,6 +97,7 @@
   --linje: #d3d5d6;
   --linje-stark: #787b80;
   --accent: #354d5e;
+  --accent-mork: #b2cadd;
   --accent-mjuk: #e4e9ec;
   --granssnitt: "Helvetica Neue", "Liberation Sans", sans-serif;
   --radie: 2px;
@@ -106,7 +113,9 @@
   --linje: #ebc7e1;
   --linje-stark: #a46193;
   --accent: #88246b;
+  --accent-mork: #ffbce8;
   --accent-mjuk: #f9d9ed;
+  --kort-farg: var(--accent-mjuk);
   --kort-tva: #e9e2ff;
   --kort-tre: #d3f7ed;
   --granssnitt: ui-rounded, "Avenir Next", system-ui, sans-serif;
@@ -114,6 +123,7 @@
   --g-radius-sm: 15px;
   --knappradie: 24px;
   --g-control-h: 36px;
+  --radluft: 11px;
   --g-topbar-h: 56px;
   --g-shadow-1: 0 5px 14px rgb(143 52 117 / 12%);
   --g-shadow-2: 0 14px 42px rgb(114 39 116 / 21%);
@@ -130,19 +140,23 @@
 
 [data-tema="cartoon"] {
   --papper: #ffeb88;
+  --arbetsyta: light-dark(#ffe277, #191636);
   --ark: #fffef7;
   --bleck: #17142a;
   --damp: #423858;
   --linje: #211b36;
   --linje-stark: #17142a;
   --accent: #252fa3;
+  --accent-mork: #ffec6e;
   --accent-mjuk: #9eeaff;
+  --kort-farg: var(--accent-mjuk);
   --kort-tva: #ffabb7;
   --kort-tre: #88f2bf;
   --granssnitt: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
   --rubrikvikt: 900;
   --radie: 14px;
   --linjebredd: 2px;
+  --prydnadsram: var(--linjebredd) solid var(--linje);
   --g-radius-sm: 9px;
   --g-shadow-1: 3px 3px 0 var(--linje);
   --g-shadow-2: 6px 6px 0 var(--linje);
@@ -165,11 +179,13 @@
   --linje: #d8dce2;
   --linje-stark: #747982;
   --accent: #0955bb;
+  --accent-mork: #a4caff;
   --accent-mjuk: #d8e8ff;
   --radie: 20px;
   --knappradie: 999px;
   --g-radius-sm: 12px;
   --g-control-h: 36px;
+  --radluft: 11px;
   --g-topbar-h: 56px;
   --g-shadow-1: 0 1px 3px rgb(25 37 61 / 18%);
   --g-shadow-2: 0 4px 14px rgb(25 37 61 / 19%);
@@ -190,6 +206,7 @@
   --linje: #dcdcdc;
   --linje-stark: #737373;
   --accent: #005a9e;
+  --accent-mork: #87ceff;
   --accent-mjuk: #dbeeff;
   --radie: 4px;
   --g-radius-sm: 4px;
@@ -201,12 +218,14 @@
 
 [data-tema="libreoffice"] {
   --papper: #dededb;
+  --fel: #902c20;
   --ark: #fafaf9;
   --bleck: #232722;
   --damp: #444942;
   --linje: #b5b6b1;
   --linje-stark: #777972;
   --accent: #17562b;
+  --accent-mork: #a4e7a9;
   --accent-mjuk: #d3eacf;
   --granssnitt: "Liberation Sans", sans-serif;
   --radie: 0px;
@@ -224,7 +243,7 @@
     --damp: #bcbec1;
     --linje: #414448;
     --linje-stark: #838890;
-    --accent: #b2cadd;
+    --accent: var(--accent-mork);
     --accent-mjuk: #303c46;
   }
 
@@ -235,7 +254,7 @@
     --damp: #e4bfd9;
     --linje: #654267;
     --linje-stark: #b88eaf;
-    --accent: #ffbce8;
+    --accent: var(--accent-mork);
     --accent-mjuk: #5b2b4d;
     --kort-tva: #412f60;
     --kort-tre: #203f43;
@@ -255,7 +274,7 @@
     --damp: #e1dcff;
     --linje: #09091a;
     --linje-stark: #aea5ff;
-    --accent: #ffec6e;
+    --accent: var(--accent-mork);
     --accent-mjuk: #20496d;
     --kort-tva: #70264d;
     --kort-tre: #104c4a;
@@ -272,7 +291,7 @@
     --damp: #c1c6ce;
     --linje: #45494f;
     --linje-stark: #9198a1;
-    --accent: #a4caff;
+    --accent: var(--accent-mork);
     --accent-mjuk: #203e62;
     --himmel: #253761;
     --berg: #3e7397;
@@ -289,18 +308,19 @@
     --damp: #c8c8c8;
     --linje: #454545;
     --linje-stark: #909090;
-    --accent: #87ceff;
+    --accent: var(--accent-mork);
     --accent-mjuk: #143f5d;
   }
 
   [data-tema="libreoffice"] {
     --papper: #30322f;
+    --fel: #ffaf9e;
     --ark: #222421;
     --bleck: #f1f3eb;
     --damp: #c4c9bf;
     --linje: #535650;
     --linje-stark: #92978d;
-    --accent: #a4e7a9;
+    --accent: var(--accent-mork);
     --accent-mjuk: #25452e;
   }
 }

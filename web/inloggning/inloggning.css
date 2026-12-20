@@ -10,10 +10,10 @@
 .inloggningskort {
   width: min(420px, 100%);
   padding: 36px 32px 30px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 18px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--panelradie);
   background: var(--ark);
-  box-shadow: 0 18px 60px rgb(0 0 0 / 0.12);
+  box-shadow: var(--g-shadow-2);
 }
 
 .inloggning-topp {
@@ -22,11 +22,11 @@
 
 .inloggning-topp svg {
   width: calc(100% + 64px);
-  display: block;
+  display: var(--motiv);
   margin: -36px -32px 18px;
   height: 112px;
-  border-radius: 17px 17px 0 0;
-  background: #e3eee6;
+  border-radius: var(--panelradie) var(--panelradie) 0 0;
+  background: var(--himmel);
 }
 
 .inloggning-loga {
@@ -39,7 +39,7 @@
 
 .inloggning-topp h1 {
   margin: 0 0 8px;
-  font: 600 26px var(--tecken);
+  font: var(--rubrikvikt) 26px var(--tecken);
   color: var(--g-text, var(--bleck, #202124));
 }
 
@@ -66,8 +66,8 @@
   width: 100%;
   height: 42px;
   padding: 0 12px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--g-radius-sm);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -82,7 +82,8 @@
 .inloggningsknapp {
   margin-top: 16px;
   height: 42px;
-  border-radius: 8px;
+  border-radius: var(--knappradie);
+  box-shadow: var(--knapp-skugga);
   background: var(--g-primary, var(--accent, #06605b));
   color: var(--ark);
   font-weight: 500;
@@ -96,7 +97,7 @@
 .inloggningsfel {
   margin: 4px 0 0;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   background: rgb(217 48 37 / 0.10);
   color: var(--fel, #d93025);
   font-size: 13px;
@@ -166,7 +167,7 @@
   margin-top: 10px;
   background: transparent;
   color: var(--g-primary, var(--accent, #06605b));
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
 }
 
 .lank-skickad {
@@ -227,7 +228,7 @@
   gap: 6px;
   margin-top: 12px !important;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--g-radius-sm);
   background: rgb(251 188 4 / 0.16);
   font-size: 13px;
   text-align: left;

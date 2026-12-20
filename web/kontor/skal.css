@@ -230,7 +230,7 @@
   margin: 4px;
   padding: 7px 12px;
   border: var(--linjebredd, 1px) solid var(--linje);
-  border-radius: 16px;
+  border-radius: var(--ytradie, 16px);
   background: transparent;
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;

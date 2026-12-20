@@ -16,8 +16,8 @@
   max-width: 420px;
   height: 34px;
   padding: 0 14px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 17px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 17px);
   background: var(--g-surface-2, #f1f3f4);
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -42,7 +42,7 @@
 .nav-val {
   padding: 8px 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--ytradie, 18px);
   background: transparent;
   color: var(--g-text, var(--bleck, #202124));
   text-align: left;
@@ -77,8 +77,8 @@
 
 .grupp-filter .nav-val {
   padding: 4px 10px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 14px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 14px);
   font-size: 12px;
 }
 
@@ -128,7 +128,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ytradie, 10px);
   background: transparent;
   color: var(--g-text, var(--bleck, #202124));
   text-align: left;
@@ -225,7 +225,7 @@
   flex-basis: 100%;
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--kontrollradie, 8px);
   background: var(--g-surface-2, rgb(0 0 0 / 0.04));
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 12px;
@@ -276,8 +276,8 @@
   width: calc(100% - 8px);
   margin: 8px 4px;
   padding: 8px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
   background: transparent;
   color: var(--g-primary, var(--accent, #1a73e8));
   font: inherit;
@@ -316,7 +316,7 @@
 
 .rollchip {
   padding: 4px 10px;
-  border-radius: 12px;
+  border-radius: var(--ytradie, 12px);
   background: var(--g-surface-2, #f1f3f4);
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 11px;
@@ -407,8 +407,8 @@ a.detalj-varde {
 .faltrad textarea {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 7px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 7px);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -425,13 +425,13 @@ a.detalj-varde {
 .faltrad textarea:focus {
   outline: none;
   border-color: var(--g-primary, var(--accent, #1a73e8));
-  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.16);
+  box-shadow: 0 0 0 3px var(--accent-mjuk);
 }
 
 .dialog-fel {
   margin: 6px 0;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--kontrollradie, 7px);
   background: rgb(217 48 37 / 0.10);
   color: var(--fel, #d93025);
   font-size: 12px;

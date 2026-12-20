@@ -25,7 +25,7 @@
   gap: 8px;
   padding: 8px 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--ytradie, 18px);
   background: transparent;
   color: var(--g-text, var(--bleck, #202124));
   text-align: left;
@@ -121,8 +121,8 @@
 .uppgift-verktyg input[type="search"] {
   flex: 1;
   padding: 6px 10px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -131,8 +131,8 @@
 
 .uppgift-verktyg select {
   padding: 6px 8px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -152,7 +152,7 @@
   padding: 6px 10px;
   margin-bottom: 10px;
   background: var(--g-primary-container, var(--accent-mjuk, #e8f0fe));
-  border-radius: 8px;
+  border-radius: var(--kontrollradie, 8px);
   font-size: 13px;
 }
 
@@ -181,8 +181,8 @@
   gap: 8px;
   padding: 8px 12px;
   margin-bottom: 14px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 10px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 10px);
   background: var(--g-surface, var(--ark, #fff));
 }
 
@@ -206,7 +206,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--kontrollradie, 8px);
   background: transparent;
 }
 
@@ -289,7 +289,7 @@
 
 .uppgift-prioritet {
   padding: 1px 6px;
-  border-radius: 8px;
+  border-radius: var(--kontrollradie, 8px);
   background: rgb(217 48 37 / 0.10);
   color: var(--fel, #d93025);
   font-size: 10px;
@@ -368,8 +368,8 @@
 .detalj-falt select {
   width: 100%;
   padding: 7px 9px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 7px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 7px);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -381,7 +381,7 @@
 .detalj-falt select:focus {
   outline: none;
   border-color: var(--g-primary, var(--accent, #1a73e8));
-  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.16);
+  box-shadow: 0 0 0 3px var(--accent-mjuk);
 }
 
 .detalj-rad {
@@ -491,7 +491,7 @@
 
 .uppgift-delmoment-badge {
   padding: 1px 6px;
-  border-radius: 8px;
+  border-radius: var(--kontrollradie, 8px);
   background: var(--g-surface-2, rgb(0 0 0 / 0.06));
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 10px;
@@ -559,8 +559,8 @@
 .delmoment-form input {
   flex: 1;
   padding: 6px 9px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 7px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 7px);
   background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -580,7 +580,7 @@
     width: min(360px, 92vw);
     z-index: 40;
     background: var(--g-surface, var(--ark, #fff));
-    box-shadow: -10px 0 30px rgb(0 0 0 / 0.16);
+    box-shadow: var(--g-shadow-2);
     transform: translateX(100%);
     transition: transform 0.2s ease;
   }

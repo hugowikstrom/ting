@@ -32,7 +32,6 @@
   --g-font-ui: var(--granssnitt);
   --g-font-size-status: 12px;
 
-
   --g-focus: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-primary);
 }
 
@@ -57,14 +56,15 @@ body {
   min-height: var(--g-topbar-h);
   padding: 0 16px;
   gap: 12px;
-  background: var(--g-surface);
-  border-bottom: 1px solid var(--g-outline);
+  border-top: var(--topplinje, none);
+  background: var(--toppbakgrund, var(--g-surface));
+  border-bottom: var(--linjebredd) solid var(--g-outline);
 }
 
 .logga {
   font-family: var(--tecken, ui-serif, Georgia, serif);
   font-size: 1.3rem;
-  font-weight: 600;
+  font-weight: var(--rubrikvikt);
   letter-spacing: 0.01em;
   color: var(--g-primary);
 }
@@ -136,7 +136,7 @@ body {
   padding: 4px 8px;
   gap: 2px;
   background: var(--g-surface-1);
-  border-bottom: 1px solid var(--g-outline);
+  border-bottom: var(--linjebredd) solid var(--g-outline);
 }
 
 .verktygsrad button,
@@ -177,7 +177,7 @@ body {
 .verktygsrad input[type="search"],
 .verktygsrad input[type="text"] {
   background: var(--g-surface);
-  border: 1px solid var(--g-outline);
+  border: var(--linjebredd) solid var(--g-outline);
 }
 
 .falt-liten {
@@ -194,7 +194,7 @@ body {
   width: 28px;
   height: 24px;
   padding: 0;
-  border: 1px solid var(--g-outline);
+  border: var(--linjebredd) solid var(--g-outline);
   border-radius: var(--g-radius-sm);
   background: none;
 }
@@ -203,7 +203,7 @@ body {
   width: 56px;
   height: 28px;
   padding: 0 6px;
-  border: 1px solid var(--g-outline);
+  border: var(--linjebredd) solid var(--g-outline);
   border-radius: var(--g-radius-sm);
   background: var(--g-surface);
   color: var(--g-text);
@@ -222,8 +222,8 @@ body {
 .knapp {
   min-height: var(--g-control-h);
   padding: 0 16px;
-  border-radius: var(--g-radius-sm);
-  border: 1px solid var(--g-outline);
+  border-radius: var(--knappradie);
+  border: var(--linjebredd) solid var(--g-outline);
   background: var(--g-surface);
   color: var(--g-primary);
   font-family: var(--g-font-ui);
@@ -239,8 +239,8 @@ body {
 .knapp-liten {
   height: 28px;
   padding: 0 12px;
-  border-radius: var(--g-radius-sm);
-  border: 1px solid var(--g-outline);
+  border-radius: var(--knappradie);
+  border: var(--linjebredd) solid var(--g-outline);
   background: var(--g-surface);
   color: var(--g-primary);
   font-size: 12px;
@@ -320,8 +320,8 @@ body .startvy {
   margin: 6vh auto 0;
   padding: clamp(20px, 4vw, 44px);
   background: var(--ark);
-  border: 1px solid var(--linje);
-  border-radius: 16px;
+  border: var(--linjebredd) solid var(--linje);
+  border-radius: var(--panelradie);
   box-shadow: var(--g-shadow-1);
 }
 
@@ -331,14 +331,14 @@ body .startvy {
   width: 52px;
   height: 52px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--kort-radie);
   background: var(--accent-mjuk);
   color: var(--accent);
   margin-bottom: 14px;
 }
 
 body .startvy :is(h1, h2) {
-  font: 600 clamp(26px, 4vw, 36px) var(--tecken);
+  font: var(--rubrikvikt) clamp(26px, 4vw, 36px) var(--tecken);
   color: var(--bleck);
   margin: 0 0 8px;
 }
@@ -354,12 +354,13 @@ body .startvy .knapp:first-of-type,
 body .ny-knapp,
 body .skriv-knapp {
   background: var(--accent);
-  border: none;
+  border: var(--prydnadsram, none);
+  box-shadow: var(--knapp-skugga);
   color: var(--ark);
-  border-radius: var(--g-radius-sm);
-  min-height: 38px;
+  border-radius: var(--knappradie);
+  min-height: calc(var(--g-control-h) + 6px);
   padding: 0 16px;
-  font-weight: 600;
+  font-weight: var(--rubrikvikt);
 }
 
 body .startvy .knapp:first-of-type:hover,
@@ -406,7 +407,7 @@ body .skriv-knapp:hover {
 }
 
 body .tillstand-tomt .tillstand-rubrik {
-  font: 600 22px var(--tecken);
+  font: var(--rubrikvikt) 22px var(--tecken);
 }
 
 body .tillstand-text {
@@ -425,9 +426,19 @@ body :is(.mail-nav, .kontakter-nav, .uppgifter-nav, .kalender-sidopanel) {
 body :is(#ny-kontakt, #ny-handelse, #lobby-skapa, #snabbtillagg button) {
   color: var(--ark);
   background: var(--accent);
-  border-color: transparent;
+  border: var(--prydnadsram, var(--linjebredd) solid transparent);
+  border-radius: var(--knappradie);
+  box-shadow: var(--knapp-skugga);
 }
 
 body :is(#ny-kontakt, #ny-handelse, #lobby-skapa, #snabbtillagg button):hover {
   background: var(--g-primary-hover);
+}
+
+body :is(.topprad, .topp, .verktygsrad, .menyrad, .mail-nav, .kalender-sidopanel) {
+  font-family: var(--granssnitt);
+}
+
+body :is(.topprad, .topp, .verktygsrad) :is(.knapp, .knapp-liten, .filmknapp) {
+  border-radius: var(--knappradie);
 }

@@ -9,8 +9,8 @@
   height: 36px;
   margin-left: 12px;
   padding: 0 14px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 18px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 18px);
   background: var(--g-surface-2, #f1f3f4);
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -21,7 +21,7 @@
   outline: none;
   background: var(--g-surface, #fff);
   border-color: var(--g-primary, #1a73e8);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  box-shadow: var(--g-shadow-1);
 }
 
 .mail-ram {
@@ -45,13 +45,13 @@
   margin: 2px 0 14px;
   padding: 10px 20px;
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--ytradie, 20px);
   background: var(--g-primary, #1a73e8);
   color: #fff;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgb(26 115 232 / 0.3);
+  box-shadow: var(--g-shadow-1);
   cursor: pointer;
 }
 
@@ -71,7 +71,7 @@
   gap: 8px;
   padding: 7px 12px;
   border: 0;
-  border-radius: 0 18px 18px 0;
+  border-radius: 0 var(--knappradie) var(--knappradie) 0;
   background: transparent;
   color: var(--g-text, var(--bleck, #202124));
   text-align: left;
@@ -99,7 +99,7 @@
 .mapp-antal {
   min-width: 20px;
   padding: 1px 6px;
-  border-radius: 10px;
+  border-radius: var(--ytradie, 10px);
   background: var(--g-surface-2, #f1f3f4);
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 11px;
@@ -150,7 +150,7 @@
   align-items: flex-start;
   gap: 6px;
   width: 100%;
-  padding: 9px 10px 9px 6px;
+  padding: var(--radluft) 10px var(--radluft) 6px;
   border: 0;
   border-bottom: 1px solid var(--g-border, var(--linje, #dadce0));
   background: var(--g-surface, var(--ark, #fff));
@@ -297,7 +297,7 @@
 .mail-etikett {
   padding: 1px 6px;
   border-left: 3px solid var(--etikett-farg, transparent);
-  border-radius: 7px;
+  border-radius: var(--kontrollradie, 7px);
   background: var(--g-surface-2, #f1f3f4);
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 10px;
@@ -344,8 +344,8 @@
   align-items: center;
   gap: 6px;
   padding: 3px 8px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 14px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 14px);
   background: var(--g-surface-2, #f1f3f4);
   font-size: 11px;
   text-decoration: none;
@@ -385,7 +385,7 @@
   gap: 10px;
   padding: 7px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kontrollradie, 6px);
   background: transparent;
   text-align: left;
   font: inherit;
@@ -423,7 +423,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
   cursor: pointer;
 }
 
@@ -524,10 +524,10 @@
   width: min(540px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   overflow: hidden;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 12px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 12px);
   background: var(--g-surface, var(--ark, #fff));
-  box-shadow: 0 16px 46px rgb(0 0 0 / 0.25);
+  box-shadow: var(--g-shadow-2);
 }
 
 .skriv-panel[hidden] {
@@ -724,7 +724,7 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
 .dialog-fel {
   margin: 6px 12px;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--kontrollradie, 7px);
   background: rgb(217 48 37 / 0.10);
   color: var(--fel, #d93025);
   font-size: 12px;
@@ -781,7 +781,7 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
     width: min(560px, 94vw);
     z-index: 60;
     background: var(--g-surface, var(--ark, #fff));
-    box-shadow: -12px 0 34px rgb(0 0 0 / 0.18);
+    box-shadow: var(--g-shadow-2);
     transform: translateX(100%);
     transition: transform 0.2s ease;
   }
@@ -835,7 +835,7 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   }
 
   .mapp-rad {
-    border-radius: 16px;
+    border-radius: var(--ytradie, 16px);
   }
 
   .etiketter {
@@ -853,7 +853,7 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
 .kanal-chip {
   flex: none;
   padding: 1px 7px;
-  border-radius: 9px;
+  border-radius: var(--kontrollradie, 9px);
   background: var(--g-surface-2, #f1f3f4);
   color: var(--g-text-muted, var(--damp, #5f6368));
   font-size: 10px;
@@ -873,8 +873,8 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   gap: 8px;
   margin-top: 14px;
   padding: 12px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 12px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 12px);
   background: var(--g-surface, var(--ark, #fff));
 }
 
@@ -898,8 +898,8 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   display: grid;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 10px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--ytradie, 10px);
   background: var(--g-primary-soft, #e8f0fe);
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
@@ -941,8 +941,8 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
   background: var(--g-surface, var(--ark, #fff));
   color: inherit;
   font: inherit;
@@ -982,8 +982,8 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   width: 100%;
   box-sizing: border-box;
   padding: 8px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 8px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 8px);
   background: var(--g-surface, var(--ark, #fff));
   color: inherit;
   font: inherit;
@@ -1006,8 +1006,8 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
 .inkorg-prova select {
   min-width: 0;
   padding: 6px 8px;
-  border: 1px solid var(--g-border, var(--linje, #dadce0));
-  border-radius: 6px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--kontrollradie, 6px);
   background: var(--g-surface, var(--ark, #fff));
   color: inherit;
   font: inherit;
