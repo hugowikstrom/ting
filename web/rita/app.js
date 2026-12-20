@@ -374,6 +374,7 @@ async function öppna(id) {
     duk,
     index: () => index,
     påÄndra: (typ) => påÄndring(typ),
+    påBesked: (text) => besked.visa(text),
     påBytBild: (nytt) => {
       index = nytt
       duk.avmarkera()

@@ -112,6 +112,44 @@ async function kontrolleraGrupper(page) {
   await page.keyboard.press('Shift+ArrowRight')
   e2e.kolla('piltangenten flyttar hela markeringen', (await lägen()).every((x, i) => x === före[i] + 10))
   await page.keyboard.press('Control+z')
+
+  // Verktygsraden ska arbeta på hela markeringen, inte bara på ett objekt.
+  const antalFöre = await page.locator('#duk > .p-element').count()
+  await page.keyboard.press('Control+a')
+  await knapp('duplicera-element').click()
+  e2e.kolla('kopiera dubblar hela markeringen',
+    await page.locator('#duk > .p-element').count() === antalFöre * 2,
+    String(await page.locator('#duk > .p-element').count()))
+  e2e.kolla('kopiorna blir den nya markeringen', await valda.count() === antalFöre)
+  await knapp('angra').click()
+  e2e.kolla('ett ångra återställer hela kopieringen',
+    await page.locator('#duk > .p-element').count() === antalFöre)
+
+  await page.keyboard.press('Control+a')
+  await knapp('ta-bort-element').click()
+  e2e.kolla('ta bort tömmer hela markeringen',
+    await page.locator('#duk > .p-element').count() === 0)
+  await knapp('angra').click()
+  e2e.kolla('ett ångra återställer alla borttagna',
+    await page.locator('#duk > .p-element').count() === antalFöre)
+
+  await page.keyboard.press('Control+a')
+  const ordning = () => page.locator('#duk > .p-element').evaluateAll(l => l.map(el => el.dataset.id))
+  const förstaId = (await ordning())[0]
+  await page.keyboard.press('Escape')
+  await page.locator(`#duk > .p-element[data-id="${förstaId}"]`).click()
+  await knapp('fram').click()
+  e2e.kolla('längst fram flyttar det markerade objektet sist',
+    (await ordning()).at(-1) === förstaId)
+  await knapp('angra').click()
+
+  await page.keyboard.press('Escape')
+  await page.locator('#duk > .p-element').first().click()
+  await page.locator('#duk > .p-element').nth(1).click({ modifiers: ['Shift'] })
+  await page.selectOption('#justera', 'distribuera-h')
+  e2e.kolla('fördelning med två objekt ger besked',
+    (await page.textContent('#besked')).includes('tre'),
+    await page.textContent('#besked'))
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 840 })
   await page.waitForTimeout(150)
