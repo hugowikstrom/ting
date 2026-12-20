@@ -28,7 +28,33 @@ async function main() {
       await page.locator('#inloggningsform').isVisible(),
     )
 
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.fill('#epost', 'åäö🙂')
+    await page.press('#epost', 'Enter')
+    e2e.kolla('adressfelet hör till e-postfältet och visar rätt format',
+      await page.locator('#epost:focus[aria-invalid="true"][aria-describedby="inloggningsfel"]').count() &&
+      (await page.textContent('#inloggningsfel')).includes('namn@exempel.se'))
+
+    // Simulera begränsad leverans utan att skicka mejl.
+    const begäran = '**/api/autentisering/lank/begar'
+    await page.route(begäran, (rutt) => rutt.fulfill({ json: { utanforDoman: true, fangas: true } }))
+    await page.fill('#epost', 'a'.repeat(60) + '@example.org')
+    e2e.kolla('tidigare adressfel försvinner när adressen ändras',
+      await page.isHidden('#inloggningsfel') && !(await page.getAttribute('#epost', 'aria-invalid')))
+    await page.press('#epost', 'Enter')
+    await page.waitForSelector('#lankSkickad')
+    e2e.kolla('bekräftelsen får fokus och lovar inte leverans till en spärrad domän',
+      await page.locator('#lankSkickad h2:focus').count() &&
+      !(await page.innerText('main')).includes('Mejlet är på väg') &&
+      (await page.innerText('#lankExtra')).includes('bara'))
+    e2e.kolla('lång adress ryms på mobil', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('#lankByt')
+    await page.unroute(begäran)
     await page.fill('#epost', 'test-hugo@example.org')
+    await page.press('#losenord', 'Enter')
+    e2e.kolla('saknat lösenord markeras vid fältet',
+      await page.locator('#losenord:focus[aria-invalid="true"][aria-describedby="inloggningsfel"]').count())
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.fill('#losenord', 'fel-lösenord')
     await page.click('#inloggningsknapp')
     await page.waitForSelector('#inloggningsfel:not([hidden])')

@@ -2,6 +2,7 @@
   min-height: 100dvh;
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
   padding: 24px;
   background: var(--papper);
   height: auto;
@@ -9,6 +10,7 @@
 
 .inloggningskort {
   width: min(420px, 100%);
+  overflow-wrap: anywhere;
   padding: 36px 32px 30px;
   border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
   border-radius: var(--panelradie);
@@ -55,8 +57,8 @@
 .inloggningsform label {
   margin-top: 8px;
   color: var(--g-text-muted, var(--damp, #5f6368));
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .inloggningsform input {
@@ -77,8 +79,10 @@
 }
 
 .inloggningsknapp {
-  margin-top: 16px;
-  height: 42px;
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: center;
   border-radius: var(--knappradie);
   box-shadow: var(--knapp-skugga);
   background: var(--g-primary, var(--accent, #06605b));
@@ -109,11 +113,6 @@
   line-height: 1.5;
 }
 
-.verifiera-vaxla {
-  margin: 16px 0 0;
-  text-align: center;
-}
-
 .lank-knapp {
   border: 0;
   background: none;
@@ -122,17 +121,6 @@
   font-size: 13px;
   cursor: pointer;
   text-decoration: underline;
-}
-
-.verifiera-form {
-  margin-top: 16px;
-}
-
-.verifiera-info {
-  margin: 0 0 12px;
-  color: var(--g-text-muted, var(--damp, #5f6368));
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 /* Inloggningslänk via e-post */
@@ -161,7 +149,6 @@
 }
 
 .inloggningsknapp-sekundar {
-  margin-top: 10px;
   background: transparent;
   color: var(--g-primary, var(--accent, #06605b));
   border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
@@ -238,25 +225,16 @@
   margin-top: 16px;
 }
 
-.losenord-val {
+.inloggningskort > .lank-knapp {
   display: block;
-  margin: 1.25rem auto 0;
+  margin-top: 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--linje);
+  text-align: center;
 }
 
-#losenordsdel,
-#klientdel {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-#losenordsdel[hidden],
-#klientdel[hidden] {
-  display: none;
-}
-
-.losenord-val[hidden] {
-  display: none;
+.inloggningsform input[aria-invalid] {
+  border-color: var(--fel);
 }
 
 #lankKnapp:hover {

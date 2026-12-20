@@ -26,15 +26,32 @@ function nastaSida() {
   return nasta
 }
 
-function visaFel(text) {
+function visaFel(text, fält) {
+  döljFel()
+  if (fält) {
+    fält.after(fel)
+    fält.setAttribute('aria-invalid', 'true')
+    fält.setAttribute('aria-describedby', fel.id)
+  } else {
+    lankKnapp.after(fel)
+  }
   fel.textContent = text
   fel.hidden = false
+  fält?.focus()
 }
 
 function döljFel() {
+  if (fel.hidden) return
+  for (const fält of [epost, losenord]) {
+    fält.removeAttribute('aria-invalid')
+    fält.removeAttribute('aria-describedby')
+  }
   fel.hidden = true
   fel.textContent = ''
 }
+
+epost.addEventListener('input', döljFel)
+losenord.addEventListener('input', döljFel)
 
 function visaFormulär() {
   skickad.hidden = true
@@ -69,7 +86,7 @@ async function loggaInMedLösenord() {
     })
     const data = await svar.json().catch(() => null)
     if (!svar.ok) {
-      visaFel(data?.fel ?? 'Kunde inte logga in.')
+      visaFel(data?.fel ?? 'Kunde inte logga in.', svar.status === 401 ? losenord : null)
       losenord.select()
       return
     }
@@ -86,13 +103,12 @@ async function skickaLänk() {
   döljFel()
   const adress = epost.value.trim()
   if (!adress || !epost.checkValidity()) {
-    visaFel('Skriv din e-postadress först, så mejlar vi länken dit.')
-    epost.focus()
+    visaFel('Skriv en e-postadress i formatet namn@exempel.se.', epost)
     return
   }
   // Adresser utan riktig brevlåda (interna testdomäner) kan inte få någon länk.
   if (/\.(local|localhost|test|invalid)$/i.test(adress)) {
-    visaFel('Den adressen har ingen brevlåda. Skriv din riktiga e-postadress, till exempel namn@nattviken.com.')
+    visaFel('Den adressen har ingen brevlåda. Skriv din riktiga e-postadress, till exempel namn@nattviken.com.', epost)
     epost.select()
     return
   }
@@ -136,7 +152,8 @@ async function skickaLänk() {
     lankExtra.hidden = !lankExtra.childElementCount
     form.hidden = true
     skickad.hidden = false
-    rubrik.textContent = 'Mejlet är på väg'
+    rubrik.textContent = 'Logga in med länk'
+    skickad.querySelector('h2').focus()
   } catch {
     visaFel('Kunde inte nå servern. Försök igen.')
   } finally {
@@ -152,18 +169,16 @@ async function skickaLänk() {
 function försökMedLösenord() {
   döljFel()
   if (!epost.value.trim() || !epost.checkValidity()) {
-    visaFel('Skriv din e-postadress också, så vet vi vilket konto du ska in på.')
-    epost.focus()
+    visaFel('Skriv en e-postadress i formatet namn@exempel.se.', epost)
     return
   }
   if (/\.(local|localhost|test|invalid)$/i.test(epost.value.trim())) {
-    visaFel(`${epost.value.trim()} är ingen riktig e-postadress. Skriv din riktiga adress och försök igen.`)
+    visaFel(`${epost.value.trim()} är ingen riktig e-postadress. Skriv din riktiga adress och försök igen.`, epost)
     epost.select()
     return
   }
   if (!losenord.value) {
-    visaFel('Skriv lösenordet, eller välj att få en länk på mejlen.')
-    losenord.focus()
+    visaFel('Skriv lösenordet, eller välj att få en länk på mejlen.', losenord)
     return
   }
   loggaInMedLösenord()
@@ -175,7 +190,7 @@ function rensaInternAdress() {
   if (!/\.(local|localhost|test|invalid)$/i.test(epost.value.trim())) return
   epost.value = ''
   losenord.value = ''
-  visaFel('Den adressen finns inte längre. Skriv din riktiga e-postadress.')
+  visaFel('Den adressen finns inte längre. Skriv din riktiga e-postadress.', epost)
 }
 epost.addEventListener('input', rensaInternAdress)
 epost.addEventListener('change', rensaInternAdress)

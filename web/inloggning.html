@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" href="/ikon-180.png" />
     <link rel="stylesheet" href="/stil.css" />
     <link rel="stylesheet" href="/granssnitt.css" />
-    <link rel="stylesheet" href="/inloggning/inloggning.css?v=20261220j" />
+    <link rel="stylesheet" href="/inloggning/inloggning.css?v=20261220k" />
   </head>
   <body class="inloggning-sida">
     <main class="inloggningskort">
@@ -44,24 +44,23 @@
           <span aria-hidden="true">✉</span> Mejla mig en inloggningslänk
         </button>
         <p class="lank-forklaring">
-          Vi mejlar en länk till adressen ovan. Klicka på länken så är du inne,
-          och den här enheten kommer ihåg dig.
+          Öppna länken i mejlet för att logga in. Enheten du öppnar den på kommer ihåg dig.
         </p>
 
         <p id="inloggningsfel" class="inloggningsfel" role="alert" hidden></p>
 
         <p class="eller"><span>eller</span></p>
 
-        <label for="losenord">Lösenord</label>
+        <label for="losenord">Kontorets lösenord</label>
         <input id="losenord" name="losenord" type="password" autocomplete="off" />
         <button id="inloggningsknapp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
-        <p class="lank-forklaring">Har du kontorets lösenord kommer du in direkt, utan mejl.</p>
+        <p class="lank-forklaring">Använd e-postadressen ovan och det gemensamma lösenordet för att logga in utan mejl.</p>
       </form>
 
       <section id="lankSkickad" class="lank-skickad" aria-live="polite" hidden>
         <p class="lank-ikon" aria-hidden="true">✉</p>
-        <h2>Kolla din e-post</h2>
-        <p>Vi har skickat en inloggningslänk till</p>
+        <h2 tabindex="-1" aria-describedby="lankAdress lankExtra">Kolla din e-post</h2>
+        <p>Du har begärt en länk till</p>
         <p id="lankAdress" class="lank-adress"></p>
         <ol>
           <li>Öppna mejlet från ting (titta i skräpposten om det dröjer).</li>
@@ -80,6 +79,6 @@
       <p id="demokonton" class="demokonton" hidden></p>
     </main>
 
-    <script type="module" src="/inloggning/app.js?v=20261220j"></script>
+    <script type="module" src="/inloggning/app.js?v=20261220k"></script>
   </body>
 </html>
