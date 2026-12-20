@@ -1,3 +1,4 @@
+import { provaSparKö } from './e2e/sparko.mjs'
 // E2E för presentationernas kärna: bilder, text, former, bild från Drive,
 // flytt, storlek, rotation, z-ordning, talaranteckningar, presentationsläge,
 // omladdning och versionskonflikt.
@@ -127,6 +128,10 @@ async function main() {
     await page.locator('#duk .p-tabell td').first().dblclick()
     await page.waitForTimeout(100)
     await page.keyboard.type('Cell A')
+    await page.keyboard.press('Control+s')
+    await page.waitForFunction(() => document.querySelector('#sparat').textContent.startsWith('Sparat'))
+    const sparadTabell = (await hämta(page, server.bas, id)).slides[0].element.find(el => el.typ === 'tabell')
+    e2e.kolla('Ctrl+S sparar cellen medan markören är kvar', sparadTabell?.rader[0][0].text === 'Cell A')
     await page.evaluate(() => document.activeElement?.blur())
     await page.waitForTimeout(150)
     e2e.kolla(
@@ -170,12 +175,39 @@ async function main() {
 
     await e2e.taSkarmbild(page, 'e2e-presentation')
 
+    await page.click('.meny summary:has-text("Visa")')
+    await page.click('[data-kommando="sok"]')
+    const sök = page.locator('#sokdialog input')
+    const träffar = page.locator('.soktraffar button')
+    await sök.fill('finns inte')
+    e2e.kolla('sökning utan träff ger besked', await page.textContent('#sokdialog [role="status"]') === 'Inga träffar')
+    await sök.fill('ANTECKNING')
+    e2e.kolla('träff i båda talaranteckningarna', await träffar.count() === 2)
+    await träffar.last().click()
+    e2e.kolla('sökning går till vald bild', await page.inputValue('#anteckningar') === 'Andra bildens anteckning')
+    await page.keyboard.press('Control+f')
+    await sök.fill('rubrik')
+    e2e.kolla('sökning hittar text oavsett skiftläge', await träffar.count() === 1)
+    await sök.fill('cell a')
+    await sök.press('Enter')
+    e2e.kolla('Enter markerar tabellen med träffen', await page.locator('#duk .p-el-tabell.vald').count() === 1)
+    const valdTabell = page.locator('#duk .p-element.vald')
+    const läge = await valdTabell.evaluate(el => el.style.left)
+    await page.click('#verktygsrad [data-kommando="tabell"]')
+    await page.locator('#tabell-form button[value="ok"]').focus()
+    await page.keyboard.press('ArrowLeft')
+    e2e.kolla('pil i dialog flyttar inte markerat objekt', await valdTabell.evaluate(el => el.style.left) === läge)
+    await page.keyboard.press('Escape')
     await page.click('#verktygsrad [data-kommando="presentera"]')
     await page.waitForSelector('.presentation-visning')
     e2e.kolla('presentationsläget startar', (await page.textContent('.visning-raknare')) === '1 / 2')
     await page.keyboard.press('ArrowRight')
     await page.waitForTimeout(100)
     e2e.kolla('piltangenten byter bild', (await page.textContent('.visning-raknare')) === '2 / 2')
+    e2e.kolla('pil i bildspel flyttar inte markerat objekt', await valdTabell.evaluate(el => el.style.left) === läge)
+    await page.keyboard.press('o')
+    await page.locator('.visning-miniatyr').first().click()
+    e2e.kolla('översikten går till vald bild utan extra steg', await page.textContent('.visning-raknare') === '1 / 2')
     await page.keyboard.press('Escape')
     await page.waitForTimeout(100)
     e2e.kolla('Escape lämnar presentationsläget', (await page.locator('.presentation-visning').count()) === 0)
@@ -183,6 +215,7 @@ async function main() {
     await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent), null, {
       timeout: 5000,
     })
+    await provaSparKö(page, e2e, '/api/presentationer/' + id)
     await page.reload()
     await page.waitForSelector('#duk .p-element')
     e2e.kolla('titeln finns kvar', (await page.inputValue('#titel')) === 'Lägesbild Q4')
@@ -286,6 +319,25 @@ async function main() {
     await page4.waitForURL(/\/presentation\?id=/)
     await page4.waitForSelector('#duk .p-el-form')
     e2e.kolla('pptx-import öppnar presentationen', (await page4.locator('#duk .p-element').count()) === 4)
+
+    const original = await page4.inputValue('#titel')
+    await page4.fill('#titel', 'Nytt utkast')
+    await page4.click('#verktygsrad [data-kommando="angra"]')
+    e2e.kolla('ångra återställer titelfältet', await page4.inputValue('#titel') === original)
+    await page4.click('#verktygsrad [data-kommando="gor-om"]')
+    e2e.kolla('gör om återställer titeländringen', await page4.inputValue('#titel') === 'Nytt utkast')
+
+    // Om sparningen misslyckas under exporten är filen på servern för gammal.
+    await page4.route('**/api/presentationer/*', rutt =>
+      rutt.fulfill({ status: 503, json: { fel: 'Tillfälligt avbrott' } }))
+    let nedladdad = false
+    page4.on('download', () => { nedladdad = true })
+    await page4.click('.meny summary:has-text("Arkiv")')
+    await page4.click('[data-kommando="ladda-ner"]')
+    await page4.waitForFunction(() => document.querySelector('#sparat').textContent.includes('Kunde inte spara'))
+    await page4.waitForTimeout(300)
+    e2e.kolla('misslyckad sparning stoppar export av äldre version',
+      !nedladdad && await page4.isVisible('#besked'))
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))

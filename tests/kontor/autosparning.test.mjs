@@ -207,4 +207,37 @@ test('data som kastar rapporteras utan att krascha', async () => {
   await vanta(20)
   assert.equal(anrop, 0)
   assert.equal(statusar.at(-1), 'fel')
+  assert.equal(autosparning.harVäntande(), true)
+})
+
+test('stäng tar bort sidans lyssnare', () => {
+  globalThis.window = new EventTarget()
+  globalThis.document = new EventTarget()
+  try {
+    let läsningar = 0
+    const spar = skapaAutosparning({ data: () => ++läsningar, spara: async () => ok() })
+    spar.schemalägg()
+    spar.stäng()
+    window.dispatchEvent(new Event('pagehide'))
+    assert.equal(läsningar, 0)
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+  }
+})
+
+test('en nyare lyckad sparning ersätter även ett misslyckat försök i kön', async () => {
+  let antal = 0
+  const spar = skapaAutosparning({
+    data: () => ({}),
+    spara: async () => {
+      if (++antal === 1) throw new Error('Tillfälligt avbrott')
+      return ok()
+    },
+  })
+  spar.schemalägg()
+  spar.sparaNu()
+  spar.schemalägg()
+  await spar.sparaNu()
+  assert.equal(spar.harVäntande(), false)
 })

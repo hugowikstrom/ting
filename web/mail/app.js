@@ -32,6 +32,8 @@ const bulkTaBortKnapp = document.querySelector('#mail-bulk-ta-bort')
 const bulkRensaKnapp = document.querySelector('#mail-bulk-rensa')
 const läsareEl = document.querySelector('#mail-lasare')
 const sokFält = document.querySelector('#mail-sok')
+const olästa = document.querySelector('#mail-olasta')
+const medBilaga = document.querySelector('#mail-bilaga')
 const skrivKnapp = document.querySelector('#skriv-knapp')
 const skrivPanel = document.querySelector('#skriv-panel')
 const skrivRubrik = document.querySelector('#skriv-rubrik')
@@ -291,7 +293,7 @@ function ritaLista() {
   listaRaderEl.append(el('div', 'mail-listhuvud', mappNamn()))
   uppdateraBulk()
   if (!trådar.length) {
-    visaTomt(listaRaderEl, 'Inga mail', etikett || sok ? 'Inget matchar filtret.' : 'Välj Skriv för att skicka ett nytt mail.')
+    visaTomt(listaRaderEl, 'Inga mail', etikett || sok || olästa.checked || medBilaga.checked ? 'Inget matchar filtret.' : 'Välj Skriv för att skicka ett nytt mail.')
     return
   }
   for (const [index, tråd] of trådar.entries()) {
@@ -493,7 +495,8 @@ async function ladda() {
   try {
     const fråga = new URLSearchParams()
     if (mapp) fråga.set('mapp', mapp)
-    if (sok) fråga.set('q', sok)
+    const sökning = [olästa.checked && 'är:oläst', medBilaga.checked && 'har:bilaga', sok].filter(Boolean).join(' ')
+    if (sökning) fråga.set('q', sökning)
     if (etikett) fråga.set('etikett', etikett)
     if (kanal && mapp === 'inkorg') fråga.set('kanal', kanal)
     const [lista, översiktsSvar] = await Promise.all([
@@ -515,6 +518,7 @@ async function ladda() {
     ritaNav()
     ritaLista()
   } catch {
+    if (minSerie !== laddSerie) return
     visaFel(listaRaderEl, 'Kunde inte läsa mailen.', { försök: ladda })
   }
 }
@@ -526,18 +530,17 @@ async function öppnaTråd(trad) {
   }
   visaLaddning(läsareEl, 'Läser tråden…')
   try {
-    const { svar, data } = await api(`/api/mail/tradar/${trad}`)
+    // Läsmarkeringen returnerar tråden med uppdaterade utkastversioner.
+    const { svar, data } = await api(`/api/mail/tradar/${trad}/las`, jsonKropp({}, 'POST'))
+    if (valdTråd !== trad) return
     if (!svar.ok) {
       visaFel(läsareEl, felmeddelande(svar, data), { försök: () => öppnaTråd(trad) })
       return
     }
     ritaLäsare(data.meddelanden)
-    await api(`/api/mail/tradar/${trad}/las`, jsonKropp({}, 'POST'))
     await ladda()
-    for (const rad of listaEl.querySelectorAll('.mail-rad')) {
-      rad.classList.toggle('vald', rad.dataset.trad === trad)
-    }
   } catch {
+    if (valdTråd !== trad) return
     visaFel(läsareEl, 'Kunde inte läsa tråden.', { försök: () => öppnaTråd(trad) })
   }
 }
@@ -624,6 +627,8 @@ function visSkrivFel(text) {
 
 function schemaläggUtkast() {
   if (!skriv || skriv.tyst) return
+  skriv.ändrad = true
+  skrivStatusText('Osparat')
   clearTimeout(skriv.timer)
   skriv.timer = setTimeout(() => sparaUtkast(), 700)
 }
@@ -649,17 +654,48 @@ function skrivPayload() {
   }
 }
 
-async function sparaUtkast({ tyst = false } = {}) {
-  if (!skriv || skriv.sparar) return skriv?.id ?? null
-  if (!skriv.id &&
+window.addEventListener('beforeunload', händelse => {
+  if (!skriv?.ändrad && !skriv?.sparar) return
+  händelse.preventDefault()
+  händelse.returnValue = true
+})
+
+function tomtUtkast() {
+  return !skriv.id && !skriv.bilagor.length && !skrivEtiketter.value.trim() &&
       !skrivAmne.value.trim() &&
       skrivTextTom() &&
       !tillVäljare.värdet().length &&
-      !kopiaVäljare.värdet().length) {
+      !kopiaVäljare.värdet().length
+}
+
+async function sparaUtkast({ tyst = false } = {}) {
+  if (!skriv) return null
+  clearTimeout(skriv.timer)
+  if (skriv.sparar) return skriv.sparar
+  if (tomtUtkast()) {
+    skriv.ändrad = false
+    skrivStatusText('')
     return null
   }
-  skriv.sparar = true
-  skrivStatusText('Sparar…')
+  async function tömKö() {
+    do {
+      skriv.ändrad = false
+      skrivStatusText('Sparar…')
+      if (!await sparaVersion()) {
+        skriv.ändrad = true
+        return null
+      }
+      clearTimeout(skriv.timer)
+    } while (skriv.ändrad)
+    skrivStatusText('Utkast sparat')
+    if (!tyst) besked.visa('Utkastet sparades')
+    return skriv.id
+  }
+  skriv.sparar = tömKö().finally(() => { skriv.sparar = null })
+  return skriv.sparar
+}
+
+async function sparaVersion() {
   try {
     const payload = skrivPayload()
     const { svar, data } = await api(
@@ -667,7 +703,7 @@ async function sparaUtkast({ tyst = false } = {}) {
       jsonKropp(skriv.id ? { ...payload, version: skriv.version } : payload, skriv.id ? 'PUT' : 'POST'),
     )
     if (svar.status === 409) {
-      visSkrivFel('Utkastet har ändrats i en annan flik. Stäng och öppna igen.')
+      visSkrivFel('Utkastet har ändrats i en annan flik. Kopiera din text innan du laddar om.')
       skrivStatusText('Konflikt')
       return null
     }
@@ -680,15 +716,11 @@ async function sparaUtkast({ tyst = false } = {}) {
     skriv.id = meddelande.id
     skriv.version = meddelande.version
     visSkrivFel('')
-    skrivStatusText('Utkast sparat')
-    if (!tyst) besked.visa('Utkastet sparades')
     return skriv.id
   } catch {
     visSkrivFel('Kunde inte spara utkastet.')
     skrivStatusText('')
     return null
-  } finally {
-    skriv.sparar = false
   }
 }
 
@@ -800,7 +832,8 @@ function öppnaEtikettFärg(namn) {
 
 function öppnaSkriv({ typ = 'ny', parent = null, utkast = null, allaMottagare = false } = {}) {
   if (skriv) {
-    clearTimeout(skriv.timer)
+    skrivText.focus()
+    return
   }
   skriv = {
     id: utkast?.id ?? null,
@@ -808,7 +841,8 @@ function öppnaSkriv({ typ = 'ny', parent = null, utkast = null, allaMottagare =
     typ,
     parentId: utkast?.svarTill ?? parent?.id ?? null,
     timer: null,
-    sparar: false,
+    sparar: null,
+    ändrad: false,
     tyst: true,
     bilagor: utkast?.bilagor
       ? [...utkast.bilagor]
@@ -904,53 +938,61 @@ document.querySelector('#skriv-lank')?.addEventListener('click', async () => {
   schemaläggUtkast()
 })
 
-skrivStang.addEventListener('click', () => {
-  stängSkriv()
-  ladda()
-})
+async function avslutaSkriv(åtgärd) {
+  if (!skriv || skrivPanel.inert) return
+  skrivPanel.inert = true
+  clearTimeout(skriv.timer)
+  try {
+    if (åtgärd === 'släng') {
+      await skriv.sparar
+      if (skriv.id) {
+        const { svar, data } = await api(`/api/mail/meddelanden/${skriv.id}`, { method: 'DELETE' })
+        if (!svar.ok) return visSkrivFel(felmeddelande(svar, data))
+      }
+      besked.visa('Utkastet togs bort')
+    } else if (åtgärd === 'skicka') {
+      const id = await sparaUtkast({ tyst: true })
+      if (!id) return
+      const { svar, data } = await api(`/api/mail/meddelanden/${id}/skicka`, jsonKropp({
+        version: skriv.version,
+      }, 'POST'))
+      if (!svar.ok) return visSkrivFel(felmeddelande(svar, data))
+      mapp = 'skickat'
+      etikett = ''
+      besked.visa('Mailet skickades i den lokala postlådan')
+    } else if (skriv.sparar || skriv.ändrad) {
+      await sparaUtkast({ tyst: true })
+      if (skriv.ändrad) return
+    }
+    if (åtgärd === 'skicka' || skriv.id) {
+      valdTråd = null
+      ritaLäsareTom()
+    }
+    stängSkriv()
+    ladda()
+  } catch {
+    visSkrivFel('Kunde inte slutföra åtgärden. Försök igen.')
+  } finally {
+    skrivPanel.inert = false
+  }
+}
+
+skrivStang.addEventListener('click', () => avslutaSkriv('stäng'))
 skrivUtkast.addEventListener('click', () => sparaUtkast())
 skrivSkicka.addEventListener('click', async () => {
   if (!tillVäljare.värdet().length && !kopiaVäljare.värdet().length) {
     visSkrivFel('Lägg till minst en mottagare.')
     return
   }
-  const id = await sparaUtkast({ tyst: true })
-  if (!id) return
-  skrivSkicka.disabled = true
-  try {
-    const { svar, data } = await api(`/api/mail/meddelanden/${id}/skicka`, jsonKropp({
-      version: skriv.version,
-    }, 'POST'))
-    if (!svar.ok) {
-      visSkrivFel(felmeddelande(svar, data))
-      return
-    }
-    stängSkriv()
-    mapp = 'skickat'
-    etikett = ''
-    valdTråd = null
-    ritaLäsareTom()
-    besked.visa('Mailet skickades i den lokala postlådan')
-    await ladda()
-  } catch {
-    visSkrivFel('Kunde inte skicka mailet.')
-  } finally {
-    skrivSkicka.disabled = false
-  }
+  await avslutaSkriv('skicka')
 })
-skrivSläng.addEventListener('click', async () => {
-  if (skriv?.id) {
-    await api(`/api/mail/meddelanden/${skriv.id}`, { method: 'DELETE' })
-  }
-  stängSkriv()
-  besked.visa('Utkastet togs bort')
-  await ladda()
-})
+skrivSläng.addEventListener('click', () => avslutaSkriv('släng'))
 
 for (const fält of [skrivAmne, skrivText, skrivEtiketter]) {
   fält.addEventListener('input', schemaläggUtkast)
 }
 
+for (const filter of [olästa, medBilaga]) filter.addEventListener('change', ladda)
 sokFält.addEventListener('input', () => {
   sok = sokFält.value.trim()
   clearTimeout(sokTimer)
@@ -1015,7 +1057,7 @@ kopplaSnabbkommandon({
     document.querySelector('#mail-svara-knapp')?.click()
   },
   Escape: () => {
-    if (!skrivPanel.hidden) stängSkriv()
+    if (!skrivPanel.hidden && !document.querySelector('dialog[open]')) avslutaSkriv('stäng')
   },
 })
 

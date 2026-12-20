@@ -56,10 +56,10 @@ function serialisera(id, fn) {
   return resultat
 }
 
-function tal(varde, min, max, standard) {
+function tal(varde, min, max, standard, precision = 10) {
   const n = Number(varde)
   if (!Number.isFinite(n)) return standard
-  return Math.round(Math.min(max, Math.max(min, n)) * 10) / 10
+  return Math.round(Math.min(max, Math.max(min, n)) * precision) / precision
 }
 
 function idEllerNy(varde) {
@@ -98,57 +98,11 @@ function saneraLinje(linje) {
   }
 }
 
-// Gruppens barn är samma elementtyper som på bilden i övrigt, men med
-// procentuella koordinater relativt gruppens egen ram istället för
-// absoluta — så att gruppen kan ändra storlek som en enda enhet utan att
-// varje barn behöver räknas om i klienten.
-function saneraGruppBarn(barn) {
-  if (!barn || typeof barn !== 'object') return null
-  if (!['text', 'form', 'bild', 'tabell'].includes(barn.typ)) return null
-  const bas = {
-    id: idEllerNy(barn.id),
-    typ: barn.typ,
-    xPct: tal(barn.xPct, -5, 5, 0),
-    yPct: tal(barn.yPct, -5, 5, 0),
-    breddPct: tal(barn.breddPct, 0.001, 5, 1),
-    hojdPct: tal(barn.hojdPct, 0.001, 5, 1),
-  }
-  if (barn.typ === 'text') {
-    return {
-      ...bas,
-      justering: saneraJustering(barn.justering),
-      lodratt: saneraLodratt(barn.lodratt),
-      runs: saneraRuns(barn.runs),
-    }
-  }
-  if (barn.typ === 'form') {
-    return {
-      ...bas,
-      form: FORMER.has(barn.form) ? barn.form : 'rektangel',
-      fyllning: saneraFyllning(barn.fyllning),
-      linje: saneraLinje(barn.linje),
-      skugga: Boolean(barn.skugga),
-      runs: saneraRuns(barn.runs),
-    }
-  }
-  if (barn.typ === 'tabell') {
-    const rader = Array.isArray(barn.rader) ? barn.rader.slice(0, 60) : []
-    return {
-      ...bas,
-      rader: rader.map((rad) =>
-        (Array.isArray(rad) ? rad.slice(0, 20) : []).map((cell) => ({
-          text: saneraText(cell?.text ?? '', 500),
-        })),
-      ),
-    }
-  }
-  if (typeof barn.fil !== 'string' || !UUID.test(barn.fil)) return null
-  return { ...bas, fil: barn.fil, text: saneraText(barn.text, 500) }
-}
-
-function saneraElement(element) {
+function saneraElement(element, budget, djup = 0) {
   if (!element || typeof element !== 'object') return null
   if (!['text', 'form', 'bild', 'tabell', 'grupp', 'media'].includes(element.typ)) return null
+
+  if (djup > 16 || --budget.kvar < 0) throw fel(413, 'För många objekt eller gruppnivåer på bilden')
 
   const grund = {
     id: idEllerNy(element.id),
@@ -199,10 +153,20 @@ function saneraElement(element) {
   }
 
   if (element.typ === 'grupp') {
-    const barn = Array.isArray(element.barn)
-      ? element.barn.slice(0, 50).map(saneraGruppBarn).filter(Boolean)
-      : []
-    if (barn.length < 2) return null
+    const barn = []
+    for (const del of Array.isArray(element.barn) ? element.barn : []) {
+      const ren = saneraElement(del, budget, djup + 1)
+      if (!ren) continue
+      // Relativa mått måste behålla mer precision än pixelkoordinater.
+      barn.push({
+        ...ren,
+        xPct: tal(del.xPct, -5, 5, 0, 1e6),
+        yPct: tal(del.yPct, -5, 5, 0, 1e6),
+        breddPct: tal(del.breddPct, 0.000001, 5, 1, 1e6),
+        hojdPct: tal(del.hojdPct, 0.000001, 5, 1, 1e6),
+      })
+    }
+    if (!barn.length) return null
     return { ...grund, barn }
   }
 
@@ -233,6 +197,8 @@ function saneraElement(element) {
 }
 
 export function saneraSlide(slide) {
+  // Tidigare kunde varje toppobjekt även innehålla 50 barn.
+  const budget = { kvar: MAX_ELEMENT * 51 }
   const källa = slide && typeof slide === 'object' ? slide : {}
   const element = Array.isArray(källa.element) ? källa.element : []
   if (element.length > MAX_ELEMENT) {
@@ -245,7 +211,7 @@ export function saneraSlide(slide) {
     övergång: ['toning', 'glid', 'zoom'].includes(källa.övergång) ? källa.övergång : 'ingen',
     ...(LAYOUTER.has(källa.layout) ? { layout: källa.layout } : {}),
     anteckningar: saneraText(källa.anteckningar, 20_000),
-    element: element.map(saneraElement).filter(Boolean),
+    element: element.map(el => saneraElement(el, budget)).filter(Boolean),
   }
 }
 

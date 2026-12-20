@@ -15,6 +15,7 @@ export const TYPER = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
+  '.wasm': 'application/wasm',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
 }
@@ -201,7 +202,7 @@ function strömma(res, ström) {
   ström.pipe(res)
 }
 
-export async function tjanaStatisk(res, req, webDir, stig) {
+export async function tjanaStatisk(res, req, webDir, stig, lokalt = false) {
   const relativ = ALIAS[stig] ?? (stig === '/' ? 'index.html' : stig.replace(/^\/+/, ''))
 
   if (relativ.split('/').some((del) => del.startsWith('.'))) {
@@ -218,6 +219,9 @@ export async function tjanaStatisk(res, req, webDir, stig) {
   try {
     data = await readFile(hel)
   } catch (fel) {
+    if (lokalt && stig === '/' && fel.code === 'ENOENT') {
+      return svara(res, 503, 'Den lokala utgåvan av ting är inte byggd. Serveradministratören behöver köra npm run bygg:wasm.', 'text/plain; charset=utf-8')
+    }
     if (fel.code === 'ENOENT' || fel.code === 'EISDIR') {
       return svara(res, 404, { fel: 'Hittades inte' })
     }
@@ -230,6 +234,11 @@ export async function tjanaStatisk(res, req, webDir, stig) {
     'Content-Type': typ,
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'no-cache',
+  }
+
+  if (lokalt && stig === '/service-worker.js') {
+    gemensamma['Service-Worker-Allowed'] = '/lokalt/'
+    gemensamma['Content-Security-Policy'] = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'"
   }
 
   // Videospelaren begär byte-intervall när man spolar. Svara 206 i stället

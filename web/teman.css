@@ -594,7 +594,7 @@ html[data-tema="svartvit"] {
     .vecka-handelse, .agenda-rad, .objekt[data-slag="mapp"],
     .kalender-prick, .uppgift-prick, .uppgift-chip, .listprick, .farg-swatch,
     .projekt-ram, .rum-topp, .rum-panel, .rum-kontroller, .video-kvalitet,
-    .lobby-ljudniva, .skal-färgprov) {
+    .lobby-ljudniva) {
     filter: grayscale(1);
   }
 

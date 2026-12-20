@@ -124,8 +124,22 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       let stig
       try {
         stig = decodeURIComponent(url.pathname)
+        // URL normaliserar bort även procentkodade punktsegment. En rå
+        // lokal sökväg får aldrig växla till ett vanligt API-anrop.
+        if (req.url.startsWith('/lokalt/') && !stig.startsWith('/lokalt/')) {
+          return svara(res, 404, { fel: 'Hittades inte' })
+        }
       } catch {
         return svara(res, 400, { fel: 'Ogiltig adress' })
+      }
+
+      // Egen statisk rot före autentisering. Fall aldrig vidare till serverns API.
+      if (stig === '/lokalt' || stig.startsWith('/lokalt/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        if (stig === '/lokalt') return res.writeHead(308, { Location: '/lokalt/' + url.search }).end()
+        const lokal = stig.slice('/lokalt'.length).replace(/\/$/, '') || '/'
+        if (/^\/+(api|data)(\/|$)/.test(lokal) || lokal.includes('\0')) return svara(res, 404, { fel: 'Hittades inte' })
+        return await tjanaStatisk(res, req, resolve(webb, '../dist/lokalt'), lokal, true)
       }
 
       // Webhook för chattflöden och sociala medier. Ingen session: en brygga

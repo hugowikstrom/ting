@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Endast statiska skalresurser cachas;
 // API-svar och inloggade sidor går alltid över nätet.
-const CACHE = 'ting-skal-v10'
+const CACHE = 'ting-skal-v13'
 const SKAL = [
   '/teman.js',
   '/teman.css',
@@ -74,6 +74,8 @@ self.addEventListener('fetch', (event) => {
   if (begäran.method !== 'GET') return
   const url = new URL(begäran.url)
   if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return
+
+  if (url.pathname === '/lokalt' || url.pathname.startsWith('/lokalt/')) return
 
   if (begäran.mode === 'navigate') {
     event.respondWith(fetch(begäran).catch(offline))

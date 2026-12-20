@@ -104,3 +104,29 @@ test('version krävs, konflikt upptäcks och sparningen räknar upp', async () =
     await rm(dataDir, { recursive: true, force: true })
   }
 })
+
+test('grupper behåller små mått, rotation, media och undergrupper efter sparning', () => {
+  const rad = { typ: 'form', xPct: 0.1234, breddPct: 0.005, rotation: 30 }
+  const inre = { typ: 'grupp', barn: [rad, { typ: 'media', media: 'ljud', fil: UUID }] }
+  const grupp = { typ: 'grupp', barn: [inre, ...Array(50).fill(rad)] }
+  const ren = saneraPresentation({ slides: [{ element: [grupp] }] })
+  const barn = ren.slides[0].element[0].barn
+  assert.equal(barn.length, 51)
+  assert.equal(barn[0].barn[1].fil, UUID)
+  assert.equal(barn[0].barn[0].breddPct, 0.005)
+  assert.equal(barn[1].xPct, 0.1234)
+  assert.equal(barn[1].rotation, 30)
+  assert.deepEqual(saneraPresentation(ren).slides, ren.slides)
+})
+
+test('avgruppering bevarar objektens rotation och roterar deras mittpunkter', async () => {
+  const { skapaModell } = await import('../../web/presentation/modell.js')
+  const barn = { typ: 'form', rotation: 30, xPct: 0, yPct: 0, breddPct: 0.5, hojdPct: 1 }
+  const grupp = { typ: 'grupp', id: UUID, x: 0, y: 0, bredd: 100, hojd: 100, rotation: 90, barn: [barn] }
+  const modell = skapaModell({ slides: [{ element: [grupp] }] })
+  modell.avgrupperaElement(0, UUID)
+  const [form] = modell.slide(0).element
+  assert.equal(form.rotation, 120)
+  assert.equal(form.x, 25)
+  assert.equal(form.y, -25)
+})

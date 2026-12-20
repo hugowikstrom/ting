@@ -25,6 +25,7 @@ const lagringText = document.querySelector('#lagring-text')
 const papperskorgKnapp = document.querySelector('#papperskorg-knapp')
 const papperskorgDialog = document.querySelector('#papperskorgdialog')
 const papperskorgLista = document.querySelector('#papperskorg-lista')
+const markeraAlla = document.querySelector('#markera-alla')
 const bulkEl = document.querySelector('#bulk')
 const bulkAntal = document.querySelector('#bulk-antal')
 const bulkTaBort = document.querySelector('#bulk-ta-bort')
@@ -110,6 +111,7 @@ async function växlaStjärna(post) {
 
 function uppdateraBulk() {
   const antal = katalog.valda().length
+  markeraAlla.disabled = !poster.length || antal === poster.length
   bulkEl.hidden = antal === 0
   bulkAntal.textContent = `${antal} markerade`
 }
@@ -182,14 +184,25 @@ async function taBortValda() {
     text: `Ta bort ${idn.length} objekt? Objekten ligger kvar i papperskorgen.`,
   })
   if (!ok) return
+  let misslyckade = 0
   for (const id of idn) {
-    await api(`/api/drive/objekt/${id}`, { method: 'DELETE' }).catch(() => {})
+    try {
+      const { svar } = await api(`/api/drive/objekt/${id}`, { method: 'DELETE' })
+      if (!svar.ok) misslyckade++
+    } catch {
+      misslyckade++
+    }
   }
+  if (misslyckade) besked.visa(`${misslyckade} av ${idn.length} objekt kunde inte tas bort.`)
   katalog.rensaVal()
   if (vy === 'senaste') await visaSenaste()
-  else await ladda(mapp?.id ?? null)
+  else if (vy === 'oppnade') await visaÖppnade()
+  else if (vy === 'stjarnmarkta') await visaStjärnmärkta()
+  else if (vy === 'sok') await sökNu(sok)
+  else await ladda()
 }
 
+markeraAlla.addEventListener('click', katalog.markeraAlla)
 bulkTaBort.addEventListener('click', taBortValda)
 bulkRensa.addEventListener('click', () => {
   katalog.rensaVal()
@@ -204,6 +217,7 @@ const förhandsvisning = skapaFörhandsvisning({
 
 function rita() {
   katalog.rita(sorterade(poster))
+  uppdateraBulk()
   ritaBrödsmulor(brotEl, vagen, { påNavigera: (id) => ladda(id), sok })
 
   lageEl.textContent = vy === 'senaste'
@@ -261,12 +275,17 @@ function rita() {
   document.title = `${mapp?.namn ?? (sok ? 'Sök' : 'Drive')} · Drive · ting`
 }
 
+function rensaSökning() {
+  clearTimeout(sokTimer)
+  sok = ''
+  sokFalt.value = ''
+}
+
 async function ladda(mappId = mapp?.id ?? null) {
   const min = ++serie
   setStatus('Läser…')
   vy = mappId ? 'mapp' : 'start'
-  sok = ''
-  sokFalt.value = ''
+  rensaSökning()
 
   const stig = mappId ? `/api/drive?mapp=${encodeURIComponent(mappId)}` : '/api/drive'
   const { svar, data } = await api(stig)
@@ -307,8 +326,7 @@ async function sökNu(text) {
 async function visaSenaste() {
   const min = ++serie
   setStatus('Läser…')
-  sok = ''
-  sokFalt.value = ''
+  rensaSökning()
   const { svar, data } = await api('/api/drive/senaste')
   if (min !== serie) return
   if (!svar.ok) {
@@ -326,8 +344,7 @@ async function visaSenaste() {
 async function visaStjärnmärkta() {
   const min = ++serie
   setStatus('Läser…')
-  sok = ''
-  sokFalt.value = ''
+  rensaSökning()
   const { svar, data } = await api('/api/drive/stjarnmarkta')
   if (min !== serie) return
   if (!svar.ok) {
@@ -345,8 +362,7 @@ async function visaStjärnmärkta() {
 async function visaÖppnade() {
   const min = ++serie
   setStatus('Läser…')
-  sok = ''
-  sokFalt.value = ''
+  rensaSökning()
   const { svar, data } = await api('/api/drive/senast-oppnade')
   if (min !== serie) return
   if (!svar.ok) {
@@ -366,8 +382,7 @@ async function visaLagring() {
   vy = 'lagring'
   mapp = null
   vagen = []
-  sok = ''
-  sokFalt.value = ''
+  rensaSökning()
   poster = []
   try {
     const { svar, data } = await api('/api/drive/kvot')
@@ -380,8 +395,12 @@ async function visaLagring() {
   setStatus('Klart')
 }
 
-nyKnapp?.addEventListener('click', () => {
-  document.querySelector('#skapa-meny summary')?.click()
+nyKnapp.addEventListener('click', (händelse) => {
+  // Det ursprungliga klicket utanför menyn skulle annars stänga den igen.
+  händelse.stopPropagation()
+  const meny = document.querySelector('#skapa-meny summary')
+  meny.focus()
+  meny.click()
 })
 
 for (const knapp of navVyer) {
@@ -600,6 +619,8 @@ async function skapaNative(typ) {
 
 async function laddaUppFiler(filer) {
   if (!filer.length) return
+  const mål = mapp?.id
+  const startSerie = serie
   let klara = 0
 
   for (const [index, fil] of filer.entries()) {
@@ -610,7 +631,7 @@ async function laddaUppFiler(filer) {
     setStatus(`Laddar upp ${index + 1}/${filer.length}: ${fil.name}`)
 
     const parametrar = new URLSearchParams({ namn: fil.name })
-    if (mapp?.id) parametrar.set('foralder', mapp.id)
+    if (mål) parametrar.set('foralder', mål)
 
     try {
       const svar = await fetch(`/api/drive/filer?${parametrar}`, { method: 'POST', body: fil })
@@ -633,7 +654,7 @@ async function laddaUppFiler(filer) {
   setStatus('Klart')
   if (klara) {
     besked.visa(klara === 1 ? 'Filen laddades upp.' : `${klara} filer laddades upp.`)
-    await ladda(mapp?.id ?? null)
+    if (serie === startSerie) await ladda()
   }
 }
 
@@ -890,7 +911,7 @@ function delaLänkUrl(token) {
   return `${window.location.origin}/dela/${token}`
 }
 
-function ritaInbjudna(post) {
+function ritaInbjudna(post, ändraDelning) {
   delaInbjudnaLista.replaceChildren()
   for (const inbjudan of post.delning?.inbjudna ?? []) {
     const rad = document.createElement('li')
@@ -900,57 +921,66 @@ function ritaInbjudna(post) {
     återkalla.type = 'button'
     återkalla.className = 'dela-aterkalla'
     återkalla.textContent = 'Återkalla'
-    återkalla.addEventListener('click', async () => {
-      const { data } = await api(
-        `/api/drive/objekt/${post.id}/dela/bjud-in/${encodeURIComponent(inbjudan.token)}`,
-        { method: 'DELETE' },
-      )
-      if (data?.objekt) { post = data.objekt; ritaInbjudna(post) }
-    })
+    återkalla.addEventListener('click', () =>
+      ändraDelning(`bjud-in/${encodeURIComponent(inbjudan.token)}`, { method: 'DELETE' }))
     rad.append(text, återkalla)
     delaInbjudnaLista.append(rad)
   }
 }
 
-async function dela(ursprungsPost) {
-  let post = ursprungsPost
+function dela(post) {
+  const fel = document.querySelector('#dela-fel')
   delaNamnEl.textContent = `"${post.namn}"`
   delaDemoNotis.hidden = true
   delaEpostFält.value = ''
+  fel.hidden = true
 
-  const lank = post.delning?.lank
-  delaLankAktiv.checked = Boolean(lank)
-  delaLankRad.hidden = !lank
-  delaLankRättighet.value = lank?.rattighet ?? 'visa'
-  delaLankFält.value = lank ? delaLänkUrl(lank.token) : ''
-  ritaInbjudna(post)
+  function visaDelning() {
+    const länk = post.delning?.lank
+    delaLankAktiv.checked = Boolean(länk)
+    delaLankRad.hidden = !länk
+    delaLankRättighet.value = länk?.rattighet ?? 'visa'
+    delaLankFält.value = länk ? delaLänkUrl(länk.token) : ''
+    ritaInbjudna(post, ändraDelning)
+  }
 
-  delaDialog.showModal()
-
-  delaLankAktiv.onchange = async () => {
-    if (delaLankAktiv.checked) {
-      const { data } = await api(`/api/drive/objekt/${post.id}/dela/lank`, jsonKropp({
-        rattighet: delaLankRättighet.value,
-      }, 'POST'))
-      if (data?.objekt) post = data.objekt
-      delaLankRad.hidden = false
-      delaLankFält.value = post.delning?.lank ? delaLänkUrl(post.delning.lank.token) : ''
-    } else {
-      const { data } = await api(`/api/drive/objekt/${post.id}/dela/lank`, { method: 'DELETE' })
-      if (data?.objekt) post = data.objekt
-      delaLankRad.hidden = true
-      delaLankFält.value = ''
+  async function ändraDelning(stig, val) {
+    fel.hidden = true
+    delaDemoNotis.hidden = true
+    const kontroller = delaDialog.querySelectorAll('input, select, button')
+    for (const kontroll of kontroller) kontroll.disabled = true
+    delaDialog.oncancel = händelse => händelse.preventDefault()
+    try {
+      const { svar, data } = await api(`/api/drive/objekt/${post.id}/dela/${stig}`, {
+        ...val, signal: AbortSignal.timeout(10000),
+      })
+      if (!svar.ok || !data?.objekt) throw new Error(data?.fel ?? 'Kunde inte ändra delningen.')
+      // Även katalogens rad ska ha rätt delning när dialogen öppnas igen.
+      post.delning = data.objekt.delning
+      return true
+    } catch (orsak) {
+      fel.textContent = orsak.name === 'Error' ? orsak.message : 'Kontrollera delningen genom att ladda om sidan.'
+      fel.hidden = false
+      return false
+    } finally {
+      for (const kontroll of kontroller) kontroll.disabled = false
+      delaDialog.oncancel = null
+      visaDelning()
     }
   }
 
+  visaDelning()
+  delaDialog.showModal()
+
+  delaLankAktiv.onchange = () => ändraDelning('lank', delaLankAktiv.checked
+    ? jsonKropp({ rattighet: delaLankRättighet.value }, 'POST')
+    : { method: 'DELETE' })
+
   delaLankRättighet.onchange = async () => {
-    if (!delaLankAktiv.checked) return
-    const { data } = await api(`/api/drive/objekt/${post.id}/dela/lank`, jsonKropp({
-      rattighet: delaLankRättighet.value,
-    }, 'POST'))
-    if (data?.objekt) post = data.objekt
-    delaLankFält.value = post.delning?.lank ? delaLänkUrl(post.delning.lank.token) : ''
-    besked.visa('Länken bytte rättighet — den gamla länken slutade gälla.')
+    if (await ändraDelning('lank', jsonKropp({ rattighet: delaLankRättighet.value }, 'POST'))) {
+      delaDemoNotis.textContent = 'Länken bytte rättighet. Den gamla länken slutade gälla.'
+      delaDemoNotis.hidden = false
+    }
   }
 
   delaLankKopiera.onclick = async () => {
@@ -967,22 +997,17 @@ async function dela(ursprungsPost) {
   delaBjudKnapp.onclick = async () => {
     const epost = delaEpostFält.value.trim()
     if (!epost) return
-    const { svar, data } = await api(`/api/drive/objekt/${post.id}/dela/bjud-in`, jsonKropp({
+    const klar = await ändraDelning('bjud-in', jsonKropp({
       epost,
       rattighet: delaBjudRättighet.value,
     }, 'POST'))
-    if (!svar.ok) {
-      besked.visa(data?.fel ?? 'Kunde inte bjuda in.')
-      return
-    }
-    post = data.objekt
-    const ny = post.delning.inbjudna.find((i) => i.epost === epost)
+    if (!klar) return
+    const ny = post.delning.inbjudna.find((i) => i.epost === epost.toLowerCase())
     delaDemoNotis.hidden = false
     delaDemoNotis.textContent = ny
       ? `DEMO-LÄGE: inget riktigt mejl skickades. Dela länken manuellt: ${delaLänkUrl(ny.token)}`
       : 'DEMO-LÄGE: inget riktigt mejl skickades.'
     delaEpostFält.value = ''
-    ritaInbjudna(post)
   }
 
   delaStängKnapp.onclick = () => delaDialog.close()

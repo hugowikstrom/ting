@@ -148,56 +148,6 @@ export function läggHandtag(el) {
   el.append(rotera)
 }
 
-// Icke-interaktiv rendering av ett barn-element inuti en grupp. Grupper
-// redigeras genom att avgrupperas — barnen är bara synliga, inte
-// klickbara/redigerbara var för sig, så detta är avsiktligt en enklare
-// variant av huvudslingan i ritaSlide.
-function ritaGruppBarn(el, barn) {
-  if (barn.typ === 'text') {
-    const text = document.createElement('div')
-    text.className = 'p-text'
-    text.style.justifyContent = lodrattCss(barn.lodratt)
-    text.style.textAlign = justeringCss(barn.justering)
-    läggRuns(text, barn.runs)
-    el.append(text)
-  } else if (barn.typ === 'form') {
-    const form = document.createElement('div')
-    form.className = `p-form p-form-${barn.form}`
-    if (barn.form === 'ellips') form.style.borderRadius = '50%'
-    else if (barn.form === 'rundad-rektangel') form.style.borderRadius = '18px'
-    form.style.background = fyllningCss(barn.fyllning)
-    form.style.border = `${barn.linje?.bredd ?? 2}px ${linjeCssStil(barn.linje?.stil)} ${barn.linje?.farg ?? '#1a73e8'}`
-    if (barn.skugga) form.style.boxShadow = '0 4px 10px rgb(0 0 0 / 0.25)'
-    if ((barn.runs ?? []).length) {
-      const text = document.createElement('div')
-      text.className = 'p-form-text'
-      läggRuns(text, barn.runs)
-      form.append(text)
-    }
-    el.append(form)
-  } else if (barn.typ === 'bild') {
-    const bild = document.createElement('img')
-    bild.className = 'p-bild'
-    bild.src = `/api/drive/objekt/${barn.fil}/innehall`
-    bild.alt = barn.text || ''
-    bild.draggable = false
-    el.append(bild)
-  } else if (barn.typ === 'tabell') {
-    const tabell = document.createElement('table')
-    tabell.className = 'p-tabell'
-    for (const rad of barn.rader ?? []) {
-      const tr = document.createElement('tr')
-      for (const cell of rad) {
-        const td = document.createElement('td')
-        td.textContent = cell.text ?? ''
-        tr.append(td)
-      }
-      tabell.append(tr)
-    }
-    el.append(tabell)
-  }
-}
-
 export function ritaSlide(
   stage,
   slide,
@@ -231,6 +181,14 @@ export function ritaSlide(
     el.style.transform = `rotate(${element.rotation ?? 0}deg)`
     if (element.id === valtId || valda?.has(element.id)) el.classList.add('vald')
 
+    ritaInnehåll(el, element, interaktiv)
+    if (interaktiv && element.id === valtId) läggHandtag(el)
+    stage.append(el)
+  }
+
+  // Samma former, linjer och bilder i grupper som på duken. Enbart
+  // objekt på översta nivån kan redigeras direkt.
+  function ritaInnehåll(el, element, interaktiv) {
     if (element.typ === 'text') {
       const text = document.createElement('div')
       text.className = 'p-text'
@@ -348,12 +306,20 @@ export function ritaSlide(
         }
         tabell.append(colgroup)
       }
-      for (const rad of element.rader ?? []) {
+      for (const [i, rad] of (element.rader ?? []).entries()) {
         const tr = document.createElement('tr')
-        for (const cell of rad) {
+        for (const [j, cell] of rad.entries()) {
           const td = document.createElement('td')
           td.textContent = cell.text ?? ''
           if (interaktiv) {
+            // Uppdatera bara den redigerade raden. Sparning och sökning ska
+            // även få med texten medan cellen fortfarande har fokus.
+            td.addEventListener('input', () => {
+              const rader = element.rader.slice()
+              rader[i] = rader[i].slice()
+              rader[i][j] = { text: td.textContent }
+              påÄndra('text', element.id, { rader })
+            })
             td.addEventListener('dblclick', (händelse) => {
               händelse.stopPropagation()
               td.contentEditable = 'true'
@@ -373,10 +339,6 @@ export function ritaSlide(
               td.addEventListener('blur', () => {
                 td.removeEventListener('keydown', påTangent)
                 td.contentEditable = 'false'
-                const rader = [...tabell.querySelectorAll('tr')].map((radNod) =>
-                  [...radNod.querySelectorAll('td')].map((cellNod) => ({ text: cellNod.textContent })),
-                )
-                påÄndra('tabell', element.id, { rader })
               }, { once: true })
             })
           }
@@ -415,17 +377,12 @@ export function ritaSlide(
         barnEl.style.top = `${(barn.yPct ?? 0) * 100}%`
         barnEl.style.width = `${(barn.breddPct ?? 1) * 100}%`
         barnEl.style.height = `${(barn.hojdPct ?? 1) * 100}%`
-        ritaGruppBarn(barnEl, barn)
+        barnEl.style.transform = `rotate(${barn.rotation ?? 0}deg)`
+        ritaInnehåll(barnEl, barn, false)
         grupp.append(barnEl)
       }
       el.append(grupp)
     }
-
-    if (interaktiv) {
-      if (element.id === valtId) läggHandtag(el)
-    }
-
-    stage.append(el)
   }
 
   return stage
@@ -437,12 +394,10 @@ export function skapaDuk({ stage, modell, påVälj, påÄndra }) {
   let redigerarId = null
 
   function uppdateraValDom() {
-    for (const el of stage.querySelectorAll('.p-element')) el.classList.remove('vald')
-    for (const handtag of stage.querySelectorAll('.p-handtag')) handtag.remove()
-    for (const id of valda) {
-      const el = stage.querySelector(`.p-element[data-id="${CSS.escape(id)}"]`)
-      if (el) el.classList.add('vald')
+    for (const el of stage.querySelectorAll('.p-element[data-id]')) {
+      el.classList.toggle('vald', valda.has(el.dataset.id))
     }
+    for (const handtag of stage.querySelectorAll('.p-handtag')) handtag.remove()
     if (!valtId) return
     const primär = stage.querySelector(`.p-element[data-id="${CSS.escape(valtId)}"]`)
     if (primär) läggHandtag(primär)
@@ -508,6 +463,13 @@ export function skapaDuk({ stage, modell, påVälj, påÄndra }) {
     påVälj(valtId)
   }
 
+  function väljFlera(ids) {
+    valda = new Set(ids)
+    valtId = ids.at(-1) ?? null
+    uppdateraValDom()
+    påVälj(valtId)
+  }
+
   function avmarkera() {
     valtId = null
     valda = new Set()
@@ -545,6 +507,7 @@ export function skapaDuk({ stage, modell, påVälj, påÄndra }) {
   return {
     rita,
     välj,
+    väljFlera,
     avmarkera,
     flyttaElement,
     ändraStorlek,

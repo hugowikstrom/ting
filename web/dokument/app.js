@@ -97,7 +97,8 @@ const kortkommandodialog = document.querySelector('#kortkommandodialog')
 const specialteckendialog = document.querySelector('#specialteckendialog')
 
 const ersattdialog = document.querySelector('#ersattdialog')
-const ersattForm = document.querySelector('#ersatt-form')
+const ersattSkiftlage = document.querySelector('#ersatt-skiftlage')
+const ersattResultat = document.querySelector('#ersatt-resultat')
 const ersattSok = document.querySelector('#ersatt-sok')
 const ersattMed = document.querySelector('#ersatt-med')
 const ersattNasta = document.querySelector('#ersatt-nasta')
@@ -116,6 +117,7 @@ let modell = null
 let redigerare = null
 let verktyg = null
 let autosparning = null
+let köadeSparningar = 0
 let kommentarer = null
 
 kommentarer = initieraKommentarer({
@@ -430,7 +432,7 @@ function öppnaDokumentStröm(id) {
   dokStröm.addEventListener('sparat', (händelse) => {
     const nyData = JSON.parse(händelse.data)
     if (!dok || nyData.version <= dok.version) return
-    if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) {
+    if (köadeSparningar || autosparning?.harVäntande() || autosparning?.ärKonflikt()) {
       // Vi har egna osparade ändringar — visa konfliktbannern direkt istället
       // för att vänta tills nästa egna sparningsförsök upptäcker den.
       konflikt.hidden = false
@@ -446,6 +448,12 @@ function öppnaDokumentStröm(id) {
 }
 
 window.addEventListener('pagehide', () => dokStröm?.close())
+
+// Sista anropet vid pagehide kan avbrytas av webbläsaren.
+function varnaFörOsparat(händelse) {
+  händelse.preventDefault()
+  händelse.returnValue = true
+}
 
 async function öppna(id) {
   const { svar, data } = await api(`/api/dokument/${encodeURIComponent(id)}`)
@@ -477,15 +485,28 @@ async function öppna(id) {
     data: () => {
       const json = modell.tillJson()
       json.titel = titelFalt.value.trim()
+      köadeSparningar++
       return json
     },
-    spara: (json) => api(`/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`, jsonKropp(json)),
+    spara: async (json) => {
+      // Texten fryses när jobbet köas, versionen först när föregående
+      // sparning har fått svar. Annars får vi konflikt med oss själva.
+      json.version = dok.version
+      try {
+        return await api(`/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`, jsonKropp(json))
+      } finally {
+        köadeSparningar--
+      }
+    },
     påStatus: (status) => {
       if (status.typ === 'sparar') {
+        window.addEventListener('beforeunload', varnaFörOsparat)
         setStatus('Sparar…')
       } else if (status.typ === 'sparat') {
         modell.sättVersion(status.data.version)
         dok.version = status.data.version
+        if (köadeSparningar || autosparning.harVäntande()) return
+        window.removeEventListener('beforeunload', varnaFörOsparat)
         setStatus(`Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false
@@ -549,6 +570,7 @@ async function taBort() {
     besked.visa(data?.fel ?? 'Kunde inte ta bort dokumentet.')
     return
   }
+  window.removeEventListener('beforeunload', varnaFörOsparat)
   window.location.href = '/dokument'
 }
 
@@ -866,6 +888,7 @@ async function öppnaMarginaler() {
 }
 
 function öppnaErsätt() {
+  nollställSökning()
   ersattSok.value = ''
   ersattMed.value = ''
   if (!ersattdialog.open) {
@@ -1014,10 +1037,40 @@ bildsok.addEventListener('input', () => {
   bildsokTimer = setTimeout(() => fyllBilder(bildsok.value.trim()), 250)
 })
 
+// En modal dialog gör dokumentet inaktivt för window.find. Visa därför
+// träffen i sitt sammanhang i dialogen, med samma sökning som Ersätt alla.
+let träffar
+let träffnummer
+function nollställSökning() {
+  träffar = null
+  träffnummer = 0
+  ersattResultat.replaceChildren()
+}
+ersattdialog.addEventListener('close', nollställSökning)
+ersattSok.addEventListener('input', nollställSökning)
+ersattSkiftlage.addEventListener('change', nollställSökning)
 ersattNasta.addEventListener('click', () => {
   const term = ersattSok.value
   if (!term) return
-  if (!window.find(term, false, false, true)) besked.visa('Inga fler träffar.')
+  let träff = träffar?.next().value
+  if (!träff) {
+    träffar = modell.sökträffar(term, ersattSkiftlage.checked)
+    träffnummer = 0
+    träff = träffar.next().value
+  }
+  if (!träff) {
+    ersattResultat.textContent = 'Inga träffar.'
+    return
+  }
+  const { text, start, slut } = träff
+  const markering = document.createElement('mark')
+  markering.textContent = text.slice(start, slut)
+  ersattResultat.replaceChildren(
+    `Träff ${++träffnummer} · `,
+    (start > 30 ? '…' : '') + text.slice(Math.max(0, start - 30), start),
+    markering,
+    text.slice(slut, slut + 30) + (slut + 30 < text.length ? '…' : ''),
+  )
 })
 
 // Dialogen stänger annars direkt om man trycker Enter i fälten, eftersom
@@ -1033,17 +1086,18 @@ for (const fält of [ersattSok, ersattMed]) {
 ersattAlla.addEventListener('click', () => {
   const term = ersattSok.value
   if (!term) {
-    besked.visa('Ange vad som ska ersättas.')
+    ersattResultat.textContent = 'Ange vad som ska ersättas.'
     return
   }
-  const antal = modell.ersättAlla(term, ersattMed.value)
+  nollställSökning()
+  const antal = modell.ersättAlla(term, ersattMed.value, ersattSkiftlage.checked)
   if (!antal) {
-    besked.visa('Inga träffar.')
+    ersattResultat.textContent = 'Inga träffar.'
     return
   }
   ritaOm()
   påÄndring('struktur')
-  besked.visa(antal === 1 ? '1 träff ersattes.' : `${antal} träffar ersattes.`)
+  ersattResultat.textContent = antal === 1 ? '1 träff ersattes.' : `${antal} träffar ersattes.`
 })
 
 filvaljare.addEventListener('change', async () => {

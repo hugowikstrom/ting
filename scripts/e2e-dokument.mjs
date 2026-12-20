@@ -252,6 +252,15 @@ async function main() {
 
     await page3.click('.meny summary:has-text("Redigera")')
     await page3.click('[data-kommando="ersatt"]')
+    await page3.fill('#ersatt-sok', 'LÄNKTEXT')
+    await page3.press('#ersatt-sok', 'Enter')
+    e2e.kolla('sökningen skiljer först på skiftläge',
+      await page3.textContent('#ersatt-resultat') === 'Inga träffar.')
+    await page3.uncheck('#ersatt-skiftlage')
+    await page3.click('#ersatt-nasta')
+    e2e.kolla('förhandsvisningen visar träffen i sitt sammanhang',
+      await page3.textContent('#ersatt-resultat mark') === 'Länktext' &&
+      (await page3.textContent('#ersatt-resultat')).includes('att formatera'))
     await page3.fill('#ersatt-sok', 'Länktext')
     await page3.fill('#ersatt-med', 'Ersatt')
     await page3.click('#ersatt-alla')
@@ -314,6 +323,44 @@ async function main() {
     await page3.emulateMedia({ media: 'print' })
     e2e.kolla('verktygsraden döljs vid utskrift', !(await page3.locator('#verktygsrad').isVisible()))
     await page3.emulateMedia({ media: 'screen' })
+
+    // En omladdning före autosparning ska gå att avbryta.
+    await page3.click('#titel')
+    await page3.fill('#titel', 'Osparad ändring')
+    const varning = page3.waitForEvent('dialog', { timeout: 3000 })
+    await page3.evaluate(() => { setTimeout(() => location.reload(), 0) })
+    const dialog = await varning
+    const varnad = dialog.type() === 'beforeunload'
+    await dialog.dismiss()
+    e2e.kolla('omladdning mitt i redigering kan avbrytas utan textförlust',
+      varnad && await page3.inputValue('#titel') === 'Osparad ändring')
+
+    await page3.waitForFunction(() => document.querySelector('#sparat').textContent.includes('Sparat'))
+    // Fördröj svaren så att två manuella sparningar hamnar i samma kö.
+    const stig = '**/api/dokument/*'
+    const första = Promise.withResolvers()
+    const andra = Promise.withResolvers()
+    const kö = [första, andra]
+    await page3.route(stig, async (rutt) => {
+      if (rutt.request().method() === 'PUT') await kö.shift()?.promise
+      await rutt.continue()
+    })
+    const ärSparning = (begäran) => begäran.method() === 'PUT'
+    const start = page3.waitForRequest(ärSparning)
+    await page3.fill('#titel', 'Första')
+    await page3.keyboard.press('Control+s')
+    await start
+    const nästa = page3.waitForRequest(ärSparning)
+    await page3.fill('#titel', 'Andra')
+    await page3.keyboard.press('Control+s')
+    första.resolve()
+    await nästa
+    e2e.kolla('varningen kvarstår tills hela kön sparats', await page3.evaluate(() =>
+      !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))))
+    const slut = page3.waitForResponse(svar => ärSparning(svar.request()))
+    andra.resolve()
+    e2e.kolla('nästa sparning använder senaste bekräftade version', (await slut).ok())
+    await page3.unroute(stig)
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))

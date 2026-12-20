@@ -79,6 +79,7 @@
         <details class="meny">
           <summary>Visa</summary>
           <div class="meny-lista">
+            <button type="button" data-kommando="sok">Sök i presentationen…</button>
             <button type="button" data-kommando="helskarm">Helskärm</button>
             <button type="button" data-kommando="visa-anteckningar">Talaranteckningar</button>
             <button type="button" data-kommando="sorterare">Bildsorterare</button>
@@ -295,6 +296,18 @@
         </footer>
       </section>
     </main>
+
+    <dialog id="sokdialog" class="dialog" aria-labelledby="sokrubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="sokrubrik">Sök i presentationen</h2>
+        <label class="dialog-falt">Text på bilder och i talaranteckningar
+          <input type="search" autofocus />
+        </label>
+        <span role="status"></span>
+        <div class="soktraffar"></div>
+        <div class="dialog-knappar"><button>Stäng</button></div>
+      </form>
+    </dialog>
 
     <dialog id="bilddialog" class="dialog bilddialog">
       <div class="dialog-innehall">

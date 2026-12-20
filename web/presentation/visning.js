@@ -164,7 +164,9 @@ export function startaVisning({ modell, startIndex = 0, påStäng = () => {} }) 
   document.addEventListener('keydown', påTangent, true)
   window.addEventListener('resize', rita)
   // Klick går framåt, högerklick bakåt. Escape och B finns på tangentbordet.
-  overlay.addEventListener('click', () => nästa())
+  overlay.addEventListener('click', (händelse) => {
+    if (!oversikt.contains(händelse.target)) nästa()
+  })
   overlay.addEventListener('contextmenu', (händelse) => {
     händelse.preventDefault()
     föregående()

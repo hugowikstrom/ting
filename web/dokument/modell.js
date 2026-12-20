@@ -178,7 +178,7 @@ export function skapaModell(dokument) {
 
   function ändra(fn, { grupp = null } = {}) {
     const nu = Date.now()
-    const sammaGrupp = grupp && senasteGrupp === grupp && nu - senasteTid < 900
+    const sammaGrupp = grupp && grupp !== 'ersatt' && senasteGrupp === grupp && nu - senasteTid < 900
 
     if (!sammaGrupp) {
       historik.push(ögonblicksbild())
@@ -774,49 +774,65 @@ export function skapaModell(dokument) {
     }, { grupp: 'sida' })
   }
 
-  function ersättIRuns(runs, term, ersättning) {
-    let antal = 0
-    for (const run of runs ?? []) {
-      if (!run.text.includes(term)) continue
-      const delar = run.text.split(term)
-      antal += delar.length - 1
-      run.text = delar.join(ersättning)
-    }
-    return antal
-  }
-
-  function ersättIBlock(block, term, ersättning) {
-    if (!block) return 0
-    if (block.typ === 'stycke' || block.typ === 'rubrik') {
-      return ersättIRuns(block.runs, term, ersättning)
-    }
-    if (block.typ === 'lista') {
-      return block.punkter.reduce(
-        (summa, punkt) => summa + ersättIRuns(punkt.runs, term, ersättning),
-        0,
-      )
-    }
-    if (block.typ === 'tabell') {
-      let summa = 0
-      for (const rad of block.rader ?? []) {
-        for (const cell of rad) {
-          for (const del of cell.block ?? []) {
-            summa += ersättIBlock(del, term, ersättning)
-          }
+  function* textdelar(block) {
+    for (const del of block ?? []) {
+      if (del.typ === 'stycke' || del.typ === 'rubrik') yield del
+      if (del.typ === 'lista') yield* del.punkter
+      if (del.typ === 'tabell') {
+        for (const rad of del.rader) {
+          for (const cell of rad) yield* textdelar(cell.block)
         }
       }
-      return summa
     }
-    return 0
   }
 
-  function ersättAlla(term, ersättning) {
-    if (!term) return 0
+  // Sök i hela stycken så att formatering inte delar ord mitt i en träff.
+  function* sökträffar(term, skiftläge = true) {
+    if (!term) return
+    const mönster = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), skiftläge ? 'gu' : 'giu')
+    for (const block of [data.sidhuvud, data.block, data.sidfot]) {
+      for (const del of textdelar(block)) {
+        const text = (del.runs ?? []).map(run => run.text).join('')
+        for (const träff of text.matchAll(mönster)) {
+          yield { del, text, start: träff.index, slut: träff.index + träff[0].length }
+        }
+      }
+    }
+  }
+
+  function ersättAlla(term, ersättning, skiftläge = true) {
     let antal = 0
-    ändra((d) => {
-      for (const block of d.block) antal += ersättIBlock(block, term, ersättning)
-      for (const block of d.sidhuvud ?? []) antal += ersättIBlock(block, term, ersättning)
-      for (const block of d.sidfot ?? []) antal += ersättIBlock(block, term, ersättning)
+    const ändringar = new Map()
+    let position, index, nya
+    for (const { del, start, slut } of sökträffar(term, skiftläge)) {
+      if (!ändringar.has(del)) {
+        nya = del.runs.map(run => ({ ...run, text: '' }))
+        ändringar.set(del, nya)
+        position = index = 0
+      }
+      // Flytta fram till träffen och behåll allt före den. Ersättningen
+      // får första tecknets format, även när träffen går över flera runs.
+      while (position + del.runs[index].text.length <= start) {
+        const run = del.runs[index]
+        position += run.text.length
+        index++
+      }
+      nya[index].text += del.runs[index].text.slice(nya[index].läst ?? 0, start - position) + ersättning
+      while (position + del.runs[index].text.length < slut) {
+        nya[index].läst = del.runs[index].text.length
+        position += del.runs[index++].text.length
+      }
+      nya[index].läst = slut - position
+      antal++
+    }
+    if (antal) ändra(() => {
+      for (const [del, runs] of ändringar) {
+        for (const [i, run] of runs.entries()) {
+          run.text += del.runs[i].text.slice(run.läst ?? 0)
+          delete run.läst
+        }
+        del.runs = normaliseraRuns(runs)
+      }
     }, { grupp: 'ersatt' })
     return antal
   }
@@ -931,6 +947,7 @@ export function skapaModell(dokument) {
     sättIndrag,
     ändraPunktNivå,
     sättSida,
+    sökträffar,
     ersättAlla,
     sättHuvud,
     sättHuvudBlock,

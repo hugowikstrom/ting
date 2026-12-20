@@ -150,9 +150,7 @@ export function bestamMime(buffer) {
   return { mime: MIME.bin, filtyp: 'bin' }
 }
 
-// Endast dessa typer visas i förhandsvisningen. SVG visas bara via <img>
-// (som aldrig kör inbäddad script), aldrig via iframe/object. OOXML laddas
-// alltid ner, aldrig in i sidan.
+// Direktöppnade SVG-filer ska laddas ner. Drive kan ändå visa dem som bild via <img>.
 export function visasInline(mime) {
   return (
     mime === MIME.pdf ||
@@ -160,7 +158,6 @@ export function visasInline(mime) {
     mime === MIME.jpeg ||
     mime === MIME.gif ||
     mime === MIME.webp ||
-    mime === MIME.svg ||
     mime === MIME.mp4 ||
     mime === MIME.webm ||
     mime === MIME.mp3 ||

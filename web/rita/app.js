@@ -256,6 +256,11 @@ window.addEventListener('resize', () => {
 function ritaAllt({ endastVal = false } = {}) {
   if (!modell) return
   const data = modell.data()
+  if (!data.slides[index]) {
+    index = data.slides.length - 1
+    duk.avmarkera()
+  }
+  titelFalt.value = data.titel ?? ''
   duk.rita(index)
   dukEl.style.zoom = String(skalaFörDuk())
   if (bildstatusEl) {
@@ -276,7 +281,7 @@ function markeraAktivMiniatyr() {
 function ritaSlidlista() {
   if (!modell) return
   const data = modell.data()
-  const skala = 0.14
+  const skala = Math.min(0.14, 134 / data.storlek.bredd, 76 / data.storlek.hojd)
   slidlista.replaceChildren()
 
   for (const [i, sida] of data.slides.entries()) {
@@ -369,6 +374,7 @@ async function öppna(id) {
   })
 
   autosparning = skapaAutosparning({
+    varnaVidOmladdning: true,
     data: () => {
       const json = modell.tillJson()
       json.titel = titelFalt.value.trim()
@@ -377,13 +383,14 @@ async function öppna(id) {
       delete json.tema
       return json
     },
-    spara: (json) => api(`/api/ritningar/${ritning.id}`, jsonKropp(json)),
+    spara: (json) => api(`/api/ritningar/${ritning.id}`, jsonKropp({ ...json, version: ritning.version })),
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         setStatus('Sparar…')
       } else if (status.typ === 'sparat') {
         modell.sättVersion(status.data.version)
         ritning.version = status.data.version
+        if (autosparning.harVäntande()) return
         setStatus(`Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false
@@ -455,7 +462,8 @@ function ansultLiveStrom(id) {
       return
     }
     if (!Number.isInteger(payload.version)) return
-    setTimeout(() => hanteraFjärrSparat(payload), 250)
+    // Även den egna sparningen aviseras, ibland långt före HTTP-svaret.
+    autosparning.inväntaKö().then(() => hanteraFjärrSparat(payload))
   })
 }
 
@@ -657,9 +665,13 @@ function kopplaPenna() {
 
 // --- Ångra, tangentbord och status ----------------------------------
 
+function markeraAlla() {
+  sättPennaAktiv(false)
+  duk.väljFlera(modell.data().slides[index].element.map((el) => el.id))
+}
+
 function ångra() {
   if (modell?.ångra()) {
-    if (!modell.data().slides[index]) index = Math.max(0, modell.data().slides.length - 1)
     duk.avmarkera()
     ritaAllt()
     autosparning?.schemalägg()
@@ -668,7 +680,6 @@ function ångra() {
 
 function görOm() {
   if (modell?.görOm()) {
-    if (!modell.data().slides[index]) index = Math.max(0, modell.data().slides.length - 1)
     duk.avmarkera()
     ritaAllt()
     autosparning?.schemalägg()
@@ -697,8 +708,29 @@ function tryckKommando(kommando) {
 
 async function laddaNerPng() {
   if (!modell) return
-  const stage = dukEl
   const data = modell.data()
+  // En fristående SVG ärver inte sidans CSS. Rita i originalstorlek utan
+  // urval och handtag och bädda in dukens stilar och eventuella bilder.
+  const stage = ritaSlide(document.createElement('div'), data.slides[index], data.storlek, data.tema)
+  const stil = document.createElement('style')
+  const mall = document.querySelector('link[href$="/presentation/presentation.css"]').sheet
+  stil.textContent = [...mall.cssRules]
+    .filter(regel => regel.selectorText?.startsWith('.p-') || regel.selectorText === '.presentation-stage')
+    .map(regel => regel.cssText).join('\n')
+  stage.prepend(stil)
+  try {
+    for (const bild of stage.querySelectorAll('img')) {
+      await bild.decode()
+      const kopia = document.createElement('canvas')
+      kopia.width = bild.naturalWidth
+      kopia.height = bild.naturalHeight
+      kopia.getContext('2d').drawImage(bild, 0, 0)
+      bild.src = kopia.toDataURL()
+    }
+  } catch {
+    besked.visa('Kunde inte läsa en bild i ritningen.')
+    return
+  }
   // Enkel rastrering utan externa beroenden: bygg om sidans DOM som en
   // SVG <foreignObject> och rita den på en <canvas> — fungerar för alla
   // element som redan renderas som HTML/CSS, precis det duken gör.
@@ -781,7 +813,7 @@ function växlaSorterare() {
 sorterareKnapp?.addEventListener('click', växlaSorterare)
 
 document.addEventListener('keydown', (händelse) => {
-  if (!modell) return
+  if (!modell || document.querySelector('dialog[open]')) return
   const ctrl = händelse.ctrlKey || händelse.metaKey
   const iFält = Boolean(
     händelse.target.closest?.('input, textarea, select, [contenteditable="true"]'),
@@ -802,6 +834,11 @@ document.addEventListener('keydown', (händelse) => {
 
   if (ctrl) {
     const tangent = händelse.key.toLowerCase()
+    if (!händelse.shiftKey && tangent === 'a' && sorterareEl.hidden) {
+      händelse.preventDefault()
+      markeraAlla()
+      return
+    }
     if (!händelse.shiftKey && ['b', 'i', 'u'].includes(tangent) && duk?.valtId()) {
       händelse.preventDefault()
       const format = tangent === 'b' ? 'fet' : tangent === 'i' ? 'kursiv' : 'understruken'
@@ -891,7 +928,10 @@ document.addEventListener('click', (händelse) => {
   }
 
   if (kommando === 'ny') nyRitning()
-  else if (kommando === 'ladda-ner') laddaNerPng()
+  else if (kommando === 'markera-alla') {
+    stängSorterare()
+    markeraAlla()
+  } else if (kommando === 'ladda-ner') laddaNerPng()
   else if (kommando === 'ta-bort') taBortRitning()
   else if (kommando === 'stang') window.location.href = '/'
   else if (kommando === 'helskarm') växlaHelskärm()

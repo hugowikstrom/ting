@@ -28,6 +28,7 @@ const KLIENT = globalThis.crypto?.randomUUID?.() ??
   `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
 
 const sokdialog = document.querySelector('#sokdialog')
+const sokresultat = document.querySelector('#sokresultat')
 const soktext = document.querySelector('#soktext')
 const ersatttext = document.querySelector('#ersatttext')
 const sokIFormler = document.querySelector('#sok-i-formler')
@@ -61,6 +62,7 @@ let sparTimer = null
 let sparaKo = Promise.resolve()
 let harKonflikt = false
 let ospard = false
+let andringsnummer = 0
 let kommentarer = null
 let es = null
 let tystOmladdningTimer = null
@@ -303,11 +305,18 @@ function bytNamnPåBlad(gammalt) {
 function schemalaggSparning() {
   if (harKonflikt) return
   clearTimeout(sparTimer)
+  andringsnummer += 1
   ospard = true
   sparatFalt.textContent = 'Sparar…'
   sparatFalt.classList.remove('fel')
   sparTimer = setTimeout(() => spara(), 700)
 }
+
+window.addEventListener('beforeunload', (händelse) => {
+  if (!ospard && !interaktion?.harUtkast()) return
+  händelse.preventDefault()
+  händelse.returnValue = true
+})
 
 window.addEventListener('pagehide', () => {
   if (ospard) spara()
@@ -324,9 +333,12 @@ function spara() {
   clearTimeout(sparTimer)
   const data = modell.tillJson()
   data.titel = titelFalt.value.trim()
-  data.version = bok.version
+  const sparadAndring = andringsnummer
 
   sparaKo = sparaKo.then(async () => {
+    if (harKonflikt) return
+    // En tidigare sparning i kön kan ha höjt versionen.
+    data.version = bok.version
     try {
       const { svar, data: ny } = await api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
         method: 'PUT',
@@ -348,6 +360,7 @@ function spara() {
 
       bok.version = ny.version
       bok.andrad = ny.andrad
+      if (sparadAndring !== andringsnummer || harKonflikt) return
       ospard = false
       sparatFalt.textContent = `Sparat ${klockslag(ny.andrad)}`
       sparatFalt.classList.remove('fel')
@@ -376,7 +389,7 @@ function ritaVisare(lista) {
 function schemaläggTystOmladdning() {
   clearTimeout(tystOmladdningTimer)
   tystOmladdningTimer = setTimeout(() => {
-    if (ospard || harKonflikt) return
+    if (ospard || harKonflikt || interaktion?.harUtkast()) return
     window.location.reload()
   }, 1200)
 }
@@ -396,7 +409,7 @@ function öppnaStröm() {
   es.addEventListener('sparat', (händelse) => {
     const data = JSON.parse(händelse.data)
     if (!bok || data.version <= bok.version) return
-    if (ospard) {
+    if (ospard || interaktion?.harUtkast()) {
       if (!harKonflikt && bok && data.version !== bok.version) {
         harKonflikt = true
         konflikt.hidden = false
@@ -564,9 +577,31 @@ function sorteradeCeller() {
     .sort((a, b) => (a.rad - b.rad) || (a.kol - b.kol))
 }
 
-function hittaNasta() {
+function oppnaSokdialog() {
+  const skyddat = Boolean(modell.aktuelltBlad()?.skyddat)
+  document.querySelector('#ersatt-ett').disabled = skyddat
+  document.querySelector('#ersatt-alla').disabled = skyddat
+  if (!sokdialog.open) sokdialog.showModal()
+  soktext.focus()
+  soktext.select()
+}
+
+function sokmonster() {
   const vad = soktext.value
-  if (!vad) return false
+  if (!vad) return null
+  const bokstavligt = vad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const uttryck = document.querySelector('#sok-hel-cell').checked ? `^${bokstavligt}$` : bokstavligt
+  return new RegExp(uttryck, document.querySelector('#sok-skiftlage').checked ? 'u' : 'iu')
+}
+
+function ersattText(text, monster) {
+  // En funktion behåller även ersättningar som "$&" och "$$" ordagrant.
+  return text.replace(monster, () => ersatttext.value)
+}
+
+function hittaNasta() {
+  const monster = sokmonster()
+  if (!monster) return false
   const celler = sorteradeCeller()
   if (!celler.length) return false
 
@@ -578,11 +613,11 @@ function hittaNasta() {
     if (start <= 0) start = 0
   }
 
-  const ned = vad.toLocaleLowerCase('sv')
   for (let i = 0; i < celler.length; i += 1) {
     const post = celler[(start + i) % celler.length]
     const ref = { blad: modell.data.aktivaBlad, rad: post.rad, kol: post.kol }
-    if (sokbarText(ref).toLocaleLowerCase('sv').includes(ned)) {
+    if (monster.test(sokbarText(ref))) {
+      sokresultat.value = `Träff i ${post.ref}`
       sokPosition = { rad: post.rad, kol: post.kol }
       modell.angeUrval(ref)
       interaktion.efterUrval()
@@ -593,17 +628,18 @@ function hittaNasta() {
 }
 
 function ersattEtt() {
-  const vad = soktext.value
-  if (!vad) return false
+  const monster = sokmonster()
+  if (!monster) return false
   const u = modell.urval()
   const cell = modell.hamtaCell(u.aktiv)
   if (!cell || cell.f) return hittaNasta()
   const text = visaCell(u.aktiv)
-  if (!text.toLocaleLowerCase('sv').includes(vad.toLocaleLowerCase('sv'))) {
+  if (!monster.test(text)) {
     return hittaNasta()
   }
-  const monster = new RegExp(vad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
-  modell.skriv(u.aktiv, text.replace(monster, ersatttext.value), {
+  const ersattningsmonster = new RegExp(monster, monster.flags + 'g')
+  sokresultat.value = `Ersatte i ${namnruta.value}`
+  modell.skriv(u.aktiv, ersattText(text, ersattningsmonster), {
     typ: typeof cell.v === 'string' ? 'text' : 'auto',
   })
   interaktion.efterUrval()
@@ -611,29 +647,32 @@ function ersattEtt() {
 }
 
 function ersattAlla() {
-  const vad = soktext.value
-  if (!vad) return 0
-  const monster = new RegExp(vad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
-  let antal = 0
+  const monster = sokmonster()
+  if (!monster) return 0
+  const ersattningsmonster = new RegExp(monster, monster.flags + 'g')
   const ettBlad = modell.aktuelltBlad()
+  const traffar = []
+  for (const [ref, cell] of Object.entries(ettBlad.celler)) {
+    if (cell.f) continue
+    const stil = cell.stil ? modell.data.format[cell.stil] : null
+    const text = formateraVarde(cell.v ?? null, stil?.nummerformat, {
+      datum1904: modell.data.datum1904,
+    })
+    if (monster.test(text)) traffar.push({ ref, cell, text })
+  }
 
+  // En tom transaktion skulle rensa Gör om trots att inget ändrades.
+  if (!traffar.length) return 0
   modell.transaktion(() => {
-    for (const [ref, cell] of Object.entries(ettBlad.celler)) {
-      if (cell.f) continue
-      const stil = cell.stil ? modell.data.format[cell.stil] : null
-      const text = formateraVarde(cell.v ?? null, stil?.nummerformat, {
-        datum1904: modell.data.datum1904,
-      })
-      if (!text.toLocaleLowerCase('sv').includes(vad.toLocaleLowerCase('sv'))) continue
+    for (const { ref, cell, text } of traffar) {
       const punkt = { blad: ettBlad.namn, ref }
-      modell.skriv(punkt, text.replace(monster, ersatttext.value), {
+      modell.skriv(punkt, ersattText(text, ersattningsmonster), {
         typ: typeof cell.v === 'string' ? 'text' : 'auto',
       })
-      antal += 1
     }
   })
   interaktion.efterUrval()
-  return antal
+  return traffar.length
 }
 
 function tolkaVillkorsvarde(text) {
@@ -677,15 +716,25 @@ function öppnaAutofilter() {
 }
 
 function kopplaDialoger() {
-  document.querySelector('#sok-nasta').addEventListener('click', () => {
-    if (!hittaNasta()) visaBesked('Inga fler träffar.')
+  sokdialog.addEventListener('close', () => {
+    sokresultat.value = ''
+    sokPosition = null
+  })
+  sokdialog.addEventListener('input', (handelse) => {
+    sokresultat.value = ''
+    if (handelse.target !== ersatttext) sokPosition = null
+  })
+  sokdialog.addEventListener('submit', (handelse) => {
+    if (handelse.submitter?.value === 'stang') return
+    handelse.preventDefault()
+    if (!hittaNasta()) sokresultat.value = 'Inga träffar.'
   })
   document.querySelector('#ersatt-ett').addEventListener('click', () => {
-    if (!ersattEtt()) visaBesked('Inga fler träffar.')
+    if (!ersattEtt()) sokresultat.value = 'Inga träffar.'
   })
   document.querySelector('#ersatt-alla').addEventListener('click', () => {
     const antal = ersattAlla()
-    visaBesked(antal ? `${antal} celler ersattes.` : 'Inga träffar.')
+    sokresultat.value = antal ? `Ersatta celler: ${antal}` : 'Inga träffar.'
   })
 
   document.querySelector('#diagram-skapa').addEventListener('click', () => {
@@ -878,7 +927,12 @@ async function startaKalkylark(id) {
           visaBesked('Lös konflikten innan du laddar ner kalkylarket.')
           return
         }
-        window.location.href = `/api/ark/${bok.id}/xlsx`
+        const länk = document.createElement('a')
+        länk.href = `/api/ark/${bok.id}/xlsx`
+        länk.download = `${titelFalt.value.trim() || 'kalkylark'}.xlsx`
+        document.body.append(länk)
+        länk.click()
+        länk.remove()
       },
       'skriv-ut': () => skrivUtKalkyl(),
       'infoga-rad-over': () => {
@@ -983,11 +1037,7 @@ async function startaKalkylark(id) {
           visaBesked(fel.message)
         }
       },
-      sok: () => {
-        sokdialog.showModal()
-        soktext.focus()
-        soktext.select()
-      },
+      sok: oppnaSokdialog,
       diagram: () => {
         diagramtitel.value = ''
         diagramdialog.showModal()
@@ -1249,14 +1299,7 @@ document.addEventListener('keydown', (handelse) => {
     (handelse.key.toLowerCase() === 'f' || handelse.key.toLowerCase() === 'h')
   ) {
     handelse.preventDefault()
-    if (sokdialog.open) {
-      soktext.focus()
-      soktext.select()
-    } else {
-      sokdialog.showModal()
-    }
-    soktext.focus()
-    soktext.select()
+    oppnaSokdialog()
   }
 })
 

@@ -217,8 +217,9 @@ export function skapaInteraktion({
     }
     const punkt = aktiv()
     const cell = modell.hamtaCell(punkt)
-    const utgång = text ?? råText(cell)
-    redigering = { punkt: { ...punkt }, källa, ursprunglig: utgång }
+    const ursprunglig = råText(cell)
+    const utgång = text ?? ursprunglig
+    redigering = { punkt: { ...punkt }, källa, ursprunglig }
 
     if (källa === 'formel') {
       formelfalt.value = ersatt ? text ?? '' : utgång
@@ -769,7 +770,8 @@ export function skapaInteraktion({
     startaRedigering,
     avslutaRedigering,
     avbrytRedigering,
-    arRedigerar: () => Boolean(redigering),
+    harUtkast: () => Boolean(redigering &&
+      (redigering.källa === 'formel' ? formelfalt.value : inmatning.value) !== redigering.ursprunglig),
     besked,
     urvalTillTsv,
   }

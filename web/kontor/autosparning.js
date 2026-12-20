@@ -20,12 +20,19 @@ export function skapaAutosparning({
   påStatus = () => {},
   påKonflikt = () => {},
   fördröjning = 700,
+  varnaVidOmladdning = false,
 }) {
   let timer = null
   let kö = Promise.resolve()
   let konflikt = false
   let väntande = false
-  let nätverksfel = false
+  let antalIKö = 0
+  const lyssnare = new AbortController()
+
+  function varna(event) {
+    event.preventDefault()
+    event.returnValue = true
+  }
 
   function status(uppdatering) {
     try {
@@ -39,6 +46,7 @@ export function skapaAutosparning({
     if (konflikt) return kö
     clearTimeout(timer)
     väntande = true
+    if (varnaVidOmladdning) window.addEventListener('beforeunload', varna)
     status({ typ: 'sparar' })
     timer = setTimeout(() => {
       timer = null
@@ -51,7 +59,6 @@ export function skapaAutosparning({
     if (konflikt || !väntande) return kö
     clearTimeout(timer)
     timer = null
-    väntande = false
 
     // Ögonblicksbilden tas här, utanför kön, så att senare ändringar inte
     // smyger sig in i en sparning som redan är på väg.
@@ -63,10 +70,20 @@ export function skapaAutosparning({
       return kö
     }
 
+    väntande = false
+    antalIKö++
     kö = kö.then(async () => {
-      if (konflikt) return null
+      if (konflikt) {
+        antalIKö--
+        return null
+      }
       try {
-        const resultat = await spara(ögonblick)
+        let resultat
+        try {
+          resultat = await spara(ögonblick)
+        } finally {
+          antalIKö--
+        }
         if (resultat?.svar?.status === 409) {
           konflikt = true
           status({ typ: 'konflikt', data: resultat.data })
@@ -76,14 +93,16 @@ export function skapaAutosparning({
         if (!resultat?.svar?.ok) {
           throw new Error(resultat?.data?.fel ?? `Fel ${resultat?.svar?.status ?? '?'}`)
         }
-        nätverksfel = false
+        if (varnaVidOmladdning && !väntande && !antalIKö) {
+          window.removeEventListener('beforeunload', varna)
+        }
         status({ typ: 'sparat', data: resultat.data })
         return resultat.data
       } catch (fel) {
         // Ett nätverksfel får inte tyst tappa ändringen: behåll den som
         // väntande och försök igen när webbläsaren är online igen.
-        nätverksfel = true
-        väntande = true
+        // En senare köad ögonblicksbild innehåller redan ändringen.
+        if (!antalIKö) väntande = true
         status({ typ: 'fel', fel })
         return null
       }
@@ -100,6 +119,8 @@ export function skapaAutosparning({
   }
 
   function stäng() {
+    lyssnare.abort()
+    if (varnaVidOmladdning) window.removeEventListener('beforeunload', varna)
     clearTimeout(timer)
     timer = null
   }
@@ -112,15 +133,12 @@ export function skapaAutosparning({
   // Sidan kan stängas, döljas eller tappa nätet mitt i debouncefönstret.
   // Då måste den väntande ändringen sparas innan webbläsaren släpper den.
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    window.addEventListener('pagehide', () => {
-      sparaNu()
-    })
+    const signal = lyssnare.signal
+    window.addEventListener('pagehide', sparaNu, { signal })
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') sparaNu()
-    })
-    window.addEventListener('online', () => {
-      if (väntande || nätverksfel) sparaNu()
-    })
+    }, { signal })
+    window.addEventListener('online', sparaNu, { signal })
   }
 
   return {
@@ -130,6 +148,7 @@ export function skapaAutosparning({
     stäng,
     återställ,
     ärKonflikt: () => konflikt,
-    harVäntande: () => väntande,
+    harVäntande: () => väntande || antalIKö > 0,
+    inväntaKö: () => kö,
   }
 }

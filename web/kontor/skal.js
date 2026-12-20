@@ -169,7 +169,7 @@ async function start() {
   }
 
   // Introduktionsfilmen för den app man står i. Spelaren ligger i film.js.
-  const app = window.location.pathname.split('/')[1] || 'start'
+  const app = window.location.pathname.slice(window.lokalBas?.length ?? 1).split('/')[0] || 'start'
   const filmKnapp = el('button', 'skal-knapp skal-film')
   filmKnapp.type = 'button'
   // Nyhetssidan har ingen egen film; där visas skrivbordets.
@@ -203,7 +203,14 @@ async function start() {
   const utKnapp = el('button', 'skal-ut', 'Logga ut')
   utKnapp.type = 'button'
   utKnapp.addEventListener('click', loggaUt)
-  kontoPanel.append(kontaktLänk, utKnapp)
+  const variant = el('a', 'skal-kontolänk skal-variant',
+    window.lokalBas ? 'Öppna webbvarianten' : 'Kör ting lokalt i webbläsaren')
+  variant.href = window.webbAdress ?? '/lokalt/'
+  kontoPanel.append(kontaktLänk, variant)
+  if (!window.lokalBas) kontoPanel.append(utKnapp)
+  const genväg = variant.cloneNode(true)
+  genväg.setAttribute('role', 'menuitem')
+  appPanel.append(genväg)
 
   const höger = el('div', 'skal-höger')
   höger.append(filmKnapp, ...temaväljare(skal), apparKnapp, appPanel, kontoKnapp, kontoPanel)
@@ -256,7 +263,7 @@ async function start() {
   })
 }
 
-if ('serviceWorker' in navigator) {
+if (!window.lokalBas && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js').catch(() => {})
 }
 

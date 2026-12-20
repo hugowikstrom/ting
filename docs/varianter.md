@@ -11,7 +11,7 @@ Med Node 24 och npm i projektroten kan du köra följande kommandon.
 ```sh
 npm run wasm                 # bygg och öppna sedan http://127.0.0.1:8299
 TING_PORT=8399 npm run wasm  # välj annan port
-npm run bygg:wasm            # bygg endast dist/wasm/
+npm run bygg:wasm            # bygg dist/wasm/ och dist/lokalt/
 npm run e2e:wasm             # bygg och testa i Chrome
 ```
 
@@ -24,6 +24,37 @@ inte. Låt webbläsaren kontrollera uppdateringar av `/service-worker.js`.
 Vid första besöket lagras gränssnittet och Wasm lokalt. Apparna fungerar
 sedan även utan nät så länge cachen finns kvar. De valfria filmerna hämtas
 från samma statiska webbplats vid uppspelning. Inga externa tjänster behövs.
+
+## Publicera på den vanliga servern
+
+Kör `npm run bygg:wasm` i den version av ting som servern kör. Bygget
+skapar två separata kataloger som ignoreras av Git. `dist/wasm/` använder
+basen `/` för en egen webbrot. `dist/lokalt/` använder `/lokalt/` för
+den vanliga Node-servern. Behåll katalogerna efter bygget.
+
+Starta om Node-tjänsten när serverkoden har ändrats. Bygg på nytt efter
+ändringar i webbklienten, serverlogiken eller Wasm-koden. Ett färdigt
+bygge ersätter föregående katalog. För att återgå till en tidigare utgåva
+kan du bygga om den versionen och starta om motsvarande serverkod.
+Exportera data före versionsbyten som ändrar filformat.
+
+Kontrollera i ett privat webbläsarfönster att
+[ting lokalt](https://ting.nattviken.com/lokalt/) öppnas utan inloggning.
+Länken finns även på inloggningssidan och i kontomenyn och Mer.
+Om bygget saknas ger servern HTTP 503 med en bygginstruktion. Den publika
+sökvägen serverar bara statiska filer. En direkt nätbegäran till
+`/lokalt/api/drive` ska ge 404. Webbläsaren hämtar `quickjs.wasm` som
+`application/wasm`. Filmer stöder byteintervall.
+
+Den lokala service workern har scope `/lokalt/`. Webbvariantens worker
+lämnar den sökvägen orörd. Lokala appar startar när rätt worker styr
+fliken och skickar API-anrop till `/lokalt/api/`. En ny version byter
+resurscache men behåller databasen `ting-lokalt:/lokalt/` och egna
+visningsval. Den fristående utgåvan behåller databasen `ting-lokalt`.
+Samtliga skript på samma ursprung delar webbläsarens säkerhetsgräns.
+Olika lagringsnamn förhindrar sammanblandning men ger inget åtkomstskydd
+mot annan kod på samma webbplats. Att logga ut från webbvarianten
+raderar inte lokala filer.
 
 ## Data och flytt
 
@@ -55,22 +86,29 @@ appmodulerna körs. Den fångar lokala API-anrop även för filhämtning.
 
 `wasm/worker.js` kör ett anrop i taget. Vid ändring sparas hela det
 virtuella filsystemet i en IndexedDB-transaktion innan klienten får svar.
-Vid omstart läses det tillbaka. Använd små arbetsytor. Hela samlingen
-serialiseras för varje anrop och binärfiler kodas i base64. Stora filer
-kan därför nå minnesgränsen långt före webbläsarens lagringskvot.
+Vid omstart läses det tillbaka. Binärdata skickas som ArrayBuffer mellan
+webbläsaren och QuickJS. Lagring och säkerhetskopior använder fortfarande
+base64. Hela samlingen serialiseras vid ändringar. Stora samlingar kan
+därför nå minnesgränsen före webbläsarens lagringskvot.
 
 ## Licenser
 
 Ting behåller EUPL-1.2. QuickJS, quickjs-emscripten-core,
 @jitl/quickjs-wasmfile-release-sync, buffer, base64-js och fflate har
 MIT-licens. ieee754 använder BSD-3-Clause. Bygget kopierar licenstexterna
-till `dist/wasm/licenser/`. esbuild (MIT) används bara vid bygget.
+till `licenser/` i båda utgåvorna. esbuild (MIT) används bara vid bygget.
 Versionerna finns i `wasm/package-lock.json`.
 
 ## Kontroll
 
-Testet använder projektets Playwright-hjälp med `CHROME` och
-`PLAYWRIGHT_CORE`. Det mäter ankommande API-anrop på den statiska
-servern, testar sparande och omladdning i alla nio appar och läser
-tillbaka en export i en ny profil. Skärmbilderna sparas i
-`var/design-skarmbilder/wasm/`.
+Kör `npm run e2e:wasm` med projektets Playwright-hjälp, `CHROME` och
+`PLAYWRIGHT_CORE`. Testet använder både en statisk server och en vanlig
+ting-server med egna testdata. Det kontrollerar samdrift med inloggning
+och Mail samt uppdatering till ett nytt bygge med bevarade filer.
+
+På 1440 och 390 px testas de nio apparna under `/lokalt/`, inklusive
+omladdning, radering, temabyte, nätfri start och återställning av hela
+arbetsytan i en ny profil. Separata prov omfattar Drive med 20 MiB,
+bilder i dokument, DOCX, XLSX, PPTX, vCard, iCalendar, PNG från Rita och
+CSV från Projekt. För appar utan egen import används den gemensamma
+säkerhetskopian. Skärmbilder sparas i `var/design-skarmbilder/wasm/`.

@@ -70,6 +70,16 @@ try {
         parseFloat(fokus.outlineWidth) >= 2 && getComputedStyle(document.querySelector('.vik')).display === 'none' &&
         document.documentElement.scrollWidth <= innerWidth
     }))
+    await page.click('#temaknapp')
+    e2e.kolla('Svartvit lämnar alla färgprov ofiltrerade ' + läge,
+      await page.locator('.skal-färgprov').evaluateAll((prov, antal) =>
+        prov.length === antal && prov.every(el => {
+          for (; el; el = el.parentElement) {
+            if (getComputedStyle(el).filter !== 'none') return false
+          }
+          return true
+        }), teman.length))
+    await page.keyboard.press('Escape')
   }
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(server.bas + '/mail')

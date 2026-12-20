@@ -54,10 +54,10 @@ function serialisera(id, fn) {
   return resultat
 }
 
-function tal(varde, min, max, standard) {
+function tal(varde, min, max, standard, precision = 10) {
   const n = Number(varde)
   if (!Number.isFinite(n)) return standard
-  return Math.round(Math.min(max, Math.max(min, n)) * 10) / 10
+  return Math.round(Math.min(max, Math.max(min, n)) * precision) / precision
 }
 
 function idEllerNy(varde) {
@@ -93,15 +93,26 @@ function saneraLinje(linje) {
 
 function saneraPunkter(punkter) {
   if (!Array.isArray(punkter)) return []
-  return punkter.slice(0, MAX_PUNKTER).map((p) => ({
-    x: tal(p?.x, -0.5, 1.5, 0),
-    y: tal(p?.y, -0.5, 1.5, 0),
-  }))
+  // Fördela provpunkterna över hela linjen så att slutet inte klipps av.
+  const antal = Math.min(MAX_PUNKTER, punkter.length)
+  return Array.from({ length: antal }, (_, i) => {
+    const p = punkter[antal === punkter.length ? i : Math.round(i * (punkter.length - 1) / (antal - 1))]
+    return {
+      x: tal(p?.x, -0.5, 1.5, 0, 1e6),
+      y: tal(p?.y, -0.5, 1.5, 0, 1e6),
+    }
+  })
 }
 
-function saneraElement(element) {
+function saneraElement(element, räknare, djup = 0) {
   if (!element || typeof element !== 'object') return null
-  if (!['text', 'form', 'bild', 'frihand'].includes(element.typ)) return null
+  if (!['text', 'form', 'bild', 'frihand', 'grupp'].includes(element.typ)) return null
+  if (djup > 16) throw fel(413, 'För många nivåer av grupper i ritningen')
+  if (element.typ === 'grupp') räknare.grupper++
+  else räknare.objekt++
+  if (räknare.objekt > MAX_ELEMENT || räknare.grupper > MAX_ELEMENT) {
+    throw fel(413, `Sidan har för många element (högst ${MAX_ELEMENT})`)
+  }
 
   const grund = {
     id: idEllerNy(element.id),
@@ -111,6 +122,22 @@ function saneraElement(element) {
     bredd: tal(element.bredd, 1, 20000, 320),
     hojd: tal(element.hojd, 1, 20000, 180),
     rotation: tal(element.rotation, -360, 360, 0),
+  }
+
+  if (element.typ === 'grupp') {
+    const barn = []
+    for (const del of Array.isArray(element.barn) ? element.barn : []) {
+      const ren = saneraElement(del, räknare, djup + 1)
+      if (!ren) continue
+      barn.push({
+        ...ren,
+        xPct: tal(del.xPct, 0, 1, 0, 1e6),
+        yPct: tal(del.yPct, 0, 1, 0, 1e6),
+        breddPct: tal(del.breddPct, 0.000001, 1, 1, 1e6),
+        hojdPct: tal(del.hojdPct, 0.000001, 1, 1, 1e6),
+      })
+    }
+    return barn.length ? { ...grund, barn } : null
   }
 
   if (element.typ === 'text') {
@@ -149,6 +176,7 @@ function saneraElement(element) {
 
 export function saneraSida(sida) {
   const källa = sida && typeof sida === 'object' ? sida : {}
+  const räknare = { grupper: 0, objekt: 0 }
   const element = Array.isArray(källa.element) ? källa.element : []
   if (element.length > MAX_ELEMENT) {
     throw fel(413, `Sidan har för många element (högst ${MAX_ELEMENT})`)
@@ -156,7 +184,7 @@ export function saneraSida(sida) {
   return {
     id: idEllerNy(källa.id),
     bakgrund: saneraFärg(källa.bakgrund) ?? '#ffffff',
-    element: element.map(saneraElement).filter(Boolean),
+    element: element.map((el) => saneraElement(el, räknare)).filter(Boolean),
   }
 }
 

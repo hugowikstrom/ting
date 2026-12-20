@@ -133,6 +133,22 @@
   border-right: 1px solid var(--g-border, var(--linje, #dadce0));
 }
 
+.mail-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 4px 16px;
+  font-size: 13px;
+}
+
+.mail-filter label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
 .mail-listhuvud {
   position: sticky;
   top: 0;
