@@ -363,6 +363,20 @@ export function skapaAuth({
     misslyckanden.delete(`epost:${ip}:${epost}`)
   }
 
+  // Nytt konto för en verifierad e-postadress. Det allra första kontot blir
+  // admin, annars finns ingen som kan sköta arbetsytan.
+  async function skapaKonto(epost, namn = '') {
+    const grupp = DOMÄN_GRUPPER[domänFrånEpost(epost)]
+    const första = (await listaAnvandare(dataDir)).length === 0
+    return skapaAnvandare(dataDir, {
+      namn: namn || epost.split('@')[0],
+      epost,
+      ...(första ? { roll: 'admin' } : {}),
+      ...(grupp ? { grupper: [grupp] } : {}),
+      losenordHash: await hashLosenord(randomBytes(24).toString('hex')),
+    })
+  }
+
   function kontrolleraRate(ip, epost) {
     const nu = Date.now()
     const ipPost = misslyckanden.get(`ip:${ip}`)
@@ -453,21 +467,35 @@ export function skapaAuth({
         return { hanterad: true }
       }
 
-      const anvandare = await hittaAnvandareViaEpost(dataDir, epost)
+      let anvandare = await hittaAnvandareViaEpost(dataDir, epost)
       const giltig = anvandare
         ? await verifieraLosenord(losenord, anvandare.losenordHash)
         : await verifieraLosenord(losenord, dummyHash)
-      if (!anvandare || !giltig) {
+      // Det gemensamma lösenordet verifierar enheten utan mejl: rätt lösenord
+      // plus en e-postadress räcker, och kontot skapas om det saknas.
+      let viaGemensamt = false
+      if ((!anvandare || !giltig) && klientLösenHash && await verifieraLosenord(losenord, klientLösenHash)) {
+        const adress = normaliseraEpost(epost)
+        if (!adress || (!anvandare && /\.(local|localhost|test|invalid)$/.test(adress))) {
+          return { hanterad: true, svar: svara(res, 400, { fel: `Lösenordet stämmer, men ${epost} är ingen riktig e-postadress. Skriv din riktiga adress i fältet Din e-post och försök igen.` }) }
+        }
+        anvandare ??= await skapaKonto(adress)
+        viaGemensamt = true
+      }
+      if (!anvandare || (!giltig && !viaGemensamt)) {
         räknaMisslyckande(ip, epost)
         return { hanterad: true, svar: svara(res, 401, { fel: 'Fel e-post eller lösenord' }) }
       }
 
       rensaMisslyckanden(ip, epost)
-      const token = skapaSession(anvandare)
-      const setCookie = cookie(COOKIE, token, {
-        maxAge: Math.floor(IDLE_MS / 1000),
-        secure: ärSäker(req),
-      })
+      const secure = ärSäker(req)
+      const setCookie = [
+        cookie(COOKIE, skapaSession(anvandare), { maxAge: Math.floor(IDLE_MS / 1000), secure }),
+        // Enheten blir ihågkommen när den verifierats med det gemensamma lösenordet.
+        ...(viaGemensamt
+          ? [cookie(ENHET_COOKIE, await kommIhågEnhet(anvandare, req), { maxAge: Math.floor(ENHET_MS / 1000), secure })]
+          : []),
+      ]
       return {
         hanterad: true,
         svar: svaraMedCookie(res, 200, {
@@ -619,15 +647,6 @@ export function skapaAuth({
       }
       räknaMisslyckande(ip, epost)
 
-      // En ny enhet verifieras med kontorets gemensamma lösenord innan någon
-      // länk mejlas. Fel lösenord räknas av spärren ovan.
-      if (klientLösenHash) {
-        const angivet = typeof kropp?.klientlosen === 'string' ? kropp.klientlosen.slice(0, 200) : ''
-        if (!angivet || !(await verifieraLosenord(angivet, klientLösenHash))) {
-          return { hanterad: true, svar: svara(res, 403, { fel: 'Fel lösenord för kontoret. Enheten måste verifieras med kontorets lösenord innan en länk kan mejlas.', klientlosen: true }) }
-        }
-      }
-
       // Högst tre länkar per IP-adress och timme, oavsett vilka adresser de
       // gäller, så att ingen kan använda ting för att mejla runt.
       const nuLänk = Date.now()
@@ -725,21 +744,8 @@ export function skapaAuth({
         return { hanterad: true, svar: svara(res, 401, { fel: 'Länken är förbrukad eller för gammal. Be om en ny.' }) }
       }
       let anvandare = await hittaAnvandareViaEpost(dataDir, post.epost)
-      let ny = false
-      if (!anvandare) {
-        const grupp = DOMÄN_GRUPPER[domänFrånEpost(post.epost)]
-        // Det allra första kontot blir admin, annars finns ingen som kan
-        // sköta arbetsytan.
-        const första = (await listaAnvandare(dataDir)).length === 0
-        anvandare = await skapaAnvandare(dataDir, {
-          namn: post.namn || post.epost.split('@')[0],
-          epost: post.epost,
-          ...(första ? { roll: 'admin' } : {}),
-          ...(grupp ? { grupper: [grupp] } : {}),
-          losenordHash: await hashLosenord(randomBytes(24).toString('hex')),
-        })
-        ny = true
-      }
+      const ny = !anvandare
+      if (ny) anvandare = await skapaKonto(post.epost, post.namn)
       const secure = ärSäker(req)
       const setCookie = [
         cookie(COOKIE, skapaSession(anvandare), { maxAge: Math.floor(IDLE_MS / 1000), secure }),

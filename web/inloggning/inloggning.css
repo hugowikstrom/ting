@@ -252,3 +252,7 @@
 #klientdel[hidden] {
   display: none;
 }
+
+.losenord-val[hidden] {
+  display: none;
+}

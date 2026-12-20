@@ -194,27 +194,41 @@ test('samma IP-adress får högst tre länkar i timmen', async () => {
   }
 })
 
-test('med kontorets lösenord satt krävs det innan en länk mejlas', async () => {
+test('det gemensamma lösenordet loggar in direkt, och länken kräver inget lösenord', async () => {
   const låda = brevlåda()
   const s = await startaAuth({
     skicka: låda.skicka,
     auth: { klientLösenHash: await hashLosenord('kontorets-test') },
   })
-  const begär = (kropp) => s.json('/api/autentisering/lank/begar', jsonInit(kropp, 'POST'))
+  const posta = (stig, kropp) => s.json(stig, jsonInit(kropp, 'POST'))
   try {
-    const status = await s.json('/api/autentisering/status')
-    assert.equal(status.data.klientlosen, true)
-
-    const utan = await begär({ epost: 'ny@nattviken.com' })
-    assert.equal(utan.svar.status, 403)
-    assert.equal(utan.data.klientlosen, true)
-    const fel = await begär({ epost: 'ny@nattviken.com', klientlosen: 'gissning' })
-    assert.equal(fel.svar.status, 403)
-    assert.equal(låda.brev.length, 0)
-
-    const rätt = await begär({ epost: 'ny@nattviken.com', klientlosen: 'kontorets-test' })
-    assert.equal(rätt.svar.status, 200)
+    // Länkvägen fungerar som vanligt, utan lösenord.
+    const länk = await posta('/api/autentisering/lank/begar', { epost: 'lank@nattviken.com' })
+    assert.equal(länk.svar.status, 200)
     assert.equal(låda.brev.length, 1)
+
+    const fel = await posta('/api/autentisering/logga-in', { epost: 'ny@nattviken.com', losenord: 'gissning' })
+    assert.equal(fel.svar.status, 401)
+
+    // Rätt gemensamt lösenord: kontot skapas, session och ihågkommen enhet sätts.
+    const in1 = await posta('/api/autentisering/logga-in', { epost: 'Ny@nattviken.com', losenord: 'kontorets-test' })
+    assert.equal(in1.svar.status, 200)
+    assert.equal(in1.data.anvandare.epost, 'ny@nattviken.com')
+    const satta = kakor(in1.svar)
+    assert.ok(satta.some((kaka) => kaka.startsWith('ting_enhet=')), 'enheten ska bli ihågkommen')
+    assert.equal(låda.brev.length, 1, 'inget mejl behövs för lösenordsvägen')
+
+    // Enhetskakan ensam räcker för att vara inloggad.
+    const enhet = satta.find((kaka) => kaka.startsWith('ting_enhet='))
+    const status = await s.json('/api/autentisering/status', { headers: { cookie: enhet } })
+    assert.equal(status.data.inloggad, true)
+
+    // Ett befintligt konto kommer också in med det gemensamma lösenordet.
+    const in2 = await posta('/api/autentisering/logga-in', { epost: 'test-anna@ting.local', losenord: 'kontorets-test' })
+    assert.equal(in2.svar.status, 200)
+    // Men en intern adress får inget nytt konto.
+    const intern = await posta('/api/autentisering/logga-in', { epost: 'pahitt@ting.local', losenord: 'kontorets-test' })
+    assert.equal(intern.svar.status, 400)
   } finally {
     await s.stäng()
   }

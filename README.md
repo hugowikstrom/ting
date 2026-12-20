@@ -62,10 +62,11 @@ efter en omstart. Utloggning glömmer enheten. Vem som får skapa konto styrs av
 `TING_REGISTRERING`: `domaner` (standard: bara `nattviken.com` och domänerna i
 `TING_REG_DOMANER`), `oppen` (vem som helst, standard i demokopian) eller `av`.
 Befintliga konton får alltid en länk. Samma IP-adress får begära högst tre
-länkar i timmen (`TING_LANKAR_PER_IP`). Med `TING_KLIENTLOSEN_HASH` satt måste
-en ny enhet dessutom ange kontorets gemensamma lösenord innan länken mejlas;
-raden skapas med `node scripts/mejl.mjs klientlosen` (lösenordet på stdin) och
-kan liksom `TING_REGISTRERING` ligga i `~/.config/ting/mejl.env`. `TING_PUBLIK_URL` bör sättas i drift så
+länkar i timmen (`TING_LANKAR_PER_IP`). Med `TING_KLIENTLOSEN_HASH` satt finns
+en andra väg in: e-post plus kontorets gemensamma lösenord loggar in direkt,
+utan mejl, skapar kontot om det saknas och kommer ihåg enheten. Raden skapas
+med `node scripts/mejl.mjs klientlosen` (lösenordet på stdin) och kan liksom
+`TING_REGISTRERING` ligga i `~/.config/ting/mejl.env`. `TING_PUBLIK_URL` bör sättas i drift så
 att länken alltid pekar rätt.
 
 **Mejlutskick.** Utan inställning går allt till det lokala testreläet på

@@ -42,21 +42,12 @@ function visaFormulär() {
   rubrik.textContent = RUBRIK
 }
 
-const klientdel = document.querySelector('#klientdel')
-const klientlosen = document.querySelector('#klientlosen')
-
-function visaKlientlösen() {
-  klientdel.hidden = false
-  klientlosen.disabled = false
-}
-
 async function redanInloggad() {
   try {
     const svar = await fetch('/api/autentisering/status', { headers: { accept: 'application/json' } })
     if (!svar.ok) return
     const data = await svar.json()
     if (data.inloggad) window.location.replace(nastaSida())
-    if (data.klientlosen) visaKlientlösen()
     if (data.demo) {
       demokonton.hidden = false
       demokonton.textContent = 'Demokonton: hugo@ting.local, anna@ting.local, erik@ting.local, maria@ting.local — lösenord demo1234.'
@@ -104,29 +95,16 @@ async function skickaLänk() {
     epost.select()
     return
   }
-  if (!klientdel.hidden && !klientlosen.value) {
-    visaFel('Skriv kontorets lösenord, så verifieras den här enheten och länken mejlas.')
-    klientlosen.focus()
-    return
-  }
   lankKnapp.disabled = true
   lankKnapp.textContent = 'Skickar mejlet…'
   try {
     const svar = await fetch('/api/autentisering/lank/begar', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        epost: adress,
-        nasta: nastaSida(),
-        ...(klientdel.hidden ? {} : { klientlosen: klientlosen.value }),
-      }),
+      body: JSON.stringify({ epost: adress, nasta: nastaSida() }),
     })
     const data = await svar.json().catch(() => null)
     if (!svar.ok) {
-      if (data?.klientlosen) {
-        visaKlientlösen()
-        klientlosen.select()
-      }
       visaFel(svar.status === 404
         ? 'Inloggningslänkar är inte påslagna på den här servern än. Logga in med lösenord.'
         : data?.fel ?? 'Kunde inte skicka länken.')
@@ -166,28 +144,24 @@ async function skickaLänk() {
   }
 }
 
-// Länken är alltid huvudvägen: Enter i formuläret mejlar länken. Lösenordet
-// är avstängt tills man själv väljer det, så att ett lösenord som
-// webbläsaren fyller i av sig självt aldrig byter väg åt en.
-const losenordsdel = document.querySelector('#losenordsdel')
-const visaLosenord = document.querySelector('#visaLosenord')
-
-function öppnaLösenord() {
-  losenordsdel.hidden = false
-  losenord.disabled = false
-  visaLosenord.hidden = true
-  losenord.focus()
-}
-
+// Två vägar in. Länken är huvudvägen: formulärets skicka-knapp och Enter i
+// e-postfältet mejlar den. Lösenordet används bara när man själv trycker på
+// lösenordsknappen eller Enter i lösenordsfältet, så ett lösenord som
+// webbläsaren fyllt i av sig självt byter aldrig väg åt en.
 function försökMedLösenord() {
   döljFel()
-  if (!epost.value.trim()) {
-    visaFel('Skriv din e-postadress.')
+  if (!epost.value.trim() || !epost.checkValidity()) {
+    visaFel('Skriv din e-postadress också, så vet vi vilket konto du ska in på.')
     epost.focus()
     return
   }
+  if (/\.(local|localhost|test|invalid)$/i.test(epost.value.trim())) {
+    visaFel(`${epost.value.trim()} är ingen riktig e-postadress. Skriv din riktiga adress och försök igen.`)
+    epost.select()
+    return
+  }
   if (!losenord.value) {
-    visaFel('Skriv ditt lösenord, eller välj att få en länk på mejlen.')
+    visaFel('Skriv lösenordet, eller välj att få en länk på mejlen.')
     losenord.focus()
     return
   }
@@ -196,10 +170,9 @@ function försökMedLösenord() {
 
 form.addEventListener('submit', (händelse) => {
   händelse.preventDefault()
-  if (!losenordsdel.hidden && document.activeElement === losenord) försökMedLösenord()
+  if (document.activeElement === losenord) försökMedLösenord()
   else skickaLänk()
 })
-visaLosenord.addEventListener('click', öppnaLösenord)
 knapp.addEventListener('click', försökMedLösenord)
 
 document.querySelector('#lankIgen').addEventListener('click', () => {

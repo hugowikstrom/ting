@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="/ikon-180.png" />
     <link rel="stylesheet" href="/stil.css" />
     <link rel="stylesheet" href="/granssnitt.css" />
-    <link rel="stylesheet" href="/inloggning/inloggning.css" />
+    <link rel="stylesheet" href="/inloggning/inloggning.css?v=20261220f" />
   </head>
   <body class="inloggning-sida">
     <main class="inloggningskort">
@@ -27,29 +27,22 @@
         <label for="epost">Din e-post</label>
         <input id="epost" name="epost" type="email" autocomplete="email" placeholder="namn@exempel.se" required autofocus />
 
-        <div id="klientdel" hidden>
-          <label for="klientlosen">Kontorets lösenord</label>
-          <input id="klientlosen" name="klientlosen" type="password" autocomplete="off" disabled />
-          <p class="lank-forklaring">Behövs en gång per enhet, innan länken mejlas.</p>
-        </div>
-
         <button id="lankKnapp" type="submit" class="knapp inloggningsknapp">
           <span aria-hidden="true">✉</span> Mejla mig en inloggningslänk
         </button>
         <p class="lank-forklaring">
-          Inget lösenord behövs. Vi skickar ett mejl med en länk till adressen ovan.
-          Klicka på länken så är du inne, och den här enheten kommer ihåg dig.
+          Vi mejlar en länk till adressen ovan. Klicka på länken så är du inne,
+          och den här enheten kommer ihåg dig.
         </p>
 
         <p id="inloggningsfel" class="inloggningsfel" role="alert" hidden></p>
 
-        <button id="visaLosenord" type="button" class="lank-knapp losenord-val">Logga in med lösenord i stället</button>
+        <p class="eller"><span>eller</span></p>
 
-        <div id="losenordsdel" hidden>
-          <label for="losenord">Lösenord</label>
-          <input id="losenord" name="losenord" type="password" autocomplete="off" disabled />
-          <button id="inloggningsknapp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
-        </div>
+        <label for="losenord">Lösenord</label>
+        <input id="losenord" name="losenord" type="password" autocomplete="off" />
+        <button id="inloggningsknapp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
+        <p class="lank-forklaring">Har du kontorets lösenord kommer du in direkt, utan mejl.</p>
       </form>
 
       <section id="lankSkickad" class="lank-skickad" aria-live="polite" hidden>
@@ -73,6 +66,6 @@
       <p id="demokonton" class="demokonton" hidden></p>
     </main>
 
-    <script type="module" src="/inloggning/app.js"></script>
+    <script type="module" src="/inloggning/app.js?v=20261220f"></script>
   </body>
 </html>
