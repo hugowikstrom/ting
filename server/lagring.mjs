@@ -2,7 +2,7 @@
 // dokument/ark/presentation: en fil per objekt, atomisk skrivning och en
 // kö per nyckel så att samtidiga sparningar inte korsar varandra.
 
-import { chmod, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -23,19 +23,30 @@ export function giltigtId(id) {
 export async function lasJson(fil, standard = null) {
   try {
     return JSON.parse(await readFile(fil, 'utf8'))
-  } catch {
-    return standard
+  } catch (fel) {
+    // Behåll inloggningens befintliga hantering av konton och enheter.
+    if (fel.code === 'ENOENT' || /[/]anvandare[/]|[/]enheter\.json$/.test(fil)) return standard
+    const meddelande = fel instanceof SyntaxError
+      ? 'En datafil är skadad. Be administratören kontrollera filen och säkerhetskopian.'
+      : 'Kunde inte läsa en datafil. Be administratören kontrollera lagringen.'
+    throw Object.assign(new Error(meddelande, { cause: fel }), { status: 500, code: 'LASNING' })
   }
 }
 
 export async function skrivJson(fil, objekt) {
   await mkdir(dirname(fil), { recursive: true })
   const temp = `${fil}.${randomUUID()}.tmp`
-  await writeFile(temp, `${JSON.stringify(objekt, null, 2)}\n`, {
-    encoding: 'utf8',
-    mode: 0o600,
-  })
-  await rename(temp, fil)
+  try {
+    await writeFile(temp, `${JSON.stringify(objekt, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+      flush: true,
+    })
+    await rename(temp, fil)
+  } catch (fel) {
+    await rm(temp, { force: true }).catch(() => {})
+    throw fel
+  }
   // rename ärver temp-filens rättigheter, men chmod skyddar även filer som
   // skapats av en äldre version med vidöppna rättigheter.
   try {
@@ -49,14 +60,18 @@ export async function listaJson(mapp) {
   let namn
   try {
     namn = await readdir(mapp)
-  } catch {
-    return []
+  } catch (fel) {
+    if (fel.code === 'ENOENT' || mapp.endsWith('/anvandare')) return []
+    throw Object.assign(new Error('Kunde inte läsa mappen. Kontrollera lagringen.', { cause: fel }), { status: 500 })
   }
   const ut = []
-  for (const fil of namn) {
-    if (fil.startsWith('.') || !fil.endsWith('.json')) continue
-    const data = await lasJson(join(mapp, fil))
-    if (data && typeof data === 'object' && !Array.isArray(data)) ut.push(data)
+  // Begränsa öppna filer och bevara ordningen från katalogen.
+  const filer = namn.filter(fil => !fil.startsWith('.') && fil.endsWith('.json'))
+  for (let i = 0; i < filer.length; i += 16) {
+    const poster = await Promise.all(filer.slice(i, i + 16).map(fil => lasJson(join(mapp, fil))))
+    for (const data of poster) {
+      if (data && typeof data === 'object' && !Array.isArray(data)) ut.push(data)
+    }
   }
   return ut
 }

@@ -88,7 +88,11 @@ import { hanteraKontor } from './kontor.mjs'
 import { nyckelStämmer, taEmot } from './inkorg.mjs'
 
 function tolkaJson(kropp) {
-  return kropp ? JSON.parse(kropp) : {}
+  try {
+    return kropp ? JSON.parse(kropp) : {}
+  } catch {
+    throw Object.assign(new Error('Ogiltig JSON'), { status: 400 })
+  }
 }
 
 // Appar AI-panelen (web/kontor/ai.js) kan sätta igång ifrån. Styr bara vilket
@@ -105,7 +109,17 @@ const AI_APPAR = [
 // (ingen status, ett nätverks-/tidsgränsfel). De förra ska visas som de är;
 // de senare får "AI-tjänsten svarade inte"-inramningen så användaren förstår
 // att det inte var deras diktat som var fel.
+function lagringsfel(res, fel) {
+  if (fel.code === 'ENOSPC' || fel.code === 'EDQUOT') {
+    svara(res, 507, { fel: 'Servern saknar ledigt utrymme. Behåll ändringarna och försök igen när utrymme frigjorts.' })
+    return true
+  }
+  return false
+}
+
 function svaraAiFel(res, fel) {
+  if (lagringsfel(res, fel)) return
+  if (fel.code === 'LASNING') return svara(res, fel.status, { fel: fel.message })
   if (Number.isInteger(fel?.status) && fel.status >= 400 && fel.status < 500) {
     return svara(res, fel.status, { fel: fel.message })
   }
@@ -465,6 +479,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           await synkaDrive()
           return svara(res, 201, bok)
         } catch (fel) {
+          if (lagringsfel(res, fel)) return
           if (fel.status) throw fel
           return svara(res, 400, { fel: `Kunde inte läsa filen: ${fel.message}` })
         }
@@ -1300,8 +1315,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       return await tjanaStatisk(res, req, webb, stig)
     } catch (fel) {
+      if (!res.headersSent && lagringsfel(res, fel)) return
       if (fel instanceof SyntaxError) {
-        return svara(res, 400, { fel: 'Ogiltig JSON' })
+        return svara(res, 500, { fel: 'En datafil är skadad. Be administratören kontrollera filen och säkerhetskopian.' })
       }
       if (fel.status) {
         return svara(res, fel.status, { fel: fel.message })
