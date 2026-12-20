@@ -582,25 +582,6 @@
 
 /* Startvy och listor */
 
-.startvy {
-  max-width: 44rem;
-  margin: 5vh auto 0;
-  padding: 0 1rem 2rem;
-}
-
-.startvy h1 {
-  margin: 0 0 0.5rem;
-  font-family: var(--tecken);
-  font-size: 1.8rem;
-  color: var(--accent);
-}
-
-.startvy p {
-  margin: 0 0 1rem;
-  color: var(--damp);
-  line-height: 1.55;
-}
-
 .presentationslista {
   display: grid;
   gap: 0.15rem;
