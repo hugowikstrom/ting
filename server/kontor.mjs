@@ -143,6 +143,19 @@ function hanterarFel(res, fel) {
   throw fel
 }
 
+// Även väntande och påbörjade anslutningar upptar en plats. Begränsa
+// antalet öppna svar, oberoende av rum, webbläsarsession och klient-id.
+const MÖTESSTRÖMTAK = 4
+const mötesströmmar = new Map()
+
+function nekaFulltKonto(res, konto) {
+  if ((mötesströmmar.get(konto) ?? 0) < MÖTESSTRÖMTAK) return false
+  svara(res, 429, {
+    fel: `Kontot har redan ${MÖTESSTRÖMTAK} öppna mötesanslutningar. Stäng en mötesflik och försök igen.`,
+  })
+  return true
+}
+
 export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, ai = {} }) {
   try {
     // --- Personer (användare + kontakter) ---------------------------
@@ -569,7 +582,9 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       return true
     }
 
-    // --- Mötesrum (metadata; signaleringen byggs i Meet-fasen) ---------
+    // EventSource visar inte felkroppen. Ge därför besked även i lobbyn
+    // när man skapar eller öppnar ett rum. Kontrollera alltid strömmen igen.
+    const konto = anvandare?.id ?? null
     if (stig === '/api/moten' && req.method === 'GET') {
       const moten = (await listaRum(dataDir)).map((rum) => ({
         ...publiktRum(rum),
@@ -580,6 +595,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
     }
 
     if (stig === '/api/moten' && req.method === 'POST') {
+      if (nekaFulltKonto(res, konto)) return true
       const indata = await läsKropp(req)
       const rum = await skapaRum(dataDir, {
         namn: indata?.namn,
@@ -610,6 +626,13 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       kontrolleraMötesklient(rum.id, klientId, anvandare)
+      if (res.destroyed || nekaFulltKonto(res, konto)) return true
+      mötesströmmar.set(konto, (mötesströmmar.get(konto) ?? 0) + 1)
+      res.once('close', () => {
+        const kvar = mötesströmmar.get(konto) - 1
+        if (kvar) mötesströmmar.set(konto, kvar)
+        else mötesströmmar.delete(konto)
+      })
       res.writeHead(200, {
         ...SÄKERHETS_HUVUDEN,
         'Content-Type': 'text/event-stream; charset=utf-8',
@@ -665,6 +688,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 404, { fel: 'Hittades inte' })
         return true
       }
+      if (nekaFulltKonto(res, konto)) return true
       svara(res, 200, { rum: { ...publiktRum(rum), deltagare: aktivaDeltagare(rum.id) } })
       return true
     }
