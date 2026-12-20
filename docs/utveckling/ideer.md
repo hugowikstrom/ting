@@ -3,6 +3,33 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 21 · Meet, Kalender och Uppgifter
+
+### Meet
+
+- [x] P1 Återställ kameran med tydligt besked vid bildstopp. Håll kvar effekten vid osäker mask, begränsa maskhöjden och prova skärmdelning och kamerabyte. Rätta väntrum och gränser för täta anrop.
+- [x] P2 Glöm inläst rumsbild utan att byta effekt.
+- [ ] P1 Erbjud ett frivilligt läge där kameran stängs av om effekten upphör. Visa i lobbyn vad som händer vid avbrott. Prova låsta skärmar, strömsparläge och verkliga kameror.
+- [ ] P2 Egna lokala bakgrundsbilder och förhandsprov före mötet. Jämför [Google Meet](https://support.google.com/meet/answer/10058482?hl=en) och [Nextcloud Talk](https://docs.nextcloud.com/server/stable/user_manual/en/talk/call.html). Låt en deltagare själv kontrollera ett kort bildprov av vad som når andra sidan utan att spela in mötet.
+
+### Kalender
+
+- [x] P2 Sök deltagarnamn och adresser även med sammansatta Unicode-tecken.
+- [ ] P1 Prova serier över båda tidsomställningarna med flera tidszoner och ändrade enskilda tillfällen.
+- [ ] P2 Kombinera fälten person, plats, datumintervall och kalender i sparade sökningar. Jämför [Google Kalender](https://support.google.com/calendar/answer/37176?hl=en) och [ONLYOFFICE Kalender](https://helpcenter.onlyoffice.com/workspace/userguides/calendar-module/calendar).
+- [ ] P3 Föreslå vilka möten som kan kortas för att ge båda parter sammanhängande arbetstid utan att visa andra bokningars innehåll.
+
+### Uppgifter
+
+- [x] P1 Lås dragning vid filtrering och släck vald vy efter ändrad sortering.
+- [x] P2 Spara en vy för det som kan starta direkt eller för det som väntar på andra.
+- [ ] P1 Visa ändringskonflikter när flera flikar ändrar samma beroenden.
+- [ ] P2 Visa vilka uppgifter som blir möjliga om en viss uppgift blir färdig. [Planner Premium](https://support.microsoft.com/en-us/planner/teams/advanced-capabilities-with-premium-plans-in-planner) kan flytta tider efter beroenden. Förhandsvisa följderna i kalendern före en gemensam ändring med ångra.
+
+### Skrivaren
+
+- [ ] P1 Mät avstånden före och efter rena bildstycken tillsammans med närliggande marginaler. Jämför [Writer](https://help.libreoffice.org/latest/en-US/text/shared/01/05030100.html). Återanvänd provet från loggen och behåll minst alla tidigare sidträffar.
+
 ## Varv 20 · Presentationer, Rita, Mail och Skrivaren
 
 ### Mail

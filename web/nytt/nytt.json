@@ -1,5 +1,68 @@
 [
   {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Bilden följer med när du byter bakgrund",
+    "text": "Meet behåller förhandsvisningen när du växlar mellan bakgrunder. Om effekten slutar ge bild eller datorn inte hinner med stängs den av. Då ser deltagarna den vanliga kamerabilden, inklusive rummet bakom dig, och du får ett besked."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "meet",
+    "rubrik": "Om du försvinner ur bild",
+    "text": "När du sitter helt stilla kan Meet ha svårt att skilja dig från rummet. Då syns bara bakgrunden eller en suddig bild. Rör dig lite eller använd Läs in rummet medan du står utanför bilden."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Glöm en inläst rumsbild",
+    "text": "Om du har flyttat kameran kan du välja Glöm rumsbilden under Bakgrund. Då börjar Meet om med att skilja dig från rummet och behåller den effekt du valt."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Väntrummet gäller även vid återbesök",
+    "text": "När du lämnat ett möte med en värd behöver du bli insläppt igen. Vid en snabb omladdning har du en kort stund på dig att komma tillbaka."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Hitta möten med en viss person",
+    "text": "Skriv ett namn eller en e-postadress i kalenderns sökruta. Nu matchar sökningen även deltagarna i mötet."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Se vad du kan börja med",
+    "text": "Välj Kan påbörjas för att se öppna uppgifter där inget annat behöver bli klart först. Välj Väntar på andra för att se resten. Du kan spara urvalet som en egen vy."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "rubrik": "Dolda uppgifter behåller sin plats",
+    "text": "När ett filter döljer uppgifter går det inte längre att dra om ordningen. Rensa filtren och välj manuell sortering för att flytta uppgifter."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Nyckeln till en kanal skickas separat",
+    "text": "Om du ansluter en tjänst som skickar meddelanden till Mail behöver den lägga nyckeln i ett HTTP-huvud. En nyckel i webbadressen fungerar inte längre."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från mötessökning till nästa uppgift",
+    "text": "Google Kalender kan söka efter personer och Microsoft Planner Premium kan flytta datum när uppgifter beror på varandra. I ting går det nu att hitta deltagarnas möten och se vad som väntar på andra. Nästa steg vore att förhandsvisa hur en försening påverkar resten av veckan."
+  },
+  {
     "datum": "2026-12-20",
     "typ": "rattning",
     "app": "meet",

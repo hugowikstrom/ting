@@ -219,8 +219,13 @@ administratören får ett besked.
 
 ## Kvarstående
 
-Fynd med bevis som **inte** är rättade i det här varvet, i allvarsordning.
-Inget av dem är beskrivet på `/nytt`.
+Uppföljning 2026-12-21 på design-lyft. Punkt 11 om besked vid kollision
+kvarstår. Punkt 1–10 nedan är historik från granskningen den 20 december.
+De är åtgärdade i arbetsgrenen med begränsningarna att Trusted Types
+endast rapporterar och att proxyns ändringar gäller mallen. Driften och
+gamla loggar är oförändrade. Se varv 21 i [loggen](logg.md).
+
+## Ursprungliga fynd
 
 1. **Meet: nedtrappningens sista steg stänger inte av bakgrunden.**
    `web/meet/bakgrundsmotor.js`. `trappaNer()` säger att bakgrunden stängs av
