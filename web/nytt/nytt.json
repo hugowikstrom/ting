@@ -2,6 +2,279 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Hämta projektplanen som kalkylark",
+    "text": "Välj XLSX för att öppna planen med uppgifterna i separata kolumner. Du kan sortera datum och räkna med procenttalen. CSV finns kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Granska kontakterna innan du importerar",
+    "text": "Välj en CSV- eller vCard-fil. Du ser vilka kontakter som kan läggas till och varför andra hoppas över. Bekräfta eller avbryt innan katalogen ändras."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Skriv årtalet direkt i uppgiften",
+    "text": "Skriv till exempel Boka lokal 6 juni 2031 eller Boka lokal 2031-06-06. Datumet blir förfallodag och titeln blir Boka lokal."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Fortsätt med ett avbrutet kalenderutkast",
+    "text": "Om du lämnar en öppen händelse med ändringar kan du fortsätta nästa gång du öppnar kalendern i samma webbläsare. Utkastet ligger lokalt tills du öppnar det igen. Du väljer själv när mötet ska sparas."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Sista ändringen följer med när fliken stängs",
+    "text": "När du lämnar sidan direkt efter en ändring kan ting nu slutföra sparningen i bakgrunden. Det gäller bland annat dokument, ritningar, presentationer, uppgifter och kalkylark."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Sista orden i ett brevutkast",
+    "text": "Om du lämnar sidan precis när du skrivit ett brev försöker Mail spara utkastet direkt. Brevet skickas inte."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Stabilare bild när två ansluter samtidigt",
+    "text": "Ibland blev videorutan tom när två personer kom in samtidigt. Nu startar deltagarna anslutningen i en bestämd ordning."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Se ändringar som sker medan planen öppnas",
+    "text": "En ändring från en annan flik kunde hamna mellan två uppdateringar. Nu fångas den upp även när du just öppnat projektet. Ett äldre formulär kan inte längre skriva över den nya ändringen i tysthet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Anteckningar med flera rader hålls ihop",
+    "text": "En radbrytning i en CSV-fil kunde skapa en extra kontakt. Nu följer hela anteckningen och det andra telefonnumret med. Samtidiga ändringar kan inte längre ge två kontakter samma e-postadress."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "rubrik": "Sista listan blir kvar",
+    "text": "Om två personer tar bort varsin lista samtidigt finns alltid minst en lista kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ting",
+    "rubrik": "Vänta på sparbeskedet vid långsam anslutning",
+    "text": "Om du skriver vidare medan en tidigare ändring fortfarande sparas kan det sista du skrev behöva vänta på sin tur. Låt fliken vara öppen tills sparningen är klar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från projektplan till kalkylark och tillbaka",
+    "text": "Precis som i Microsoft Project kan du nu hämta planen som en arbetsbok. Att läsa tillbaka en ändrad plan återstår. LibreOffice Calc låter dig välja hur kolumner ska tolkas vid import. Ett liknande val skulle hjälpa när du flyttar kontakter till ting."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Välj ljud och bild före mötet",
+    "text": "Ställ in mikrofon och kamera redan i förhandsvisningen. I mötet växlar du mikrofon med Ctrl+D och kamera med Ctrl+E. På Mac använder du Cmd."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Byt möte utan gamla utkast",
+    "text": "Osända chattmeddelanden följer inte längre med till nästa rum. På mobilen går det lättare att nå reaktionerna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Kopiera ett tillfälle",
+    "text": "Öppna händelsen och välj Duplicera. Du kan kopiera en enda träff ur en serie och välja en ny tid utan att ändra originalet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Möte var tredje vecka",
+    "text": "Välj hur många dagar, veckor, månader eller år det ska vara mellan träffarna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Rätt datum efter februari",
+    "text": "Ett månadsmöte den 31 januari hamnar på februaris sista dag och återgår till den 31 mars. Ändringar i serien behåller också möteslänken och deltagarnas svar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Sök bland dina filer",
+    "text": "Skriv en del av filnamnet under Mina filer för att söka i dokument, kalkylark och presentationer samtidigt."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Byt app med piltangenter",
+    "text": "Öppna Appar eller Mer, flytta med piltangenterna och välj med Enter. Escape tar dig tillbaka till knappen. Det fungerar även i ting lokalt."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Appar finns kvar vid läsfel",
+    "text": "Om en fillista inte kan hämtas ser du ett besked vid listan och kan fortfarande öppna de andra apparna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Tydligare hjälp när du loggar in",
+    "text": "Fel visas intill fältet du behöver ändra och försvinner när du skriver. Långa mejladresser ryms även på mobilen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "kalender",
+    "rubrik": "Kontrollera antalet efter import",
+    "text": "Kalendern behandlar de första 200 händelserna den kan läsa ur en fil. Nu visar den också hur många den hittade totalt. Återkommande möten importeras som enstaka tillfällen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Vad sparar tid i vardagen?",
+    "text": "Google Meet har genvägar för ljud och bild som du nu också kan använda i ting. Två möjligheter vi saknar är att ändra bara en träff i en serie som i Google Kalender och att känna igen nyligen öppnade filer på miniatyrer som i LibreOffice."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Hitta rätt bild",
+    "text": "Välj Sök i presentationen under Visa. Du kan söka även i tabeller och talaranteckningar. Välj ett utdrag för att gå till bilden."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Tryggare bildspel och nedladdning",
+    "text": "Piltangenterna flyttar inte längre objekt bakom bildspelet. Om sparningen misslyckas stoppas nedladdningen så att du inte får en äldre fil."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Markera hela sidan",
+    "text": "Välj Markera alla på sidan under Format för att gruppera alla objekt på en gång. Det går också med Ctrl+A eller Cmd+A."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "rita",
+    "rubrik": "Hela linjen följer med",
+    "text": "Långa pennstreck behåller slutet och grupperade teckningar finns kvar när du öppnar dem igen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Spara flera ändringar i följd",
+    "text": "När anslutningen är långsam väntar ting på den sista sparningen innan det står Sparat. Du kan avbryta en omladdning om något är osparat."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Hitta brev med bilagor",
+    "text": "Kryssa i Med bilaga eller Olästa. Du kan använda båda samtidigt och lägga till ett sökord."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Stäng och fortsätt senare",
+    "text": "När du stänger ett brev sparas också den senaste ändringen. Det fungerar även om du bara har lagt till en bilaga."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "mail",
+    "rubrik": "Vad ger träff i Mail?",
+    "text": "Sökningen visar hela samtal. Ett brev kan vara oläst och ett annat innehålla bilagan. Det går ännu inte att söka på bilagans filnamn."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Nästa steg för långa presentationer och ritningar",
+    "text": "Precis som i Gmail och Outlook går det snabbt att hitta olästa brev. I jämförelsen med LibreOffice och ONLYOFFICE såg vi också nyttan av att kunna flytta flera bilder samtidigt, låsa ritlager och ersätta ord på många bilder. De möjligheterna saknas ännu i ting."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Markera allt i vyn",
+    "text": "Använd knappen Markera alla eller Ctrl+A i katalogen. På Mac använder du Cmd+A."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "drive",
+    "rubrik": "Filerna hamnar i rätt mapp",
+    "text": "Du kan byta mapp under en uppladdning. Alla filer i samma uppladdning hamnar i mappen du valde från början."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Se var ordet står",
+    "text": "Sök och ersätt visar orden runt träffen. Välj om stora och små bokstäver ska räknas som olika."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Ersätt ett ord även om halva är i fetstil",
+    "text": "Du kan ersätta ord över en gräns mellan två textformat. Ersättningen får första tecknets format."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Sök efter en hel cell",
+    "text": "Välj om sökningen ska matcha hela cellen och skilja på stora och små bokstäver. Träffens adress syns också på mobilen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Ersätt med dollartecken",
+    "text": "Dollartecken i ersättningen behålls som du skrev dem. Skyddade blad lämnas orörda."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Se temanas färger även i Svartvit",
+    "text": "Färgproven visar varje temas egna färger när du öppnar temaväljaren."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "ting",
     "rubrik": "Sidan Nytt i ting",
     "text": "Här samlas dag för dag vad som har hänt i ting: nya funktioner, rättade fel och vad genomgångarna av apparna har kommit fram till. Filtrera på app och typ eller sök i texten. Sidan nås från appväxlaren och från skrivbordet."
