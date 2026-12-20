@@ -44,8 +44,14 @@ function samlaNoter(rot) {
   return { global, perBlock }
 }
 
+// Mätningen tvingar fram en omräkning av layouten och görs en gång per
+// block i sidbrytningen. Samma uppsättning noter mäts därför bara en gång.
+const notMått = new Map()
+
 function notHöjd(global, poster, z) {
   if (!poster.length) return 0
+  const nyckel = poster.map((li) => li.dataset.nummer ?? '').join(',')
+  if (notMått.has(nyckel)) return notMått.get(nyckel)
   const prov = document.createElement('ol')
   prov.className = global.className
   // Dokumentets egen notstil ligger som inline-stil på listan: utan den
@@ -56,11 +62,13 @@ function notHöjd(global, poster, z) {
   global.parentElement.append(prov)
   const höjd = höjdMedMarginal(prov) / z
   prov.remove()
+  notMått.set(nyckel, höjd)
   return höjd
 }
 
 export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }) {
   // Noterna hämtas hem ur föregående omgångs spacers innan de tas bort.
+  notMått.clear()
   const noter = samlaNoter(rot)
   for (const gammal of rot.querySelectorAll('.dok-sidspacer')) gammal.remove()
 
@@ -69,24 +77,36 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
   const z = Number(zoom) > 0 ? Number(zoom) : 1
   const sidhöjd = px(sida.hojd)
   const marginal = sida.marginal
+  // Sidhuvud och sidfot ligger i marginalen, som i Word, inte i textytan.
+  // Räknas hela deras höjd bort från varje sida blir sidorna några rader
+  // korta och dokumentet får fler sidor än originalet. Bara den del som
+  // inte ryms i marginalen tar plats från texten.
+  const iMarginal = (el, marginalpx) => {
+    const höjd = (el?.getBoundingClientRect().height ?? 0) / z
+    // Bandet sitter 34 % ned i marginalen; resten är det utrymme det har.
+    return Math.max(0, höjd - Math.max(0, marginalpx * 0.66))
+  }
   const tillgänglig =
     sidhöjd -
     px(marginal.topp) -
     px(marginal.botten) -
-    (sidhuvud?.getBoundingClientRect().height ?? 0) / z -
-    (sidfot?.getBoundingClientRect().height ?? 0) / z
+    iMarginal(sidhuvud, px(marginal.topp)) -
+    iMarginal(sidfot, px(marginal.botten))
 
   if (!Number.isFinite(tillgänglig) || tillgänglig <= 100) return 1
 
   let kursor = 0
   let sidnoter = []
+  // Hur långt ned på sidan en flytande bild når. Texten löper bredvid den,
+  // så sidans verkliga botten är den av de två som ligger lägst.
+  let flytSlut = 0
 
   const lägg = (före) => {
     const spacer = document.createElement('div')
     spacer.className = 'dok-sidspacer'
     spacer.setAttribute('aria-hidden', 'true')
     const reserv = noter ? notHöjd(noter.global, sidnoter, z) : 0
-    spacer.style.height = `${Math.max(0, tillgänglig - kursor - reserv)}px`
+    spacer.style.height = `${Math.max(0, tillgänglig - Math.max(kursor, flytSlut) - reserv)}px`
     if (sidnoter.length) {
       const lista = document.createElement('ol')
       lista.className = `${noter.global.className} dok-noter-sida`
@@ -96,18 +116,29 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     }
     rot.insertBefore(spacer, före)
     kursor = 0
+    flytSlut = 0
     sidnoter = []
   }
 
   for (const barn of [...rot.children]) {
     if (barn.classList.contains('dok-sidspacer')) continue
     if (noter && barn === noter.global) continue
+    // En hård sidbrytning avslutar sidan. Utan det räknar sidbrytningen
+    // vidare som om sidan fortsatte, och utskriften får sidor som svämmar
+    // över pappret.
+    if (barn.classList.contains('dok-sidbrytning')) {
+      if (kursor > 0 || sidnoter.length) lägg(barn)
+      kursor = 0
+      flytSlut = 0
+      continue
+    }
     // En flytande bild ligger bredvid texten och tar ingen egen höjd i
     // flödet; räknas den som ett block blir sidan för tidigt full. Den
     // måste ändå rymmas på sidan, annars sticker den ut under sidfoten.
     if (barn.dataset?.flyt) {
       const flytHöjd = höjdMedMarginal(barn) / z
       if (kursor > 0 && kursor + flytHöjd > tillgänglig) lägg(barn)
+      flytSlut = Math.max(flytSlut, kursor + flytHöjd)
       continue
     }
     const blockHöjd = höjdMedMarginal(barn) / z
@@ -121,21 +152,30 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     const rader = delbarBehållare(barn)
     if (rader && blockHöjd + kursor > tillgänglig) {
       const ram = höjdMedMarginal(barn) / z - rader.getBoundingClientRect().height / z
+      const radlista = [...rader.children].filter((rad) =>
+        rad.tagName !== 'COLGROUP' && !rad.classList.contains('dok-sidspacer'))
+      const första = radlista[0] ? höjdMedMarginal(radlista[0]) / z : 0
+      // Ryms inte ens ramen och första raden: bryt sidan före blocket i
+      // stället för att inleda med en tom del.
+      if (kursor > 0 && kursor + ram + första > tillgänglig) lägg(barn)
       kursor += ram
-      for (const rad of [...rader.children]) {
-        if (rad.tagName === 'COLGROUP' || rad.classList.contains('dok-sidspacer')) continue
+      let påSidan = 0
+      for (const rad of radlista) {
         const radHöjd = höjdMedMarginal(rad) / z
-        if (kursor > 0 && kursor + radHöjd > tillgänglig) {
+        if (påSidan > 0 && kursor + radHöjd > tillgänglig) {
           rader.insertBefore(spacerFör(rader, tillgänglig - kursor), rad)
           kursor = ram
+          påSidan = 0
         }
         kursor += radHöjd
+        påSidan += 1
       }
       sidnoter.push(...egnaNoter)
       continue
     }
 
-    if (kursor > 0 && kursor + blockHöjd + reserv > tillgänglig && blockHöjd <= tillgänglig) {
+    const botten = Math.max(kursor + blockHöjd, flytSlut) + reserv
+    if (kursor > 0 && botten > tillgänglig && blockHöjd <= tillgänglig) {
       lägg(barn)
     }
 
@@ -239,7 +279,9 @@ export function skrivUt(sida = null) {
     for (const rad of rader.children) {
       if (rad.tagName === 'COLGROUP') continue
       if (rad.classList.contains('dok-sidspacer')) {
-        yield del
+        // En del utan rader är ingen sida: den ger bara ett tomt block.
+        // Sidbrytningen gäller ändå — den får bara inte tappas bort.
+        if (behållare.querySelector('tr, .dok-toc-rad')) yield del
         yield 'sidbrytning'
         behållare = ny()
         continue
@@ -337,7 +379,11 @@ export function skrivUt(sida = null) {
       @media print {
         .dok-utskrift-sida {
           width: ${bredd.toFixed(2)}mm;
+          /* Fast höjd: en sida som växer några bildpunkter över papperet
+             ger en nästan tom extrasida i PDF:en. */
+          height: ${höjd.toFixed(2)}mm;
           min-height: ${höjd.toFixed(2)}mm;
+          overflow: hidden;
           padding: ${mm(m.topp ?? 72).toFixed(2)}mm ${mm(m.hoger ?? 72).toFixed(2)}mm
             ${mm(m.botten ?? 72).toFixed(2)}mm ${mm(m.vanster ?? 72).toFixed(2)}mm;
           /* Sidhuvud och sidfot följer dokumentets marginaler, inte ett

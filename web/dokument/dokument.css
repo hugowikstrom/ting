@@ -650,7 +650,9 @@ tr.dok-sidspacer td {
   .dok-utskrift-sida {
     position: relative;
     width: 210mm;
+    height: 297mm;
     min-height: 297mm;
+    overflow: hidden;
     box-sizing: border-box;
     padding: 25mm 20mm;
     /* Papperets egna färger: innehållet ska inte ärva gränssnittets tema
@@ -727,6 +729,17 @@ tr.dok-sidspacer td {
   .dok-utskrift-innehall {
     position: relative;
     z-index: 1;
+    height: 100%;
+  }
+
+  /* Sidans noter hör till sidans fot, inte till sista stycket: de ska stå
+     längst ned på sidan som i Word. */
+  .dok-utskrift-innehall > .dok-noter {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin-bottom: 0;
   }
 
   .topprad,
