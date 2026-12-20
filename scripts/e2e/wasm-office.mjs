@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 
 export async function testaOffice(sida, bas) {
   await sida.goto(bas + '/drive', { waitUntil: 'networkidle' })
+  // Nätet kan vara tyst innan den lokala workern hunnit starta appen.
+  await sida.waitForSelector('#tomt:not([hidden])')
   await sida.setInputFiles('#filvaljare', 'tests/fixtures/bild.png')
   await sida.waitForSelector('.objekt-namn:has-text("bild.png")')
   await sida.goto(bas + '/dokument')

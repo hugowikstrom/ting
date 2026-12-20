@@ -20,6 +20,8 @@ export async function testaDriveClaude2(sida, bas) {
   }
 
   await sida.goto(bas + '/drive', { waitUntil: 'networkidle' })
+  // Nätet kan vara tyst innan den lokala workern hunnit starta appen.
+  await sida.waitForSelector('#tomt:not([hidden])')
   await sida.waitForSelector('#katalog', { state: 'attached' })
   const mapp = (await api('/api/drive/mappar', json({ namn: 'Lokal mapp' }))).data
   const under = (await api('/api/drive/mappar', json({ namn: 'Lokal undermapp', foralder: mapp.id }))).data

@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'node:crypto'
 
 export async function testaStorFil(sida, bas) {
   await sida.goto(bas + '/drive', { waitUntil: 'networkidle' })
+  // Nätet kan vara tyst innan den lokala workern hunnit starta appen.
+  await sida.waitForSelector('#tomt:not([hidden])')
   const buffer = randomBytes(20 * 1024 * 1024)
   const uppladdning = sida.waitForResponse(s => s.url().startsWith(bas + '/api/drive/filer?'), { timeout: 60000 })
   await sida.setInputFiles('#filvaljare', { name: 'stor.bin', mimeType: 'application/octet-stream', buffer })
