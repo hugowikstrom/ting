@@ -206,12 +206,48 @@ async function start() {
   const höger = el('div', 'skal-höger')
   höger.append(filmKnapp, ...temaväljare(skal), apparKnapp, appPanel, kontoKnapp, kontoPanel)
   skal.append(höger)
+  const rad = el('nav', 'mobilrad')
+  rad.setAttribute('aria-label', 'Snabbval')
+  for (const id of ['drive', 'mail', 'kalender', 'uppgifter']) {
+    const länk = appPanel.querySelector('.skal-' + id).cloneNode(true)
+    länk.removeAttribute('role')
+    if (app === id) länk.setAttribute('aria-current', 'page')
+    rad.append(länk)
+  }
+  const mer = el('button', 'skal-app')
+  mer.type = 'button'
+  mer.setAttribute('aria-expanded', 'false')
+  mer.append(rutnät.cloneNode(true), 'Mer')
+  mer.addEventListener('click', () => växla(mer, appPanel))
+  rad.append(mer)
+  skal.append(rad)
+
+  const topp = document.querySelector('.topprad')
+  if (topp) {
+    const bak = el('button', '', '←')
+    bak.id = 'mobil-bak'
+    bak.type = 'button'
+    bak.setAttribute('aria-label', 'Tillbaka till listan')
+    bak.addEventListener('click', () => {
+      if (app === 'drive') {
+        const väg = document.querySelectorAll('#brot .brot-knapp')
+        väg[väg.length - 2]?.click()
+      } else if (app === 'kontakter') {
+        document.dispatchEvent(new Event('visa-katalog'))
+      } else if (app === 'mail') {
+        document.querySelector('.lasare-stang')?.click()
+      } else {
+        window.location.assign('/' + app)
+      }
+    })
+    topp.prepend(bak)
+  }
 
   apparKnapp.addEventListener('click', () => växla(apparKnapp, appPanel))
   kontoKnapp.addEventListener('click', () => växla(kontoKnapp, kontoPanel))
 
   document.addEventListener('click', (händelse) => {
-    if (!höger.contains(händelse.target)) stängAlla(skal)
+    if (!skal.contains(händelse.target)) stängAlla(skal)
   })
   document.addEventListener('keydown', (händelse) => {
     if (händelse.key === 'Escape') stängAlla(skal)

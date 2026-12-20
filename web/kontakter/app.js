@@ -335,6 +335,8 @@ async function laddaAktivitet(person) {
   detalj.append(sektion)
 }
 
+document.addEventListener('visa-katalog', () => valj(null))
+
 function valj(id) {
   valdId = id
   for (const rad of lista.querySelectorAll('.katalog-rad')) {

@@ -81,7 +81,8 @@ const HÄNDELSEFÄRG = '#1a73e8'
 const FÄRGVAL = ['', '#d93025', '#188038', '#f9ab00', '#9334e6', '#007b83', '#616161']
 const TIMMAR = 48
 
-let vy = 'manad'
+let vy = matchMedia('(max-width: 640px)').matches ? 'agenda' : 'manad'
+vyval.value = vy
 let ankare = idag()
 let handelser = []
 let uppgifter = []
