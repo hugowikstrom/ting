@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { lasZip } from '../server/ooxml/zip.mjs'
 import { giltigtUuid } from '../server/drive.mjs'
 
-const tillåten = /^(?:(?:ark|dokument|presentationer|ritningar|kontakter|kalender|mail|mail-forslag|projekt|moten|uppgifter\/(?:listor|uppgifter)|drive\/objekt|dokument-versioner\/[a-f0-9-]+)\/[a-z0-9-]+|mail-(?:etikettfarger|filterregler|mallar|larande))\.json$/
+const tillåten = /^(?:kalender\/_kalendrar|(?:ark|dokument|presentationer|ritningar|kontakter|kalender|mail|mail-forslag|projekt|moten|uppgifter\/(?:listor|uppgifter)|drive\/objekt|dokument-versioner\/[a-f0-9-]+)\/[a-z0-9-]+|mail-(?:etikettfarger|filterregler|mallar|larande))\.json$/
 
 export async function återläs(bytes, mål) {
   const zip = lasZip(bytes, {

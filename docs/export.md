@@ -1,8 +1,8 @@
 # Flytta ett kontor
 
 I **Importera eller exportera**, välj en app eller hela kontoret. Alla inloggade
-medlemmar hämtar materialet i den gemensamma arbetsytan, inklusive sådant som
-ligger i papperskorgen. Förvara filen skyddat. Zip-filen är okrypterad.
+medlemmar hämtar materialet i den gemensamma arbetsytan. Papperskorgen ingår endast i
+administratörens originalkopia, utanför utbytesfilerna. Förvara filen skyddat. Zip-filen är okrypterad.
 
 I **Innehåll.md** finns en lista över filerna. Drive ger uppladdade filer i
 mappar, de inbyggda apparna ger egna utbytesfiler. OpenDocument ger text,

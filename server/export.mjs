@@ -30,8 +30,8 @@ export async function hanteraExport(req, res, url, data, aktuell, driv) {
 const json = objekt => JSON.stringify(objekt, null, 2) + '\n'
 function kort(namn) {
   const rent = zipNamn(namn)
-  if (Buffer.byteLength(rent) <= 200) return rent
-  return [...rent].slice(0, 48).join('') + (/\.[a-z0-9]{1,10}$/i.exec(rent)?.[0] ?? '')
+  if (Buffer.byteLength(rent) <= 192) return rent
+  return [...rent].slice(0, 45).join('') + (/\.[a-z0-9]{1,10}$/i.exec(rent)?.[0] ?? '')
 }
 async function lista(dir) {
   try { return await readdir(dir, { withFileTypes: true }) }
@@ -66,22 +66,43 @@ export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { a
       let post = JSON.parse(rå)
       if (mapp === 'moten') post = { ...publiktRum(post), chatt: [], omrostningar: [] }
       if (kopia) original[stig] = post
+      if (mapp === 'kontakter' && post.borttagen) continue
+      if (mapp === 'mail' && post.mapp === 'skrap') continue
+      if (!driv.synligtMål(post.typ, post.id)) continue
       alla.push(post)
     }
     return alla
   }
 
   const index = new Map(zipIndex.map(p => [p.id, p]))
+  // Tilldela namn per mapp innan vi bygger sökvägar. En fil och en mapp
+  // kan få samma namn när otillåtna tecken byts eller långa namn kortas.
+  const upptagna = new Map()
+  const komponent = new Map()
+  for (const p of zipIndex) {
+    const bas = kort(p.namn)
+    const suffix = /\.[a-z0-9]{1,10}$/i.exec(bas)?.[0] ?? ''
+    let namn = bas
+    const nyckel = () => p.foralder + '/' + namn.normalize().toLowerCase()
+    let n = upptagna.get(nyckel()) ?? 1
+    while (upptagna.has(nyckel())) {
+      namn = bas.slice(0, bas.length - suffix.length) + ' (' + ++n + ')' + suffix
+    }
+    upptagna.set(p.foralder + '/' + bas.normalize().toLowerCase(), n)
+    upptagna.set(nyckel(), 1)
+    komponent.set(p.id, namn)
+  }
   function sökväg(p) {
+    const fil = p
     const delar = []
     const sedda = new Set()
     while (p && !sedda.has(p.id)) {
       sedda.add(p.id)
-      delar.unshift(kort(p.namn))
-      if (p.kastad) delar.unshift('Papperskorg')
+      delar.unshift(komponent.get(p.id))
       p = index.get(p.foralder)
     }
-    return delar.join('/')
+    const stig = delar.join('/')
+    return Buffer.byteLength(stig) > 3700 ? fil.id + '/' + delar.at(-1) : stig
   }
 
   if (val('drive')) {
@@ -89,10 +110,16 @@ export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { a
     for (const p of zipIndex) {
       if (kopia) original['drive/objekt/' + p.id + '.json'] = { ...p, delning: null }
       if (p.slag !== 'binar') continue
+      let synlig = true
+      try { driv.hämta(p.id) }
+      catch (fel) {
+        if (fel.status !== 404) throw fel
+        if (!kopia) continue
+        synlig = false
+      }
       for (const v of [p, ...(kopia ? p.versioner ?? [] : [])]) {
         if (!giltigtUuid(v.blob)) throw new Error('Ogiltig filreferens')
-        let namn = v === p ? 'Drive/' + sökväg(p) : 'Ting/versioner/' + v.blob
-        if (poster.has(namn)) namn = 'Drive/' + p.id + '/' + sökväg(p)
+        const namn = synlig && v === p ? 'Drive/' + sökväg(p) : 'Ting/versioner/' + v.blob
         lägg(namn, await readFile(join(dataDir, 'drive/innehall', v.blob)))
         blobbar[v.blob] = namn
       }
@@ -107,7 +134,7 @@ export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { a
     else if (typ === 'mail') {
       const delar = []
       for (const b of alla) {
-        const del = await brev(b, driv)
+        const del = await brev(b, driv, zipTak - storlek)
         räkna(Buffer.byteLength(del))
         delar.push(del)
       }
@@ -136,7 +163,7 @@ export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { a
       if (katalog.isDirectory() && giltigtUuid(katalog.name)) await läs('dokument-versioner/' + katalog.name)
     }
     await läs('mail-forslag')
-    for (const fil of ['mail-etikettfarger.json','mail-filterregler.json','mail-mallar.json','mail-larande.json']) {
+    for (const fil of ['kalender/_kalendrar.json','mail-etikettfarger.json','mail-filterregler.json','mail-mallar.json','mail-larande.json']) {
       try { original[fil] = JSON.parse(await readFile(join(dataDir, fil))) }
       catch (fel) { if (fel.code !== 'ENOENT') throw fel }
     }
