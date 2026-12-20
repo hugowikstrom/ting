@@ -342,7 +342,10 @@ async function main() {
       await page.emulateMedia({ colorScheme: läge })
       for (const tema of ['ting', 'svartvit', '8-bit']) {
         await page.evaluate((id) => window.valjTema(id), tema)
-        await page.waitForTimeout(250) // Färgövergången på filterknapparna.
+        // Vänta på själva färgövergången även när Chrome har fullt upp.
+        await page.locator('.nytt-val[aria-pressed="true"]').first().evaluate(async knapp => {
+          await Promise.all(knapp.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished))
+        })
         const färger = await page.evaluate(() => {
           const rot = getComputedStyle(document.documentElement)
           const lös = (namn) => {

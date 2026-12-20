@@ -2,6 +2,104 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Bjud in och svara med en kalenderfil",
+    "text": "Öppna ett sparat möte med deltagare och hämta inbjudan som du kan bifoga i ett brev. Importera en inbjudan, välj Ja, Kanske eller Nej och hämta ditt svar. Den som ordnade mötet kan granska och läsa in svaret."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Se vem som är upptagen",
+    "text": "Lägg till deltagare och välj Hitta en ledig tid. Du ser varje persons bokningar i ting för dagen. Andra kalendrar kan fortfarande innehålla möten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Få en påminnelse i bakgrunden",
+    "text": "I mötesfönstret kan du ge webbläsaren lov att visa systemnotiser. Låt Kalender vara öppen i en flik och välj hur långt i förväg du vill bli påmind."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Avbokningar blir inte nya möten",
+    "text": "En avbokning kunde se ut som ett nytt möte vid import. Den hoppas nu över. Du behöver fortfarande själv ta bort den gamla bokningen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Välj vad som måste bli klart först",
+    "text": "Du kan låta en uppgift vänta på andra uppgifter. Du ser vad som återstår och kan bocka av uppgiften när alla förberedelser är klara."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "rubrik": "Hitta uppgifter via delmoment",
+    "text": "En sökning kunde missa en uppgift om ordet bara fanns i ett delmoment. Nu går det att hitta även de orden."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Skriv till en grupp",
+    "text": "Välj en grupp och öppna ett brev med mottagarna ifyllda. Kontrollera adresserna innan du skickar. Alla i Till kan se varandras adresser."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Se möjliga dubbletter tillsammans",
+    "text": "Kontakter samlar kort med samma namn eller telefonnummer. Jämför korten innan du väljer vilka som ska slås ihop."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Foton och extrafält följer med kontaktkort",
+    "text": "Ett foto kunde försvinna när du läste in och sedan sparade ett kontaktkort. Nu följer även orörda uppgifter som saknar eget fält i ting med vid export."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Rubriker och stycken vid sidbyten",
+    "text": "Skrivaren kan flytta en rubrik tillsammans med nästa stycke och dela längre stycken mellan sidor. Vid utskrift undviker den ensamma rader i vanliga textstycken."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Text runt textrutor och utfyllnad i innehållsförteckningen",
+    "text": "Brödtext kan löpa bredvid en ankrad textruta till vänster eller höger. I innehållsförteckningen följer sidnumren och utfyllnaden högerställda tabbstopp från Word."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "dokument",
+    "rubrik": "Kontrollera sidbyten i längre dokument",
+    "text": "En sida med fotnoter eller fritt placerade former kan fortfarande brytas annorlunda än i Word. Kontrollera utskriften innan du delar ett dokument där sidnumren är viktiga."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Besked när ett bildspel inte går att läsa",
+    "text": "En avbruten hämtning vid snabb omladdning kunde lämna redigeraren tom. Nu får du ett besked och kan försöka igen från listan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från adressboken till ett gemensamt möte",
+    "text": "Google Kalender och Outlook kan jämföra delade scheman och Thunderbird kan skicka inbjudningar direkt. I ting kan du nu se bokningar i den egna arbetsytan och byta mötesfiler. Utskick och svar kräver fortfarande några fler steg."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "presentation",
     "rubrik": "Öppna bildspel från Impress",
     "text": "Välj Importera på startsidan i Presentationer för att öppna en ODP-fil. Text, bilder och många former går att ändra var för sig. Du kan också öppna filen från Drive."
