@@ -1,6 +1,8 @@
 // Bygger en berättad introduktionsfilm per app i ting.
 //
 //   npm run film:intro            alla appar
+//   TING_FILM_FORMAT=mobil npm run film:intro
+//   npm run film:intro -- wasm varianter   bygg lokal utgåva och båda översikterna
 //   npm run film:intro -- mail    bara de uppräknade
 //
 // Skriptet startar en tillfällig server med demodata, fyller den med lite
@@ -8,6 +10,8 @@
 // läsa upp texten med lokal TTS och klippa ihop en MP4 per app i
 // web/filmer/intro-<app>.mp4. Inget lämnar maskinen.
 
+import { once } from 'node:events'
+import { skapaServer } from './wasm-server.mjs'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -21,6 +25,7 @@ const UT = join(ROT, 'web/filmer')
 // sparade som intro-<app>-mobil.mp4.
 const MOBIL = process.env.TING_FILM_FORMAT === 'mobil'
 const ÄNDELSE = MOBIL ? '-mobil' : ''
+const mobilvy = { viewport: { width: 405, height: 720 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 const PAUS = 500
 
 async function laddaUpp(bas, stig, fil, namn) {
@@ -148,7 +153,7 @@ const APPAR = {
     await page.waitForTimeout(PAUS)
     const skapa = await bild('skapa')
     await page.keyboard.press('Escape')
-    await page.click('body', { position: { x: 700, y: 600 } })
+    if (await page.isVisible('.meny[open] summary')) await page.click('.meny[open] summary')
     await page.click('.objekt-namn:has-text("logotyp.png")')
     await page.waitForTimeout(900)
     const visa = await bild('forhandsvisning')
@@ -161,7 +166,7 @@ const APPAR = {
 
   dokument: async (page, bas, bild) => {
     const dok = await laddaUpp(bas, '/api/dokument/import', 'docx/lista_tabell_bild.docx', 'Mötesanteckningar.docx')
-    await skrivOm(bas, '/api/dokument', dok.id, (post) => { post.block = DOKUMENT })
+    await skrivOm(bas, '/api/dokument', dok.id, (post) => { post.block = MOBIL ? [stycke('Veckomöte', 'Rubrik1'), ...DOKUMENT.slice(2, 6)] : DOKUMENT })
     await laddaUpp(bas, '/api/dokument/import', 'docx/formatering.docx', 'Offert.docx')
     await page.goto(`${bas}/dokument`, { waitUntil: 'networkidle' })
     await page.waitForTimeout(PAUS)
@@ -200,7 +205,8 @@ const APPAR = {
       ['Resor', '2300', '1800', '4100'],
       ['Summa'],
     ]
-    await page.mouse.click(97, 158)
+    if (MOBIL) for (const rad of rader) rad.splice(3)
+    await page.click('.cell[data-rad="1"][data-kol="1"]')
     await page.evaluate((text) => {
       const dt = new DataTransfer()
       dt.setData('text/plain', text)
@@ -209,12 +215,12 @@ const APPAR = {
       document.querySelector('#rutnat').dispatchEvent(handelse)
     }, rader.map((rad) => rad.join('\t')).join('\n'))
     await page.fill('#titel', 'Budget första kvartalet').catch(() => {})
-    await page.mouse.click(197, 278)
-    for (const kol of ['B', 'C', 'D']) {
-      await page.keyboard.type(`=SUM(${kol}2:${kol}5)`)
-      await page.keyboard.press('Tab')
-    }
-    await page.mouse.click(197, 278)
+    await skrivCell(page, 6, 2, '=SUM(B2:B5)')
+    await skrivCell(page, 6, 3, '=SUM(C2:C5)')
+    if (!MOBIL) await skrivCell(page, 6, 4, '=SUM(D2:D5)')
+    await page.click('.cell[data-rad="6"][data-kol="2"]')
+    await page.waitForFunction(() => document.querySelector('#formelfalt').value === '=SUM(B2:B5)' &&
+      document.querySelector('.cell[data-rad="6"][data-kol="2"]').textContent.replace(/\s/g, '') === '118700')
     await page.waitForTimeout(PAUS)
     const blad = await bild('blad')
     await page.click('.meny summary:has-text("Data")')
@@ -247,9 +253,9 @@ const APPAR = {
     const visa = await bild('visa')
     return [
       { bild: start, text: 'Det här är Presentationer i ting. Du börjar från en tom presentation eller öppnar en PowerPoint-fil.' },
-      { bild: duk, text: 'Till vänster ligger bilderna i ordning, och i mitten redigerar du den valda bilden. Dra i ett element för att flytta det och i hörnen för att ändra storlek.' },
+      { bild: duk, text: MOBIL ? 'Ovanför bilden ser du de andra bilderna i presentationen. Svep längs verktygsraden för att hitta fler verktyg.' : 'Till vänster ligger bilderna i ordning, och i mitten redigerar du den valda bilden. Dra i ett element för att flytta det och i hörnen för att ändra storlek.' },
       { bild: infoga, text: 'Under Infoga finns textrutor, former, bilder och tabeller.' },
-      { bild: visa, text: 'När du är klar presenterar du i helskärm och bläddrar med piltangenterna.' },
+      { bild: visa, text: MOBIL ? 'Visa presentationen i helskärm när du är klar.' : 'När du är klar presenterar du i helskärm och bläddrar med piltangenterna.' },
     ]
   },
 
@@ -276,14 +282,16 @@ const APPAR = {
     await page.keyboard.type('Beställning till leverans')
     await page.keyboard.press('Escape')
     await page.click('#verktygsrad [data-kommando="rektangel"]')
-    await dra(-40, 80)
+    await dra(MOBIL ? -5 : -40, MOBIL ? 45 : 80)
     await page.click('#verktygsrad [data-kommando="ellips"]')
-    await dra(260, 80)
+    await dra(MOBIL ? 180 : 260, MOBIL ? 45 : 80)
     await page.click('#penna-knapp')
-    await page.mouse.move(430, 362)
+    const duk = await page.locator('#duk').boundingBox()
+    const punkt = (x, y) => page.mouse.move(duk.x + duk.width * x, duk.y + duk.height * y, { steps: 8 })
+    await punkt(0.30, 0.45)
     await page.mouse.down()
-    await page.mouse.move(490, 350, { steps: 8 })
-    await page.mouse.move(560, 362, { steps: 8 })
+    await punkt(0.36, 0.41)
+    await punkt(0.43, 0.45)
     await page.mouse.up()
     await page.click('#penna-knapp')
     await page.keyboard.press('Escape')
@@ -307,9 +315,11 @@ const APPAR = {
     await page.waitForSelector('.lasare-amne')
     await page.waitForTimeout(PAUS)
     const lasare = await bild('lasare')
+    if (MOBIL) await page.click('#mobil-bak')
     await page.click('.mail-rad:has-text("Lisa Berg")')
     await page.waitForTimeout(900)
     const kanal = await bild('kanal')
+    if (MOBIL) await page.click('#mobil-bak')
     await page.click('#skriv-knapp')
     await page.waitForSelector('#skriv-panel:not([hidden])')
     await page.fill('#skriv-amne', 'Offert')
@@ -341,6 +351,16 @@ const APPAR = {
 
   kalender: async (page, bas, bild) => {
     await page.goto(`${bas}/kalender`, { waitUntil: 'networkidle' })
+    if (MOBIL) {
+      await page.waitForSelector('button.agenda-rad')
+      const agenda = await bild('agenda')
+      await page.click('button.agenda-rad')
+      await page.waitForSelector('#handelse-dialog[open]')
+      return [
+        { bild: agenda, text: 'Det här är Kalender i ting. På mobilen öppnas agendan. Här ser du möten och uppgifter i datumordning.' },
+        { bild: await bild('bokning'), text: 'Tryck på ett möte för att se tid, plats och deltagare. Du kan också lägga till en länk till Meet.' },
+      ]
+    }
     await page.waitForSelector('.dag-cell')
     const manad = await bild('manad')
     await page.selectOption('#vyval', 'vecka')
@@ -371,7 +391,7 @@ const APPAR = {
     await page.waitForTimeout(PAUS)
     const detalj = await bild('detalj')
     return [
-      { bild: alla, text: 'Det här är Uppgifter i ting. Till vänster väljer du mellan i dag, kommande och alla, eller en egen lista som Arbete och Privat.' },
+      { bild: alla, text: MOBIL ? 'Det här är Uppgifter i ting. Överst kan du välja dagens uppgifter, kommande eller alla. Du kan också välja en egen lista.' : 'Det här är Uppgifter i ting. Till vänster väljer du mellan i dag, kommande och alla, eller en egen lista som Arbete och Privat.' },
       { bild: detalj, text: 'Skriv en ny uppgift i fältet överst. Klicka på en uppgift för att sätta förfallodatum, prioritet och vem som ansvarar. Uppgifter med datum syns också i kalendern.' },
     ]
   },
@@ -382,7 +402,7 @@ const APPAR = {
     await page.click('#ny-projekt')
     await fråga(page, 'Webblansering')
     await page.waitForURL(/\/projekt\?id=/)
-    await page.waitForSelector('#uppgiftslista')
+    await page.waitForSelector('#uppgiftslista', { state: 'attached' })
     const idag = new Date()
     const dag = (plus) => {
       const d = new Date(idag.getFullYear(), idag.getMonth(), idag.getDate() + plus)
@@ -415,15 +435,19 @@ const APPAR = {
         await page.waitForSelector('.personvaljare-rad')
         await page.click('.personvaljare-rad')
       }
-      if (u.titel === 'Design') dialog = await bild('uppgift')
+      if (u.titel === 'Design') {
+        if (MOBIL) await page.locator('#uppgift-dialog').evaluate(d => d.scrollTop = 0)
+        dialog = await bild('uppgift')
+      }
       await page.click('#uppgift-form button[type="submit"]')
       await page.waitForFunction((titel) =>
         [...document.querySelectorAll('.uppgiftsrad-titel')].some((n) => n.textContent === titel), u.titel)
     }
     await page.waitForTimeout(PAUS)
+    if (MOBIL) await page.selectOption('#zoomval', 'manad')
     const gantt = await bild('gantt')
     return [
-      { bild: gantt, text: 'Det här är Projekt i ting. Till vänster står projektets faser och uppgifter, och till höger ritas de upp som ett gantschema över tiden.' },
+      { bild: gantt, text: MOBIL ? 'Det här är Projekt i ting. På mobilen ser du faser och uppgifter i en lista ovanför tidsplanen.' : 'Det här är Projekt i ting. Till vänster står projektets faser och uppgifter, och till höger ritas de upp som ett gantschema över tiden.' },
       { bild: dialog, text: 'En uppgift får start- och slutdatum, en fas och en ansvarig. Du kan tilldela både kollegor och externa personer via e-post.' },
       { bild: gantt, text: 'Pilarna visar vad som måste bli klart före nästa steg. Flyttar du en uppgift ser du direkt hur resten av planen påverkas.' },
     ]
@@ -436,6 +460,7 @@ const APPAR = {
     await page.click('.katalog-rad:has-text("Lars Holm")')
     await page.waitForTimeout(700)
     const detalj = await bild('detalj')
+    if (MOBIL) await page.click('#mobil-bak')
     await page.click('#ny-kontakt')
     await page.waitForSelector('#person-dialog[open]')
     await page.fill('#person-namn', 'Sara Lindqvist')
@@ -454,21 +479,126 @@ const APPAR = {
     await page.goto(`${bas}/`, { waitUntil: 'networkidle' })
     await page.waitForTimeout(800)
     const skrivbord = await bild('skrivbord')
-    await page.click('.skal-appar, [aria-label*="ppar"]')
+    await page.click(MOBIL ? '.mobilrad button' : '.skal-appar')
     await page.waitForTimeout(PAUS)
     const appar = await bild('appar')
     return [
-      { bild: skrivbord, text: 'Välkommen till ting, ett europeiskt kontor på webben. Från skrivbordet når du alla appar, och till vänster ligger dina senaste dokument, kalkylark och presentationer.' },
-      { bild: appar, text: 'Rutnätet uppe till höger finns i varje app, så att du snabbt kan byta mellan Drive, Skrivaren, Mail, Kalender och resten. Varje app har en egen introduktionsfilm.' },
+      { bild: skrivbord, text: MOBIL ? 'Välkommen till ting på mobilen. Här hittar du dina appar och det du nyligen arbetat med.' : 'Välkommen till ting, ett europeiskt kontor på webben. Från skrivbordet når du alla appar, och till höger ligger dina senaste dokument, kalkylark och presentationer.' },
+      { bild: appar, text: MOBIL ? 'Längst ner når du Drive, Mail, Kalender och Uppgifter. Tryck på Mer för att se alla appar.' : 'Rutnätet uppe till höger finns i varje app, så att du snabbt kan byta mellan Drive, Skrivaren, Mail, Kalender och resten. Varje app har en egen introduktionsfilm.' },
     ]
   },
 }
 
+// Chrome tar inte med inbyggda meddelanderutor i skärmbilder.
+// Visa därför den verkliga dialogtexten som en skylt i filmen.
+async function visaBesked(page) {
+  const fråga = page.waitForEvent('dialog')
+  const klick = page.click('.kontor-lankar a[href="/mail"]')
+  const dialog = await fråga
+  const besked = dialog.message()
+  await dialog.dismiss()
+  await klick
+  if (!besked.includes('Meet') || !besked.includes('webbvarianten')) throw Error(besked)
+  await page.evaluate(text => {
+    const skylt = document.createElement('dialog')
+    skylt.textContent = text
+    skylt.style.cssText = 'background:var(--ark);color:var(--bleck);border:none;border-radius:20px;padding:36px;width:510px;font:24px/1.5 system-ui;box-shadow:0 12px 100px #0005'
+    document.body.append(skylt)
+    skylt.showModal()
+  }, besked)
+}
+
+async function lokalFilm(page, bas, bild) {
+  await page.goto(bas, { waitUntil: 'networkidle' })
+  await page.waitForSelector('.lokala-data')
+  const start = await bild('start')
+  await page.click('#nytt')
+  await page.waitForSelector('.dok-stycke')
+  await page.fill('#titel', 'Vårutflykt')
+  await page.click('.dok-stycke')
+  await page.keyboard.type('Vi tar båten till ön på lördag.')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Samling vid bryggan klockan tio. Ta med matsäck.')
+  const sparat = () => page.locator('#sparat').filter({ hasText: /Sparat/ }).waitFor({ state: 'attached' })
+  await sparat()
+  const dokument = await bild('dokument')
+  await page.reload()
+  await page.getByText('Vi tar båten till ön på lördag.', { exact: true }).first().waitFor()
+
+  await page.goto(bas, { waitUntil: 'networkidle' })
+  await page.click('#nytt-ark')
+  await page.waitForSelector('#rutnat')
+  await page.fill('#titel', 'Biljetter')
+  for (const [i, rad] of [['Antal', 'Pris', 'Totalt'], ['12', '75', '=A2*B2']].entries()) {
+    for (const [j, värde] of rad.entries()) await skrivCell(page, i + 1, j + 1, värde)
+  }
+  const summa = page.locator('.cell[data-rad="2"][data-kol="3"]').filter({ hasText: /^900$/ })
+  await summa.click()
+  await sparat()
+  const ark = await bild('formel')
+  await page.reload()
+  await summa.click()
+  if (await page.inputValue('#formelfalt') !== '=A2*B2') throw Error('Formeln saknas efter omladdning')
+  await page.goto(bas, { waitUntil: 'networkidle' })
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForSelector('#lista :text("Vårutflykt")')
+  await page.waitForSelector('#ark-lista :text("Biljetter")')
+  const sparade = await bild('sparade')
+  await visaBesked(page)
+  return [
+    { bild: start, text: 'Det här är ting med WebAssembly. Du börjar direkt, utan att logga in. Allt körs i webbläsaren. Ingenting du skriver lämnar datorn.' },
+    { bild: dokument, text: 'I Skrivaren planerar vi en utflykt. Dokumentet sparas i den här webbläsaren.' },
+    { bild: ark, text: 'Vad kostar båtresan för gruppen? I kalkylarket multiplicerar vi tolv biljetter med sjuttiofem kronor. Det blir niohundra kronor.' },
+    { bild: sparade, text: 'Nu har vi laddat om sidan. Både planen och kalkylarket finns kvar. Välj Exportera allt för att spara en säkerhetskopia.' },
+    { bild: await bild('besked'), text: 'För att skicka e-post med Mail eller hålla videomöten med Meet väljer du webbvarianten.' },
+  ]
+}
+
+async function översikt(page, bas, bild, lokal) {
+  await page.goto(bas, { waitUntil: 'networkidle' })
+  const webb = await bild('webb')
+  const telefon = await page.context().browser().newPage(mobilvy)
+  try {
+    await telefon.goto(bas, { waitUntil: 'networkidle' })
+    await telefon.click('.mobilrad .skal-kalender')
+    await telefon.waitForSelector('button.agenda-rad')
+    const png = await telefon.screenshot()
+    await page.evaluate(data => {
+      const ram = document.createElement('div')
+      ram.style.cssText = 'position:fixed;inset:0;z-index:9999;background:var(--papper);display:flex;align-items:center;justify-content:center;gap:100px'
+      const titel = document.createElement('h2')
+      titel.style.cssText = 'font:600 44px system-ui;color:var(--accent)'
+      titel.textContent = 'ting på mobilen'
+      const skärm = new Image()
+      skärm.style.cssText = 'height:90vh;border:8px solid var(--bleck);border-radius:24px'
+      skärm.src = 'data:image/png;base64,' + data
+      ram.append(titel, skärm)
+      document.body.append(ram)
+      return skärm.decode()
+    }, png.toString('base64'))
+  } finally {
+    await telefon.close()
+  }
+  const mobil = await bild('mobil')
+  await page.goto(lokal, { waitUntil: 'networkidle' })
+  await page.waitForSelector('.lokala-data')
+  return [
+    { bild: webb, text: 'Vilken variant av ting passar dig? Välj webben när ni arbetar tillsammans. Här kan ni dela filer, skicka e-post och mötas på video.' },
+    { bild: mobil, text: 'På språng öppnar du samma arbetsyta i mobilen. I raden längst ner når du snabbt kalendern och dina meddelanden.' },
+    { bild: await bild('lokal'), text: 'Vill du arbeta själv, även utan nät? Välj WebAssembly. Då körs ting i webbläsaren och dina filer stannar på datorn.' },
+  ]
+}
+
 async function main() {
   const valda = process.argv.slice(2)
-  const okända = valda.filter((namn) => !APPAR[namn])
+  const filmer = { ...APPAR, wasm: lokalFilm, varianter: översikt }
+  const okända = valda.filter((namn) => !Object.hasOwn(filmer, namn))
   if (okända.length) throw new Error(`Okända appar: ${okända.join(', ')}`)
-  const namnlista = Object.keys(APPAR).filter((namn) => !valda.length || valda.includes(namn))
+  const namnlista = valda.length ? Object.keys(filmer).filter(namn => valda.includes(namn)) : Object.keys(APPAR)
+  const behöverWasm = namnlista.some(namn => !APPAR[namn])
+  if (behöverWasm && MOBIL) throw Error('Spela in wasm och varianter i liggande format')
+  if (behöverWasm) await kör('npm', ['run', 'bygg:wasm'], { cwd: ROT })
+  const lokal = behöverWasm ? skapaServer() : null
 
   const dataDir = await skapaDataKatalog('ting-film-intro-')
   const arbete = await mkdtemp(join(tmpdir(), 'ting-film-intro-bilder-'))
@@ -494,10 +624,16 @@ async function main() {
   const misslyckade = []
 
   try {
+    let lokalBas
+    if (lokal) {
+      lokal.listen(0, '127.0.0.1')
+      await once(lokal, 'listening')
+      lokalBas = `http://127.0.0.1:${lokal.address().port}`
+    }
     for (const namn of namnlista) {
-      const kontext = await browser.newContext(MOBIL
-        ? { viewport: { width: 405, height: 720 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
-        : { viewport: { width: 1280, height: 720 } })
+      // Exportknapparna på den lokala startsidan kräver lite mer höjd.
+      const viewport = APPAR[namn] ? { width: 1280, height: 720 } : { width: 1440, height: 810 }
+      const kontext = await browser.newContext(MOBIL ? mobilvy : { viewport })
       const page = await kontext.newPage()
       page.setDefaultTimeout(8000)
       const bild = async (del) => {
@@ -506,7 +642,7 @@ async function main() {
         return fil
       }
       try {
-        const scener = await APPAR[namn](page, server.bas, bild)
+        const scener = await filmer[namn](page, namn === 'wasm' ? lokalBas : server.bas, bild, lokalBas)
         const scenfil = join(arbete, `${namn}.json`)
         await writeFile(scenfil, JSON.stringify(scener, null, 2))
         const utfil = join(UT, `intro-${namn}${ÄNDELSE}.mp4`)
@@ -517,7 +653,7 @@ async function main() {
         console.log(`✔ ${namn}: ${scener.length} scener → ${utfil}`)
       } catch (fel) {
         misslyckade.push(namn)
-        console.log(`✖ ${namn}: ${fel.message.split('\n')[0]}`)
+        console.log(`✖ ${namn}: ${fel.message.slice(0, 500)}`)
         await page.screenshot({ path: join(arbete, `${namn}-FEL.png`) }).catch(() => {})
       } finally {
         await kontext.close()
@@ -525,6 +661,7 @@ async function main() {
     }
   } finally {
     await browser.close().catch(() => {})
+    lokal?.close()
     server.barn.kill('SIGTERM')
     await rm(dataDir, { recursive: true, force: true })
     if (process.env.TING_FILM_BEHALL) console.log(`Skärmbilder: ${arbete}`)
