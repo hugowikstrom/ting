@@ -607,8 +607,12 @@ async function återställTråd(trad) {
     besked.visa(felmeddelande(svar, data))
     return
   }
+  if (valdTråd === trad) {
+    valdTråd = null
+    ritaLäsareTom()
+  }
   besked.visa('Tråden återställdes')
-  await öppnaTråd(trad)
+  await ladda()
 }
 
 async function arkiveraTråd(trad) {
