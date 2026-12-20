@@ -463,7 +463,13 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       }
 
       if (stig === '/api/ark' && req.method === 'POST') {
-        const bok = await skapaArk(data, tolkaJson(await lasKropp(req, MAX_KROPP_ARK_SPARA)), { författare: aktuell.namn })
+        // En räddningskopia kan vara lika stor som ett redan sparat ark.
+        const kopia = url.searchParams.get('format') === 'tingark'
+        const innehåll = tolkaJson(await lasKropp(req, kopia ? MAX_KROPP_ARK_SPARA : MAX_KROPP_ARK))
+        if (kopia && (innehåll?.typ !== 'ark' || !Array.isArray(innehåll.blad))) {
+          return svara(res, 400, { fel: 'Ogiltig kalkylarkskopia.' })
+        }
+        const bok = await skapaArk(data, innehåll, { författare: aktuell.namn })
         await synkaDrive()
         return svara(res, 201, bok)
       }

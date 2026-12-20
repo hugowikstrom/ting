@@ -482,7 +482,7 @@ async function importeraKopia(fil) {
   const kopia = JSON.parse(await fil.text())
   if (kopia?.typ !== 'ark' || !Array.isArray(kopia.blad)) return visaBesked('Ogiltig kalkylarkskopia.')
   kopia.titel = 'Kopia av ' + (kopia.titel || 'Namnlöst kalkylark')
-  const { svar, data } = await api('/api/ark', jsonKropp(kopia, 'POST'))
+  const { svar, data } = await api('/api/ark?format=tingark', jsonKropp(kopia, 'POST'))
   if (!svar.ok || !data?.id) return visaBesked(data?.fel ?? 'Kunde inte läsa kopian.')
   window.location.href = '/ark?id=' + encodeURIComponent(data.id)
 }

@@ -382,3 +382,12 @@ test('import bevarar villkor, listor, dolda rader och kolumner och skydd hela vÃ
   assert.equal(igen.villkor[0].fargMin, '#ff0000')
   assert.equal(igen.skyddat, true)
 })
+
+test('import som tingark krÃ¤ver en kalkylarkskopia', async () => {
+  const svar = await fetch(`${bas}/api/ark?format=tingark`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ titel: 'Saknar blad' }),
+  })
+  assert.equal(svar.status, 400)
+})
