@@ -18,8 +18,14 @@ import {
   taBortUppgift,
 } from './uppgifter.mjs'
 import {
+  förhandsgranskaICS,
   genereraICSKatalog,
   importeraICS,
+  listaKalendrar,
+  skapaKalender,
+  sparaDelAvSerie,
+  sparaKalender,
+  taBortKalender,
   lasHändelse,
   listaHändelser,
   skapaHändelse,
@@ -434,10 +440,54 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
 
     if (stig === '/api/kalender/importera' && req.method === 'POST') {
       const buffer = await lasRakropp(req, MAX_KROPP)
-      const resultat = await importeraICS(dataDir, buffer.toString('utf8'), {
+      const text = buffer.toString('utf8')
+      // ?granska=1 visar vad importen skulle göra utan att spara något.
+      if (url.searchParams.get('granska')) {
+        const poster = await förhandsgranskaICS(dataDir, text)
+        svara(res, 200, { poster: poster.slice(0, 500), totalt: poster.length })
+        return true
+      }
+      // Den lokala varianten svarar undefined för en parameter som saknas.
+      const valda = url.searchParams.get('valj') ?? null
+      const resultat = await importeraICS(dataDir, text, {
         skapadAv: anvandare?.id ?? null,
+        välj: valda === null
+          ? null
+          : new Set(valda.split(',').map(Number).filter((n) => Number.isInteger(n) && n >= 0)),
+        kalender: url.searchParams.get('kalender') ?? null,
       })
       svara(res, 200, resultat)
+      return true
+    }
+
+    if (stig === '/api/kalender/kalendrar') {
+      if (req.method === 'GET') {
+        svara(res, 200, { kalendrar: await listaKalendrar(dataDir) })
+        return true
+      }
+      if (req.method === 'POST') {
+        svara(res, 201, await skapaKalender(dataDir, await läsKropp(req)))
+        return true
+      }
+      svara(res, 405, { fel: 'Metoden stöds inte' })
+      return true
+    }
+
+    const kalenderlistaTräff = stig.match(/^\/api\/kalender\/kalendrar\/([^/]+)$/)
+    if (kalenderlistaTräff) {
+      if (!giltigtId(kalenderlistaTräff[1])) {
+        svara(res, 404, { fel: 'Hittades inte' })
+        return true
+      }
+      if (req.method === 'PUT') {
+        svara(res, 200, await sparaKalender(dataDir, kalenderlistaTräff[1], await läsKropp(req)))
+        return true
+      }
+      if (req.method === 'DELETE') {
+        svara(res, 200, await taBortKalender(dataDir, kalenderlistaTräff[1]))
+        return true
+      }
+      svara(res, 405, { fel: 'Metoden stöds inte' })
       return true
     }
 
@@ -494,7 +544,14 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'PUT') {
-        const handelse = await sparaHändelse(dataDir, kalenderTräff[1], await läsKropp(req))
+        const kropp = await läsKropp(req)
+        if (kropp?.omfattning) {
+          svara(res, 200, await sparaDelAvSerie(dataDir, kalenderTräff[1], kropp, {
+            skapadAv: anvandare?.id ?? null,
+          }))
+          return true
+        }
+        const handelse = await sparaHändelse(dataDir, kalenderTräff[1], kropp)
         svara(res, 200, { handelse })
         return true
       }

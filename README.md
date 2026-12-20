@@ -382,6 +382,9 @@ Alla appar använder samma lista för mottagare, deltagare och ansvariga.
 | POST   | `/api/mail/tradar/:trad/aterstall` | återställer från skräp             |
 | GET/POST | `/api/kalender`                | listar eller skapar händelser        |
 | GET/PUT/DELETE | `/api/kalender/:id`       | hämtar, ändrar eller tar bort        |
+| GET/POST | `/api/kalender/kalendrar`      | listar eller skapar gemensamma kalendrar |
+| PUT/DELETE | `/api/kalender/kalendrar/:id` | byter namn och färg eller tar bort   |
+| POST   | `/api/kalender/importera`        | importerar .ics; `?granska=1` visar utan att spara, `?valj=0,2` väljer |
 | GET/POST | `/api/moten`                   | listar eller skapar mötesrum         |
 | GET    | `/api/moten/:id`                 | rummets metadata och deltagare       |
 | GET    | `/api/moten/:id/strom`           | SSE-ström för signaler och chatt     |
@@ -738,10 +741,15 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
 
 **Kalender**
 
-- Ingen upprepning, tidszon, påminnelse, free/busy eller extern inbjudan.
-  Tider är flytande lokal tid och heldagshändelser har inkluderande slutdatum.
-- En delad kalender. Egna kalendrar, färger per kalender och dra-och-släpp av
-  händelser saknas.
+- Tider är flytande lokal tid (svensk väggtid) utan tidszon per händelse, och
+  heldagshändelser har inkluderande slutdatum. Importerade tider räknas om
+  till svensk tid. Ingen extern inbjudan och ingen prenumeration på andras
+  kalendrar (CalDAV, webbadress).
+- Kalendrarna är gemensamma för arbetsytan: flera kalendrar med färg och
+  kantmönster, men inga privata. Vilka som visas sparas per webbläsare.
+- Serier kan ha veckodagar, n:te veckodagen i månaden och ett antal
+  tillfällen. Ett ändrat tillfälle blir en egen händelse utan koppling
+  tillbaka till serien. Påminnelser visas bara medan kalendern är öppen.
 
 **Meet**
 

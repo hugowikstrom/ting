@@ -10,6 +10,7 @@ import {
 
 import { provaKalenderfil } from './e2e/kalender-ics.mjs'
 import { planera } from './e2e-kalender-planera.mjs'
+import { provaFel, provaImport, provaKalendrar, provaMobil, provaSerier, provaSökOchVyer, provaTeman } from './e2e/kalender-claude3.mjs'
 
 const e2e = skapaE2E()
 
@@ -229,6 +230,14 @@ async function main() {
     await natt.first().waitFor()
     e2e.kolla('möte till midnatt upptar ingen tid nästa dag', await natt.count() === 1)
     await provaKalenderfil(page, server.bas, e2e.kolla)
+    // Varv claude-3: rättade fel och nya funktioner.
+    await provaFel(page, server.bas, e2e.kolla)
+    await provaSerier(page, server.bas, e2e.kolla)
+    await provaKalendrar(page, server.bas, e2e.kolla)
+    await provaImport(page, server.bas, e2e.kolla)
+    await provaSökOchVyer(page, server.bas, e2e.kolla)
+    await provaMobil(page, server.bas, e2e.kolla, { browser, e2e })
+    await provaTeman(page, server.bas, e2e.kolla)
     e2e.kolla(
       'inga sidfel i kalendern',
       e2e.sidfel.length === 0,
