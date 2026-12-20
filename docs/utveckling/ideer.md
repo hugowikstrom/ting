@@ -3,6 +3,39 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 10 · Delade funktioner och stora listor
+
+### Kommentarer i Skrivaren, Kalkylark och Presentationer
+- [x] P1 Behåll oskickad text vid för långa kommentarer, full lista och saknad fil. Varna före omladdning.
+- [x] P2 Filtrera öppna och lösta kommentarer och sök efter innehåll, författare och plats. [ONLYOFFICE](https://helpcenter.onlyoffice.com/mobile/ios/documents/spreadsheet-editor/basic-operations/collaborative-editing) visar samma tre statusval på mobil. [Writer](https://help.libreoffice.org/latest/en-US/text/swriter/01/sidebar_comments.html) har även författarfilter och sortering i sin experimentella sidopanel.
+- [ ] P2 Gå till rätt stycke, cell eller presentationsbild från en träff. Visa när målet har flyttats eller tagits bort.
+- [ ] P2 Lägg till svar och möjlighet att be en person följa upp en fråga som i [Google Dokument](https://support.google.com/docs/answer/65129?hl=sv).
+- [ ] P3 Egen idé. Visa hur den kommenterade texten ändrats sedan frågan skrevs innan användaren markerar den löst.
+
+### AI-panelen
+- [x] P1 Förhindra dubbel mikrofonstart och sidbyte efter stängning. Håll tjänsternas felsvar privata.
+- [x] P2 Tre redigerbara textmallar för protokoll, uppgifter och mejl.
+- [ ] P2 Granska utkast, målapp och antal nya objekt före skapande. Skilj tydligt på inspelning och skriven instruktion.
+- [ ] P2 Egna återanvändbara instruktioner som i [Microsoft 365 Copilot](https://support.microsoft.com/en-us/microsoft-365-copilot/save-your-favorite-prompts-to-use-again). Visa var de sparas och erbjud radering.
+- [ ] P3 Egen idé. Koppla varje föreslagen uppgift till citatet i mötesanteckningarna och markera osäkra datum.
+
+### Startsidan och skalet
+- [ ] P1 Hantera läsfel per lista även vid sökning över hela kontoret. Visa vilka källor som saknas.
+- [ ] P2 Visa öppna kommentarer per fil och länka till första olösta frågan. [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/en/files/access_webgui.html) samlar kommentarer i filens detaljvy.
+- [ ] P2 Låt användaren välja startmall från genvägarna, jämför [LibreOffice Start Center](https://help.libreoffice.org/latest/en-US/text/shared/guide/startcenter.html).
+
+### Kapacitet och drift
+- [x] P1 Meet. Fyra samtidiga mötesströmmar per konto. Städa efter avbrott och undvik dubbelt svar om rummet försvinner.
+- [ ] P1 Meet. Visa exakt fel också när sista platsen tas efter att lobbyn redan öppnats.
+- [x] P1 Lagring. Avbryt vid trasig JSON i gemensamma listor. Prova full disk, avbrott före filbyte och trasiga kontorsfiler.
+- [ ] P1 Drive. Rapportera överhoppade metadatafiler vid start. Prova avbrott mellan innehåll och metadata, även vid ändring av flera filer.
+- [ ] P1 Samtliga appar. Verifiera felbesked och återförsök via gränssnittet vid verklig diskkvot och omstart. Simulera även giltig JSON med fel struktur.
+- [x] P2 Mail. Sidvis hämtning i API efter sökning och sortering.
+- [ ] P1 Mail. Anslut klienten, bevara markerade rader, genvägar, oläststatus och rulläge när nya brev kommer in. Undvik att läsa hela brevlådan på nytt per sida.
+- [ ] P2 Drive. Rendera bara synliga rader först, behåll flerval och filnavigering med tangentbord. Mät med 5 000 objekt i både lista och rutnät.
+- [ ] P2 Kalender och Uppgifter. Prova sidvis agenda och uppgiftslista på fysisk telefon. Mät även när samtliga poster infaller samma dag.
+- [ ] P2 Kontakter. Mät sökning under snabb inmatning. Katalogen läser fortfarande samtliga filer innan den skickar de första 50 träffarna.
+
 ## Mobil
 - [x] P1 Varv 9. Rent Android-bygge, signatur, PWA-installation i Chrome på Linux och återgång efter nätavbrott.
 - [ ] P1 Kör Webbprov på accelererad emulator och gör telefonproven i [mobilprotokollet](../varianter-mobil.md) före överlämning.

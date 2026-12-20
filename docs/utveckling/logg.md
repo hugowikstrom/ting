@@ -4,9 +4,55 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 10. Får nästa varv ändra `web/mail` för att koppla in sidvis hämtning i klienten? Filgränsen gjorde att detta varv stannade vid API-stöd och mätning. Delning, registreringspolicy och TURN ligger kvar hos ägaren.
+
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 10 · Startsidan, skalet, AI-panelen och kommentarerna
+
+**Nästa varv** börjar med Drive, Skrivaren och Kalkylark enligt turordningen. Stäm av parallellarbetet för Uppgifter, Projekt, Kontakter och startsidan, särskilt vid sammanslagning av Nytt, loggen och cacheversionen. Prioritera stora Drive-mappar och ett tomt svar vid öppning av Skrivarens lista. Följ upp anslutningen av Mails klient till sidvis hämtning när filgränsen tillåter det.
+
+### Avgränsning och resultat
+
+- Ändrat de delade AI- och kommentarpanelerna, AI-servern och de gemensamma serverdelarna samt tester, mätverktyg, Nytt, cache och dokumentation. Startsidan och skalet provades men deras egna filer lämnades orörda. Inga nya fristående funktioner där. Inga ändringar av inloggning, registrering, delningsmodell eller TURN. Backlog-profilen pekar på huvudträdet. [Idélistan](ideer.md) och denna logg bär varvet.
+- Tre redigerbara textmallar i AI-panelen, för mötesprotokoll, uppgifter och mejlutkast. Mallen läggs före texten. Mikrofonen skickar en separat ljuduppgift. Två snabba klick kunde begära mikrofonen två gånger. Nu släpps även en mikrofon som beviljas efter stängning. Stängning avbryter fördröjt sidbyte men kan inte återkalla något som redan skapats på servern. Interna felsvar från taligenkänning och språkmodell visas inte för användaren.
+- Sök och statusfilter för kommentarer i tre redigerare. Escape stänger panelen. En stängd panel bygger inte längre om listan vid varje ändring. Tidigare kunde en lång kommentar kapas mitt i en emoji och text kunde försvinna utan öppen fil. Panelen behåller nu texten vid fel och varnar före omladdning. Gränserna är 200 kommentarer och 2 000 UTF-16-enheter per kommentar. Bekräftad omladdning raderar fortfarande oskickad text.
+- Meet tillåter fyra samtidiga strömmar per konto över flikar, sessioner och rum. Femte fick 200 före ändringen och får nu 429. Testat återlämning av plats och separat konto. Lobbybesked i Chrome på 390 px i mörkt läge. När ett rum försvinner under anslutning avslutas strömmen utan försök att skriva ett andra HTTP-svar. Om sista platsen tas efter att lobbyn öppnats kan klienten visa ett allmänt återanslutningsbesked.
+- **Mail återstår delvis.** Gemensamma routern stöder `limit` (1–200) och `offset` med totalt antal och besked om fler. Sökning och sortering görs före uppdelning. Vid 2 000 trådar gav första 50 i API 37 491 byte av 1 496 905. Klienten hämtar och ritar fortfarande alla rader. Servern läser ännu hela brevlådan vid varje sökning. I Chrome fungerade J/K mellan rad 50 och 51, Enter, lästmarkering och sökning efter ett brev utanför första sidan i den befintliga klienten.
+
+### Skala i Chrome
+
+`node scripts/prestanda-listor.mjs` i isolerad testserver, 1280 × 800. Första mätningen före och första efter. Första målning av innehåll (FCP) kan visa bara skalet. Första rad är tiden från navigering till bildrutan efter att en rad hade mått. Rullning är 95:e percentilen av 60 bildintervall i millisekunder.
+
+| Vy | Antal | FCP före → efter, ms | Första rad före → efter, ms | Rullning före → efter, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Mail | 2 000 | 88 → 92 | 1 042 → 972 | 16,7 → 16,7 |
+| Drive | 5 000 | 68 → 64 | 2 172 → 2 208 | 16,8 → 33,2 |
+| Kalender månad | 2 000 | 72 → 68 | 440 → 348 | 16,8 → 16,7 |
+| Kalender agenda | 2 000 | 76 → 68 | 554 → 485 | 16,7 → 16,7 |
+| Uppgifter | 3 000 | 72 → 68 | 562 → 488 | 16,7 → 16,8 |
+| Kontakter | 5 000 | 64 → 52 | 558 → 417 | 16,7 → 16,7 |
+
+Gemensamma listor läser högst 16 filer åt gången per listning i stället för en. Vid ytterligare två efterprov tog första raden 325/320 ms i månadsvyn, 426/469 ms i agendan, 430/441 ms för Uppgifter, 402/392 ms för Kontakter och 932/1 036 ms för Mail. Drive använder egen läsning och varierade mellan 1 796 och 2 208 ms med 16,8–33,3 ms vid rullning. Där kvarstår 5 000 renderade rader. Kalender månad hade bara 36 px rullning, därför mättes även agendan. Kontakter visar 50 rader åt gången. Delad maskin, inga säkra slutsatser av små tidsskillnader.
+
+### Minne och lagring
+
+- Första timmen med befintlig server, sex läsvägar och 42 372 anrop. Efter 10, 30 och 60 minuter var JavaScript-heap efter skräpinsamling 12,14 / 12,52 / 12,44 MiB. Processminne (RSS) 164,30 / 207,61 / 235,55 MiB med topp 264,80 MiB.
+- Andra provet med `node --expose-gc scripts/prestanda-last.mjs`, 55 522 anrop under 3 600 sekunder. Sex läsvägar, upprepad kontaktsparning och öppning och stängning av mötesström. Efter 10, 30 och 60 minuter var heap 13,75 / 14,01 / 14,14 MiB och RSS 322,31 / 244,21 / 237,35 MiB med topp 340,31 MiB. Samtliga 61 stickprov hade en request-lyssnare och fem aktiva resurser. Inget tydligt läckage i provet. Skrivköer tar bort avslutade poster och mötesräknaren töms när sista strömmen stängs.
+- Båda proven använde en inloggad session och samma process för klient och server. De överlappade varandra och webbläsarproven. Andra startades före den sista avgränsningen av felhanteringen. Siffrorna visar olika lastfall och går inte att använda för att påstå lägre minnesåtgång. Prova framöver många samtidiga konton och mät sessionsantal och kölängder separat.
+
+- Framkallad ENOSPC vid skapande i elva appar och via AI ger HTTP 507. Prov med halvskriven fil i gemensam lagring, avbrott i barnprocess precis före namnbyte och fortsatt sparning av nästa version. Skriver till temporär fil, tömmer till disk och byter namn. Städar efter fångat skrivfel. Ett plötsligt processavbrott kan lämna en ignorerad temporärfil.
+- Skrivaren, Kalkylark, Presentationer, Rita och Projekt gav 400 på skadad fil. Nu 500 vid läsning och sparförsök, innehållet kvar. Klientens trasiga JSON ger fortfarande 400. Trasiga appdata i Mail, Kontakter, Uppgifter, Meet och Kalender ger besked i API i stället för ofullständig lista. Två gamla tester upptäckte att den generella läsaren först ändrats för brett. Reservbeteendet utanför appdata återställt, alla gamla tester oförändrade.
+- Kvar är skadade metadata i Drive, giltig JSON med fel fält, fel under flerstegssparning, verklig diskkvot, strömavbrott och kontroll av varje apps felbesked och återförsök i gränssnittet. Provet av processavbrott gäller gemensam JSON-skrivning, inte ett fullständigt omstartsprov i varje app.
+
+### Kontroll
+
+- Chrome mot demo 8297. 390 och 1280 px, ljust och mörkt, ting, 8-bit och Svartvit. Provat temabyte, appväxling, sökning, fästa filer, Nytt, bakåt, ångra/gör om i textfält, tom och lång AI-text, svenska tecken, emoji, dubbelklick, två flikar och omladdning. Oskickad kommentar låg kvar efter avbruten omladdning. Ljudprov med simulerad mikrofon och tjänstesvar. Ingen verklig språkmodell eller transkribering. Demot stoppat, porten ledig. Testobjekt kan finnas kvar i demot. Ingen fullständig kombination av alla menyval, filstorlekar och lägen.
+- Mallar och kommentarfilter i 40 kombinationer i Chrome. Första körningen av Skrivaren fick ett tomt svar i `visaStart` på rad 351 i web/dokument/app.js. Isolerat omprov och full omkörning 99/99. Felet ligger utanför varvets filer. Följ upp med ett kontrollerat tomt listsvar.
+- Slutkörning 19/19 webbläsarskript inklusive Wasm. AI 67/67, Mail 89/89, Meet 182/182, Nytt 74/74 och teman 564/564 inklusive färgproven i Svartvit. Sist npm test 540/540, inga överhopp. Båda gamla Drive-proven gröna. SVG identifierades rätt men tilläts tidigare vid direktvisning. Sedan varv 1 skickas SVG som bilaga. Åtta poster i Nytt, cache v35.
+- Provloggar i `var/design-kontroll/v10/prov`. Ordinarie index och HEAD.lock är skrivskyddade vid git reset. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v10/index" git status` tills ordinarie index kan läsas om från HEAD. Ingen push eller driftsättning.
 
 ## 2026-12-20 · Varv 9 · Drive, Skrivaren, Rita, Kalkylark och mobil
 
