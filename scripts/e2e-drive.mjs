@@ -213,6 +213,8 @@ async function granskning(browser, server, { text }) {
   await page.waitForFunction(() => !window.__ljud.paused)
   await page.keyboard.press('Escape')
   await page.waitForSelector('#forhandsvisning:not([open])', { state: 'attached' })
+  // open försvinner före close-händelsen som rensar spelaren.
+  await page.waitForFunction(() => !window.__ljud.isConnected && window.__ljud.paused)
   e2e.kolla('ljudet tystnar när förhandsvisningen stängs',
     await page.evaluate(() => !window.__ljud.isConnected && document.querySelector('#forhands-innehall').childElementCount === 0))
 
