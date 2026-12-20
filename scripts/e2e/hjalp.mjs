@@ -102,6 +102,7 @@ export async function loggaInKonto(bas, epost = 'test-hugo@ting.local', losenord
 export async function loggaInSida(page, bas, epost = 'test-hugo@ting.local', losenord = 'test1234') {
   await page.goto(`${bas}/inloggning`, { waitUntil: 'networkidle' })
   await page.fill('#epost', epost)
+  await page.click('#visaLosenord')
   await page.fill('#losenord', losenord)
   await page.click('#inloggningsknapp')
   await page.waitForURL((url) => !url.pathname.startsWith('/inloggning'), { timeout: 10_000 })

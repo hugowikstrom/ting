@@ -235,3 +235,18 @@
   gap: 18px;
   margin-top: 16px;
 }
+
+.losenord-val {
+  display: block;
+  margin: 1.25rem auto 0;
+}
+
+#losenordsdel {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+#losenordsdel[hidden] {
+  display: none;
+}

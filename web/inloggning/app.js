@@ -92,8 +92,8 @@ async function skickaLänk() {
   // Interna adresser (t.ex. namn@ting.local) är inga riktiga brevlådor. Säg
   // det direkt i stället för att låta någon vänta på ett mejl som aldrig kommer.
   if (/\.(local|localhost|test|invalid)$/i.test(adress)) {
-    visaFel(`${adress} är en intern adress utan brevlåda, så dit kan ingen länk mejlas. Logga in med lösenord nedan, eller skriv en riktig e-postadress.`)
-    document.getElementById('losenord')?.focus()
+    visaFel(`${adress} är en intern adress utan brevlåda, så dit kan ingen länk mejlas. Skriv din riktiga e-postadress, till exempel namn@nattviken.com.`)
+    epost.select()
     return
   }
   lankKnapp.disabled = true
@@ -145,23 +145,42 @@ async function skickaLänk() {
   }
 }
 
-// Enter i e-postfältet utan lösenord betyder "mejla mig länken".
-form.addEventListener('submit', (händelse) => {
-  händelse.preventDefault()
+// Länken är alltid huvudvägen: Enter i formuläret mejlar länken. Lösenordet
+// är avstängt tills man själv väljer det, så att ett lösenord som
+// webbläsaren fyller i av sig självt aldrig byter väg åt en.
+const losenordsdel = document.querySelector('#losenordsdel')
+const visaLosenord = document.querySelector('#visaLosenord')
+
+function öppnaLösenord() {
+  losenordsdel.hidden = false
+  losenord.disabled = false
+  visaLosenord.hidden = true
+  losenord.focus()
+}
+
+function försökMedLösenord() {
   döljFel()
-  if (!losenord.value) {
-    skickaLänk()
-    return
-  }
   if (!epost.value.trim()) {
     visaFel('Skriv din e-postadress.')
     epost.focus()
     return
   }
+  if (!losenord.value) {
+    visaFel('Skriv ditt lösenord, eller välj att få en länk på mejlen.')
+    losenord.focus()
+    return
+  }
   loggaInMedLösenord()
-})
+}
 
-lankKnapp.addEventListener('click', skickaLänk)
+form.addEventListener('submit', (händelse) => {
+  händelse.preventDefault()
+  if (!losenordsdel.hidden && document.activeElement === losenord) försökMedLösenord()
+  else skickaLänk()
+})
+visaLosenord.addEventListener('click', öppnaLösenord)
+knapp.addEventListener('click', försökMedLösenord)
+
 document.querySelector('#lankIgen').addEventListener('click', () => {
   visaFormulär()
   skickaLänk()

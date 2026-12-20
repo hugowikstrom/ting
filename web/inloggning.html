@@ -25,9 +25,9 @@
 
       <form id="inloggningsform" class="inloggningsform" autocomplete="on" novalidate>
         <label for="epost">Din e-post</label>
-        <input id="epost" name="epost" type="email" autocomplete="username" placeholder="namn@exempel.se" required autofocus />
+        <input id="epost" name="epost" type="email" autocomplete="email" placeholder="namn@exempel.se" required autofocus />
 
-        <button id="lankKnapp" type="button" class="knapp inloggningsknapp">
+        <button id="lankKnapp" type="submit" class="knapp inloggningsknapp">
           <span aria-hidden="true">✉</span> Mejla mig en inloggningslänk
         </button>
         <p class="lank-forklaring">
@@ -37,11 +37,13 @@
 
         <p id="inloggningsfel" class="inloggningsfel" role="alert" hidden></p>
 
-        <p class="eller"><span>eller logga in med lösenord</span></p>
+        <button id="visaLosenord" type="button" class="lank-knapp losenord-val">Logga in med lösenord i stället</button>
 
-        <label for="losenord">Lösenord</label>
-        <input id="losenord" name="losenord" type="password" autocomplete="current-password" />
-        <button id="inloggningsknapp" type="submit" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
+        <div id="losenordsdel" hidden>
+          <label for="losenord">Lösenord</label>
+          <input id="losenord" name="losenord" type="password" autocomplete="off" disabled />
+          <button id="inloggningsknapp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
+        </div>
       </form>
 
       <section id="lankSkickad" class="lank-skickad" aria-live="polite" hidden>
