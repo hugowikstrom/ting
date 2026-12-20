@@ -171,6 +171,8 @@ export async function hittaAnvandareViaEpost(dataDir, epost) {
   return alla.find((post) => post.epost === normaliserad) ?? null
 }
 
+// E-postadressen är unik i hela katalogen. Kontroll och skrivning måste
+// därför gå i samma kö vid import, skapande och ändring av olika personer.
 async function epostUpptagen(dataDir, epost, { utomId = null } = {}) {
   const anvandare = await listaAnvandare(dataDir)
   const kontakter = await listaKontakter(dataDir)
@@ -180,7 +182,7 @@ async function epostUpptagen(dataDir, epost, { utomId = null } = {}) {
 }
 
 export async function skapaAnvandare(dataDir, indata) {
-  return serialisera('personer-skapande', async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const epost = normaliseraEpost(indata?.epost)
     if (!epost) fel(400, 'Ogiltig e-postadress')
     if (await epostUpptagen(dataDir, epost)) fel(409, 'E-postadressen används redan')
@@ -202,7 +204,7 @@ export async function sparaAnvandare(dataDir, id, indata, {
   aktuellId = null,
 } = {}) {
   if (!ärAdmin && aktuellId !== id) fel(403, 'Du får bara ändra dig själv')
-  return serialisera(`anvandare:${id}`, async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const befintlig = await lasAnvandare(dataDir, id)
     if (!befintlig) fel(404, 'Användaren finns inte')
     if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
@@ -239,7 +241,7 @@ export async function sättLosenordHash(dataDir, id, losenordHash) {
   if (typeof losenordHash !== 'string' || !losenordHash.startsWith('scrypt$')) {
     fel(400, 'Ogiltig lösenordshash')
   }
-  return serialisera(`anvandare:${id}`, async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const befintlig = await lasAnvandare(dataDir, id)
     if (!befintlig) fel(404, 'Användaren finns inte')
     const uppdaterad = {
@@ -254,7 +256,7 @@ export async function sättLosenordHash(dataDir, id, losenordHash) {
 }
 
 export async function skapaKontakt(dataDir, indata) {
-  return serialisera('personer-skapande', async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const epost = normaliseraEpost(indata?.epost)
     if (!epost) fel(400, 'Ogiltig e-postadress')
     if (await epostUpptagen(dataDir, epost)) fel(409, 'E-postadressen används redan')
@@ -272,7 +274,7 @@ export async function skapaKontakt(dataDir, indata) {
 }
 
 export async function sparaKontakt(dataDir, id, indata) {
-  return serialisera(`kontakt:${id}`, async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const befintlig = await lasKontakt(dataDir, id)
     if (!befintlig) fel(404, 'Kontakten finns inte')
     if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
@@ -301,7 +303,7 @@ export async function sparaKontakt(dataDir, id, indata) {
 }
 
 export async function växlaFavorit(dataDir, id) {
-  return serialisera(`kontakt:${id}`, async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const befintlig = await lasKontakt(dataDir, id)
     if (!befintlig) fel(404, 'Kontakten finns inte')
     const uppdaterad = {
@@ -316,7 +318,7 @@ export async function växlaFavorit(dataDir, id) {
 }
 
 export async function taBortKontakt(dataDir, id) {
-  return serialisera(`kontakt:${id}`, async () => {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const befintlig = await lasKontakt(dataDir, id)
     if (!befintlig) return false
     const { rm } = await import('node:fs/promises')
@@ -548,8 +550,27 @@ function csvSkilje(rubrikrad) {
   return [',', ';', '\t'].reduce((bäst, tecken) => (antal(tecken) > antal(bäst) ? tecken : bäst))
 }
 
+// En radbrytning i t.ex. en citerad anteckning hör till samma kontakt.
+// Dubbla citattecken växlar läge två gånger och påverkar inte gränsen.
+function csvPoster(text) {
+  const källa = String(text ?? '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n')
+  const poster = []
+  let citerat = false
+  let start = 0
+  for (let i = 0; i < källa.length; i++) {
+    if (källa[i] === '"') citerat = !citerat
+    if (källa[i] === '\n' && !citerat) {
+      poster.push(källa.slice(start, i))
+      start = i + 1
+    }
+  }
+  if (citerat) fel(400, 'CSV-filen har ett oavslutat citat.')
+  poster.push(källa.slice(start))
+  return poster.filter((rad) => rad.trim())
+}
+
 function tolkaCSVText(text) {
-  const rader = String(text ?? '').replace(/^\ufeff/, '').split(/\r?\n/).filter((rad) => rad.trim())
+  const rader = csvPoster(text)
   if (!rader.length) return []
   const skilje = csvSkilje(rader[0])
   const rubriker = tolkaCSVRad(rader[0], skilje).map((r) => r.toLowerCase())
@@ -560,6 +581,7 @@ function tolkaCSVText(text) {
     efternamn: index(['efternamn', 'last name', 'family name']),
     epost: index(['epost', 'e-post', 'email', 'e-mail', 'mail', 'e-postadress', 'e-mail address', 'e-mail 1 - value']),
     telefon: index(['telefon', 'phone', 'tel', 'mobil', 'mobile phone', 'phone 1 - value']),
+    telefonExtra: index(['telefon (extra)', 'telefon extra', 'telefonextra', 'phone 2 - value']),
     foretag: index(['företag', 'foretag', 'company', 'org', 'organization', 'organization name']),
     titel: index(['titel', 'title', 'job title', 'organization title']),
     grupp: index(['grupp', 'group', 'kategori', 'categories', 'labels']),
@@ -584,11 +606,12 @@ export function tolkaImportfil(text, filnamn = '') {
 
 // Hela importen körs i samma kö som övrigt skapande. Upptagna adresser läses
 // en gång i stället för en gång per rad, så att stora filer går fort.
-export async function importeraPersoner(dataDir, poster) {
-  return serialisera('personer-skapande', async () => {
+export async function importeraPersoner(dataDir, poster, { förhandsgranska = false } = {}) {
+  return serialisera(kontaktMapp(dataDir), async () => {
     const upptagna = new Set(
       [...await listaAnvandare(dataDir), ...await listaKontakter(dataDir)].map((post) => post.epost),
     )
+    const nya = []
     let skapade = 0
     const hoppade = []
     for (const rad of poster) {
@@ -600,6 +623,11 @@ export async function importeraPersoner(dataDir, poster) {
       }
       if (upptagna.has(epost)) {
         hoppade.push({ namn, orsak: 'e-postadressen finns redan' })
+        continue
+      }
+      if (förhandsgranska) {
+        nya.push({ namn, epost })
+        upptagna.add(epost)
         continue
       }
       const nu = nuIso()
@@ -620,6 +648,6 @@ export async function importeraPersoner(dataDir, poster) {
       upptagna.add(epost)
       skapade++
     }
-    return { skapade, hoppade }
+    return förhandsgranska ? { nya, hoppade } : { skapade, hoppade }
   })
 }

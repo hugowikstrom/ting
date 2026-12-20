@@ -268,6 +268,12 @@ export async function lasMeddelande(dataDir, id) {
   return post?.typ === 'meddelande' ? post : null
 }
 
+// En trådåtgärd kan skriva om vilket brev som helst i tråden. Lås samma
+// postlåda från läsning till skrivning även vid ändring av enstaka brev.
+function ändraPostlåda(dataDir, åtgärd) {
+  return serialisera(`mail:${dataDir}`, åtgärd)
+}
+
 async function skrivMeddelande(dataDir, meddelande) {
   await skrivJson(join(mailMapp(dataDir), `${meddelande.id}.json`), meddelande)
 }
@@ -283,7 +289,7 @@ export async function skapaMeddelande(dataDir, indata, { anvandare = null } = {}
   }
   const till = await lösMottagare(dataDir, indata?.till)
   const kopia = await lösMottagare(dataDir, indata?.kopia)
-  return serialisera('mail-skapande', async () => {
+  return ändraPostlåda(dataDir, async () => {
     const nu = nuIso()
     const id = skapaId()
     const trad = typ === 'svar' && parent ? parent.trad : id
@@ -314,7 +320,7 @@ export async function skapaMeddelande(dataDir, indata, { anvandare = null } = {}
 }
 
 export async function sparaMeddelande(dataDir, id, indata, { anvandare = null } = {}) {
-  return serialisera(`mail:${id}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
@@ -349,7 +355,7 @@ export async function sparaMeddelande(dataDir, id, indata, { anvandare = null } 
 }
 
 export async function skickaMeddelande(dataDir, id, { version, anvandare = null } = {}) {
-  return serialisera(`mail:${id}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     if (!Number.isInteger(version) || version !== befintlig.version) {
@@ -450,7 +456,17 @@ export async function listaTrådar(dataDir, {
   q = '',
   etikett = '',
   kanal = '',
+  fil = '',
+  start = '',
+  slut = '',
 } = {}) {
+  const filnamn = saneraEnkelText(fil, 200).toLowerCase()
+  if ((start && !Number.isFinite(Date.parse(start))) || (slut && !Number.isFinite(Date.parse(slut)))) {
+    fel(400, 'Ogiltigt datum')
+  }
+  const från = start ? new Date(start).toISOString() : ''
+  const till = slut ? new Date(slut).toISOString() : ''
+  if (från && till && från >= till) fel(400, 'Kontrollera datumintervallet')
   const meddelanden = await listaMeddelanden(dataDir)
   const sökfråga = tolkaSökfråga(saneraEnkelText(q, 200).toLowerCase())
   const fritext = sökfråga.fritext.join(' ')
@@ -473,6 +489,10 @@ export async function listaTrådar(dataDir, {
       valda = alla.filter((post) => !['skrap', 'skam'].includes(post.mapp))
     }
     if (!valda.length) continue
+    // Bilaga och datum ska höra till samma brev i tråden.
+    if ((filnamn || från || till) && !alla.some(post =>
+      (!från || post.datum >= från) && (!till || post.datum < till) &&
+      (!filnamn || post.bilagor?.some(fil => fil.namn.toLowerCase().includes(filnamn))))) continue
     if (kanal && !alla.some((post) => (post.kanal ?? 'epost') === kanal)) continue
     if (fritext && !alla.some((post) => matcharSök(post, fritext))) continue
     if (sökfråga.från && !alla.some((post) =>
@@ -498,7 +518,7 @@ export async function lasTråd(dataDir, trad) {
 }
 
 export async function markeraTrådLäst(dataDir, trad) {
-  return serialisera(`mailtrad:${trad}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const meddelanden = await lasTråd(dataDir, trad)
     const nu = nuIso()
     const ut = []
@@ -518,7 +538,7 @@ export async function markeraTrådLäst(dataDir, trad) {
 // Markerar bara det senaste meddelandet oläst (likt Gmail) - hela tråden ska
 // inte bli oläst igen bara för att man vill komma tillbaka till den senare.
 export async function markeraTrådOläst(dataDir, trad) {
-  return serialisera(`mailtrad:${trad}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const meddelanden = await lasTråd(dataDir, trad)
     const senaste = meddelanden[meddelanden.length - 1]
     if (!senaste || !senaste.las) return meddelanden
@@ -531,7 +551,7 @@ export async function markeraTrådOläst(dataDir, trad) {
 // Växlar arkiverad-status för hela tråden (Gmails arkivbeteende: döljs från
 // Inkorg men finns kvar i "Alla mail", till skillnad från papperskorgen).
 export async function arkiveraTråd(dataDir, trad) {
-  return serialisera(`mailtrad:${trad}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const meddelanden = await lasTråd(dataDir, trad)
     const senaste = meddelanden[meddelanden.length - 1]
     const nyttVärde = !senaste?.arkiverad
@@ -551,7 +571,7 @@ export async function arkiveraTråd(dataDir, trad) {
 }
 
 export async function stjärnaMeddelande(dataDir, id) {
-  return serialisera(`mail:${id}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     const uppdaterad = {
@@ -567,7 +587,7 @@ export async function stjärnaMeddelande(dataDir, id) {
 
 export async function flyttaTråd(dataDir, trad, mapp) {
   if (!MAPPAR.includes(mapp)) fel(400, 'Ogiltig mapp')
-  return serialisera(`mailtrad:${trad}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const meddelanden = await lasTråd(dataDir, trad)
     const nu = nuIso()
     const ut = []
@@ -592,7 +612,7 @@ export async function flyttaTråd(dataDir, trad, mapp) {
 }
 
 export async function återställTråd(dataDir, trad) {
-  return serialisera(`mailtrad:${trad}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const meddelanden = await lasTråd(dataDir, trad)
     const nu = nuIso()
     const ut = []
@@ -653,7 +673,7 @@ export async function taEmotMeddelande(dataDir, indata) {
   if (!text) fel(400, 'Meddelandet saknar text')
   const externTrad = saneraEnkelText(indata?.externTrad, 200)
   const externId = saneraEnkelText(indata?.externId, 200)
-  return serialisera('mail-skapande', async () => {
+  return ändraPostlåda(dataDir, async () => {
     const alla = await listaMeddelanden(dataDir)
     // Webhookar skickar ofta om samma händelse — då ska inget dubbleras.
     if (externId) {
@@ -702,7 +722,7 @@ export async function taEmotMeddelande(dataDir, indata) {
 export async function svaraPåTråd(dataDir, trad, { text, anvandare = null, autosvar = false } = {}) {
   const sanerad = saneraText(text, 100_000).trim()
   if (!sanerad) fel(400, 'Svaret saknar text')
-  return serialisera(`mailtrad:${trad}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const meddelanden = (await lasTråd(dataDir, trad))
       .filter((post) => !['utkast', 'skrap', 'skam'].includes(post.mapp))
     if (!meddelanden.length) fel(404, 'Tråden finns inte')
@@ -740,7 +760,7 @@ export async function svaraPåTråd(dataDir, trad, { text, anvandare = null, aut
 }
 
 export async function sättLeverans(dataDir, id, leverans) {
-  return serialisera(`mail:${id}`, async () => {
+  return ändraPostlåda(dataDir, async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig || !LEVERANSER.includes(leverans)) return befintlig
     const uppdaterad = { ...befintlig, leverans, version: befintlig.version + 1, andrad: nuIso() }
@@ -749,10 +769,11 @@ export async function sättLeverans(dataDir, id, leverans) {
   })
 }
 
-export async function taBortMeddelande(dataDir, id) {
-  return serialisera(`mail:${id}`, async () => {
+export async function taBortMeddelande(dataDir, id, version) {
+  return ändraPostlåda(dataDir, async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) return false
+    if (version !== befintlig.version) fel(409, 'Meddelandet har ändrats')
     const { rm } = await import('node:fs/promises')
     await rm(join(mailMapp(dataDir), `${id}.json`), { force: true })
     return true

@@ -124,8 +124,12 @@ async function main() {
     e2e.kolla('tråden ligger i papperskorgen', true)
     await page.click('.mail-rad')
     await page.waitForSelector('.lasare-atgarder button:has-text("Återställ")')
+    const storlek = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.click('.lasare-atgarder button:has-text("Återställ")')
-    await page.waitForTimeout(500)
+    await page.waitForSelector('.mail-rad', { state: 'hidden' })
+    e2e.kolla('återställt brev lämnar papperskorgens läsare på mobil', !await page.isVisible('#mail-lasare.öppen'))
+    await page.setViewportSize(storlek)
     await page.click('.mapp-rad[data-mapp="skickat"]')
     await page.waitForSelector('.mail-rad')
     e2e.kolla('tråden kan återställas', true)
@@ -140,7 +144,7 @@ async function main() {
       (await (await fetch('/api/mail/tradar?mapp=utkast')).json()).tradar)
     e2e.kolla('stäng före autosparning sparar ändringen', (await utkast()).some(rad => rad.amne === 'Stäng direkt'))
 
-    await page.route('**/api/mail/meddelanden', async route => {
+    await page.context().route('**/api/mail/meddelanden', async route => {
       const response = await route.fetch()
       await page.waitForTimeout(1100)
       await route.fulfill({ response })
@@ -207,6 +211,75 @@ async function main() {
     await page.evaluate(() => window.avbrytHämtning())
     e2e.kolla('sent nätfel lämnar senaste träffarna kvar',
       (await page.locator('.mail-amne').allTextContents()).includes('Andra'))
+
+    await page.uncheck('#mail-olasta')
+    await page.click('.mail-detaljer summary')
+    await page.fill('#mail-fil', 'åäö 😃.TXT')
+    await page.waitForFunction(() => document.querySelectorAll('.mail-rad').length === 1 &&
+      document.querySelector('.mail-amne')?.textContent === '(Inget ämne)')
+    e2e.kolla('bilagans namn med mellanslag oberoende av skiftläge', true)
+    await page.fill('#mail-till', '2000-01-01')
+    await page.waitForSelector('#mail-lista .tillstand-tomt')
+    await page.fill('#mail-till', '2100-01-01')
+    await page.waitForSelector('.mail-rad')
+    await page.fill('#mail-fran', '2099-01-01')
+    await page.waitForSelector('#mail-lista .tillstand-tomt')
+    e2e.kolla('båda datumgränserna kan kombineras med filnamn', true)
+    await page.click('#mail-rensa')
+
+    const flik = await page.context().newPage()
+    flik.on('pageerror', fel => e2e.sidfel.push(fel.message))
+    await flik.setViewportSize({ width: 390, height: 844 })
+    await flik.goto(server.bas + '/mail')
+    await flik.click('[data-mapp="utkast"]')
+    for (const sida of [page, flik]) {
+      await sida.click('.mail-rad:has-text("Stäng direkt")')
+      await sida.click('button:has-text("Fortsätt utkast")')
+    }
+    await page.fill('#skriv-amne', 'Version A')
+    await page.click('#skriv-stang')
+    await page.waitForSelector('#skriv-panel', { state: 'hidden' })
+    await flik.fill('#skriv-amne', 'Version B')
+    await flik.click('#skriv-utkast')
+    await flik.waitForSelector('#skriv-nytt-utkast')
+    e2e.kolla('andra flikens text finns kvar vid konflikt', await flik.inputValue('#skriv-amne') === 'Version B')
+    const radering = flik.waitForResponse(svar => svar.request().method() === 'DELETE')
+    await flik.click('#skriv-släng')
+    e2e.kolla('Släng i äldre flik nekas', (await radering).status() === 409)
+    await flik.click('#skriv-nytt-utkast')
+    await flik.waitForFunction(() => document.querySelector('#skriv-status').textContent === 'Utkast sparat')
+    await flik.click('#skriv-stang')
+    const versioner = (await utkast()).map(rad => rad.amne)
+    e2e.kolla('Spara som nytt utkast på mobil bevarar båda versionerna',
+      versioner.includes('Version A') && versioner.includes('Version B'))
+    await flik.close()
+
+    const kryss = page.locator('.mail-rad:has-text("Offert") .mail-kryss')
+    await kryss.uncheck()
+    await kryss.check()
+    await page.click('#mail-bulk-rensa')
+    e2e.kolla('Avmarkera tömmer även kryssrutorna', !await kryss.isChecked())
+    await kryss.uncheck()
+    await kryss.check()
+    await page.evaluate(() => {
+      const hämta = window.fetch
+      window.fetch = (url, val) => {
+        if (!String(url).endsWith('/arkivera')) return hämta(url, val)
+        window.fetch = hämta
+        return Promise.resolve(Response.json({ fel: 'Simulerat fel' }, { status: 500 }))
+      }
+    })
+    await page.click('#mail-bulk-arkivera')
+    await page.waitForFunction(() => /arkiverades|misslyckades/.test(document.querySelector('#besked').textContent))
+    e2e.kolla('misslyckad massåtgärd ger fel och behåller markeringen',
+      (await page.textContent('#besked')).includes('misslyckades') && await kryss.isChecked())
+
+    await page.press('.mail-detaljer summary', 'Enter')
+    e2e.kolla('Enter på filterrubriken fäller ihop datumvalet', !await page.isVisible('#mail-fran'))
+    await page.click('#filterregler-knapp')
+    await page.waitForSelector('#filterreglerdialog[open]')
+    await page.keyboard.press('Escape')
+    e2e.kolla('Escape stänger filterdialogen', !await page.isVisible('#filterreglerdialog'))
 
     e2e.kolla(
       'inga sidfel i mailen',

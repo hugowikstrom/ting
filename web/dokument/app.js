@@ -538,12 +538,12 @@ async function öppna(id) {
       köadeSparningar++
       return json
     },
-    spara: async (json) => {
+    spara: async (json, slutspara) => {
       // Texten fryses när jobbet köas, versionen först när föregående
       // sparning har fått svar. Annars får vi konflikt med oss själva.
       json.version = dok.version
       try {
-        return await skickaSparning(json)
+        return await api(`/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`, { slutspara, ...jsonKropp(json) })
       } finally {
         köadeSparningar--
       }

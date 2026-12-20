@@ -600,10 +600,9 @@ async function bytNamn(post) {
   })
   if (namn === null || namn === post.namn) return
 
-  const { svar, data } = await api(`/api/drive/objekt/${post.id}`, jsonKropp({
-    namn,
-    version: post.version,
-  }))
+  const { svar, data } = await api(`/api/drive/objekt/${post.id}`, {
+    ...jsonKropp({ namn, version: post.version }), slutspara: true,
+  })
   if (svar.status === 409) {
     besked.visa('Objektet har ändrats i en annan flik. Laddar om…')
     return laddaOm()
@@ -952,9 +951,15 @@ function frågaText({ rubrik, etikett, värde = '', ok = 'Spara' }) {
 
   return new Promise((klar) => {
     const påStäng = () => {
+      textForm.removeEventListener('submit', vidBekräftelse)
       textDialog.removeEventListener('close', påStäng)
       klar(textDialog.returnValue === 'ok' ? textFalt.value.trim() : null)
     }
+    // close kan komma först efter att användaren lämnat sidan.
+    function vidBekräftelse(händelse) {
+      if (!händelse.defaultPrevented && händelse.submitter?.value === 'ok') klar(textFalt.value.trim())
+    }
+    textForm.addEventListener('submit', vidBekräftelse)
     textDialog.addEventListener('close', påStäng)
     textDialog.returnValue = ''
     textDialog.showModal()

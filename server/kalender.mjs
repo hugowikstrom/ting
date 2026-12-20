@@ -18,7 +18,7 @@ import {
 } from './lagring.mjs'
 import { lasPerson } from './personer.mjs'
 import { lasRum, skapaRum } from './moten.mjs'
-import { läggTillDagar, skillnadDagar, upprepningsinstanser } from '../web/kontor/tid.js'
+import { läggTillDagar, minuterFrånMidnatt, skillnadDagar, tidFrånMinuter, upprepningsinstanser } from '../web/kontor/tid.js'
 
 function fel(status, meddelande) {
   throw Object.assign(new Error(meddelande), { status })
@@ -98,6 +98,12 @@ function saneraHändelse(indata, {
     }
   }
 
+  const upprepning = saneraUpprepningMedGräns(indata?.upprepning, indata.startDatum)
+  const undantag = upprepning ? indata.undantag ?? [] : []
+  if (!Array.isArray(undantag) || undantag.length > 365 || !undantag.every(arDatum)) {
+    fel(400, 'Ange högst 365 giltiga undantagsdatum')
+  }
+
   return {
     id,
     typ: 'handelse',
@@ -114,7 +120,8 @@ function saneraHändelse(indata, {
     farg: typeof indata?.farg === 'string' && /^#[0-9a-f]{6}$/i.test(indata.farg)
       ? indata.farg.toLowerCase()
       : null,
-    upprepning: saneraUpprepningMedGräns(indata?.upprepning, indata.startDatum),
+    upprepning,
+    undantag: [...new Set(undantag)].sort(),
     paminnelseMinuter: SVAR_PAMINNELSEVAL.has(Number(indata?.paminnelseMinuter))
       ? Number(indata.paminnelseMinuter)
       : null,
@@ -152,7 +159,9 @@ export async function listaHändelser(dataDir, {
     const spannDagar = skillnadDagar(post.startDatum, post.slutDatum) ?? 0
     // Ta med förekomster som redan pågår när vyn börjar.
     const frånStart = läggTillDagar(fran, -spannDagar)
-    return upprepningsinstanser(post.startDatum, post.upprepning, frånStart, till).map((start) => ({
+    const undantag = new Set(post.undantag)
+    const tillfällen = upprepningsinstanser(post.startDatum, post.upprepning, frånStart, till)
+    return tillfällen.filter(start => !undantag.has(start)).map((start) => ({
       ...post,
       startDatum: start,
       slutDatum: spannDagar > 0 ? läggTillDagar(start, spannDagar) : start,
@@ -244,10 +253,11 @@ export async function sparaHändelse(dataDir, id, indata) {
   })
 }
 
-export async function taBortHändelse(dataDir, id) {
+export async function taBortHändelse(dataDir, id, version = null) {
   return serialisera(`kalender:${id}`, async () => {
     const befintlig = await lasJson(join(kalenderMapp(dataDir), `${id}.json`))
     if (befintlig?.typ !== 'handelse') return false
+    if (version !== null && version !== befintlig.version) fel(409, 'Händelsen har ändrats. Läs in kalendern igen.')
     const { rm } = await import('node:fs/promises')
     await rm(join(kalenderMapp(dataDir), `${id}.json`), { force: true })
     return true
@@ -306,35 +316,99 @@ function icsUnescape(text) {
   })
 }
 
-function tolkaIcsDatumTid(värde) {
-  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?/.exec(värde)
+// Kalendern har ett gemensamt lokalt klockslag. Flytande tider behålls.
+// UTC och namngivna zoner översätts till svensk väggtid vid import.
+function klocka(zon) {
+  // Den lokala QuickJS-kärnan lånar tidszonerna från webbläsaren.
+  if (typeof Intl === 'undefined') return { format: ms => globalThis.zontid(zon, ms) }
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: zon, dateStyle: 'short', timeStyle: 'medium',
+  })
+}
+
+const svenskTid = klocka('Europe/Stockholm')
+
+function tolkaIcsDatumTid(värde, fält = '') {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(värde)
   if (!m) return null
-  const [, år, månad, dag, h, min] = m
+  const [, år, månad, dag, h, min, sek, utc] = m
   const datum = `${år}-${månad}-${dag}`
+  if (!arDatum(datum)) return null
   if (h === undefined) return { datum, tid: null, helDag: true }
-  return { datum, tid: `${h}:${min}`, helDag: false }
+  const tid = h + ':' + min
+  if (!arTid(tid) || Number(sek) > 59) return null
+  const zon = /;TZID="?([^";]+)/i.exec(fält)?.[1]
+  if (!utc && !zon) return { datum, tid, helDag: false }
+  const lokal = datum + ' ' + tid + ':' + sek
+  const mål = Date.parse(lokal.replace(' ', 'T') + 'Z')
+  if (!Number.isFinite(mål)) return null
+  let stämpel = mål
+  if (!utc) {
+    // Utgå från föregående dags offset så att den första förekomsten
+    // väljs när ett klockslag upprepas på hösten.
+    let format
+    try { format = klocka(zon) } catch { return null }
+    stämpel -= 86400000
+    for (let i = 0; i < 3; i++) {
+      const visad = format.format(stämpel)
+      if (!visad) return null
+      if (visad === lokal) break
+      stämpel += mål - Date.parse(visad.replace(' ', 'T') + 'Z')
+    }
+    if (format.format(stämpel) !== lokal) return null
+  }
+  const svensk = svenskTid.format(stämpel)
+  return { datum: svensk.slice(0, 10), tid: svensk.slice(11, 16), helDag: false }
+}
+
+// Acceptera bara det delmängdsformat som ting kan återge utan att
+// t.ex. tappa COUNT eller BYDAY och skapa en obegränsad serie.
+function tolkaSerie(regel) {
+  const delar = regel.split(';')
+  if (!delar.every(del => /^(FREQ|INTERVAL|UNTIL)=\w+$/.test(del))) return null
+  const fält = Object.fromEntries(delar.map(del => del.split('=')))
+  const typ = Object.keys(ICS_FREKVENS).find(t => ICS_FREKVENS[t] === fält.FREQ)
+  const intervall = Number(fält.INTERVAL ?? 1)
+  if (!typ || !Number.isInteger(intervall) || intervall < 1 || intervall > 365) return null
+  const slutDatum = tolkaIcsDatumTid(fält.UNTIL)?.datum ?? null
+  if (fält.UNTIL && !arDatum(slutDatum)) return null
+  return { typ, intervall, slutDatum }
 }
 
 export function tolkaICS(text) {
   const rader = icsAvveckla(text)
   const händelser = []
   let aktuell = null
-  let harRrule = false
+  let regel, förenkla, felTid, djup
 
   for (const rad of rader) {
     if (rad === 'BEGIN:VEVENT') {
       aktuell = {}
-      harRrule = false
+      regel = null
+      förenkla = false
+      felTid = false
+      djup = 0
       continue
     }
     if (rad === 'END:VEVENT') {
-      if (aktuell?.titel && aktuell?.startDatum) {
-        händelser.push({ ...aktuell, förenklad: harRrule })
+      if (aktuell?.titel && (aktuell.startDatum || felTid)) {
+        // Utan sluttid får mötet kalenderns vanliga timme, även över midnatt.
+        if (aktuell.startTid && !aktuell.slutDatum) {
+          const slut = minuterFrånMidnatt(aktuell.startTid) + 60
+          aktuell.slutDatum = slut >= 1440 ? läggTillDagar(aktuell.startDatum, 1) : aktuell.startDatum
+          aktuell.slutTid = tidFrånMinuter(slut)
+        }
+        const serie = regel && !förenkla ? tolkaSerie(regel) : null
+        if (serie) aktuell.upprepning = serie
+        händelser.push({ ...aktuell, felTid, förenklad: Boolean(regel && !serie) })
       }
       aktuell = null
       continue
     }
     if (!aktuell) continue
+    if (rad.startsWith('BEGIN:')) djup++
+    if (rad.startsWith('END:')) djup--
+    if (djup || rad.startsWith('END:')) continue
 
     const delad = rad.indexOf(':')
     if (delad < 0) continue
@@ -345,12 +419,22 @@ export function tolkaICS(text) {
     if (nyckel === 'SUMMARY') aktuell.titel = icsUnescape(värde).slice(0, 300)
     else if (nyckel === 'LOCATION') aktuell.plats = icsUnescape(värde).slice(0, 200)
     else if (nyckel === 'DESCRIPTION') aktuell.beskrivning = icsUnescape(värde).slice(0, 5000)
-    else if (nyckel === 'RRULE') harRrule = true
-    else if (nyckel === 'DTSTART') {
-      const t = tolkaIcsDatumTid(värde)
+    else if (nyckel === 'RRULE') regel = värde
+    else if (nyckel === 'EXDATE') {
+      aktuell.undantag ??= []
+      for (const del of värde.split(',')) {
+        const t = tolkaIcsDatumTid(del, nyckelDel)
+        if (t) aktuell.undantag.push(t.datum)
+        else förenkla = true
+      }
+    } else if (nyckel === 'DTSTART') {
+      if (värde.endsWith('Z') || (/;TZID=/i.test(nyckelDel) && !/;TZID="?Europe\/Stockholm"?$/i.test(nyckelDel))) förenkla = true
+      const t = tolkaIcsDatumTid(värde, nyckelDel)
+      if (!t) felTid = true
       if (t) { aktuell.startDatum = t.datum; aktuell.startTid = t.tid; aktuell.helaDagen = t.helDag }
     } else if (nyckel === 'DTEND') {
-      const t = tolkaIcsDatumTid(värde)
+      const t = tolkaIcsDatumTid(värde, nyckelDel)
+      if (!t) felTid = true
       if (t) {
         // Heldagshändelsers DTEND är exklusivt i iCalendar (dagen efter).
         aktuell.slutDatum = t.helDag ? icsDatumMinusEnDag(t.datum) : t.datum
@@ -372,9 +456,12 @@ export async function importeraICS(dataDir, text, { skapadAv = null } = {}) {
   let skapade = 0
   let förenklade = 0
   for (const h of tolkade.slice(0, 200)) {
+    if (h.felTid) continue
     try {
       await skapaHändelse(dataDir, {
         titel: h.titel,
+        upprepning: h.upprepning,
+        undantag: h.undantag,
         helaDagen: Boolean(h.helaDagen),
         startDatum: h.startDatum,
         startTid: h.startTid,
@@ -385,8 +472,8 @@ export async function importeraICS(dataDir, text, { skapadAv = null } = {}) {
       }, { skapadAv })
       skapade += 1
       if (h.förenklad) förenklade += 1
-    } catch {
-      // Hoppa över rader som inte går att skapa (t.ex. ogiltigt datum).
+    } catch (fel) {
+      if (fel.status !== 400) throw fel
     }
   }
   return { skapade, förenklade, totalt: tolkade.length }
@@ -430,20 +517,43 @@ export function genereraICS(handelse) {
   kort += icsRad('SUMMARY', handelse.titel)
   kort += icsRad('LOCATION', handelse.plats)
   kort += icsRad('DESCRIPTION', handelse.beskrivning)
-  const rrule = icsRRule(handelse.upprepning)
-  if (rrule) kort += `RRULE:${rrule}\r\n`
+  const rrule = icsRRule(handelse.upprepning, handelse.helaDagen)
+  if (rrule) {
+    kort += `RRULE:${rrule}\r\n`
+    for (const datum of handelse.undantag ?? []) {
+      const dag = datum.replace(/-/g, '')
+      kort += handelse.helaDagen
+        ? `EXDATE;VALUE=DATE:${dag}\r\n`
+        : `EXDATE:${dag}T${handelse.startTid.replace(':', '')}00\r\n`
+    }
+  }
   kort += 'END:VEVENT\r\n'
-  return kort
+  return kort.split('\r\n').map(vikRad).join('\r\n')
+}
+
+function vikRad(rad) {
+  let ut = ''
+  let längd = 0
+  for (const tecken of rad) {
+    const byte = Buffer.byteLength(tecken)
+    if (längd + byte > 75) {
+      ut += '\r\n '
+      längd = 1
+    }
+    ut += tecken
+    längd += byte
+  }
+  return ut
 }
 
 const ICS_FREKVENS = { dag: 'DAILY', vecka: 'WEEKLY', manad: 'MONTHLY', ar: 'YEARLY' }
 
-function icsRRule(upprepning) {
+function icsRRule(upprepning, heldag) {
   const frekvens = ICS_FREKVENS[upprepning?.typ]
   if (!frekvens) return ''
   let rad = `FREQ=${frekvens}`
   if (upprepning.intervall > 1) rad += `;INTERVAL=${upprepning.intervall}`
-  if (upprepning.slutDatum) rad += `;UNTIL=${upprepning.slutDatum.replace(/-/g, '')}T235959Z`
+  if (upprepning.slutDatum) rad += `;UNTIL=${upprepning.slutDatum.replace(/-/g, '')}${heldag ? '' : 'T235959'}`
   return rad
 }
 

@@ -101,6 +101,13 @@ async function starta() {
     const bytes = Uint8Array.fromBase64?.(text) ?? Buffer.from(text, 'base64')
     return vm.newArrayBuffer(bytes.buffer)
   })
+  bind('zontid', (timeZone, ms) => {
+    try {
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone, dateStyle: 'short', timeStyle: 'medium',
+      }).format(ms)
+    } catch { return '' }
+  })
   bind('nyttId', () => crypto.randomUUID())
   bind('logga', (...args) => console.error(...args))
   bind('tolkaUrl', (stig, bas) => {

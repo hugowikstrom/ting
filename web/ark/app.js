@@ -1,3 +1,4 @@
+import { api } from '../kontor/api.js'
 import '../film.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaModell } from './modell.js'
@@ -93,18 +94,6 @@ kommentarer = initieraKommentarer({
     schemalaggSparning()
   },
 })
-
-async function api(stig, valjanden = {}) {
-  const svar = await fetch(stig, valjanden)
-  if (svar.status === 204) return { svar, data: null }
-  let data = null
-  try {
-    data = await svar.json()
-  } catch {
-    data = null
-  }
-  return { svar, data }
-}
 
 function nummerformat(varde) {
   return new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 10 }).format(varde)
@@ -325,16 +314,17 @@ window.addEventListener('beforeunload', (händelse) => {
 })
 
 window.addEventListener('pagehide', () => {
-  if (ospard) spara()
+  if (interaktion?.harUtkast()) interaktion.avslutaRedigering()
+  if (ospard) spara(true)
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && ospard) spara()
+  if (document.visibilityState === 'hidden' && ospard) spara(true)
 })
 window.addEventListener('online', () => {
   if (ospard || sparatFalt.classList.contains('fel')) spara()
 })
 
-function spara() {
+function spara(lämnar = false) {
   if (!modell || harKonflikt) return sparaKo
   clearTimeout(sparTimer)
   const data = modell.tillJson()
@@ -347,7 +337,7 @@ function spara() {
     data.version = bok.version
     try {
       const { svar, data: ny } = await api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
-        method: 'PUT',
+        method: 'PUT', slutspara: lämnar === true,
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(data),
       })

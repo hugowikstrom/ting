@@ -26,6 +26,13 @@ test('ett projekt kan sparas med POST, som webbläsaren använder när sidan lä
     assert.equal(skapat.svar.status, 201)
     const id = skapat.data.id
 
+    const ändring = jsonInit({ version: 1, titel: 'Ej tillåtet' }, 'POST')
+    assert.equal((await s.json(`/api/projekt/${id}`, ändring)).svar.status, 401)
+    assert.equal((await s.json(`/api/projekt/${id}/xlsx`)).svar.status, 401)
+    assert.equal((await s.json(`/api/projekt/${id}`, {
+      ...ändring, headers: { ...headers, origin: 'https://annan.example.org' },
+    })).svar.status, 403)
+
     const sparat = await s.json(`/api/projekt/${id}`, {
       ...jsonInit({ version: 1, titel: 'Sparat på väg ut' }, 'POST'),
       headers,
@@ -33,6 +40,7 @@ test('ett projekt kan sparas med POST, som webbläsaren använder när sidan lä
     assert.equal(sparat.svar.status, 200)
     assert.equal(sparat.data.titel, 'Sparat på väg ut')
     assert.equal(sparat.data.version, 2)
+    assert.equal((await s.json(`/api/projekt/${id}/xlsx?version=1`, { headers })).svar.status, 409)
 
     // Samma versionskontroll som för PUT: en gammal version skriver inte över.
     const gammal = await s.json(`/api/projekt/${id}`, {

@@ -116,12 +116,15 @@
 
             <section id="chattsektion" class="panel-sektion chattsektion" hidden>
               <h2>Chatt</h2>
+              <input id="chattsok" type="search" aria-label="Sök i chatten" placeholder="Sök namn, text eller fil" />
               <div id="chattlista" class="chattlista" aria-live="polite"></div>
               <form id="chattform" class="chattform">
                 <input id="chattfalt" type="text" maxlength="2000" placeholder="Skriv ett meddelande" autocomplete="off" />
                 <button id="chatt-bifoga" class="knapp-liten" type="button" title="Bifoga fil från Drive">📎</button>
                 <button class="knapp-liten" type="submit">Skicka</button>
               </form>
+              <button id="spara-chatt" type="button" class="knapp-liten" disabled>Spara som dokument</button>
+              <p class="chatt-info">De visade meddelandena sparas i ett gemensamt dokument. Bilagor listas med namn.</p>
             </section>
           </aside>
         </div>
@@ -130,6 +133,7 @@
           <div class="dialog-innehall">
             <h2>Bifoga fil från Drive</h2>
             <input id="chattbilagasok" type="search" placeholder="Sök i Drive" autocomplete="off" />
+            <p id="bilagafel" role="alert" hidden></p>
             <div id="chattbilagalista" class="bilaga-lista"></div>
             <div class="dialog-knappar">
               <button id="chattbilaga-stang" type="button">Stäng</button>
@@ -151,7 +155,7 @@
             </div>
           </div>
           <button id="kontroll-skarm" class="kontroll" type="button" aria-pressed="false">Dela skärm</button>
-          <button id="kontroll-hand" class="kontroll" type="button" aria-pressed="false">Räck upp handen</button>
+          <button id="kontroll-hand" title="Räck upp eller sänk handen (Ctrl/Cmd+Skift+H)" aria-keyshortcuts="Control+Shift+H Meta+Shift+H" class="kontroll" type="button" aria-pressed="false">Räck upp handen</button>
           <div class="kontroll-popover-grupp">
             <button id="kontroll-reaktion" class="kontroll" type="button" aria-expanded="false">Reagera</button>
             <div id="reaktionval" class="kontroll-popover" hidden role="menu">

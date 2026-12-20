@@ -1,4 +1,4 @@
-import { api, jsonKropp, felmeddelande } from '../kontor/api.js'
+import { api, kanKöaSparning, jsonKropp, felmeddelande } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
 import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
@@ -26,6 +26,10 @@ const paminnelseFält = document.querySelector('#uppgift-paminnelse')
 const prioritetFält = document.querySelector('#uppgift-prioritet')
 const upprepningFält = document.querySelector('#uppgift-upprepning')
 const upprepningInfo = document.querySelector('#uppgift-upprepning-info')
+const intervallFält = document.querySelector('#uppgift-intervall')
+const slutFält = document.querySelector('#uppgift-slut')
+const serieFält = document.querySelector('#uppgift-serie')
+const notisval = document.querySelector('#notisval')
 const listaFält = document.querySelector('#uppgift-lista')
 const metaFält = document.querySelector('#uppgift-meta')
 const taBortKnapp = document.querySelector('#uppgift-ta-bort')
@@ -65,8 +69,9 @@ let visaArkiverade = false
 let slutfördaÖppen = false
 let senastLaddad = 0
 let skrivKö = Promise.resolve()
+let skrivfel = 0
 
-const FASTA_VYER = ['idag', 'kommande', 'mina', 'alla']
+const FASTA_VYER = ['idag', 'kommande', 'mina', 'paminnelser', 'alla']
 const valda = new Set()
 
 function el(tagg, klass = '', text = '') {
@@ -86,6 +91,7 @@ function aktivListaId() {
 function vyNamn() {
   if (vy === 'idag') return 'I dag'
   if (vy === 'kommande') return 'Kommande'
+  if (vy === 'paminnelser') return 'Påminnelser'
   if (vy === 'alla') return 'Alla'
   if (vy === 'mina') return 'Tilldelade mig'
   return listor.find((lista) => lista.id === aktivListaId())?.namn ?? 'Lista'
@@ -134,22 +140,21 @@ function ritaListor() {
     arkivKnapp.type = 'button'
     arkivKnapp.title = lista.arkiverad ? 'Återställ listan' : 'Arkivera listan'
     arkivKnapp.setAttribute('aria-label', arkivKnapp.title)
-    arkivKnapp.addEventListener('click', (händelse) => {
-      händelse.stopPropagation()
-      arkiveraLista(lista, !lista.arkiverad)
-    })
-    knapp.append(arkivKnapp)
-
-    listorEl.append(knapp)
+    arkivKnapp.addEventListener('click', () => arkiveraLista(lista, !lista.arkiverad))
+    const rad = el('div', 'listrad')
+    rad.append(knapp, arkivKnapp)
+    listorEl.append(rad)
   }
   for (const knapp of document.querySelectorAll('.uppgifter-nav [data-vy]')) {
     knapp.classList.toggle('aktiv', knapp.dataset.vy === vy)
   }
 
+  const valdLista = listaFält.value
   listaFält.replaceChildren()
   for (const lista of listor.filter((lista) => !lista.arkiverad)) {
     const option = el('option', '', lista.namn)
     option.value = lista.id
+    option.selected = lista.id === valdLista
     listaFält.append(option)
   }
 }
@@ -208,8 +213,9 @@ async function laddaOmAllt() {
 // versionen först när den står på tur, så att två snabba ändringar i samma
 // flik (ett dubbelklick, eller titel och datum tätt efter varandra) inte
 // krockar med varandra och ser ut som en ändring i en annan flik.
-function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', keepalive = false } = {}) {
-  const körning = skrivKö.then(async () => {
+function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', slutspara = false } = {}) {
+  const start = slutspara && kanKöaSparning() ? Promise.resolve() : skrivKö
+  const körning = start.then(async () => {
     const task = hittaTask(id)
     if (!task) return null
     const fält = typeof ändring === 'function' ? ändring(task) : ändring
@@ -222,7 +228,7 @@ function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', k
           titel: task.titel,
           ...fält,
         }),
-        keepalive,
+        slutspara,
       })
       if (svar.status === 409 || svar.status === 404) {
         besked.visa(svar.status === 409
@@ -236,13 +242,17 @@ function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', k
         return null
       }
       ersättTask(data.uppgift)
+      uppdateraPåminnelse(data.uppgift)
       return data.uppgift
     } catch {
       besked.visa(felText)
       return null
     }
   })
-  skrivKö = körning
+  skrivKö = körning.then((sparad) => {
+    if (!sparad) skrivfel++
+    return sparad
+  })
   return körning
 }
 
@@ -259,6 +269,7 @@ async function flyttaTillLista(taskId, listaId) {
 
 function uppdateraVy() {
   vyTitel.textContent = vyNamn()
+  notisval.hidden = vy !== 'paminnelser'
   const lista = vy.startsWith('lista:') ? listor.find((post) => post.id === aktivListaId()) : null
   listaÅtgärder.hidden = !lista
   if (lista) listaArkivera.textContent = lista.arkiverad ? 'Återställ' : 'Arkivera'
@@ -303,6 +314,7 @@ function bytVy(nyVy) {
 }
 
 const TOMMA_VYER = {
+  paminnelser: 'Inga aktuella påminnelser. Välj ett datum och Påminn mig på en uppgift.',
   idag: 'Inget förfaller i dag. Skriv en uppgift i fältet ovan för att lägga till en.',
   kommande: 'Inget inplanerat framåt. Skriv t.ex. ”Ring banken på fredag” i fältet ovan.',
   mina: 'Ingen öppen uppgift är tilldelad dig. Det du lägger till här får dig som ansvarig.',
@@ -477,6 +489,11 @@ function ritaUppgifter() {
   listaEl.replaceChildren()
   const träffar = uppgifter.filter(sökTräff)
   öppnaVisade = sorteraÖppna(träffar.filter((task) => !task.klar))
+  if (valda.size) {
+    const synliga = new Set(öppnaVisade.map(task => task.id))
+    for (const id of valda) if (!synliga.has(id)) valda.delete(id)
+    uppdateraBulkrad()
+  }
   const klara = träffar.filter((task) => task.klar)
   antalEl.textContent =
     `${öppnaVisade.length} ${öppnaVisade.length === 1 ? 'öppen' : 'öppna'}`
@@ -530,7 +547,9 @@ function fyllDetalj(task, { behållFokus = false } = {}) {
   sätt(paminnelseFält, task.paminnelse ? String(task.paminnelse.dagarInnan) : '')
   sätt(prioritetFält, task.prioritet ?? 'normal')
   sätt(upprepningFält, task.upprepning?.typ ?? '')
-  upprepningInfo.hidden = !task.upprepning
+  sätt(intervallFält, task.upprepning?.intervall ?? 1)
+  sätt(slutFält, task.upprepning?.slutDatum ?? '')
+  visaSerie()
   sätt(listaFält, task.listaId)
   metaFält.textContent = task.klar
     ? `Klar${task.klarDatum ? ` ${formateraDatum(task.klarDatum)}` : ''}`
@@ -657,16 +676,37 @@ function ersättTask(ny) {
   else uppgifter.push(ny)
 }
 
+function erbjudÅngra(text, post, ändring) {
+  besked.visa(text, { text: 'Ångra', kör: async () => {
+    try {
+      const { svar, data } = ändring
+        ? await api(`/api/uppgifter/uppgifter/${post.id}`, jsonKropp({ version: post.version, ...ändring }))
+        : await api('/api/uppgifter/uppgifter', jsonKropp({ aterstallId: post.id, version: post.version }, 'POST'))
+      if (!svar.ok) besked.visa(felmeddelande(svar, data))
+      await laddaUppgifter({ tyst: true })
+    } catch {
+      besked.visa('Kunde inte ångra.')
+    }
+  } })
+}
+
 async function växlaKlar(id) {
+  spolaSparning()
+  const före = hittaTask(id)
   const sparad = await skrivUppgift(id, (task) => ({ klar: !task.klar }))
   if (!sparad) {
     // Kryssrutan ska visa det som faktiskt är sparat.
     ritaUppgifter()
     return
   }
+  if (sparad.klar) erbjudÅngra('Uppgiften är klar', sparad, {
+    klar: false,
+    angraNastaId: sparad.nastaId !== före?.nastaId ? sparad.nastaId : undefined,
+  })
+  else besked.dölj()
   // En återkommande uppgift kan ha fått en ny förekomst på servern, och i
   // de datumstyrda vyerna lämnar en avbockad uppgift listan.
-  if (vy === 'idag' || vy === 'kommande' || vy === 'mina' || sparad.upprepning) {
+  if (vy === 'idag' || vy === 'kommande' || vy === 'mina' || vy === 'paminnelser' || sparad.upprepning) {
     await laddaUppgifter({ tyst: true })
   } else {
     ritaUppgifter()
@@ -681,6 +721,8 @@ function läsFält() {
     forfaller: forfallerFält.value || null,
     prioritet: prioritetFält.value,
     upprepning: upprepningFält.value,
+    intervall: intervallFält.validity.valid ? intervallFält.valueAsNumber : null,
+    slutDatum: slutFält.value || null,
     paminnelse: paminnelseFält.value ? { dagarInnan: Number(paminnelseFält.value) } : null,
     ansvarigId: ansvarigVäljare?.värdet()?.[0]?.id ?? null,
     listaId: listaFält.value,
@@ -688,24 +730,23 @@ function läsFält() {
 }
 
 function ändringFrån(fält) {
+  const { upprepning, intervall, slutDatum, ...övriga } = fält
   return (task) => ({
-    ...fält,
+    ...övriga,
     titel: fält.titel || task.titel,
     listaId: fält.listaId || task.listaId,
-    // Fältet väljer bara typ. Intervall och slutdatum som redan finns
-    // (t.ex. varannan vecka) behålls så länge typen är densamma.
-    upprepning: !fält.upprepning
-      ? null
-      : task.upprepning?.typ === fält.upprepning
-        ? task.upprepning
-        : { typ: fält.upprepning },
+    upprepning: upprepning ? {
+      typ: upprepning,
+      intervall: intervall ?? task.upprepning?.intervall ?? 1,
+      slutDatum: slutDatum === undefined ? task.upprepning?.slutDatum : slutDatum,
+    } : null,
   })
 }
 
 // Läser av fälten direkt och sparar dem för den uppgift som är vald just
 // nu. Själva skrivningen kan ske senare (kön), även efter att en annan
 // uppgift har valts.
-function sparaDetalj({ keepalive = false } = {}) {
+function sparaDetalj({ slutspara = false } = {}) {
   clearTimeout(sparaTimer)
   sparaTimer = null
   if (ritar || !valdId) return Promise.resolve()
@@ -714,7 +755,7 @@ function sparaDetalj({ keepalive = false } = {}) {
   // Ett tomt titelfält mitt i en omskrivning sparas inte; övriga fält
   // sparas med den titel uppgiften redan har.
   if (!fält.titel && document.activeElement === titelFält) return Promise.resolve()
-  return skrivUppgift(id, ändringFrån(fält), { keepalive }).then(async (sparad) => {
+  return skrivUppgift(id, ändringFrån(fält), { slutspara }).then(async (sparad) => {
     if (!sparad) return
     if (vy.startsWith('lista:') && sparad.listaId !== aktivListaId()) {
       await laddaUppgifter({ tyst: true })
@@ -739,6 +780,7 @@ function spolaSparning(val = {}) {
 }
 
 function filtreraFörVy(poster = uppgifter) {
+  if (vy === 'paminnelser') return poster.filter(aktuellPåminnelse)
   if (vy === 'idag') {
     return poster.filter((task) =>
       !task.klar && task.forfaller && task.forfaller <= idag())
@@ -771,6 +813,8 @@ async function laddaUppgifter({ tyst = false } = {}) {
     }
     senastLaddad = Date.now()
     uppgifter = filtreraFörVy(data.uppgifter ?? [])
+    if (!vy.startsWith('lista:')) visaPåminnelser(data.uppgifter ?? [])
+    else hämtaPåminnelser()
     const hadeVald = Boolean(valdId)
     ritaUppgifter()
     // Mitt i en redigering får fälten stå kvar; annars fylls panelen om.
@@ -815,7 +859,8 @@ snabbtillagg.addEventListener('submit', async (händelse) => {
     const { svar, data } = await api('/api/uppgifter/uppgifter', jsonKropp({
       listaId,
       titel,
-      forfaller: förfaller,
+      forfaller: förfaller ?? (vy === 'paminnelser' ? idag() : null),
+      paminnelse: vy === 'paminnelser' ? { dagarInnan: 0 } : null,
       // I Tilldelade mig blir den som skriver ansvarig.
       ansvarigId: vy === 'mina' ? jag?.id ?? null : null,
     }, 'POST'))
@@ -826,7 +871,9 @@ snabbtillagg.addEventListener('submit', async (händelse) => {
     nyUppgift.value = ''
     ersättTask(data.uppgift)
     const ny = data.uppgift
-    if (vy === 'idag' && ny.forfaller !== idag()) {
+    if (vy === 'paminnelser' && ny.forfaller > idag()) {
+      besked.visa('Påminnelsen visas på förfallodagen.')
+    } else if (vy === 'idag' && ny.forfaller !== idag()) {
       besked.visa('Uppgiften sparades men ligger utanför I dag.')
     } else if (vy === 'kommande' && ny.forfaller <= idag()) {
       besked.visa('Uppgiften sparades men ligger i I dag.')
@@ -969,8 +1016,23 @@ anteckningFält.addEventListener('input', schemaläggSparning)
 forfallerFält.addEventListener('change', sparaDetalj)
 paminnelseFält.addEventListener('change', sparaDetalj)
 prioritetFält.addEventListener('change', sparaDetalj)
+function visaSerie() {
+  const typ = upprepningFält.value
+  upprepningInfo.hidden = serieFält.hidden = !typ
+  const enhet = { dag: 'dagar', vecka: 'veckor', manad: 'månader', ar: 'år' }
+  document.querySelector('#intervall-enhet').textContent = typ ? `Intervall (${enhet[typ]})` : ''
+}
+
+slutFält.addEventListener('change', sparaDetalj)
+intervallFält.addEventListener('change', () => {
+  if (!intervallFält.reportValidity()) {
+    intervallFält.value = hittaTask(valdId)?.upprepning?.intervall ?? 1
+    return
+  }
+  sparaDetalj()
+})
 upprepningFält.addEventListener('change', () => {
-  upprepningInfo.hidden = !upprepningFält.value
+  visaSerie()
   sparaDetalj()
 })
 listaFält.addEventListener('change', sparaDetalj)
@@ -978,15 +1040,21 @@ listaFält.addEventListener('change', sparaDetalj)
 taBortKnapp.addEventListener('click', async () => {
   const id = valdId
   if (!id) return
+  const felFöre = skrivfel
   const ok = await bekräfta({ titel: 'Ta bort uppgift', text: 'Ta bort uppgiften?' })
   if (!ok) return
-  clearTimeout(sparaTimer)
-  sparaTimer = null
+  spolaSparning()
   try {
     // Vänta in pågående sparningar så att de inte träffar en borttagen uppgift.
     await skrivKö
+    // En konflikt har redan hämtat den andra flikens version. Den får
+    // inte användas som om användaren godkänt att ta bort också den.
+    if (skrivfel !== felFöre) return
+    const post = hittaTask(id)
+    if (!post) return
     const { svar, data } = await api(`/api/uppgifter/uppgifter/${id}`, {
       method: 'DELETE',
+      headers: { 'if-match': `"${post.version}"` },
     })
     // 404: redan borttagen i en annan flik. Resultatet är detsamma.
     if (!svar.ok && svar.status !== 404) {
@@ -995,7 +1063,8 @@ taBortKnapp.addEventListener('click', async () => {
     }
     uppgifter = uppgifter.filter((task) => task.id !== id)
     if (valdId === id) välj(null)
-    besked.visa('Uppgiften togs bort')
+    if (svar.ok) erbjudÅngra('Uppgiften togs bort', post)
+    else besked.visa('Uppgiften var redan borttagen.')
     await laddaUppgifter({ tyst: true })
   } catch {
     besked.visa('Kunde inte ta bort uppgiften.')
@@ -1072,7 +1141,7 @@ function sparaUtkast() {
   } catch {
     // Utan lagring återstår den direkta sändningen.
   }
-  spolaSparning({ keepalive: true })
+  spolaSparning({ slutspara: true })
 }
 
 async function återställUtkast() {
@@ -1114,34 +1183,100 @@ function läsOmVidFokus() {
 
 window.addEventListener('focus', läsOmVidFokus)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') spolaSparning({ keepalive: true })
+  if (document.visibilityState === 'hidden') spolaSparning({ slutspara: true })
   else läsOmVidFokus()
 })
 // Omladdning eller stängd flik mitt i en redigering.
 window.addEventListener('pagehide', sparaUtkast)
 
 // --- Påminnelser -------------------------------------------------------
-// Ren klientsidig, in-app-notis (ingen server-push/riktig notifikation):
-// scannar öppna uppgifter med påminnelse var 30:e sekund och visar ett
-// besked första gången var och en kommer in i sitt påminnelsefönster.
+// Samla alla påminnelser, även missade och sådana som ligger utanför aktuell vy.
+// Notiser är ett frivilligt komplement medan sidan körs.
+const notiser = document.querySelector('#notiser')
+const påminnelseKnapp = document.querySelector('[data-vy="paminnelser"]')
+const nyckel = 'ting-uppgifter-notiser'
+let påminnelser = new Map()
+let notiserPå = false
+let senasteKontroll = 0
 
-const visadePåminnelser = new Set()
+function aktuellPåminnelse(task) {
+  return !task.klar && task.forfaller && task.paminnelse &&
+    idag() >= läggTillDagar(task.forfaller, -task.paminnelse.dagarInnan)
+}
 
-function kontrolleraPåminnelser() {
-  if (!uppgifter.length) return
-  const idagDatum = idag()
-  for (const task of uppgifter) {
-    if (task.klar || !task.forfaller || !task.paminnelse) continue
-    if (visadePåminnelser.has(task.id)) continue
-    const tröskel = läggTillDagar(task.forfaller, -task.paminnelse.dagarInnan)
-    if (idagDatum >= tröskel && idagDatum <= task.forfaller) {
-      visadePåminnelser.add(task.id)
-      besked.visa(`Påminnelse: "${task.titel}" förfaller ${formateraDatum(task.forfaller)}.`)
-    }
+function uppdateraPåminnelse(task) {
+  senasteKontroll++
+  if (aktuellPåminnelse(task) && !listor.find(l => l.id === task.listaId)?.arkiverad) påminnelser.set(task.id, task)
+  else påminnelser.delete(task.id)
+  visaAntal()
+}
+
+function visaPåminnelser(poster) {
+  senasteKontroll++
+  påminnelser = new Map(poster.filter(aktuellPåminnelse).map(task => [task.id, task]))
+  visaAntal()
+}
+
+function visaAntal() {
+  const antal = påminnelser.size
+  påminnelseKnapp.textContent = antal ? `Påminnelser (${antal})` : 'Påminnelser'
+  if (antal && notiserPå) skickaNotis()
+}
+
+async function hämtaPåminnelser() {
+  const serie = ++senasteKontroll
+  try {
+    const { svar, data } = await api('/api/uppgifter?status=oppna')
+    if (svar.ok && serie === senasteKontroll) visaPåminnelser(data.uppgifter)
+  } catch {
+    // Behåll senaste antalet tills kontakten återkommer.
   }
 }
 
-setInterval(kontrolleraPåminnelser, 30_000)
+async function skickaNotis() {
+  const ids = [...påminnelser.values()].map(task => task.id + task.forfaller).sort()
+  const värde = [idag(), ...ids].join(',')
+  try {
+    if (localStorage.getItem(nyckel + '-visat') === värde) return
+    const text = ids.length === 1 ? 'En aktuell påminnelse' : `${ids.length} aktuella påminnelser`
+    const val = { body: text, tag: nyckel }
+    const registrering = await navigator.serviceWorker?.getRegistration()
+    if (registrering?.active) await registrering.showNotification('ting · Uppgifter', val)
+    else new Notification('ting · Uppgifter', val)
+    localStorage.setItem(nyckel + '-visat', värde)
+  } catch {
+    notiserPå = false
+    visaNotisval()
+    besked.visa('Kunde inte visa notiser. Se Påminnelser i Uppgifter.')
+  }
+}
 
-start().then(kontrolleraPåminnelser)
+function visaNotisval() {
+  notiser.hidden = !window.Notification
+  notiser.textContent = notiserPå ? 'Stäng av notiser' : 'Slå på notiser'
+}
+
+notiser.addEventListener('click', async () => {
+  try {
+    if (!notiserPå && await Notification.requestPermission() !== 'granted') {
+      besked.visa('Notiser tillåts inte i webbläsaren.')
+      return
+    }
+    localStorage.setItem(nyckel, notiserPå ? 'av' : 'på')
+    notiserPå = !notiserPå
+    visaNotisval()
+    visaAntal()
+  } catch {
+    besked.visa('Kunde inte ändra inställningen för notiser.')
+  }
+})
+
+try {
+  notiserPå = window.Notification?.permission === 'granted' && localStorage.getItem(nyckel) === 'på'
+} catch {
+  // Notiser förblir avstängda utan lagring.
+}
+visaNotisval()
+setInterval(hämtaPåminnelser, 60_000)
+start()
 initieraAI({ app: 'uppgifter' })

@@ -12,11 +12,11 @@ export function csvFält(värde) {
 
 const STATUSNAMN = { 'ej-paborjad': 'Ej påbörjad', pagar: 'Pågår', klar: 'Klar' }
 
-export function byggCsv(data) {
+export function projektrader(data) {
   const uppgifter = data.uppgifter ?? []
   const fasNamn = new Map((data.faser ?? []).map((f) => [f.id, f.namn]))
   const titlar = new Map(uppgifter.map((u) => [u.id, u.titel]))
-  const rader = [
+  return [
     ['Uppgift', 'Typ', 'Fas', 'Tilldelad', 'Start', 'Slut', 'Framsteg', 'Status', 'Beroende av'],
     ...uppgifter.map((u) => [
       u.titel,
@@ -30,6 +30,10 @@ export function byggCsv(data) {
       (u.beroenden ?? []).map((id) => titlar.get(id)).filter(Boolean).join('; '),
     ]),
   ]
+}
+
+export function byggCsv(data) {
+  const rader = projektrader(data)
   // BOM:en först så att Excel tolkar filen som UTF-8 i stället för
   // Windows-1252 (annars blir å/ä/ö fel vid öppning).
   return `\ufeff${rader.map((rad) => rad.map(csvFält).join(',')).join('\r\n')}`

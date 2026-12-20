@@ -99,8 +99,6 @@ let laddSerie = 0
 let förekomst = null
 let dialogSerie = 0
 let sökTerm = ''
-let dragPost = null
-let dragGrabbMinuter = 0
 
 function el(tagg, klass = '', text = '') {
   const nod = document.createElement(tagg)
@@ -113,7 +111,7 @@ const helgdagsCache = new Map()
 function helgdagsnamn(datum) {
   if (!ärDatum(datum)) return null
   const år = frånDatumsträng(datum).getFullYear()
-  if (!helgdagsCache.has(år)) helgdagsCache.set(år, svenskaHelgdagar(år))
+  if (!helgdagsCache.has(år)) helgdagsCache.set(år, svenskaHelgdagar(år, { aftnar: false }))
   return helgdagsCache.get(år).has(datum) ? 'Helgdag' : null
 }
 
@@ -171,7 +169,8 @@ function matcharSök(post) {
 
 function händelserFörDag(datum) {
   return handelser
-    .filter((post) => post.startDatum <= datum && post.slutDatum >= datum && matcharSök(post))
+    .filter((post) => post.startDatum <= datum && post.slutDatum >= datum &&
+      (post.helaDagen || post.slutDatum !== datum || post.slutTid !== '00:00') && matcharSök(post))
     .sort((a, b) => {
       if (a.helaDagen !== b.helaDagen) return a.helaDagen ? -1 : 1
       return String(a.startTid ?? '').localeCompare(String(b.startTid ?? ''))
@@ -205,12 +204,6 @@ function chip(post) {
     öppnaBefintlig(post)
   })
   return knapp
-}
-
-function chipsFörDag(datum, max = 0) {
-  const alla = [...händelserFörDag(datum), ...uppgifterFörDag(datum)]
-  if (!max || alla.length <= max) return alla
-  return alla.slice(0, max)
 }
 
 let aktivDagpopover = null
@@ -271,10 +264,14 @@ function ritaMånad() {
     }
     const nummer = el('span', 'dag-nummer', String(frånDatumsträng(dag).getDate()))
     cell.append(nummer)
+    if (veckodag(dag) === 1) {
+      const vecka = el('span', 'veckonummer', 'v' + veckonummer(dag))
+      cell.append(vecka)
+    }
 
     const innehåll = el('div', 'dag-innehall')
     const alla = [...händelserFörDag(dag), ...uppgifterFörDag(dag)]
-    const visade = chipsFörDag(dag, 3)
+    const visade = alla.slice(0, 3)
     for (const post of visade) innehåll.append(chip(post))
     if (alla.length > 3) {
       const fler = el('button', 'dag-fler', `+${alla.length - 3} fler`)
@@ -288,6 +285,7 @@ function ritaMånad() {
     cell.append(innehåll)
     cell.addEventListener('click', () => öppnaNy(dag))
     cell.addEventListener('keydown', (händelse) => {
+      if (händelse.target !== cell) return
       if (händelse.key === 'Enter' || händelse.key === ' ') {
         händelse.preventDefault()
         öppnaNy(dag)
@@ -321,61 +319,102 @@ function varaktighetMinuter(post, dag) {
   return Math.max(15, (slut ?? 24 * 60) - (start ?? 0))
 }
 
-async function flyttaHändelse(post, nyttDatum, nyStartTid) {
-  if (post.serieStart) nyttDatum = läggTillDagar(post.serieStart, skillnadDagar(post.startDatum, nyttDatum))
-  const startMin = minuterFrånMidnatt(post.startTid) ?? 0
-  const slutMin = minuterFrånMidnatt(post.slutTid) ?? (startMin + 60)
-  const varaktighet = Math.max(15, skillnadDagar(post.startDatum, post.slutDatum) * 1440 + slutMin - startMin)
-  const nyStartMin = minuterFrånMidnatt(nyStartTid) ?? 0
-  const slutTotalMin = nyStartMin + varaktighet
-  const slutDatum = läggTillDagar(nyttDatum, Math.floor(slutTotalMin / (24 * 60)))
-  const payload = {
-    titel: post.titel,
-    helaDagen: false,
-    startDatum: nyttDatum,
-    startTid: nyStartTid,
-    slutDatum,
-    slutTid: tidFrånMinuter(slutTotalMin),
-    plats: post.plats ?? '',
-    beskrivning: post.beskrivning ?? '',
-    deltagare: (post.deltagare ?? []).map((person) => person.id ?? person).filter(Boolean),
-    farg: post.farg ?? null,
-    upprepning: post.upprepning ?? null,
-    paminnelseMinuter: post.paminnelseMinuter ?? null,
-    version: post.version,
+async function ändraTid(post, ändring, meddelande) {
+  const stig = `/api/kalender/${post.id}`
+  const ursprung = {
+    startDatum: post.serieStart ?? post.startDatum,
+    slutDatum: post.serieSlut ?? post.slutDatum,
+    startTid: post.startTid,
+    slutTid: post.slutTid,
   }
-  const { svar, data } = await api(`/api/kalender/${post.id}`, jsonKropp(payload, 'PUT'))
-  if (!svar.ok) {
-    besked.visa(felmeddelande(svar, data))
-    return
+  try {
+    const { svar, data } = await api(stig, jsonKropp({ ...ändring, version: post.version }))
+    if (!svar.ok) return besked.visa(felmeddelande(svar, data))
+    besked.visa(meddelande, {
+      text: 'Ångra',
+      kör: async () => {
+        const resultat = await api(stig, jsonKropp({ ...ursprung, version: data.handelse.version }))
+        besked.visa(resultat.svar.ok ? 'Tiden återställd' : felmeddelande(resultat.svar, resultat.data))
+        await ladda()
+      },
+    })
+    await ladda()
+  } catch {
+    besked.visa('Kunde inte ändra tiden. Kontrollera anslutningen.')
   }
-  besked.visa('Händelsen flyttad')
-  await ladda()
 }
 
-async function ändraLängd(post, nySlutTid) {
-  const payload = {
-    titel: post.titel,
-    helaDagen: false,
-    startDatum: post.serieStart ?? post.startDatum,
-    startTid: post.startTid,
-    slutDatum: post.serieSlut ?? post.slutDatum,
-    slutTid: nySlutTid,
-    plats: post.plats ?? '',
-    beskrivning: post.beskrivning ?? '',
-    deltagare: (post.deltagare ?? []).map((person) => person.id ?? person).filter(Boolean),
-    farg: post.farg ?? null,
-    upprepning: post.upprepning ?? null,
-    paminnelseMinuter: post.paminnelseMinuter ?? null,
-    version: post.version,
+function flyttaHändelse(post, nyttDatum, nyStartMin) {
+  const startMin = minuterFrånMidnatt(post.startTid)
+  const slutMin = minuterFrånMidnatt(post.slutTid)
+  const varaktighet = skillnadDagar(post.startDatum, post.slutDatum) * 1440 + slutMin - startMin
+  const slut = nyStartMin + varaktighet
+  const startDatum = läggTillDagar(post.serieStart ?? post.startDatum, skillnadDagar(post.startDatum, nyttDatum))
+  ändraTid(post, {
+    startDatum,
+    startTid: tidFrånMinuter(nyStartMin),
+    slutDatum: läggTillDagar(startDatum, Math.floor(slut / 1440)),
+    slutTid: tidFrånMinuter(slut),
+  }, post.upprepning ? 'Serien flyttad' : 'Händelsen flyttad')
+}
+
+// Pekarfångst håller dragningen på blocket även när musen eller fingret
+// lämnar det. Gester som börjar i tomma ytor rullar fortfarande vyn.
+function kopplaDrag(block, post, kolumn) {
+  const handtag = el('span', 'vecka-handelse-resize')
+  handtag.setAttribute('aria-hidden', 'true')
+  if (post.startDatum === post.slutDatum) block.append(handtag)
+  const höjd = block.style.height
+  const start = minuterFrånMidnatt(post.startTid)
+  let grepp = null
+  let dragen = false
+
+  block.addEventListener('click', ev => {
+    ev.stopPropagation()
+    if (!dragen || !ev.detail) öppnaBefintlig(post)
+  })
+  block.addEventListener('pointerdown', ev => {
+    if (!ev.isPrimary || ev.button !== 0) return
+    dragen = false
+    grepp = { x: ev.clientX, y: ev.clientY, ändraLängd: ev.target === handtag }
+    block.setPointerCapture(ev.pointerId)
+  })
+  function slutminut(ev) {
+    const minut = (ev.clientY - kolumn.getBoundingClientRect().top) * 60 / TIMMAR
+    return Math.min(1440, Math.max(start + 15, Math.round(minut / 15) * 15))
   }
-  const { svar, data } = await api(`/api/kalender/${post.id}`, jsonKropp(payload, 'PUT'))
-  if (!svar.ok) {
-    besked.visa(felmeddelande(svar, data))
-    return
-  }
-  besked.visa('Varaktigheten ändrad')
-  await ladda()
+  block.addEventListener('pointermove', ev => {
+    if (!grepp || !ev.isPrimary) return
+    const x = ev.clientX - grepp.x
+    const y = ev.clientY - grepp.y
+    if (!dragen && Math.hypot(x, y) < 6) return
+    dragen = true
+    if (grepp.ändraLängd) block.style.height = `${(slutminut(ev) - start) * TIMMAR / 60}px`
+    else block.style.transform = `translate(${x}px, ${y}px)`
+  })
+  block.addEventListener('lostpointercapture', ev => {
+    if (!ev.isPrimary) return
+    grepp = null
+    block.style.transform = ''
+    block.style.height = höjd
+  })
+  block.addEventListener('pointerup', ev => {
+    if (!grepp || !dragen || !ev.isPrimary) return
+    if (grepp.ändraLängd) {
+      const slut = slutminut(ev)
+      ändraTid(post, {
+        slutDatum: läggTillDagar(post.serieSlut ?? post.slutDatum, slut === 1440 ? 1 : 0),
+        slutTid: tidFrånMinuter(slut),
+      }, 'Varaktigheten ändrad')
+      return
+    }
+    block.style.transform = ''
+    const mål = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.vecka-kolumn')
+    if (!mål) return
+    const delta = Math.round((ev.clientY - grepp.y) * 60 / TIMMAR / 15) * 15
+    const dygn = skillnadDagar(kolumn.dataset.datum, mål.dataset.datum)
+    flyttaHändelse(post, läggTillDagar(post.startDatum, dygn), Math.max(0, Math.min(1425, start + delta)))
+  })
 }
 
 function ritaVecka() {
@@ -445,59 +484,9 @@ function ritaVecka() {
         el('span', 'vecka-handelse-tid', post.startTid ?? ''),
         el('span', 'vecka-handelse-titel', post.titel),
       )
-      block.addEventListener('click', (händelse) => {
-        händelse.stopPropagation()
-        öppnaBefintlig(post)
-      })
-      if (post.startDatum === post.slutDatum) {
-        const handtag = el('span', 'vecka-handelse-resize')
-        handtag.setAttribute('aria-hidden', 'true')
-        handtag.addEventListener('mousedown', (händelse) => {
-          händelse.preventDefault()
-          händelse.stopPropagation()
-          const rect = kolumn.getBoundingClientRect()
-          const startMin = minuterFrånMidnatt(post.startTid) ?? 0
-          const begränsaSlut = (ev) => Math.max(startMin + 15, Math.min(24 * 60,
-            Math.round((((ev.clientY - rect.top) / TIMMAR) * 60) / 15) * 15))
-          const påFlytta = (ev) => {
-            const slutMin = begränsaSlut(ev)
-            block.style.height = `${Math.max(22, ((slutMin - startMin) / 60) * TIMMAR)}px`
-          }
-          const påSläpp = (ev) => {
-            document.removeEventListener('mousemove', påFlytta)
-            document.removeEventListener('mouseup', påSläpp)
-            const slutMin = begränsaSlut(ev)
-            ändraLängd(post, tidFrånMinuter(slutMin >= 24 * 60 ? 23 * 60 + 59 : slutMin))
-          }
-          document.addEventListener('mousemove', påFlytta)
-          document.addEventListener('mouseup', påSläpp)
-        })
-        block.append(handtag)
-      }
-      block.draggable = true
-      block.addEventListener('dragstart', (händelse) => {
-        händelse.stopPropagation()
-        const rect = block.getBoundingClientRect()
-        dragPost = post
-        dragGrabbMinuter = Math.round(((händelse.clientY - rect.top) / TIMMAR) * 60)
-        händelse.dataTransfer.effectAllowed = 'move'
-      })
+      kopplaDrag(block, post, kolumn)
       kolumn.append(block)
     }
-    kolumn.addEventListener('dragover', (händelse) => {
-      if (!dragPost) return
-      händelse.preventDefault()
-      händelse.dataTransfer.dropEffect = 'move'
-    })
-    kolumn.addEventListener('drop', (händelse) => {
-      händelse.preventDefault()
-      if (!dragPost) return
-      const rect = kolumn.getBoundingClientRect()
-      const minuter = Math.max(0, Math.min(23 * 60 + 30,
-        Math.round((((händelse.clientY - rect.top) / TIMMAR) * 60 - dragGrabbMinuter) / 15) * 15))
-      flyttaHändelse(dragPost, dag, tidFrånMinuter(minuter))
-      dragPost = null
-    })
     rutnät.append(kolumn)
   }
   skroll.append(rutnät)
@@ -650,8 +639,73 @@ function stängDialog() {
   if (dialog.open) dialog.close()
 }
 
+const hittaTid = document.querySelector('#hitta-tid')
+const arbetsstart = document.querySelector('#arbetsstart')
+const arbetsslut = document.querySelector('#arbetsslut')
+const tider = document.querySelector('#lediga-tider')
+let sökning = 0
+
+function rensaTider() {
+  sökning++
+  tider.replaceChildren()
+}
+
+for (const nod of [fält.startdatum, fält.slutdatum, fält.starttid, fält.sluttid, arbetsstart, arbetsslut]) {
+  nod.addEventListener('input', rensaTider)
+}
+
+document.querySelector('#sok-tid').addEventListener('click', async () => {
+  rensaTider()
+  const nummer = sökning
+  const dag = fält.startdatum.value
+  const från = minuterFrånMidnatt(arbetsstart.value)
+  const till = minuterFrånMidnatt(arbetsslut.value)
+  const start = minuterFrånMidnatt(fält.starttid.value)
+  const slut = minuterFrånMidnatt(fält.sluttid.value)
+  if (!ärDatum(dag) || dag !== fält.slutdatum.value || start === null || slut === null || slut <= start) {
+    tider.textContent = 'Ange start och slut samma dag med sluttiden efter starttiden.'
+    return
+  }
+  if (från === null || till === null || till <= från) {
+    tider.textContent = 'Kontrollera arbetstiderna.'
+    return
+  }
+  tider.textContent = 'Söker lediga tider…'
+  try {
+    const { svar, data } = await api(`/api/kalender?fran=${dag}&till=${dag}`)
+    if (nummer !== sökning) return
+    if (!svar.ok) throw new Error()
+    // Formuläret redigerar seriens första händelse. Senare tillfällen
+    // är egna bokningar, även när de har samma id.
+    const upptaget = data.handelser.filter(h => h.id !== fält.id.value || h.virtuellInstans).map(h => [
+      h.helaDagen || h.startDatum < dag ? 0 : minuterFrånMidnatt(h.startTid),
+      h.helaDagen || h.slutDatum > dag ? 1440 : minuterFrånMidnatt(h.slutTid),
+    ])
+    const längd = slut - start
+    tider.replaceChildren()
+    for (let tid = från; tid + längd <= till; tid += 30) {
+      if (upptaget.some(([a, b]) => tid < b && tid + längd > a)) continue
+      const knapp = el('button', 'knapp-liten', tidFrånMinuter(tid))
+      knapp.type = 'button'
+      knapp.addEventListener('click', () => {
+        fält.starttid.value = tidFrånMinuter(tid)
+        fält.sluttid.value = tidFrånMinuter(tid + längd)
+        hittaTid.open = false
+        fält.starttid.focus()
+        rensaTider()
+      })
+      tider.append(knapp)
+    }
+    if (!tider.childElementCount) tider.textContent = 'Inga lediga tider inom intervallet.'
+  } catch {
+    if (nummer === sökning) tider.textContent = 'Kunde inte kontrollera kalendern. Försök igen.'
+  }
+})
+
 function växlaTider() {
   const heldag = fält.heldag.checked
+  hittaTid.hidden = heldag
+  rensaTider()
   for (const del of dialog.querySelectorAll('.tidfalt')) del.hidden = heldag
 }
 
@@ -694,8 +748,7 @@ function öppnaNy(datum, tid = '09:00') {
   fyllDeltagare([])
   växlaTider()
   dialogSerie += 1
-  dialog.showModal()
-  fält.titel.focus()
+  visaDialog()
 }
 
 function uppdateraSvarKnappar(post) {
@@ -778,8 +831,7 @@ function öppnaBefintlig(post) {
   uppdateraSvarKnappar(post)
   växlaTider()
   dialogSerie += 1
-  dialog.showModal()
-  fält.titel.focus()
+  visaDialog()
 }
 
 kopiera.addEventListener('click', () => {
@@ -789,6 +841,8 @@ kopiera.addEventListener('click', () => {
     fält.slutdatum.value = förekomst.slutDatum
   }
   förekomst = null
+  hoppaÖver.hidden = undantagInfo.hidden = true
+  rensaTider()
   fält.id.value = ''
   fält.version.value = ''
   fält.upprepning.value = ''
@@ -852,8 +906,7 @@ form.addEventListener('submit', async (händelse) => {
   if (id) payload.version = Number(fält.version.value)
 
   const aktuellDialog = dialogSerie
-  kopiera.disabled = true
-  fält.spara.disabled = true
+  spärrad(true)
   try {
     const { svar, data } = await api(
       id ? `/api/kalender/${id}` : '/api/kalender',
@@ -877,26 +930,58 @@ form.addEventListener('submit', async (händelse) => {
     fält.fel.textContent = 'Kunde inte spara händelsen.'
     fält.fel.hidden = false
   } finally {
-    kopiera.disabled = false
-    fält.spara.disabled = false
+    if (aktuellDialog === dialogSerie) spärrad(false)
   }
 })
 
-fält.taBort.addEventListener('click', async () => {
-  const id = fält.id.value
-  if (!id) return
-  const ok = await bekräfta({ titel: 'Ta bort händelse', text: 'Ta bort händelsen?' })
-  if (!ok) return
-  const { svar, data } = await api(`/api/kalender/${id}`, { method: 'DELETE' })
-  if (!svar.ok && svar.status !== 204) {
-    fält.fel.textContent = felmeddelande(svar, data)
+const hoppaÖver = document.querySelector('#hoppa-over')
+const undantagInfo = document.querySelector('#undantag')
+
+function spärrad(värde) {
+  for (const knapp of [fält.taBort, fält.spara, kopiera, hoppaÖver]) knapp.disabled = värde
+}
+
+async function taBort(ettTillfälle) {
+  const post = förekomst
+  if (!post || fält.taBort.disabled) return
+  const aktuellDialog = dialogSerie
+  const version = Number(fält.version.value)
+  const undantag = post.undantag ?? []
+  const fråga = ettTillfälle
+    ? `Avboka bara ${formateraDatum(post.startDatum)}? Osparade ändringar försvinner.`
+    : post.upprepning ? 'Ta bort hela serien?' : 'Ta bort händelsen?'
+  if (!await bekräfta({ titel: 'Ta bort händelse', text: fråga })) return
+  if (aktuellDialog !== dialogSerie) return
+  spärrad(true)
+  try {
+    const { svar, data } = ettTillfälle
+      ? await api(`/api/kalender/${post.id}`, jsonKropp({ version, undantag: [...undantag, post.startDatum] }))
+      : await api(`/api/kalender/${post.id}?version=${version}`, { method: 'DELETE' })
+    if (!svar.ok) throw new Error(felmeddelande(svar, data))
+    if (aktuellDialog === dialogSerie) stängDialog()
+    if (ettTillfälle) {
+      besked.visa('Tillfället avbokat', {
+        text: 'Ångra',
+        kör: async () => {
+          const resultat = await api(`/api/kalender/${post.id}`, jsonKropp({ version: data.handelse.version, undantag }))
+          besked.visa(resultat.svar.ok ? 'Tillfället återställt' : felmeddelande(resultat.svar, resultat.data))
+          await ladda()
+        },
+      })
+    } else besked.visa('Händelsen togs bort')
+    await ladda()
+  } catch (fel) {
+    const text = fel instanceof TypeError ? 'Kunde inte ta bort händelsen. Kontrollera anslutningen.' : fel.message
+    if (aktuellDialog !== dialogSerie || !dialog.open) return besked.visa(text)
+    fält.fel.textContent = text
     fält.fel.hidden = false
-    return
+  } finally {
+    if (aktuellDialog === dialogSerie) spärrad(false)
   }
-  stängDialog()
-  besked.visa('Händelsen togs bort')
-  await ladda()
-})
+}
+
+fält.taBort.addEventListener('click', () => taBort(false))
+hoppaÖver.addEventListener('click', () => taBort(true))
 
 for (const knapp of document.querySelectorAll('[data-dialog-stang]')) {
   knapp.addEventListener('click', stängDialog)
@@ -934,7 +1019,7 @@ hoppaDatum?.addEventListener('change', () => {
   hoppaDatum.value = ''
 })
 
-kopplaSnabbkommandon({
+const genvägar = {
   t: () => {
     ankare = idag()
     ladda()
@@ -957,7 +1042,13 @@ kopplaSnabbkommandon({
   ArrowLeft: () => förskjut(-1),
   ArrowRight: () => förskjut(1),
   c: () => öppnaNy(ankare),
-})
+}
+for (const [tangent, kör] of Object.entries(genvägar)) {
+  genvägar[tangent] = () => {
+    if (!document.querySelector('dialog[open]')) kör()
+  }
+}
+kopplaSnabbkommandon(genvägar)
 
 personVäljare = skapaPersonvaljare({
   element: document.querySelector('#handelse-deltagare'),
@@ -971,22 +1062,30 @@ importeraKnapp?.addEventListener('click', () => importeraFält.click())
 importeraFält?.addEventListener('change', async () => {
   const fil = importeraFält.files?.[0]
   importeraFält.value = ''
-  if (!fil) return
-  const text = await fil.text()
-  const { svar, data } = await api('/api/kalender/importera', {
-    method: 'POST',
-    headers: { 'content-type': 'text/calendar' },
-    body: text,
-  })
-  if (!svar.ok) {
-    besked.visa(data?.fel ?? felmeddelande(svar, data))
-    return
+  if (!fil || importeraKnapp.disabled) return
+  if (fil.size > 2 * 1024 * 1024) return besked.visa('Kalenderfilen får vara högst 2 MiB.')
+  importeraKnapp.disabled = true
+  try {
+    const text = await fil.text()
+    const { svar, data } = await api('/api/kalender/importera', {
+      method: 'POST',
+      headers: { 'content-type': 'text/calendar' },
+      body: text,
+    })
+    if (!svar.ok) {
+      besked.visa(data?.fel ?? felmeddelande(svar, data))
+      return
+    }
+    const delar = [`${data.skapade} av ${data.totalt} händelser importerade.`]
+    if (data.totalt > 200) delar.push('Bara de första 200 händelserna behandlades.')
+    if (data.förenklade) delar.push(`${data.förenklade} återkommande händelse(r) importerades som engångstillfällen.`)
+    besked.visa(delar.join(' '))
+    await ladda()
+  } catch {
+    besked.visa('Importen kunde inte bekräftas. Kontrollera kalendern innan du försöker igen.')
+  } finally {
+    importeraKnapp.disabled = false
   }
-  const delar = [`${data.skapade} av ${data.totalt} händelser importerade.`]
-  if (data.totalt > 200) delar.push('Bara de första 200 händelserna behandlades.')
-  if (data.förenklade) delar.push(`${data.förenklade} återkommande händelse(r) importerades som engångstillfällen.`)
-  besked.visa(delar.join(' '))
-  await ladda()
 })
 
 // --- Påminnelser -------------------------------------------------------
@@ -1018,6 +1117,84 @@ sökFält?.addEventListener('input', () => {
   rita()
 })
 
+// Ett utkast får aldrig i sig skapa en händelse eller bjuda in deltagare.
+// Behåll den ursprungliga versionen så att en annan fliks ändring ger konflikt.
+const utkastfält = { ...fält, intervall }
+function läsUtkast() {
+  const värden = {}
+  for (const [namn, nod] of Object.entries(utkastfält)) {
+    if (nod.matches('input, select, textarea')) värden[namn] = nod.type === 'checkbox' ? nod.checked : nod.value
+  }
+  return JSON.stringify({ värden, deltagare: personVäljare.värdet(), förekomst })
+}
+
+let ursprung
+function visaDialog() {
+  spärrad(false)
+  hittaTid.open = false
+  fält.taBort.textContent = förekomst?.upprepning ? 'Ta bort serien' : 'Ta bort'
+  hoppaÖver.hidden = !förekomst?.upprepning
+  if (förekomst?.upprepning) hoppaÖver.textContent = `Avboka bara ${formateraDatum(förekomst.startDatum)}`
+  undantagInfo.hidden = !förekomst?.undantag?.length
+  if (!undantagInfo.hidden) undantagInfo.textContent = 'Avbokade datum: ' + förekomst.undantag.join(', ')
+  dialog.showModal()
+  ursprung = läsUtkast()
+  fält.titel.focus()
+}
+
+let lämnadNyckel
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || !lämnadNyckel) return
+  try {
+    localStorage.removeItem(lämnadNyckel)
+  } catch {
+    // Webbläsaren kan ha spärrat lagring sedan sidan lämnades.
+  }
+})
+
+window.addEventListener('pagehide', () => {
+  if (!jag?.id || !dialog.open || fält.spara.disabled) return
+  const utkast = läsUtkast()
+  if (utkast === ursprung) return
+  try {
+    lämnadNyckel = 'ting-kalender-utkast-' + jag.id + ':' + crypto.randomUUID()
+    localStorage.setItem(lämnadNyckel, utkast)
+    sessionStorage.setItem('ting-senaste-utkast', lämnadNyckel)
+  } catch {
+    // Lagring kan vara spärrad.
+  }
+})
+
+function återställUtkast() {
+  if (!jag?.id || dialog.open) return
+  const prefix = 'ting-kalender-utkast-' + jag.id + ':'
+  try {
+    const senaste = sessionStorage.getItem('ting-senaste-utkast')
+    const nyckel = senaste?.startsWith(prefix) && localStorage.getItem(senaste)
+      ? senaste : Object.keys(localStorage).find(namn => namn.startsWith(prefix))
+    if (!nyckel) return
+    const sparat = localStorage.getItem(nyckel)
+    if (!sparat) return
+    const { värden, deltagare, förekomst: post } = JSON.parse(sparat)
+    if (post) öppnaBefintlig(post)
+    else öppnaNy(värden.startdatum)
+    for (const [namn, nod] of Object.entries(utkastfält)) {
+      if (!Object.hasOwn(värden, namn)) continue
+      if (nod.type === 'checkbox') nod.checked = värden[namn]
+      else nod.value = värden[namn]
+    }
+    väljFärg(värden.farg)
+    fyllDeltagare(deltagare)
+    växlaTider()
+    växlaUpprepningFält()
+    ursprung = null
+    rubrik.textContent = 'Återställt utkast'
+    localStorage.removeItem(nyckel)
+  } catch {
+    besked.visa('Kunde inte läsa kalenderutkastet.')
+  }
+}
+
 async function start() {
   try {
     const { svar, data } = await api('/api/autentisering/jag')
@@ -1034,6 +1211,7 @@ async function start() {
     vyval.value = valdVy
   }
   await ladda()
+  återställUtkast()
 }
 
 start()

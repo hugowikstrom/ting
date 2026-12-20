@@ -91,3 +91,16 @@ test('nastaId kan inte sättas utifrån', async () => {
     await m.s.stäng()
   }
 })
+
+test('två samtidiga borttagningar får inte radera sista listan', async () => {
+  const { s, headers, lista } = await miljö()
+  try {
+    const stig = '/api/uppgifter/listor'
+    const ny = await s.json(stig, { ...jsonInit({ namn: 'Extra' }, 'POST'), headers })
+    const svar = await Promise.all([lista, ny.data.lista].map(({ id }) =>
+      s.json(`${stig}/${id}`, { method: 'DELETE', headers })))
+    assert.deepEqual(svar.map((r) => r.svar.status).sort(), [204, 409])
+  } finally {
+    await s.stäng()
+  }
+})

@@ -1,7 +1,7 @@
 // Verktygsraden för presentationer. Menyn och knapparna gör inget som inte
 // modellen kan; allt går via modellens operationer.
 
-import { tomtElement } from './modell.js'
+import { MAX_BILDER, tomtElement } from './modell.js'
 
 export function kopplaVerktyg({
   rot,
@@ -242,7 +242,8 @@ export function kopplaVerktyg({
       let av = false
       if (namn === 'angra') av = !modell.kanÅngra()
       else if (namn === 'gor-om') av = !modell.kanGörOm()
-      else if (['ta-bort-bild', 'duplicera-bild'].includes(namn)) av = data.slides.length <= 1 && namn === 'ta-bort-bild'
+      else if (namn === 'ta-bort-bild') av = data.slides.length <= 1
+      else if (namn === 'ny-bild' || namn === 'duplicera-bild') av = data.slides.length >= MAX_BILDER
       else if (['flytta-upp'].includes(namn)) av = i === 0
       else if (['flytta-ner'].includes(namn)) av = i >= data.slides.length - 1
       else if ([

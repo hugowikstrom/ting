@@ -156,6 +156,14 @@ async function samdrift(rot) {
   await lokal.waitForSelector('#temaknapp')
   const konto = () => fetch(window.lokalBas ? '/lokalt/api/autentisering/jag' : '/api/autentisering/jag')
     .then(s => s.json()).then(data => data.anvandare.id)
+  const tider = await lokal.evaluate(async () => {
+    const body = 'BEGIN:VEVENT\nSUMMARY:Vår\nDTSTART:20260329T003000Z\nDTEND:20260329T013000Z\nEND:VEVENT'
+    await fetch('/lokalt/api/kalender/importera', { method: 'POST', body })
+    const svar = await fetch('/lokalt/api/kalender')
+    const [post] = (await svar.json()).handelser
+    return [post.startTid, post.slutTid]
+  })
+  assert.deepEqual(tider, ['01:30', '03:30'])
   assert.equal(await lokal.evaluate(konto), 'system')
   assert.notEqual(await webb.evaluate(konto), 'system')
   await profil.close()

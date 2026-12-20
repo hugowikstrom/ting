@@ -110,6 +110,17 @@
           </div>
         </div>
 
+        <details id="hitta-tid">
+          <summary>Hitta en ledig tid</summary>
+          <p>Kontrollera startdagen i den delade kalendern. Förslag ges varje halvtimme med samma längd som mötet.</p>
+          <div class="arbetstider">
+            <label>Från <input id="arbetsstart" type="time" value="08:00" /></label>
+            <label>Till <input id="arbetsslut" type="time" value="17:00" /></label>
+            <button type="button" class="knapp-liten" id="sok-tid">Sök tider</button>
+          </div>
+          <div id="lediga-tider" role="status"></div>
+        </details>
+
         <div class="faltrad">
           <label for="handelse-plats">Plats</label>
           <input id="handelse-plats" type="text" maxlength="200" autocomplete="off" />
@@ -174,8 +185,11 @@
           <input id="handelse-intervall" type="number" min="1" max="365" value="1" required disabled />
         </div>
         <p id="handelse-upprepning-info" class="upprepning-info" hidden>
-          Redigering, borttagning och ditt svar (RSVP) gäller hela serien, inte bara denna förekomst.
+          Ändringar och ditt svar gäller hela serien. Undantag gäller fasta datum.
         </p>
+
+        <button id="hoppa-over" type="button" class="knapp-liten" hidden></button>
+        <p id="undantag" class="upprepning-info" hidden></p>
 
         <label class="kryssrad">
           <input id="handelse-meet" type="checkbox" />

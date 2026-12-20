@@ -33,3 +33,19 @@
 @media (max-width: 700px) {
   body.rita-app .slidlista { grid-auto-columns: max-content; }
 }
+
+.matt-rutnat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.matt-rutnat input { width: 100%; min-width: 0; }
+
+#duk { touch-action: none; }
+.rita-ram {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  outline: 2px dashed var(--accent);
+  box-shadow: 0 0 0 2px white;
+}

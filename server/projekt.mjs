@@ -16,6 +16,7 @@ import {
   arDatum,
 } from './lagring.mjs'
 import { lasPerson } from './personer.mjs'
+import { projektrader } from '../web/projekt/csv.js'
 import { projektläge } from '../web/projekt/lage.js'
 import {
   saneraKommentarer,
@@ -132,7 +133,7 @@ function brytCirklar(uppgifter) {
   }
   for (const u of uppgifter) {
     for (const beroende of u.beroenden) {
-      if (!nårTillbaka(beroende, u.id)) godkända.get(u.id).push(beroende)
+      if (godkända.has(beroende) && !nårTillbaka(beroende, u.id)) godkända.get(u.id).push(beroende)
     }
     u.beroenden = godkända.get(u.id)
   }
@@ -178,7 +179,11 @@ export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = 
   // Id:n löses en gång här (inte två) så att samma uppgift får samma id i
   // giltigaId-mängden som i den sanerade posten.
   const medId = uppgifterKälla.map((u) => ({ ...u, id: idEllerNy(u?.id) }))
-  const giltigaId = new Set(medId.map((u) => u.id))
+  const giltigaId = new Set()
+  for (const u of medId) {
+    if (giltigaId.has(u.id)) u.id = randomUUID()
+    giltigaId.add(u.id)
+  }
   const uppgifter = []
   for (const u of medId) {
     const ren = await saneraUppgift(dataDir, u, giltigaId, fasId)
@@ -325,4 +330,29 @@ export function taBortProjekt(dataDir, id) {
       throw felBort
     }
   })
+}
+
+// Samma kolumner som CSV, med sorterbara datum och räkningsbara procenttal.
+export function projektArbetsbok(projekt) {
+  const celler = {}
+  projektrader(projekt).forEach((rad, i) => {
+    rad.forEach((v, j) => {
+      const kolumn = 'ABCDEFGHI'[j]
+      const ref = kolumn + (i + 1)
+      if (!i) celler[ref] = { v, stil: 'rubrik' }
+      else if ((kolumn === 'E' || kolumn === 'F') && v >= '1900-03-01') {
+        celler[ref] = { v: Date.parse(v) / 86_400_000 + 25569, stil: 'datum' }
+      } else if (kolumn === 'G') {
+        celler[ref] = { v: projekt.uppgifter[i - 1].framsteg / 100, stil: 'andel' }
+      } else celler[ref] = { v }
+    })
+  })
+  return {
+    titel: projekt.titel,
+    format: { rubrik: { fet: true }, datum: { nummerformat: 'datum' }, andel: { nummerformat: '0%' } },
+    blad: [{
+      namn: 'Projekt', celler, fruset: { rader: 1, kolumner: 0 },
+      kolumnbredder: { A: 260, B: 110, C: 160, D: 220, E: 120, F: 120, G: 100, H: 130, I: 260 },
+    }],
+  }
 }

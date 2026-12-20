@@ -192,7 +192,8 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       return true
     }
 
-    if (stig === '/api/personer/importera' && req.method === 'POST') {
+    const förhandsgranska = stig === '/api/personer/forhandsgranska'
+    if ((förhandsgranska || stig === '/api/personer/importera') && req.method === 'POST') {
       const buffer = await lasRakropp(req, MAX_KROPP)
       const filnamn = url.searchParams.get('namn') ?? ''
       const poster = tolkaImportfil(buffer.toString('utf8'), filnamn)
@@ -200,7 +201,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 400, { fel: 'Hittade inga kontakter att importera i filen.' })
         return true
       }
-      svara(res, 200, await importeraPersoner(dataDir, poster))
+      svara(res, 200, await importeraPersoner(dataDir, poster, { förhandsgranska }))
       return true
     }
 
@@ -367,7 +368,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'DELETE') {
-        const borttagen = await taBortUppgift(dataDir, uppgiftTräff[1])
+        const borttagen = await taBortUppgift(dataDir, uppgiftTräff[1], req.headers['if-match'])
         if (!borttagen) {
           svara(res, 404, { fel: 'Hittades inte' })
           return true
@@ -486,7 +487,8 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'DELETE') {
-        const borttagen = await taBortHändelse(dataDir, kalenderTräff[1])
+        const version = url.searchParams.get('version')
+        const borttagen = await taBortHändelse(dataDir, kalenderTräff[1], version === null ? null : Number(version))
         if (!borttagen) {
           svara(res, 404, { fel: 'Hittades inte' })
           return true
@@ -662,6 +664,9 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         q: url.searchParams.get('q') ?? '',
         etikett: url.searchParams.get('etikett') ?? '',
         kanal: url.searchParams.get('kanal') ?? '',
+        fil: url.searchParams.get('fil') ?? '',
+        start: url.searchParams.get('start') ?? '',
+        slut: url.searchParams.get('slut') ?? '',
       })
       svara(res, 200, { tradar })
       return true
@@ -706,7 +711,8 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'DELETE') {
-        const borttagen = await taBortMeddelande(dataDir, meddelandeTräff[1])
+        const { version } = await läsKropp(req)
+        const borttagen = await taBortMeddelande(dataDir, meddelandeTräff[1], version)
         if (!borttagen) {
           svara(res, 404, { fel: 'Hittades inte' })
           return true

@@ -72,6 +72,8 @@ export async function testaOffice(sida, bas) {
     name: 'kontakter.vcf', mimeType: 'text/vcard',
     buffer: Buffer.from(kontakter.replaceAll('Vera', 'Vera2').replaceAll('vera@', 'vera2@')),
   })
+  await sida.waitForSelector('#import-dialog[open] #import-lista:has-text("Vera2 Vik")')
+  await sida.click('#import-bekrafta')
   await sida.waitForSelector('.katalog-rad:has-text("Vera2 Vik")')
   console.log('vCard export och import')
 

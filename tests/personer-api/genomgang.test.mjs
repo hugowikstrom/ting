@@ -208,3 +208,33 @@ test('en ny kontakt utan vald färg får en egen färg, inte alltid samma', asyn
     await s.stäng()
   }
 })
+
+test('CSV med radbrytning i citat behåller anteckning och extra telefon utan spökkontakt', async () => {
+  const { s, headers, importera } = await inloggad()
+  try {
+    const resultat = await importera('namn,epost,notes,phone 2 - value\r\nÅke,ake@example.net,"Hej ""Åke""\r\nKopia,kopia@example.net",070-22', 'fil.csv')
+    assert.equal(resultat.data.skapade, 1)
+    const { data } = await s.json('/api/kontakter', { headers })
+    const kontakt = data.kontakter.find((p) => p.epost === 'ake@example.net')
+    assert.equal(kontakt.anteckning, 'Hej "Åke"\nKopia,kopia@example.net')
+    assert.equal(kontakt.telefonExtra, '070-22')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('två samtidiga redigeringar får inte ge två kontakter samma e-post', async () => {
+  const { s, headers, skapa } = await inloggad()
+  try {
+    const a = await skapa({ namn: 'A', epost: 'a@example.net' })
+    const b = await skapa({ namn: 'B', epost: 'b@example.net' })
+    const svar = await Promise.all([a, b].map(({ data: { kontakt } }) =>
+      s.json(`/api/kontakter/${kontakt.id}`, {
+        ...jsonInit({ version: kontakt.version, epost: 'ny@example.net' }),
+        headers: { ...headers, 'content-type': 'application/json' },
+      })))
+    assert.deepEqual(svar.map((r) => r.svar.status).sort(), [200, 409])
+  } finally {
+    await s.stäng()
+  }
+})

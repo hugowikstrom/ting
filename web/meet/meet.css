@@ -750,3 +750,21 @@
   html[data-tema="svartvit"] .meet-app .rum-kontroller { filter: none; }
   [data-tema="svartvit"] .rum-kontroller :is(.kontroll, .kontroll-popover) { filter: grayscale(1); }
 }
+.video-tile.delar-skarm video { object-fit: contain; }
+
+#chattsok {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 13px;
+  background: #1c3133;
+  color: #e8eaed;
+  border: 1px solid #9aa0a6;
+  border-radius: var(--kontrollradie, 7px);
+}
+
+#chattsok::placeholder, .chatt-info { color: #c3ccce; }
+.chatt-info { margin: 6px 0; font-size: 12px; }
+#spara-chatt { margin-top: 10px; white-space: normal; }
+.chatt-bilaga { overflow-wrap: anywhere; }

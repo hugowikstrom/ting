@@ -1,8 +1,10 @@
+import { kanKöaSparning } from './api.js'
+
 // Debounced autosparning med serialisering och versionskonflikt.
 //
 // Mönstret kommer från web/ark/app.js: ändringar skjuts upp 700 ms, sparningar
 // körs en i taget, och ett 409 låser sparningen tills sidan laddas om. Här bor
-// logiken en gång så att dokument, presentationer och Drive delar den.
+// logiken en gång så att dokument, presentationer och ritningar delar den.
 //
 //   const autosparning = skapaAutosparning({
 //     data: () => modell.tillJson(),
@@ -27,6 +29,7 @@ export function skapaAutosparning({
   let konflikt = false
   let väntande = false
   let antalIKö = 0
+  const ejSkickade = new Set()
   const lyssnare = new AbortController()
 
   function varna(event) {
@@ -55,8 +58,14 @@ export function skapaAutosparning({
     return kö
   }
 
-  function sparaNu() {
-    if (konflikt || !väntande) return kö
+  function sparaNu(slutspara = false) {
+    if (konflikt) return kö
+    // Vid sidbyte kan fliken försvinna innan kön körs. Lämna då över
+    // alla ännu oskickade jobb i ordning. Kön tar emot svaren som vanligt
+    // om fliken bara gömdes eller återkommer ur bakåtcachen.
+    const överlämna = slutspara === true && kanKöaSparning()
+    if (överlämna) for (const skicka of ejSkickade) skicka()
+    if (!väntande) return kö
     clearTimeout(timer)
     timer = null
 
@@ -71,8 +80,17 @@ export function skapaAutosparning({
     }
 
     väntande = false
+    let överlämnat
+    function skicka() {
+      ejSkickade.delete(skicka)
+      överlämnat = spara(ögonblick, true)
+      överlämnat.catch(() => {}) // fångas i kön nedan
+    }
+    if (överlämna) skicka()
+    else ejSkickade.add(skicka)
     antalIKö++
     kö = kö.then(async () => {
+      ejSkickade.delete(skicka)
       if (konflikt) {
         antalIKö--
         return null
@@ -80,7 +98,7 @@ export function skapaAutosparning({
       try {
         let resultat
         try {
-          resultat = await spara(ögonblick)
+          resultat = await (överlämnat ?? spara(ögonblick, slutspara === true))
         } finally {
           antalIKö--
         }
@@ -134,9 +152,9 @@ export function skapaAutosparning({
   // Då måste den väntande ändringen sparas innan webbläsaren släpper den.
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const signal = lyssnare.signal
-    window.addEventListener('pagehide', sparaNu, { signal })
+    window.addEventListener('pagehide', () => sparaNu(true), { signal })
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') sparaNu()
+      if (document.visibilityState === 'hidden') sparaNu(true)
     }, { signal })
     window.addEventListener('online', sparaNu, { signal })
   }
