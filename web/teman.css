@@ -443,3 +443,182 @@ html[data-tema="8-bit"] .kontor-kort a.knapp:active {
   transform: translate(4px, 4px);
   box-shadow: none;
 }
+
+/* Svartvit – en öppen satsyta med tunna linjer mellan apparna. */
+[data-tema="svartvit"] {
+  --papper: #fff;
+  --ark: #fff;
+  --bleck: #000;
+  --damp: #555;
+  --linje: #ccc;
+  --linje-stark: #707070;
+  --accent: #000;
+  --accent-mork: #fff;
+  --accent-mjuk: #eee;
+  --fel: var(--bleck);
+  --motiv: none;
+  --radie: 0px;
+  --g-radius-sm: 1px;
+  --g-shadow-1: none;
+  --g-shadow-2: none;
+  --rubrikvikt: 700;
+  --radluft: 11px;
+  --kort-hojd: 112px;
+  --g-control-h: 34px;
+  accent-color: var(--bleck);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-tema="svartvit"] {
+    --papper: #000;
+    --ark: #000;
+    --bleck: #fff;
+    --damp: #bbb;
+    --linje: #444;
+    --linje-stark: #999;
+    --accent: #fff;
+    --accent-mjuk: #222;
+  }
+}
+
+html[data-tema="svartvit"] {
+  --g-success: var(--bleck);
+  --g-warning: var(--bleck);
+  --cirkel: var(--bleck);
+
+  /* Vid invertering skulle text och bakgrund annars mötas i mellangrått. */
+  & :is(button, a, summary, input, select) { transition: none; }
+
+  & ::selection {
+    background: var(--bleck);
+    color: var(--ark);
+  }
+
+  & :focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 2px;
+  }
+
+  & :is(button, .knapp, .skal-avatar, .ai-orb, .dokument, .dag-nummer, .vecka-dagnummer) {
+    border-radius: 1px;
+    box-shadow: none;
+  }
+
+  & :is(.meny-lista, .dialog, .arkpanel, .stilpanel, .rubriknavigator,
+    .andringshistorik, .temapanel) {
+    border: 1px solid var(--linje-stark);
+    box-shadow: none;
+  }
+
+  & :is(.diagram, .redigerare input, .besked, .sorterare-thumb,
+    .presentation-stage, .visning-ram, .visning-anteckningar) {
+    box-shadow: none;
+  }
+
+  & :is(.inloggningsfel, .dialog-fel, .uppgift-prioritet, .konflikt, [role="alert"]):not(:empty) {
+    background: var(--accent-mjuk);
+    color: var(--bleck);
+    box-shadow: none;
+    border-inline-start: 3px solid currentColor;
+    padding-inline-start: 10px;
+    font-weight: 700;
+  }
+
+  & :is(.inloggningsform input, .sokfalt) {
+    border-color: var(--linje-stark);
+  }
+
+  & :is(.skal-temaval[aria-checked="true"], .start .sidopanel button.knapp,
+    .start .kontor-kort a.knapp:is(:hover, :focus-visible), .ai-orb) {
+    background: var(--bleck);
+    color: var(--ark);
+  }
+
+  & .ai-orb::before, & .ai-orb::after {
+    border-radius: 0;
+    border-color: var(--bleck);
+  }
+
+  & .start .kontor-kort {
+    gap: 0 24px;
+    margin-top: 36px;
+  }
+
+  & .start .kontor-kort a.knapp {
+    border: 0;
+    border-top: 1px solid var(--linje-stark);
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+
+  & .start .sidopanel {
+    padding: 18px 0;
+    border-top: 2px solid var(--bleck);
+  }
+
+  & .start .sidopanel button.knapp:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  & :is(.skriv-knapp, .verktygsrad button[aria-pressed="true"]) {
+    color: var(--ark);
+    background: var(--bleck);
+  }
+
+  & :is(.mobilrad [aria-current], .nav-val.aktiv, .mapp-rad.aktiv,
+    .etikett-rad.aktiv, .mail-rad.vald, .katalog-rad.vald, .uppgift-rad.vald,
+    .objekt.vald, .kontakt-stjarna.aktiv, .varningsstatus, .cell.fel) {
+    color: var(--bleck);
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  & .minikalender-dag.idag:not(.vald) {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
+
+  & :is(.kolhuvud, .radhuvud).valt {
+    background: #000;
+    color: #fff;
+  }
+
+  & .cell.har-kommentar::after { border-right-color: #000; }
+
+  /* Begränsa filtret till färgbärare. Ingen gemensam förälder till
+     loggan, videoströmmar eller redigeringsytor får filtreras. */
+  & :is(.avatar, .mail-avatar, .uppgift-avatar, .uppgiftsrad-avatar, .visare-avatar,
+    .personvaljare-avatar, .video-initialer, .deltagare-avatar, input[type="color"],
+    .etikett-prick, .mail-etikett, .kanal-chip, .handelse-farg, .kalender-chip,
+    .vecka-handelse, .agenda-rad, .objekt[data-slag="mapp"],
+    .kalender-prick, .uppgift-prick, .uppgift-chip, .listprick, .farg-swatch,
+    .projekt-ram, .rum-topp, .rum-panel, .rum-kontroller, .video-kvalitet,
+    .lobby-ljudniva, .skal-färgprov) {
+    filter: grayscale(1);
+  }
+
+  & :is(.meet-ram, .rum, .lobby-forhandsgranskning video, .video-tile) {
+    background: #000;
+  }
+
+  /* Rutnätet har alltid vit grund. Behåll cellernas egna format. */
+  & .rutnat {
+    --text: #000;
+    --rad: #ddd;
+    --panel: #f5f5f5;
+    --panel-kant: #ccc;
+    --dämpad: #555;
+    --fel: #000;
+    --bla: #000;
+    --bla-ljus: #eee;
+    --cirkel: #555;
+    --bleck: #000;
+    --ark: #fff;
+  }
+
+  & .dok-sida {
+    box-shadow: none;
+    outline: 1px solid var(--linje);
+  }
+}

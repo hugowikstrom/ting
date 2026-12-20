@@ -9,6 +9,7 @@ window.tingTeman = Object.freeze({
   libreoffice: 'LibreOffice',
   'flower-power': 'Flower Power',
   '8-bit': '8-bit',
+  svartvit: 'Svartvit',
 })
 
 // Manifestet ger grundfärgen innan sidan laddat. Därefter följer
