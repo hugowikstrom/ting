@@ -65,7 +65,7 @@ export function odf(post) {
     post.blad.map(blad).join('') : bildspel(post.slides)
   const mime = 'application/vnd.oasis.opendocument.' + typ
   const namn = ['office', 'text', 'table', 'drawing', 'svg-compatible', 'of'].map(n =>
-    `xmlns:${({ drawing:'draw', 'svg-compatible':'svg' })[n] ?? n}="urn:oasis:names:tc:opendocument:xmlns:${n}:1.0"`).join(' ')
+    `xmlns:${({ drawing:'draw', 'svg-compatible':'svg' })[n] ?? n}="urn:oasis:names:tc:opendocument:xmlns:${n}:${n === 'of' ? '1.2' : '1.0'}"`).join(' ')
   return skrivZip(new Map([
     ['mimetype', mime],
     ['content.xml', `<office:document-content ${namn} office:version="1.3"><office:body><office:${typ}>${innehåll}</office:${typ}></office:body></office:document-content>`],

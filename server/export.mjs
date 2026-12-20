@@ -28,7 +28,11 @@ export async function hanteraExport(req, res, url, data, aktuell, driv) {
 }
 
 const json = objekt => JSON.stringify(objekt, null, 2) + '\n'
-const kort = namn => [...zipNamn(namn)].slice(0, 48).join('')
+function kort(namn) {
+  const rent = zipNamn(namn)
+  if (Buffer.byteLength(rent) <= 200) return rent
+  return [...rent].slice(0, 48).join('') + (/\.[a-z0-9]{1,10}$/i.exec(rent)?.[0] ?? '')
+}
 async function lista(dir) {
   try { return await readdir(dir, { withFileTypes: true }) }
   catch (fel) { if (fel.code === 'ENOENT') return []; throw fel }
