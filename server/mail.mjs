@@ -91,6 +91,7 @@ export async function lösMottagare(dataDir, lista) {
       : post?.id
     const person = id && giltigtId(id) ? await lasPerson(dataDir, id) : null
     if (person) {
+      if (!person.epost) fel(400, 'Kontakten saknar e-postadress')
       if (sedda.has(person.epost)) continue
       sedda.add(person.epost)
       ut.push(personSnapshot(person))

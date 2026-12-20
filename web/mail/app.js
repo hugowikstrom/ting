@@ -1683,6 +1683,7 @@ tillVäljare = skapaPersonvaljare({
   element: document.querySelector('#skriv-till'),
   flera: true,
   tillåtEpost: true,
+  krävEpost: true,
   platshållare: 'Till',
   påÄndring: schemaläggUtkast,
 })
@@ -1690,6 +1691,7 @@ kopiaVäljare = skapaPersonvaljare({
   element: document.querySelector('#skriv-kopia'),
   flera: true,
   tillåtEpost: true,
+  krävEpost: true,
   platshållare: 'Kopia',
   påÄndring: schemaläggUtkast,
 })
