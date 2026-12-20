@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Statisk cache och valbart lokalt arbete.
 // Bara uttryckligen valda appar och anrop får använda lokala kopior.
-const CACHE = 'ting-skal-v40'
+const CACHE = 'ting-skal-v41'
 const SKAL = [
   '/teman.js',
   '/teman.css',
@@ -40,7 +40,25 @@ self.addEventListener('activate', (event) => {
 })
 
 // Behåll adressen så att även djuplänkar kan öppnas igen efter avbrottet.
-function offline() {
+async function offline(visaFiler = false) {
+  const länkar = []
+  const id = visaFiler && await läsKonto()
+  if (id) {
+    const { kopior, kö } = await lager(id)
+    const vägar = new Set((await kopior.keys()).map(k => new URL(k.url).pathname))
+    for (const [stig, namn] of [['uppgifter', 'Uppgifter'], ['kalender', 'Kalender']]) {
+      if (vägar.has('/api/' + stig)) länkar.push('<p><a href="/' + stig + '">' + namn + '</a></p>')
+    }
+    for (const stig of vägar) {
+      const match = /^\/api\/(dokument|ark)\/([a-f0-9-]+)$/.exec(stig)
+      if (!match) continue
+      const fil = (await läsJson(kö, stig))?.lokal ?? await läsJson(kopior, stig)
+      if (!fil) continue
+      const namn = String(fil.titel || 'Namnlös').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+      const app = match[1] === 'ark' ? 'Kalkylark' : 'Skrivaren'
+      länkar.push('<p><a href="/' + match[1] + '?id=' + match[2] + '">' + app + ' · ' + namn + '</a></p>')
+    }
+  }
   return new Response(`<!doctype html>
     <html lang="sv">
     <meta charset="utf-8">
@@ -59,6 +77,7 @@ function offline() {
           <h1>Ingen anslutning</h1>
           <p>Det går inte att nå ting. Kontrollera din internetanslutning och försök igen.</p>
         </header>
+        ${länkar.length ? '<nav aria-label="Tillgängligt utan nät"><h2>På enheten</h2>' + länkar.join('') + '</nav>' : ''}
         <a href="" class="knapp offline-lank">Försök igen</a>
       </main>
     </body></html>`, {
@@ -95,7 +114,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/lokalt' || url.pathname.startsWith('/lokalt/')) return
 
   if (begäran.mode === 'navigate') {
-    event.respondWith(fetch(begäran).catch(offline))
+    event.respondWith(fetch(begäran).catch(() => offline(stig === '/' || stig === '/skrivbord')))
   } else if (SKAL.includes(url.pathname) || VALFRIA.includes(url.pathname)) {
     event.respondWith(fetch(begäran).catch(() => caches.match(url.pathname, { cacheName: CACHE })))
   }

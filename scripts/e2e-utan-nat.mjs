@@ -15,7 +15,10 @@ async function öppnaIgen() {
   const url = sida.url()
   await sida.close()
   sida = await kontext.newPage()
-  await sida.goto(url)
+  await sida.goto(bas + '/')
+  const mål = new URL(url)
+  const länk = mål.pathname + (['/ark', '/dokument'].includes(mål.pathname) ? '?id=' + mål.searchParams.get('id') : '')
+  await sida.locator('a[href="' + länk + '"]').click()
   await vänta('1 i kö')
 }
 try {
@@ -41,6 +44,14 @@ try {
     if (stig) {
       await sida.fill('#titel', 'Tillfällig')
       await vänta('1 i kö')
+      if (app === 'dokument') {
+        await sida.click('.dok-stycke')
+        await sida.keyboard.insertText('Öns protokoll')
+      } else {
+        await sida.click('.cell[data-rad="1"][data-kol="1"]')
+        await sida.keyboard.type('873')
+        await sida.keyboard.press('Enter')
+      }
       await sida.fill('#titel', titel)
       await sida.waitForTimeout(1200)
     } else if (app === 'uppgifter') {
@@ -71,7 +82,12 @@ try {
       assert.ok(data.uppgifter.some(rad => rad.titel === titel))
     }
     await sida.reload()
-    if (stig) assert.equal((await (await sida.request.get(stig)).json()).titel, titel)
+    if (stig) {
+      const sparad = await (await sida.request.get(stig)).json()
+      assert.equal(sparad.titel, titel)
+      if (app === 'dokument') assert.equal(sparad.block[0].runs[0].text, 'Öns protokoll')
+      else assert.equal(sparad.blad[0].celler.A1.v, 873)
+    }
     else await sida.getByText(titel, { exact: true }).first().waitFor()
   }
   const fil = await (await sida.request.post(bas + '/api/dokument', { data: { titel: 'Bas' } })).json()
