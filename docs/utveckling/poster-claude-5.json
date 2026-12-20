@@ -1,0 +1,114 @@
+[
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Formbibliotek med flödesschemats figurer",
+    "text": "Knappen Former i verktygsraden, och Fler former i Infoga-menyn, öppnar en palett med hela formbiblioteket: rektangel, rundad rektangel, ellips, triangel, romb, hexagon, parallellogram, processteg, plus, stjärna, pil, dubbelpil och linje. Varje ruta visar formen och dess namn. Formen läggs in på sidan och blir markerad direkt. De nya formerna finns även i Presentationer och följer med ut och in ur pptx."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Rutnät att fästa mot",
+    "text": "Rutnätsväljaren i verktygsraden lägger ett rutnät på 10, 20 eller 40 punkter bakom ritningen. Objekt fäster mot rutorna när de flyttas och när storleken ändras, medan stödlinjer och de andra objekten fortfarande tar över när de ligger närmare. Valet följer webbläsaren, inte ritningen, och finns kvar nästa gång man öppnar en ritning."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Ladda ner ritningen som SVG",
+    "text": "Arkiv-menyn har fått Ladda ner SVG vid sidan av PNG. Filen innehåller riktiga figurer och riktig text, inte en bild av ritningen, så den kan skalas hur stort som helst och öppnas för redigering i andra ritprogram. Kopplingslinjer, grupper, frihandsstreck och bilder följer med, och texten bryts där den bryts i ting."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Utskriften rymmer 1, 2, 4 eller 6 bilder per sida",
+    "text": "Skriv ut eller PDF i Arkiv-menyn ersätter den gamla handouten. Välj hur många bilder som ska rymmas per sida och om talaranteckningarna ska följa med. En bild per sida skrivs ut liggande, de andra stående, och ingen bild delas av en sidbrytning. Förhandsvisningen öppnas direkt och berättar hur långt den kommit och hur många sidor det blir. Spara som PDF i webbläsarens utskriftsruta."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Klocka med paus och måltid i presentatörsvyn",
+    "text": "Presentatörsvyns klocka går att pausa och nollställa. Sätt en måltid i minuter, så visas hur mycket tid som är kvar och, när tiden gått ut, hur långt över den är. En egen klocka visar hur länge den aktuella bilden varit uppe och börjar om vid varje bildbyte. Paus och övertid märks ut med text, inte bara med färg."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Presentatörsvyn visade bilden fel",
+    "text": "Bilden kopierades till presentatörsfönstret på ett sätt som gjorde att objekten tappade läge, storlek och färg och hamnade ovanpå varandra i hörnet. Fönstret saknade dessutom all stil: ramarna hade ingen storlek och innehållet rann över. Nu visas bilden som den ser ut i redigeraren, och fönstret följer samma tema som resten av ting."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Säg åt AI-panelen vad som ska skapas",
+    "text": "Panelen gissade själv om texten skulle bli ett dokument, ett kalkylark eller något annat, och gissade ibland fel. Nu går det att välja målet i förväg: dokument, kalkylark, presentation, ritning, kalenderhändelse, uppgifter, mejlutkast, kontakt eller projekt. Valet gäller både inskriven text och inspelat tal. Lämnas valet orört väljer ting som förut."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "AI-panelen minns de tio senaste frågorna",
+    "text": "En fråga som redan ställts går att plocka fram ur listan Tidigare frågor och ändra i stället för att skrivas om. Historiken sparas bara i den egna webbläsaren, visas inte förrän man frågat något och går att rensa med ett val i samma lista."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Kommentarer med svar, omnämnanden och märke",
+    "text": "En kommentar i Presentationer och Rita går att svara på, så tråden hålls ihop. Skriv @ följt av ett namn för att nämna någon; namnet föreslås medan man skriver och märks ut i tråden. Knappen Kommentar visar en ring med antalet öppna kommentarer som nämner en själv, och listan går att filtrera på Alla, Öppna, Lösta och Nämner mig. Löses en tråd löses hela tråden."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Kommentarer fick fel avsändare och åt upp ett ångra-steg",
+    "text": "En ny kommentar visades med avsändaren ting i panelen tills sidan laddades om, trots att den sparades med rätt namn. Ett ångra direkt efter en kommentar såg dessutom ut att inte göra något, men förbrukade ett steg och tömde gör om-kön. Kommentarer räknas nu inte som en ändring i dokumentet, och avsändaren är rätt direkt."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Bildövergångar försvann på väg till pptx",
+    "text": "Toning, glidning och zoom sparades i ting men följde inte med när presentationen laddades ner som pptx, och lästes inte heller in från en pptx-fil. Nu skrivs övergången i filen och läses tillbaka, både från ting och från PowerPoint och LibreOffice Impress."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Verktygsraden arbetade bara på ett objekt",
+    "text": "Med flera objekt markerade tog Kopiera, Ta bort och djupknapparna Längst fram, Längst bak, Upp och Ner bara det senast valda, medan Delete tog alla. Nu gäller alla sex knapparna hela markeringen, och kopiorna blir den nya markeringen. Att fördela färre än tre objekt jämnt, eller justera utan markering, gjorde förut ingenting alls utan besked; nu syns varför."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Ett sent söksvar kunde måla över ett nyare",
+    "text": "I rutan för att infoga en bild från Drive kunde ett långsamt svar på en tidigare sökning komma fram efter ett snabbare svar på en senare, och lägga sig överst i listan. Nu visas alltid den senaste sökningens träffar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Röstknappen låg över kommentarernas skicka-knapp",
+    "text": "Den flytande röstknappen i nedre högra hörnet täckte knappen för att skicka en kommentar när kommentarspanelen var öppen. Nu döljs röstknappen så länge panelen är framme."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "rita",
+    "rubrik": "Rita jämfört med Draw, Figma, Excalidraw och draw.io",
+    "text": "Formbiblioteket, rutnätet och SVG-exporten kom till efter en genomgång mot LibreOffice Draw, Figma, Excalidraw och draw.io. Det som fortfarande saknas är kopplingslinjer som fäster vid formens kant och går runt hinder, en sökbar formpalett med egna former, och att kunna klistra in en ritning som bild i ett dokument. Snapping mot stödlinjer, grupper, lager och frihandspenna finns sedan tidigare."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "presentation",
+    "rubrik": "Presentationer jämfört med Impress, PowerPoint och Slides",
+    "text": "En presentation med åttio bilder, bilder från Drive, tabeller och talaranteckningar laddades ner som pptx, öppnades i LibreOffice Impress, sparades där och lästes tillbaka in i ting: alla åttio bilder, alla objekt, alla tabeller och alla anteckningar kom tillbaka oskadda. Det som saknas mot de andra är animationer inom en bild, egna bildmallar och att kunna läsa in odp-filer från Impress."
+  }
+]
