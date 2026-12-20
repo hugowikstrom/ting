@@ -34,6 +34,11 @@ const läsareEl = document.querySelector('#mail-lasare')
 const sokFält = document.querySelector('#mail-sok')
 const olästa = document.querySelector('#mail-olasta')
 const medBilaga = document.querySelector('#mail-bilaga')
+const filFilter = document.querySelector('#mail-fil')
+const frånFilter = document.querySelector('#mail-fran')
+const tillFilter = document.querySelector('#mail-till')
+const filterRubrik = document.querySelector('.mail-detaljer summary')
+const nyttUtkast = document.querySelector('#skriv-nytt-utkast')
 const skrivKnapp = document.querySelector('#skriv-knapp')
 const skrivPanel = document.querySelector('#skriv-panel')
 const skrivRubrik = document.querySelector('#skriv-rubrik')
@@ -293,7 +298,7 @@ function ritaLista() {
   listaRaderEl.append(el('div', 'mail-listhuvud', mappNamn()))
   uppdateraBulk()
   if (!trådar.length) {
-    visaTomt(listaRaderEl, 'Inga mail', etikett || sok || olästa.checked || medBilaga.checked ? 'Inget matchar filtret.' : 'Välj Skriv för att skicka ett nytt mail.')
+    visaTomt(listaRaderEl, 'Inga mail', etikett || sok || olästa.checked || medBilaga.checked || filFilter.value || frånFilter.value || tillFilter.value ? 'Inget matchar filtret.' : 'Välj Skriv för att skicka ett nytt mail.')
     return
   }
   for (const [index, tråd] of trådar.entries()) {
@@ -489,11 +494,27 @@ function ritaLäsare(meddelanden) {
   }
 }
 
+function läggTillFilOchDatum(fråga) {
+  const fil = filFilter.value.trim()
+  const från = frånFilter.value
+  const till = tillFilter.value
+  filterRubrik.textContent = fil || från || till ? 'Filnamn och datum · aktivt' : 'Filnamn och datum'
+  if (fil) fråga.set('fil', fil)
+  if (från) fråga.set('start', new Date(från + 'T00:00').toISOString())
+  if (till) {
+    // Nästa lokala midnatt även när klockan ställs om.
+    const slut = new Date(till + 'T00:00')
+    slut.setDate(slut.getDate() + 1)
+    fråga.set('slut', slut.toISOString())
+  }
+}
+
 async function ladda() {
   const minSerie = ++laddSerie
   visaLaddning(listaRaderEl, 'Läser mail…')
   try {
     const fråga = new URLSearchParams()
+    läggTillFilOchDatum(fråga)
     if (mapp) fråga.set('mapp', mapp)
     const sökning = [olästa.checked && 'är:oläst', medBilaga.checked && 'har:bilaga', sok].filter(Boolean).join(' ')
     if (sökning) fråga.set('q', sökning)
@@ -711,6 +732,23 @@ async function sparaUtkast({ tyst = false, slutspara = false } = {}) {
   return skriv.sparar
 }
 
+function visaKonflikt() {
+  visSkrivFel('Utkastet har ändrats eller tagits bort. Din text finns kvar här.')
+  skrivStatusText('Konflikt')
+  nyttUtkast.hidden = false
+}
+
+nyttUtkast.addEventListener('click', async () => {
+  if (!skriv || skriv.sparar) return
+  // Skapa en fristående kopia även om den ursprungliga tråden är borttagen.
+  nyttUtkast.hidden = true
+  skriv.id = skriv.version = skriv.parentId = null
+  skriv.typ = 'ny'
+  skriv.ändrad = true
+  visSkrivFel('')
+  await sparaUtkast()
+})
+
 async function sparaVersion(slutspara) {
   try {
     const payload = skrivPayload()
@@ -718,9 +756,8 @@ async function sparaVersion(slutspara) {
       skriv.id ? `/api/mail/meddelanden/${skriv.id}` : '/api/mail/meddelanden',
       { slutspara, ...jsonKropp(skriv.id ? { ...payload, version: skriv.version } : payload, skriv.id ? 'PUT' : 'POST') },
     )
-    if (svar.status === 409) {
-      visSkrivFel('Utkastet har ändrats i en annan flik. Kopiera din text innan du laddar om.')
-      skrivStatusText('Konflikt')
+    if (skriv.id && [404, 409].includes(svar.status)) {
+      visaKonflikt()
       return null
     }
     if (!svar.ok) {
@@ -920,6 +957,7 @@ function öppnaSkriv({ typ = 'ny', parent = null, utkast = null, allaMottagare =
 
 function stängSkriv() {
   if (skriv) clearTimeout(skriv.timer)
+  nyttUtkast.hidden = true
   skrivPanel.hidden = true
   skriv = null
   skrivStatusText('')
@@ -962,7 +1000,8 @@ async function avslutaSkriv(åtgärd) {
     if (åtgärd === 'släng') {
       await skriv.sparar
       if (skriv.id) {
-        const { svar, data } = await api(`/api/mail/meddelanden/${skriv.id}`, { method: 'DELETE' })
+        const { svar, data } = await api(`/api/mail/meddelanden/${skriv.id}`, jsonKropp({ version: skriv.version }, 'DELETE'))
+        if ([404, 409].includes(svar.status)) return visaKonflikt()
         if (!svar.ok) return visSkrivFel(felmeddelande(svar, data))
       }
       besked.visa('Utkastet togs bort')
@@ -1008,23 +1047,49 @@ for (const fält of [skrivAmne, skrivText, skrivEtiketter]) {
   fält.addEventListener('input', schemaläggUtkast)
 }
 
-for (const filter of [olästa, medBilaga]) filter.addEventListener('change', ladda)
+document.querySelector('#mail-rensa').addEventListener('click', () => {
+  filFilter.value = frånFilter.value = tillFilter.value = ''
+  ladda()
+})
+filFilter.addEventListener('input', () => {
+  clearTimeout(sokTimer)
+  sokTimer = setTimeout(ladda, 200)
+})
+for (const filter of [olästa, medBilaga, frånFilter, tillFilter]) filter.addEventListener('change', ladda)
 sokFält.addEventListener('input', () => {
   sok = sokFält.value.trim()
   clearTimeout(sokTimer)
   sokTimer = setTimeout(ladda, 200)
 })
 
-async function bulkKör(fn, { ladda: laddaOmSedan = true } = {}) {
+async function bulkKör(fn, bekräftelse) {
   const trådIdn = [...valda]
-  if (!trådIdn.length) return
-  await Promise.all(trådIdn.map((trad) => fn(trad).catch(() => null)))
-  valda.clear()
-  if (trådIdn.includes(valdTråd)) {
-    valdTråd = null
-    ritaLäsareTom()
+  if (!trådIdn.length || bulkEl.inert) return
+  bulkEl.inert = true
+  try {
+    const resultat = await Promise.all(trådIdn.map(async trad => {
+      try {
+        const { svar } = await fn(trad)
+        return svar.ok
+      } catch {
+        return false
+      }
+    }))
+    for (const [index, trad] of trådIdn.entries()) {
+      if (!resultat[index]) continue
+      valda.delete(trad)
+      if (trad === valdTråd) {
+        valdTråd = null
+        ritaLäsareTom()
+      }
+    }
+    await ladda()
+    const missade = resultat.filter(ok => !ok).length
+    if (missade) besked.visa(`Åtgärden misslyckades för ${missade} av ${trådIdn.length} trådar.`)
+    else if (bekräftelse) besked.visa(bekräftelse)
+  } finally {
+    bulkEl.inert = false
   }
-  if (laddaOmSedan) await ladda()
 }
 
 bulkLäsKnapp.addEventListener('click', () => bulkKör(
@@ -1034,18 +1099,19 @@ bulkOläsKnapp.addEventListener('click', () => bulkKör(
   (trad) => api(`/api/mail/tradar/${trad}/olast`, jsonKropp({}, 'POST')),
 ))
 bulkArkiveraKnapp.addEventListener('click', async () => {
-  await bulkKör((trad) => api(`/api/mail/tradar/${trad}/arkivera`, jsonKropp({}, 'POST')))
-  besked.visa('Trådarna arkiverades')
+  await bulkKör((trad) => api(`/api/mail/tradar/${trad}/arkivera`, jsonKropp({}, 'POST')),
+    'Trådarna arkiverades')
 })
 bulkTaBortKnapp.addEventListener('click', async () => {
   const målMapp = ['skrap', 'skam'].includes(mapp) ? null : 'skrap'
   await bulkKör((trad) => målMapp
     ? api(`/api/mail/tradar/${trad}/flytta`, jsonKropp({ mapp: målMapp }, 'POST'))
-    : api(`/api/mail/tradar/${trad}/aterstall`, jsonKropp({}, 'POST')))
-  besked.visa(målMapp ? 'Trådarna flyttades till papperskorgen' : 'Trådarna återställdes')
+    : api(`/api/mail/tradar/${trad}/aterstall`, jsonKropp({}, 'POST')),
+  målMapp ? 'Trådarna flyttades till papperskorgen' : 'Trådarna återställdes')
 })
 bulkRensaKnapp.addEventListener('click', () => {
   valda.clear()
+  for (const kryss of listaRaderEl.querySelectorAll('.mail-kryss')) kryss.checked = false
   uppdateraBulk()
 })
 
@@ -1065,16 +1131,23 @@ kopplaSnabbkommandon({
     const trad = trådar[fokusIndex]?.trad ?? valdTråd
     if (trad) arkiveraTråd(trad)
   },
-  Enter: () => {
-    const trad = trådar[fokusIndex]?.trad
-    if (trad) öppnaTråd(trad)
-  },
   r: () => {
     document.querySelector('#mail-svara-knapp')?.click()
   },
-  Escape: () => {
-    if (!skrivPanel.hidden && !document.querySelector('dialog[open]')) avslutaSkriv('stäng')
-  },
+})
+
+// Låt knappar, fält och dialoger behålla sitt vanliga Enter och Escape.
+document.addEventListener('keydown', händelse => {
+  if (händelse.defaultPrevented || händelse.ctrlKey || händelse.metaKey ||
+      händelse.altKey || document.querySelector('dialog[open]')) return
+  if (händelse.key === 'Escape' && !skrivPanel.hidden) {
+    händelse.preventDefault()
+    avslutaSkriv('stäng')
+  }
+  if (händelse.key === 'Enter' && händelse.target === document.body && skrivPanel.hidden) {
+    const trad = trådar[fokusIndex]?.trad
+    if (trad) öppnaTråd(trad)
+  }
 })
 
 tillVäljare = skapaPersonvaljare({

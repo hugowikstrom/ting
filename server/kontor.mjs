@@ -663,6 +663,9 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         q: url.searchParams.get('q') ?? '',
         etikett: url.searchParams.get('etikett') ?? '',
         kanal: url.searchParams.get('kanal') ?? '',
+        fil: url.searchParams.get('fil') ?? '',
+        start: url.searchParams.get('start') ?? '',
+        slut: url.searchParams.get('slut') ?? '',
       })
       svara(res, 200, { tradar })
       return true
@@ -707,7 +710,8 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'DELETE') {
-        const borttagen = await taBortMeddelande(dataDir, meddelandeTräff[1])
+        const { version } = await läsKropp(req)
+        const borttagen = await taBortMeddelande(dataDir, meddelandeTräff[1], version)
         if (!borttagen) {
           svara(res, 404, { fel: 'Hittades inte' })
           return true

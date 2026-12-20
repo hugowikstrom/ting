@@ -173,3 +173,63 @@ test('utan mottagare går det inte att skicka', async () => {
     await s.stäng()
   }
 })
+
+test('Släng kräver aktuell utkastversion även efter en ändring från en annan flik', async t => {
+  const s = await startaAuth()
+  t.after(s.stäng)
+  const { headers } = await medKonto(s)
+  const skriv = (stig, kropp, metod) => s.json(stig, {
+    ...jsonInit(kropp, metod), headers: { ...headers, 'content-type': 'application/json' },
+  })
+  const bas = '/api/mail/meddelanden'
+  const { data } = await skriv(bas, { text: 'Första' }, 'POST')
+  const stig = bas + '/' + data.meddelande.id
+  await skriv(stig, { text: 'Andra', version: 1 }, 'PUT')
+  assert.equal((await skriv(stig, { version: 1 }, 'DELETE')).svar.status, 409)
+  assert.equal((await skriv(stig, {}, 'DELETE')).svar.status, 409)
+  assert.equal((await s.json(stig, { headers })).data.meddelande.text, 'Andra')
+  assert.equal((await skriv(stig, { version: 2 }, 'DELETE')).svar.status, 204)
+  assert.equal((await s.json(stig, { headers })).svar.status, 404)
+})
+
+test('kontorets medlemmar delar brev, utkast och Drive-bilagor, utloggade nekas', async t => {
+  const s = await startaAuth()
+  t.after(s.stäng)
+  const hugo = await medKonto(s)
+  const anna = await s.loggaIn('test-anna@example.org')
+  assert.ok(anna.cookie && anna.cookie !== hugo.cookie)
+  const fil = await s.json('/api/drive/filer?namn=Prov.txt', {
+    method: 'POST', headers: hugo.headers, body: Buffer.from('Delad fil'),
+  })
+  assert.ok(fil.data.id)
+  for (const mapp of ['inkorg', 'utkast']) {
+    const { data } = await s.json('/api/mail/meddelanden', {
+      ...jsonInit({ mapp, text: mapp, bilagor: [fil.data] }, 'POST'),
+      headers: { 'content-type': 'application/json', ...hugo.headers },
+    })
+    const stig = '/api/mail/meddelanden/' + data.meddelande.id
+    const brev = await s.json(stig, { headers: { cookie: anna.cookie } })
+    assert.equal(brev.data.meddelande.text, mapp)
+    const länk = '/api/drive/objekt/' + brev.data.meddelande.bilagor[0].id + '/innehall'
+    const hämtad = await fetch(s.bas + länk, { headers: { cookie: anna.cookie } })
+    assert.equal(await hämtad.text(), 'Delad fil')
+    for (const väg of [stig, länk, '/api/mail/tradar/' + data.meddelande.trad]) {
+      assert.equal((await s.json(väg)).svar.status, 401)
+    }
+  }
+})
+
+test('läsmarkering av tråd och ändring av utkast behåller båda ändringarna', async t => {
+  const { skapaMeddelande, lasMeddelande, markeraTrådLäst, sparaMeddelande } = await import('../../server/mail.mjs')
+  const s = await startaAuth()
+  t.after(s.stäng)
+  const { id, trad } = await skapaMeddelande(s.dataDir, { text: 'Första' })
+  await Promise.all([
+    sparaMeddelande(s.dataDir, id, { version: 1, text: 'Andra' }),
+    markeraTrådLäst(s.dataDir, trad),
+  ])
+  const post = await lasMeddelande(s.dataDir, id)
+  assert.equal(post.text, 'Andra')
+  assert.equal(post.las, true)
+  assert.equal(post.version, 3)
+})

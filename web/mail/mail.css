@@ -1072,3 +1072,33 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
 @media (max-width: 700px) {
   .mail-nav { max-height: 29dvh; overflow-y: auto; }
 }
+
+.mail-detaljer,
+.skriv-delning {
+  padding: 4px 16px 8px;
+  font-size: 13px;
+  color: var(--damp);
+}
+
+.mail-detaljer summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--bleck);
+}
+
+.mail-detaljer label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.mail-detaljer input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+#skriv-nytt-utkast {
+  align-self: center;
+  margin-bottom: 6px;
+}
