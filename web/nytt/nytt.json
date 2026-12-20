@@ -1,6 +1,83 @@
 [
   {
     "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Öppna bildspel från Impress",
+    "text": "Välj Importera på startsidan i Presentationer för att öppna en ODP-fil. Text, bilder och många former går att ändra var för sig. Du kan också öppna filen från Drive."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Öppna teckningar från Draw",
+    "text": "Välj en ODG-fil i Rita eller öppna den i Drive. Du kan arbeta vidare med flera sidor, flytta grupper och ändra text och former."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Listor, textstorlek och bildformer följer med från PowerPoint",
+    "text": "Tidigare kunde punkter försvinna och runda porträtt bli fyrkantiga. Nu läser ting även numrering, styckeavstånd, versaler, kapitäler och text som krympts för att få plats. Inställningar från bildens mall följer med när du laddar ner bildspelet som PPTX."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Infoga rader medan andra arbetar",
+    "text": "Om någon infogar en rad medan du skriver kan din ändring följa med till rätt cell. Det gäller även kolumner och namnbyten på blad. Vid motstridiga ändringar får du veta vad som krockar och kan spara en kopia."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Sammanför ändringar efter ett nätavbrott",
+    "text": "Öppna Kalkylark när nätet är tillbaka så att ting kan jämföra den köade kopian med ändringarna på servern. När bladens struktur uppdateras börjar ångrahistoriken om."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Flytta ett kort medan någon ändrar datumet",
+    "text": "En flytt till en annan fas kan nu sparas tillsammans med exempelvis en ny tidsplan på samma kort. Väljer två personer olika faser får du se båda valen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Kontroll före borttagning av en fas",
+    "text": "Om någon flyttar in en uppgift medan du bekräftar en borttagning får fasen ligga kvar. Du kan granska den nya uppgiften först."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Spara en sökning för nästa gång",
+    "text": "Kombinera sökord med exempelvis datum, filnamn och olästa brev. Öppna sökalternativen ovanför listan och välj Spara sökning. Sökningen sparas i webbläsaren och kan användas i olika mappar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Rätt träffar när du väljer bilaga",
+    "text": "Ett långsamt svar från Drive kunde visa filer från en tidigare sökning. Nu visas träffarna för det senaste sökordet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "rita",
+    "rubrik": "Kontrollera detaljerna i importerade teckningar",
+    "text": "I provfiler från LibreOffice kunde vi redigera grupper, linjer och text. Ovanliga former kan få en enklare kontur och inbäddade objekt kan saknas. Behåll originalet för jämförelse."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från LibreOffice till ting",
+    "text": "Vi jämförde hur Impress, Draw, PowerPoint och ONLYOFFICE arbetar med bildspel och ritningar. För att kunna rätta en rubrik eller flytta en figur behöver man kunna välja delarna var för sig. Därför prioriterade vi redigerbara objekt. I Mail inspirerade sökfiltren i Gmail oss att göra vanliga sökningar lättare att återanvända."
+  },
+  {
+    "datum": "2026-12-20",
     "typ": "rattning",
     "app": "ting",
     "rubrik": "Ordmärket står på samma ställe i hela ting",
