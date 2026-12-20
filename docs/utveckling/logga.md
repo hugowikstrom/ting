@@ -113,7 +113,10 @@ intrycket på sitt enda motiv vid sidan av viken.
 och Iowan Old Style finns på Windows, macOS och iOS, Liberation Serif på de
 flesta Linux-system och Tinos på ChromeOS. Sista utvägen `serif` är Noto
 Serif eller DejaVu Serif på de system som saknar de övriga, och båda har
-tvåvånings-g. Inga typsnittsfiler har lagts till: inget av de fria snitt som
+tvåvånings-g. Liberation Serif, Tinos, DejaVu Serif, Noto Serif och `serif`
+är provade genom att ritas upp här; Georgia och Iowan Old Style finns inte på
+den här maskinen och är bedömda efter hur snitten ser ut, inte provade.
+Inga typsnittsfiler har lagts till: inget av de fria snitt som
 är metrikkompatibla med Georgia (Gelasio) finns i repot, och ett nytt
 typsnitt är ett eget beslut om licens och vikt som hör hemma hos Hugo.
 
