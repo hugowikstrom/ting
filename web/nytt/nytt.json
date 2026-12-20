@@ -2,6 +2,83 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Granska bladet före utskrift",
+    "text": "Välj Skriv ut / PDF för att se området och värdena som kommer med. Om bara en del av bladet ryms får du veta det innan du skriver ut."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Börja med en färdig presentation",
+    "text": "Välj Lägesrapport, Beslutsmöte eller Lektion. Varje mall har fyra bilder med talarstöd och du kan ändra allt innehåll."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Behåll båda versionerna",
+    "text": "Har någon hunnit spara i en annan flik? Spara din egen version som en kopia så kan du jämföra dem i lugn och ro."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Sparningen följer med när du lämnar arket",
+    "text": "En ny ändring kunde försvinna om du stängde fliken medan den förra sparades. Nu följer även nästa ändring med."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Snabbare inmatning i stora ark",
+    "text": "När du ändrar ett värde räknar ting om de formler som berörs. Det märks särskilt när många rader räknas var för sig."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Inklistrade formler pekar på rätt celler",
+    "text": "När du klistrar in en tabell från ren text flyttas alla formler lika långt. Tidigare kunde en summa hämta värden från fel kolumn."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Långa titlar ryms i listan",
+    "text": "Titlar utan mellanslag bryts över flera rader. Du når knapparna även på en smal skärm."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Byt tillbaka till standardformat",
+    "text": "Du kan skapa en presentation i standardformat även om du först skrev ett ogiltigt eget mått. Du behöver inte gå tillbaka och rätta det gamla måttet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Styr menyerna med tangentbordet",
+    "text": "Använd piltangenterna i menyraden och skriv en första bokstav för att hitta ett val. Home och End går till första och sista valet. Escape stänger menyn."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ark",
+    "rubrik": "Sidbrytningar syns vid utskrift",
+    "text": "Förhandsvisningen visar innehållet som följer med. I webbläsarens utskriftsruta ser du hur det fördelas över sidorna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från tomt blad till färdigt underlag",
+    "text": "Vi jämförde med LibreOffice Calc och Impress, Google Workspace, Microsoft 365, ONLYOFFICE och Nextcloud Office. Vi prioriterade att kunna granska utskrifter och börja med en mall. Egna presentationsmallar och flyttbara sidbrytningar återstår."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "drive",
     "rubrik": "Ladda upp en ny version av en fil",
     "text": "Välj Versioner i filens meny och ladda upp nytt innehåll. Filen behåller namn, plats och delningslänk. De tio senaste äldre versionerna sparas, och du kan hämta eller återställa en av dem."
