@@ -69,6 +69,18 @@ var klar utan ett. Ett rensat datum förblir rensat.
 Kontroller: ett nytt test i `tests/projekt-api/api.test.mjs` och två nya i
 `scripts/e2e-projekt.mjs`.
 
+### 4. Den lokala servern läste bara ett värde per parameter (WASM-läget)
+
+Upptäckt när `npm run e2e:wasm` kördes efter att urvalsexporten byggts.
+`wasm/karna.js` lade frågesträngens parametrar i en `Map`. En `Map` saknar
+`getAll` och kan bara hålla ett värde per namn, så `?id=a&id=b` gav ett
+undantag i stället för en fil, och `#exportera-alla` i Kontakter slutade
+fungera lokalt. Parametrarna hanteras nu av en egen klass som behåller alla
+värden och stöder `get`, `getAll`, `has` och iterering.
+
+Kontroll: `scripts/e2e/wasm-office.mjs` exporterar nu också ett urval med två
+`id` i frågesträngen och räknar korten i svaret.
+
 ## Vad som prövades och visade sig vara i ordning
 
 Det här hittades inga fel i, och det är värt att skriva ned så att nästa varv
@@ -176,6 +188,15 @@ att 390 px inte spränger sidan.
 | `npm run e2e:projekt` | 93 | 114 |
 | `npm run e2e:kontakter` | 33 av 36 | 48 |
 | `npm run e2e:start` | fanns inte | 14 |
+| `npm run e2e:funktioner` | 13 | 13 |
+| `npm run e2e:responsiv` | 117 | 117 |
+| `npm run e2e:teman` | 564 | 564 |
+| `npm run e2e:auth` | 14 | 14 |
+| `npm run e2e:nytt` | 74 | 74 |
+| `npm run e2e:wasm` | grönt | grönt |
+
+`e2e:uppgifter`, `e2e:projekt` och `e2e:kontakter` kördes tre gånger var med
+samma resultat varje gång.
 
 Nya testfiler: `tests/uppgifter-api/etiketter.test.mjs`,
 `tests/projekt/marginal.test.mjs`, `tests/personer-api/foretag.test.mjs`.
