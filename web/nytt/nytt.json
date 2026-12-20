@@ -2,6 +2,83 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Arbeta i samma kalkylark",
+    "text": "Ni ser varandra med namn och färg i rutnätet. Ändringar i olika celler visas löpande. Ångra och Gör om gäller det du gjort i din flik. Om ni skriver olika saker i samma cell kan du spara din version som en kopia."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Flytta uppgifter tillsammans",
+    "text": "En person kan ändra datum i schemat medan en annan flyttar ett annat kort på tavlan. Initialer visar vem som har öppnat uppgiften. Ångra och Gör om påverkar dina egna ändringar i planen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Öppna kalkylark från LibreOffice Calc",
+    "text": "Välj en ODS-fil när du importerar. Blad, värden och enkla formler följer med. Övriga formler behöver ett sparat resultat och blir fasta värden. Formatering och diagram följer inte med."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Kopiera en intern länk",
+    "text": "Välj Kopiera intern länk i menyn för en mapp, ett dokument, ett kalkylark eller en presentation. Mottagaren behöver redan ha åtkomst."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Hitta dina egna kommentarer",
+    "text": "Välj Mina inlägg i kommentarspanelen för att se vad du själv skrivit. Du kan kombinera filtret med ett sökord."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Svara i trådar i Kalkylark och Projekt",
+    "text": "Nu kan du svara på kommentarer, nämna en kollega med @ och filtrera trådar i båda apparna. Ett märke visar när någon nämnt dig. Ett oskickat svar finns kvar även när du filtrerar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Mikrofonen stängs av även vid inspelningsfel",
+    "text": "Om inspelningen inte går att avsluta släpper ting ändå mikrofonen. Du får besked om avbrottet och kan försöka igen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Att öppna en cell ska inte ändra den",
+    "text": "Om du dubbelklickar på en cell och trycker Enter utan att skriva behålls det senaste värdet. Du kan också se andras ändringar i andra celler medan du skriver."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Klardatum följer kortets status",
+    "text": "När ett klart kort flyttas tillbaka till Pågår försvinner klardatumet och uppgiften visas som pågående."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ark",
+    "rubrik": "När två personer vill ändra samma sak",
+    "text": "I provet med tre personer och 60 000 celler kom ändringar i olika celler med även efter ett kort nätavbrott. Vid en krock skulle det vara enklare att kunna jämföra och välja värde direkt i cellen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Samarbete i kalkylark och på tavlan",
+    "text": "Excel och ONLYOFFICE visar var andra arbetar. LibreOffice Calc ger stöd för att välja mellan ändringar som krockar. I ting syns nu markeringar i kalkylarket och ni kan flytta olika kort på en gemensam tavla som i Nextcloud Deck. En historik för enskilda celler som i Google Kalkylark är ett nästa steg."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "rita",
     "rubrik": "Formbibliotek med flödesschemats figurer",
     "text": "Knappen Former i verktygsraden, och Fler former i Infoga-menyn, öppnar en palett med hela formbiblioteket: rektangel, rundad rektangel, ellips, triangel, romb, hexagon, parallellogram, processteg, plus, stjärna, pil, dubbelpil och linje. Varje ruta visar formen och dess namn. Formen läggs in på sidan och blir markerad direkt. De nya formerna finns även i Presentationer och följer med ut och in ur pptx."

@@ -3,6 +3,39 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 15 · Arbeta tillsammans samtidigt
+
+Ordinarie trio plus Projekt. Ordningen nedan väger risken att förlora en ändring högre än fler verktyg.
+
+### Kalkylark
+
+- [x] P1 Skicka celländringar löpande, visa person och urval, behåll egna ångrasteg och prova avbrott med tre personer. [Excel](https://support.microsoft.com/en-us/excel/get-started/collaborate-on-excel-workbooks-at-the-same-time-with-co-authoring) visar andras markeringar. [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/spreadsheet-editor/collaboration/collaborative-editing) erbjuder både direkt och kontrollerad samredigering. ting använder direkt uppdatering med versionskontroll.
+- [x] P1 Koppla in kommentarstrådar, omnämnanden, filter och märken. Öppna ODS direkt med enkla formler.
+- [ ] P1 Visa båda värdena sida vid sida vid krock och välj per cell, även för en köad lokal kopia. [LibreOffice Calc](https://help.libreoffice.org/latest/en-US/text/shared/guide/collab.html) har ett val vid konflikt. Bevara även ändringar i andra celler under valet. Testa två användare som båda skriver i A1 och en tredje som flyttar raden.
+- [ ] P1 Ge rader och kolumner stabil identitet vid flytt och sortering. Bevara ångrasteg även när andra ändrar bladstruktur, stilregister eller kommenterar. Mät hur ofta stora ark kräver omläsning på långsam uppkoppling.
+- [ ] P2 Visa historik för en cell som i [Google Kalkylark](https://support.google.com/docs/answer/190843). Skilj ändrad formel från nytt resultat. Läs in datum, stilar, diagram och referenser över bladgränser från Calc.
+- [ ] P3 Visa en provberäkning av vilka summor och diagram som påverkas av vardera versionen innan någon väljer vid en konflikt.
+
+### Projekt
+
+- [x] P1 Sammanför olika uppgifter och faser, visa vem som öppnat uppgiften och skydda äldre dialoger. Egna ångrasteg för planen. Kommentarstrådar även här.
+- [ ] P1 Jämför ändringar fältvis på samma uppgift. Slå ihop en ny ansvarig med en datumflytt när de är oberoende. Håll start och slut ihop. Gör det möjligt att gå tillbaka till en lokal plan efter stängd flik.
+- [ ] P2 Visa kortets händelser och koppla kort till filer och uppgifter. [Nextcloud Deck](https://apps.nextcloud.com/apps/deck) kombinerar lagets tavla med uppgiftstilldelning och andra Nextcloud-appar.
+- [ ] P3 Visa när två pågående förflyttningar tillsammans skulle göra att samma person behöver vara på två platser samtidigt. Ge deltagarna var sitt förslag på närmaste lediga tid.
+
+### Drive
+
+- [x] P2 Kopiera intern länk till en mapp eller ting-fil utan att ändra delning. [Nextclouds handbok](https://docs.nextcloud.com/server/stable/Nextcloud_User_Manual.pdf#page=218) skiljer intern och publik länk åt.
+- [ ] P1 Visa när en annan person samtidigt bytt namn, flyttat eller ersatt filen innan en åtgärd bekräftas. Behåll markering och sökning.
+- [ ] P2 Kopiera intern länk även till en uppladdad fils förhandsvisning. Låt mottagaren se aktuell version och vilken version avsändaren avsåg.
+
+### Skrivaren och delade paneler
+
+- [x] P1 Frigör mikrofonen när inspelaren inte kan stoppas. P2 Filtrera på egna inlägg och sök samtidigt. [Google Dokument](https://support.google.com/docs/answer/65129) har flera kommentarfilter.
+- [ ] P1 Koppla in trådsvar i Skrivaren när dess egna moduler kan ändras. Använd stabilt författar-id för att skilja personer med samma namn. Behåll utkast när stycken flyttas.
+- [ ] P2 Hoppa mellan olösta kommentarer och visa rubriken de hör till. Utgå från navigering mellan objekt i [LibreOffice Writer](https://help.libreoffice.org/latest/en-US/text/swriter/guide/finding.html).
+- [ ] P3 Samla följder av ett förslag i samma vy, till exempel vilka kostnader i kalkylarket och vilka leveransdatum i projektet som berörs om förslaget godtas.
+
 ## Varv 14 · Ta med kontoret
 
 - [x] P1 Startsidan. Samla hämtning och granskning av uppackade mappar. Kontrollera dubbletter igen vid import och jämför en återläst demokopia. [Google Takeout](https://support.google.com/accounts/answer/3024190) ger användaren val av data. [Nextcloud](https://docs.nextcloud.com/server/stable/admin_manual/gdpr/subject_rights.html) beskriver uttag app för app.
