@@ -1,5 +1,30 @@
 # ting på mobilen
 
+## Installera webbappen (PWA)
+
+Öppna ting från en server som kör mobilgrenen över HTTPS och logga in.
+Normaladressen är `https://ting.nattviken.com/` efter driftsättning.
+
+- I Chrome på Android öppnar du menyn ⋮ och väljer **Lägg till på startskärmen**
+  och **Installera**.
+- I Safari på iPhone väljer du **Dela**, **Lägg till på hemskärmen** och
+  **Lägg till**. Aktivera **Öppna som webbapp** om det valet visas.
+
+Starta ting från ikonen. Webbappen har ett eget fönster. Grundfärgen i
+manifestet är ljus. Den öppna sidans temafärg följer palettvalet och
+systemets ljusa eller mörka läge där webbläsaren stöder det.
+
+Efter första besöket kan tjänstearbetaren visa **Ingen anslutning** när
+en sida inte går att hämta. **Försök igen** öppnar samma adress.
+Dokument och API-svar kräver nätanslutning.
+
+## Mobilvy
+
+Upp till 640 px visar bottenraden Drive, Mail, Kalender och Uppgifter.
+**Mer** öppnar alla appar. Svep verktygsraderna i sidled för fler val.
+Kalendern öppnar Agenda på telefonen. En länk med ett uttryckligt vyval
+har företräde. För kontroll i Chrome kör du `npm run e2e:responsiv`.
+
 ## Android
 
 Bygg från repots rot med JDK 17 eller 21, Android SDK Platform 35 och
