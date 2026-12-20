@@ -1,6 +1,6 @@
 // Samma koordinater måste betyda samma sak. Utelämna flikens eget bladval,
 // serverns tidsstämpel och fält som äldre arbetsböcker kan sakna.
-function ordna(_, värde) {
+export function ordna(_, värde) {
   if (!värde || typeof värde !== 'object' || Array.isArray(värde)) return värde
   return Object.fromEntries(Object.keys(värde).sort().map(k => [k, värde[k]]))
 }
@@ -14,7 +14,7 @@ function struktur({ version, andrad, aktivaBlad, blad, kommentarer = [], ...bok 
   }, ordna)
 }
 
-function innehåll(cell) {
+export function innehåll(cell) {
   // Formelns beräknade värde beror på andra celler och räknas om efteråt.
   return JSON.stringify(cell?.f ? { ...cell, v: undefined } : cell ?? null, ordna)
 }

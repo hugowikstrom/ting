@@ -425,7 +425,7 @@ async function lokaltLäge(panel, id) {
         if (konflikt) {
           konflikt.hidden = false
           document.querySelector('#konflikt-text').textContent =
-            'Din lokala version kunde inte synkas. Spara den som kopia för att behålla båda versionerna.'
+            data.fel + ' · Spara din lokala version som kopia för att behålla båda versionerna.'
           konflikt.dataset.lokalVersion = data.version
         }
       }

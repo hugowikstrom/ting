@@ -962,6 +962,7 @@ export function skapaModell(indata, {
     transaktion(() => {
       data.blad.push({
         namn: nyttNamn,
+        bladId: crypto.randomUUID(),
         celler: {},
         rader: 1000,
         kolumner: 26,
@@ -1000,6 +1001,7 @@ export function skapaModell(indata, {
       for (const [namn, varde] of Object.entries(data.namngivna ?? {})) {
         data.namngivna[namn] = bytBladnamnIFormel(varde, gammalt, nytt)
       }
+      ettBlad.bladId ??= 'namn:' + gammalt
       ettBlad.namn = nytt
       if (data.aktivaBlad === gammalt) data.aktivaBlad = nytt
       if (val.ankare.blad === gammalt) val.ankare.blad = nytt
@@ -1642,11 +1644,18 @@ export function skapaModell(indata, {
     }
   }
 
+  // Även borttagning i en tom del av bladet flyttar adresser. Begränsa
+  // historiken och låt äldre grenar kräva ett uttryckligt val.
+  function noteraSkift(blad, axel, vid, antal, bort) {
+    blad.skift = [...(blad.skift ?? []).slice(-63), { id: crypto.randomUUID(), axel, vid, antal, bort }]
+  }
+
   function infoga(axel, vid, antal = 1) {
     const ettBlad = aktuelltBlad()
     if (!ettBlad) return
     const n = Math.max(1, Math.min(1000, Math.trunc(antal)))
     transaktion(() => {
+      noteraSkift(ettBlad, axel, vid, n, false)
       skiftaCeller(ettBlad, axel, vid, n, false)
       justeraAllaFormler(ettBlad.namn, (f, eget) =>
         justeraVidInfogning(f, {
@@ -1670,6 +1679,7 @@ export function skapaModell(indata, {
     if (!ettBlad) return
     const n = Math.max(1, Math.min(10000, Math.trunc(antal)))
     transaktion(() => {
+      noteraSkift(ettBlad, axel, fran, n, true)
       skiftaCeller(ettBlad, axel, fran, n, true)
       justeraAllaFormler(ettBlad.namn, (f, eget) =>
         justeraVidBorttagning(f, {
@@ -2060,6 +2070,7 @@ export function skapaModell(indata, {
           if (bild.punkt) {
             if (adresser.has(bild.punkt.blad + '!' + a1(bild.punkt))) steg.splice(i, 1)
           } else if (bild.blad.length !== data.blad.length || bild.blad.some((b, n) =>
+              JSON.stringify(b.skift) !== JSON.stringify(data.blad[n].skift) ||
               b.namn !== data.blad[n].namn || b.rader !== data.blad[n].rader || b.kolumner !== data.blad[n].kolumner)) {
             steg.splice(0, i + 1)
             break
@@ -2081,10 +2092,12 @@ export function skapaModell(indata, {
     },
     taEmotBok(ny) {
       historik.length = framtid.length = 0
-      const aktivt = data.aktivaBlad
+      const identitet = b => b.bladId ?? 'namn:' + b.namn
+      const aktivt = identitet(aktuelltBlad())
       Object.assign(data, kopia(ny))
       data.kommentarer ??= []
-      if (blad(aktivt)) data.aktivaBlad = aktivt
+      const valt = data.blad.find(b => identitet(b) === aktivt)
+      if (valt) data.aktivaBlad = valt.namn
       val.ankare.blad = val.fokus.blad = data.aktivaBlad
       omrakna()
       meddela('fjarr')

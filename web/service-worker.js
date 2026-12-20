@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Statisk cache och valbart lokalt arbete.
 // Bara uttryckligen valda appar och anrop får använda lokala kopior.
-const CACHE = 'ting-skal-v45'
+const CACHE = 'ting-skal-v46'
 const SKAL = [
   '/teman.js',
   '/teman.css',
@@ -288,7 +288,7 @@ async function skrivMedKö(url, val) {
     const tidigare = await läsJson(kö, stig)
     if (!tidigare) {
       const kvitto = await läsJson(kopior, '/kvitto' + stig)
-      if (kvitto && kropp.version === kvitto.lokalVersion) {
+      if (kvitto && !kvitto.sammanslagen && kropp.version === kvitto.lokalVersion) {
         kropp.version = kvitto.version
         stig = url.pathname = kvitto.stig
         val.body = JSON.stringify(kropp)
@@ -323,6 +323,7 @@ async function skrivMedKö(url, val) {
     if (kropp.deltagare) lokal.deltagare = kropp.deltagare.map(id => bas.deltagare?.find(d => d.id === id) ?? { id })
     const ändring = { ...tidigare?.ändring, ...kropp, version: tidigare ? tidigare.ändring.version : kropp.version }
     const post = { ...tidigare, stig: sökväg, mål: tidigare?.mål ?? url.href, metod: tidigare?.metod ?? val.method, lokal, ändring }
+    if (!tidigare && stig.startsWith('/api/ark/')) post.bas = bas
     await kö.put(sökväg, Response.json(post))
     await meddela(id)
     return Response.json(omslut(sökväg, lokal))
@@ -348,6 +349,23 @@ async function meddela(id) {
   }
 }
 
+// En öppen arkflik har hela formelmotorn. Låt fliken räkna på fristående
+// kopior medan skrivlåset fortfarande skyddar köposten.
+async function förenaArk(post, annan) {
+  const flik = (await self.clients.matchAll()).find(f => new URL(f.url).pathname === '/ark')
+  if (!flik) return null
+  const { port1, port2 } = new MessageChannel()
+  const svar = new Promise(klar => {
+    const timer = setTimeout(() => klar(null), 8000)
+    port1.onmessage = ({ data }) => {
+      clearTimeout(timer)
+      klar(data)
+    }
+  })
+  flik.postMessage({ typ: 'ark-förena', bas: post.bas, lokal: post.lokal, annan }, [port2])
+  return svar.finally(() => port1.close())
+}
+
 async function synka(id) {
   const { kö, kopior } = await lager(id)
   for (const post of await alla(kö)) {
@@ -359,12 +377,23 @@ async function synka(id) {
       post.fel = 'Kontrollera om posten redan skapats'
       await kö.put(post.stig, Response.json(post))
     }
-    const svar = await fetch(post.mål, {
+    const skicka = kropp => fetch(post.mål, {
       method: post.metod, redirect: 'error',
-      headers: { 'content-type': 'application/json' }, body: JSON.stringify(post.ändring),
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify(kropp),
     })
+    let svar = await skicka(post.ändring)
+    let sammanslagen = false
+    if (svar.status === 409 && post.bas && post.stig.startsWith('/api/ark/')) {
+      const { aktuell } = await svar.json()
+      const resultat = aktuell && await förenaArk(post, aktuell)
+      if (!resultat) continue
+      if (resultat.bok) {
+        svar = await skicka(resultat.bok)
+        sammanslagen = true
+      } else post.fel = resultat.konflikt
+    }
     if (!svar.ok) {
-      post.fel = svar.status === 409 ? 'Konflikt med servern' : 'Kunde inte spara (' + svar.status + ')'
+      post.fel ||= svar.status === 409 ? 'Konflikt med servern' : 'Kunde inte spara (' + svar.status + ')'
       await kö.put(post.stig, Response.json(post))
       continue
     }
@@ -372,11 +401,11 @@ async function synka(id) {
     const rad = data.uppgift ?? data.handelse ?? data
     const stig = post.stig.replace(/[^/]+$/, rad.id)
     await uppdatera(kopior, stig, rad)
-    await kopior.put('/kvitto' + post.stig, Response.json({ stig, version: rad.version, lokalVersion: post.lokal.version }))
+    await kopior.put('/kvitto' + post.stig, Response.json({ stig, sammanslagen, version: rad.version, lokalVersion: post.lokal.version }))
     await kö.delete(post.stig)
     for (const flik of await self.clients.matchAll()) {
       flik.postMessage({
-        typ: 'lokalt-sparad', id, stig, lokaltId: post.lokal.id,
+        typ: 'lokalt-sparad', id, stig, sammanslagen: sammanslagen ? rad : null, lokaltId: post.lokal.id,
         lokalVersion: post.lokal.version, serverId: rad.id, version: rad.version,
       })
     }

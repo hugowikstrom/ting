@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises'
+import { skapaModell } from '../web/ark/modell.js'
 import assert from 'node:assert/strict'
 import { skapaDataKatalog, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
@@ -66,8 +67,18 @@ try {
     await öppnaIgen()
     if (stig) await sida.waitForFunction(t => document.querySelector('#titel').value === t, titel)
     else await sida.getByText(titel, { exact: true }).first().waitFor()
+    if (app === 'ark') {
+      const bok = skapaModell(await (await fetch(stig)).json())
+      bok.infogaRader(1)
+      bok.skriv('A1', 'Ny på nätet')
+      const svar = await fetch(stig, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bok.data) })
+      assert.equal(svar.status, 200)
+    }
     await kontext.setOffline(false)
     await sida.waitForSelector('.skal-lokalt', { state: 'hidden' })
+    if (app === 'ark') {
+      await sida.locator('.cell[data-rad="2"][data-kol="1"]').filter({ hasText: '873' }).waitFor()
+    }
     if (app === 'uppgifter') {
       await sida.waitForSelector('.uppgift-rad:not([data-id^="lokal-"])')
       if (!await sida.isVisible('#uppgift-titel')) await sida.getByText(titel, { exact: true }).first().click()
@@ -86,7 +97,10 @@ try {
       const sparad = await (await sida.request.get(stig)).json()
       assert.equal(sparad.titel, titel)
       if (app === 'dokument') assert.equal(sparad.block[0].runs[0].text, 'Öns protokoll')
-      else assert.equal(sparad.blad[0].celler.A1.v, 873)
+      else {
+        assert.equal(sparad.blad[0].celler.A1.v, 'Ny på nätet')
+        assert.equal(sparad.blad[0].celler.A2.v, 873)
+      }
     }
     else await sida.getByText(titel, { exact: true }).first().waitFor()
   }

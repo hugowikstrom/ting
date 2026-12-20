@@ -1,3 +1,4 @@
+import { förenaBöcker } from './struktur.js'
 import { skapaNärvaro } from './narvaro.js'
 import { cellskillnader, jämförCeller, uppdateraBlad } from './sammanfoga.js'
 import { kopplaMeny } from '../kontor/meny.js'
@@ -387,13 +388,19 @@ const autosparning = skapaAutosparning({
         throw new Error('Saknar bekräftelse från servern.')
       }
       const annan = data?.aktuell
-      if (svar.status !== 409 || !annan || slutspara || annan.version < 0 || bok.version < 0) return resultat
+      if (svar.status !== 409 || !annan || slutspara) return resultat
       const { konflikt, ändringar } = jämförCeller(bok, modell.data, cellskillnader(bok, annan))
-      if (konflikt || försök >= 5 || interaktion.redigerar(ändringar)) {
+      if (konflikt && försök < 5 && !interaktion.redigerar()) {
+        const förenad = förenaBöcker(bok, modell.data, annan)
+        if (!förenad.bok) {
+          resultat.orsak = förenad.konflikt
+          return resultat
+        }
+        visaNyBok(förenad.bok)
+      } else if (konflikt || försök >= 5 || interaktion.redigerar(ändringar)) {
         resultat.orsak = konflikt || 'Det kom fler ändringar under tiden du skrev.'
         return resultat
-      }
-      modell.taEmotCeller(ändringar)
+      } else modell.taEmotCeller(ändringar)
       sättBas(annan)
       berörda = null
     }
@@ -470,6 +477,16 @@ function sättBas(data) {
   modell.data.andrad = bok.andrad
 }
 
+function visaNyBok(ny) {
+  modell.taEmotBok(ny)
+  titelFalt.value = ny.titel
+  rutnat.ritaOm()
+  ritaFlikar()
+  fyllPanel()
+  kommentarer?.rita()
+  visaBesked('Arbetsboken har uppdaterats. Ångrahistoriken börjar om.')
+}
+
 function upptagen(byten) {
   return ospard || harKonflikt || bok.version < 0 || interaktion.redigerar(byten)
 }
@@ -496,15 +513,7 @@ function synka(data) {
         if (svar.ok && !upptagen() && ny.version > bok.version) {
           const { ändringar } = jämförCeller(bok, modell.data, cellskillnader(bok, ny))
           if (ändringar) modell.taEmotCeller(ändringar)
-          else {
-            modell.taEmotBok(ny)
-            titelFalt.value = ny.titel
-            rutnat.ritaOm()
-            ritaFlikar()
-            fyllPanel()
-            kommentarer?.rita()
-            visaBesked('Arbetsboken har uppdaterats. Ångrahistoriken börjar om.')
-          }
+          else visaNyBok(ny)
           sättBas(ny)
         }
       } catch { /* Försök igen när anslutningen återvänder. */ }
@@ -1555,12 +1564,18 @@ async function startaKalkylark(id) {
       },
       'byt-namn-blad': () => bytNamnPåBlad(modell.data.aktivaBlad),
       'ta-bort-blad': async () => {
+        const version = bok.version
+        const namn = modell.data.aktivaBlad
         const ok = await bekräfta({
           titel: 'Ta bort blad',
           text: `Ta bort bladet "${modell.data.aktivaBlad}"?`,
         })
         if (!ok) return
-        if (!modell.taBortBlad(modell.data.aktivaBlad)) {
+        if (version !== bok.version || namn !== modell.data.aktivaBlad) {
+          visaBesked('Arbetsboken har ändrats. Granska bladet innan du tar bort det.')
+          return
+        }
+        if (!modell.taBortBlad(namn)) {
           visaBesked('Det sista bladet går inte att ta bort.')
           return
         }
@@ -1739,7 +1754,24 @@ initieraAI({ app: 'ark' })
 
 document.addEventListener('lokalt-sparad', ({ detail }) => {
   if (bok?.id !== detail.serverId || bok.version !== detail.lokalVersion) return
-  bok.version = modell.data.version = detail.version
+  if (detail.sammanslagen) {
+    // En ny inmatning kan redan vara på väg. Då får den möta 409 och
+    // jämföras mot den gamla lokala basen, aldrig kvittera en osedd bok.
+    if (ospard || interaktion.redigerar()) {
+      if (!ospard) schemalaggSparning()
+      return
+    }
+    visaNyBok(detail.sammanslagen)
+    sättBas(detail.sammanslagen)
+  } else bok.version = modell.data.version = detail.version
   synka({})
   if (!autosparning.harVäntande()) sparatFalt.textContent = 'Synkat'
+})
+
+// Tjänstearbetaren äger kön. Samma modell och formelmotor används här
+// också när arbetsboken stängts och öppnats igen utan nät.
+navigator.serviceWorker?.addEventListener('message', ({ data, ports }) => {
+  if (data?.typ !== 'ark-förena' || !ports[0]) return
+  const { bas, lokal, annan } = data
+  ports[0].postMessage(förenaBöcker(bas, lokal, annan))
 })

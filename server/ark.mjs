@@ -358,8 +358,22 @@ function rensaBlad(blad, index) {
     }
   }
 
+  const skift = []
+  if (Array.isArray(blad.skift)) {
+    for (const steg of blad.skift.slice(-64)) {
+      if (!arText(steg?.id, 64) || !steg.id || !['rad', 'kol'].includes(steg.axel) ||
+          !arHeltal(steg.vid, 1, steg.axel === 'rad' ? 1048576 : 16384) ||
+          typeof steg.bort !== 'boolean' || !arHeltal(steg.antal, 1, steg.bort ? 10000 : 1000)) {
+        throw Object.assign(new Error('Ogiltig rad- eller kolumnändring'), { status: 400 })
+      }
+      const { id, axel, vid, antal, bort } = steg
+      skift.push({ id, axel, vid, antal, bort })
+    }
+  }
   return {
     namn,
+    ...(arText(blad.bladId, 120) && blad.bladId ? { bladId: blad.bladId } : {}),
+    ...(skift.length ? { skift } : {}),
     celler,
     rader: arHeltal(blad.rader, 1, 1_048_576) ? blad.rader : 1000,
     kolumner: arHeltal(blad.kolumner, 1, 16_384) ? blad.kolumner : 26,
