@@ -530,3 +530,73 @@ a.detalj-varde {
   .kontakter-app .knapp-liten { padding-inline: 6px; white-space: nowrap; }
   .kontakter-nav { padding: 8px; }
 }
+
+/* Gruppfiltret göms i födelsedagsvyn; display ovan skulle annars vinna. */
+.grupp-filter[hidden] {
+  display: none;
+}
+
+.katalog-rad:focus-visible,
+.detalj-kopiera:focus-visible,
+.nav-val:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Kopiera-knappen står sist i raden och tar bara plats när värdet finns. */
+.detalj-fält:has(.detalj-kopiera) {
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+}
+
+.detalj-kopiera {
+  min-height: 28px;
+  padding: 0 10px;
+  border: var(--linjebredd) solid var(--linje);
+  border-radius: var(--knappradie);
+  background: transparent;
+  color: var(--bleck);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.detalj-kopiera:hover {
+  background: var(--accent-mjuk);
+  border-color: var(--linje-stark);
+}
+
+@media (max-width: 640px) {
+  .detalj-fält:has(.detalj-kopiera) {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .detalj-kopiera {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Födelsedagsraden får brytas: dag, ålder och datum ska alltid gå att läsa. */
+.katalog-lista.fodelsedagar .katalog-rad-meta {
+  white-space: normal;
+}
+
+/* Länkar som ser ut som knappar: texten mitt i höjdled, som i knapparna. */
+.kontakter-app :is(.detalj-knappar, .topprad) a.knapp-liten {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .detalj-fält a.detalj-varde {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* Texten fyller raden, så att stjärnorna hamnar i en rak kolumn till höger. */
+.katalog-rad-text {
+  flex: 1;
+}

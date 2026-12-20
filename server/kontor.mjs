@@ -81,7 +81,9 @@ import {
   genereraVCard,
   genereraVCardKatalog,
   importeraPersoner,
+  kommandeFodelsedagar,
   lasPerson,
+  listaAllaPersoner,
   listaAnvandare,
   listaGrupper,
   listaKontakter,
@@ -142,6 +144,15 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       return true
     }
 
+    if (stig === '/api/personer/fodelsedagar' && req.method === 'GET') {
+      const fodelsedagar = await kommandeFodelsedagar(dataDir, {
+        idag: url.searchParams.get('idag') ?? '',
+        dagar: Number(url.searchParams.get('dagar')) || 30,
+      })
+      svara(res, 200, { fodelsedagar })
+      return true
+    }
+
     const personAktivitetTräff = stig.match(/^\/api\/personer\/([^/]+)\/aktivitet$/)
     if (personAktivitetTräff && req.method === 'GET') {
       const id = personAktivitetTräff[1]
@@ -193,8 +204,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
     }
 
     if (stig === '/api/personer/vcard' && req.method === 'GET') {
-      const { personer } = await sökPersoner(dataDir, { typ: '', limit: 200 })
-      const text = genereraVCardKatalog(personer)
+      const text = genereraVCardKatalog(await listaAllaPersoner(dataDir))
       res.writeHead(200, {
         ...SÄKERHETS_HUVUDEN,
         'Content-Type': 'text/vcard; charset=utf-8',

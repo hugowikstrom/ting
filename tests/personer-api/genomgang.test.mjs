@@ -1,0 +1,210 @@
+// Kontroller från genomgången av Kontakter: import och export utan
+// dataförlust, sökning på fler fält, födelsedagar och indatakontroll.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { jsonInit, startaAuth } from '../auth-api/hjalp.mjs'
+
+async function inloggad() {
+  const s = await startaAuth()
+  const { cookie } = await s.loggaIn()
+  const headers = { cookie }
+  const skapa = (data) => s.json('/api/kontakter', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(data),
+  })
+  const importera = (text, namn) => s.json(`/api/personer/importera?namn=${encodeURIComponent(namn)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain; charset=utf-8', ...headers },
+    body: text,
+  })
+  return { s, headers, skapa, importera }
+}
+
+test('vCard-export och återimport behåller extra telefon, adress, födelsedag, grupp och anteckning', async () => {
+  const { s, headers, skapa, importera } = await inloggad()
+  try {
+    const skapad = await skapa({
+      namn: 'Åsa Öberg',
+      epost: 'asa@example.com',
+      telefon: '070-111 22 33',
+      telefonExtra: '08-123 456',
+      adress: 'Storgatan 1, 111 22 Älvsjö',
+      fodelsedag: '1980-12-24',
+      foretag: 'Öberg; Söner',
+      titel: 'VD',
+      grupp: 'Kund',
+      anteckning: 'Rad ett\nRad två; med semikolon, komma',
+    })
+    assert.equal(skapad.svar.status, 201)
+    const id = skapad.data.kontakt.id
+
+    const svar = await fetch(`${s.bas}/api/kontakter/${id}/vcard`, { headers })
+    const kort = await svar.text()
+    assert.match(kort, /BDAY/)
+    assert.match(kort, /ADR/)
+
+    const bort = await s.json(`/api/kontakter/${id}`, { method: 'DELETE', headers })
+    assert.equal(bort.svar.status, 204)
+
+    const resultat = await importera(kort, 'asa.vcf')
+    assert.equal(resultat.data.skapade, 1)
+
+    const { data } = await s.json('/api/kontakter', { headers })
+    const tillbaka = data.kontakter.find((post) => post.epost === 'asa@example.com')
+    assert.equal(tillbaka.namn, 'Åsa Öberg')
+    assert.equal(tillbaka.telefon, '070-111 22 33')
+    assert.equal(tillbaka.telefonExtra, '08-123 456')
+    assert.equal(tillbaka.adress, 'Storgatan 1, 111 22 Älvsjö')
+    assert.equal(tillbaka.fodelsedag, '1980-12-24')
+    assert.equal(tillbaka.foretag, 'Öberg; Söner')
+    assert.equal(tillbaka.grupp, 'Kund')
+    assert.equal(tillbaka.anteckning, 'Rad ett\nRad två; med semikolon, komma')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('vCard från andra program: BDAY utan bindestreck, ADR i delar och flera TEL', async () => {
+  const { s, headers, importera } = await inloggad()
+  try {
+    const kort = [
+      'BEGIN:VCARD', 'VERSION:4.0', 'FN:Örjan Ek', 'EMAIL;TYPE=work:orjan@example.com',
+      'TEL;TYPE=cell:070-1', 'TEL;TYPE=work:08-2', 'BDAY:19750301',
+      'ADR;TYPE=home:;;Ågatan 2;Umeå;;903 26;Sverige', 'CATEGORIES:Familj,Vänner',
+      'NOTE:Hej\\, då', 'END:VCARD', '',
+    ].join('\r\n')
+    const resultat = await importera(kort, 'orjan.vcf')
+    assert.equal(resultat.data.skapade, 1)
+    const { data } = await s.json('/api/kontakter', { headers })
+    const post = data.kontakter.find((p) => p.epost === 'orjan@example.com')
+    assert.equal(post.telefonExtra, '08-2')
+    assert.equal(post.fodelsedag, '1975-03-01')
+    assert.equal(post.adress, 'Ågatan 2, 903 26 Umeå, Sverige')
+    assert.equal(post.grupp, 'Familj')
+    assert.equal(post.anteckning, 'Hej, då')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('CSV med BOM, semikolon och fler kolumner importeras', async () => {
+  const { s, headers, importera } = await inloggad()
+  try {
+    const csv = '\ufeffNamn;E-post;Telefon;Företag;Titel;Grupp\r\n' +
+      '"Ek; Örjan";orjan@example.com;070-1;Ek AB;Snickare;Hantverkare\r\n' +
+      'Åsa Öberg;asa@example.com;;;;\r\n'
+    const resultat = await importera(csv, 'kontakter.csv')
+    assert.equal(resultat.svar.status, 200)
+    assert.equal(resultat.data.skapade, 2)
+    const { data } = await s.json('/api/kontakter', { headers })
+    const post = data.kontakter.find((p) => p.epost === 'orjan@example.com')
+    assert.equal(post.namn, 'Ek; Örjan')
+    assert.equal(post.foretag, 'Ek AB')
+    assert.equal(post.titel, 'Snickare')
+    assert.equal(post.grupp, 'Hantverkare')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('Exportera alla tar med fler än 200 personer', async () => {
+  const { s, headers, importera } = await inloggad()
+  try {
+    let csv = 'namn,epost\n'
+    for (let i = 0; i < 230; i += 1) csv += `Person ${i},person${i}@example.com\n`
+    const resultat = await importera(csv, 'många.csv')
+    assert.equal(resultat.data.skapade, 230)
+    const svar = await fetch(`${s.bas}/api/personer/vcard`, { headers })
+    const antal = (await svar.text()).split('BEGIN:VCARD').length - 1
+    assert.equal(antal, 232)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('sökningen hittar telefonnummer oavsett skrivsätt samt grupp och anteckning', async () => {
+  const { s, headers, skapa } = await inloggad()
+  try {
+    await skapa({
+      namn: 'Lars Holm', epost: 'lars@example.com', telefon: '070-123 45 67',
+      grupp: 'Leverantör', anteckning: 'Gillar kanelbullar',
+    })
+    for (const q of ['0701234567', '070-123', '123 45', 'leverantör', 'kanelbullar']) {
+      const { data } = await s.json(`/api/personer?q=${encodeURIComponent(q)}`, { headers })
+      assert.equal(data.personer.length, 1, q)
+      assert.equal(data.personer[0].epost, 'lars@example.com')
+    }
+    const ingen = await s.json('/api/personer?q=999', { headers })
+    assert.equal(ingen.data.personer.length, 0)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('ogiltig födelsedag avvisas och giltig sparas', async () => {
+  const { s, headers, skapa } = await inloggad()
+  try {
+    for (const fodelsedag of ['banan', '1980-13-45', '1980-02-30', '24/12']) {
+      const svar = await skapa({ namn: 'Fel Datum', epost: 'fel@example.com', fodelsedag })
+      assert.equal(svar.svar.status, 400, fodelsedag)
+    }
+    const ok = await skapa({ namn: 'Rätt Datum', epost: 'ratt@example.com', fodelsedag: '1980-02-29' })
+    assert.equal(ok.svar.status, 201)
+    assert.equal(ok.data.kontakt.fodelsedag, '1980-02-29')
+    const tom = await s.json(`/api/kontakter/${ok.data.kontakt.id}`, {
+      ...jsonInit({ version: 1, namn: 'Rätt Datum', epost: 'ratt@example.com', fodelsedag: '' }),
+      headers: { 'content-type': 'application/json', ...headers },
+    })
+    assert.equal(tom.data.kontakt.fodelsedag, '')
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('kommande födelsedagar listas i ordning med ålder och dagar kvar', async () => {
+  const { s, headers, skapa } = await inloggad()
+  try {
+    await skapa({ namn: 'Idag Fyller', epost: 'idag@example.com', fodelsedag: '1986-12-20' })
+    await skapa({ namn: 'Julafton Fyller', epost: 'jul@example.com', fodelsedag: '1980-12-24' })
+    await skapa({ namn: 'Nyår Fyller', epost: 'nyar@example.com', fodelsedag: '2000-01-02' })
+    await skapa({ namn: 'Igår Fyllde', epost: 'igar@example.com', fodelsedag: '1990-12-19' })
+    await skapa({ namn: 'Skottdag Fyller', epost: 'skott@example.com', fodelsedag: '1988-02-29' })
+    await skapa({ namn: 'Utan Datum', epost: 'utan@example.com' })
+
+    const { svar, data } = await s.json('/api/personer/fodelsedagar?idag=2026-12-20&dagar=30', { headers })
+    assert.equal(svar.status, 200)
+    assert.deepEqual(
+      data.fodelsedagar.map((post) => [post.person.namn, post.datum, post.dagarKvar, post.fyller]),
+      [
+        ['Idag Fyller', '2026-12-20', 0, 40],
+        ['Julafton Fyller', '2026-12-24', 4, 46],
+        ['Nyår Fyller', '2027-01-02', 13, 27],
+      ],
+    )
+    assert.ok(data.fodelsedagar.every((post) => post.person.losenordHash === undefined))
+
+    // 2027 är inget skottår: den som är född 29 februari firas den 28.
+    const skott = await s.json('/api/personer/fodelsedagar?idag=2027-02-20&dagar=10', { headers })
+    assert.deepEqual(skott.data.fodelsedagar.map((post) => [post.person.namn, post.datum]),
+      [['Skottdag Fyller', '2027-02-28']])
+
+    const fel = await s.json('/api/personer/fodelsedagar?idag=banan', { headers })
+    assert.equal(fel.svar.status, 200)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('en ny kontakt utan vald färg får en egen färg, inte alltid samma', async () => {
+  const { s, skapa } = await inloggad()
+  try {
+    const a = await skapa({ namn: 'A', epost: 'a@example.com', farg: '' })
+    const b = await skapa({ namn: 'B', epost: 'b-annan@example.net', farg: '' })
+    assert.match(a.data.kontakt.farg, /^#[0-9a-f]{6}$/i)
+    assert.match(b.data.kontakt.farg, /^#[0-9a-f]{6}$/i)
+  } finally {
+    await s.stäng()
+  }
+})

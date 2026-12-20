@@ -48,12 +48,22 @@ let jag = null
 let sokTimer = null
 let sidOffset = 0
 let harFlerPersoner = false
+let totalt = 0
+// Varje läsning av listan får ett nummer. Ett svar som hunnit bli gammalt
+// (användaren har skrivit vidare eller bytt flik) kastas.
+let laddNr = 0
+let laddarFler = false
+let färgVald = false
+const väntandeFavoriter = new Set()
 const SIDSTORLEK = 50
+const FÖDELSEDAGSFÖNSTER = 60
+const STANDARDFÄRG = '#06605b'
 
 const gruppFilter = document.querySelector('#grupp-filter')
 let grupper = []
 
 async function laddaGrupper() {
+  // I födelsedagsvyn behålls gruppvalet inte: den visar alla.
   try {
     const { svar, data } = await api('/api/personer/grupper')
     grupper = svar.ok ? (data.grupper ?? []) : []
@@ -88,7 +98,7 @@ function el(tagg, klass = '', text = '') {
 
 function avatar(person, storlek = '') {
   const nod = el('span', `avatar ${storlek}`.trim(), person.initialer ?? '?')
-  nod.style.setProperty('--avatar-farg', person.farg ?? '#1a73e8')
+  nod.style.setProperty('--avatar-farg', person.farg ?? STANDARDFÄRG)
   nod.setAttribute('aria-hidden', 'true')
   return nod
 }
@@ -101,25 +111,69 @@ function stjärnKnapp(person) {
     händelse.stopPropagation()
     växlaFavorit(person.id)
   })
+  // Stjärnan ligger i radens knapp: Enter och mellanslag ska gälla stjärnan,
+  // och pilarna ska inte flytta markeringen härifrån.
+  knapp.addEventListener('keydown', (händelse) => händelse.stopPropagation())
   return knapp
+}
+
+// Första tecknet som en hel bokstav. Emoji och siffror samlas under #.
+function bokstavFör(namn) {
+  const första = [...String(namn ?? '').trim()][0] ?? ''
+  if (!första) return ''
+  return /\p{L}/u.test(första) ? första.toLocaleUpperCase('sv') : '#'
+}
+
+function lokalDag(datum = new Date()) {
+  const mm = String(datum.getMonth() + 1).padStart(2, '0')
+  const dd = String(datum.getDate()).padStart(2, '0')
+  return `${datum.getFullYear()}-${mm}-${dd}`
+}
+
+function omDagar(dagar) {
+  if (dagar === 0) return 'Idag'
+  if (dagar === 1) return 'I morgon'
+  return `Om ${dagar} dagar`
+}
+
+const FÖDELSEDAG_KORT = new Intl.DateTimeFormat('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' })
+
+function födelsedagsrad(post) {
+  // Åldern står före datumet: den får inte klippas bort på en smal skärm.
+  const delar = [omDagar(post.dagarKvar)]
+  if (post.fyller > 0) delar.push(`fyller ${post.fyller}`)
+  delar.push(FÖDELSEDAG_KORT.format(new Date(`${post.datum}T00:00:00`)))
+  return delar.join(' · ')
 }
 
 function ritaLista() {
   lista.replaceChildren()
+  lista.classList.toggle('fodelsedagar', aktivTyp === 'fodelsedagar')
   const synliga = personer
-  antal.textContent = `${synliga.length}${harFlerPersoner ? '+' : ''} ${synliga.length === 1 ? 'person' : 'personer'}`
+  const födelsedagar = aktivTyp === 'fodelsedagar'
+  antal.textContent = harFlerPersoner && totalt > synliga.length
+    ? `${synliga.length} av ${totalt} personer`
+    : `${synliga.length} ${synliga.length === 1 ? 'person' : 'personer'}`
   if (!synliga.length) {
-    visaTomt(
-      lista,
-      'Inga personer',
-      sokText || aktivGrupp ? 'Sökningen gav inga träffar.' : 'Skapa en kontakt för att börja.',
-      sokText || aktivGrupp ? { text: 'Rensa sökning', fn: rensaSökning } : null,
-    )
+    if (födelsedagar && !sokText) {
+      visaTomt(
+        lista,
+        'Inga födelsedagar på gång',
+        `Ingen i katalogen fyller år de närmaste ${FÖDELSEDAGSFÖNSTER} dagarna. Lägg till födelsedag på en kontakt så syns den här i god tid.`,
+      )
+    } else {
+      visaTomt(
+        lista,
+        'Inga personer',
+        sokText || aktivGrupp ? 'Sökningen gav inga träffar.' : 'Skapa en kontakt för att börja.',
+        sokText || aktivGrupp ? { text: 'Rensa sökning', fn: rensaSökning } : null,
+      )
+    }
     azSkena.replaceChildren()
     return
   }
 
-  const antalFavoriter = synliga.filter((person) => person.favorit).length
+  const antalFavoriter = födelsedagar ? 0 : synliga.filter((person) => person.favorit).length
   let harVisatFavoritrubrik = false
   let harVisatOvrigrubrik = false
 
@@ -136,22 +190,21 @@ function ritaLista() {
     const rad = el('button', 'katalog-rad')
     rad.type = 'button'
     rad.dataset.id = person.id
-    rad.dataset.bokstav = (person.namn?.trim()?.[0] ?? '').toUpperCase()
+    rad.dataset.bokstav = bokstavFör(person.namn)
     rad.dataset.sektion = person.favorit ? 'favorit' : 'alla'
     if (person.id === valdId) rad.classList.add('vald')
     const text = el('span', 'katalog-rad-text')
     const namnRad = el('span', 'katalog-rad-namnrad')
     namnRad.append(el('span', 'katalog-rad-namn', person.namn))
     if (person.agent) namnRad.append(el('span', 'agent-badge', 'Agent'))
-    text.append(
-      namnRad,
-      el('span', 'katalog-rad-meta', person.typ === 'anvandare'
-        ? [person.titel, person.avdelning].filter(Boolean).join(' · ') || 'Användare'
-        : [person.titel, person.foretag].filter(Boolean).join(' · ') || person.epost),
-    )
+    let meta = person.typ === 'anvandare'
+      ? [person.titel, person.avdelning].filter(Boolean).join(' · ') || 'Användare'
+      : [person.titel, person.foretag].filter(Boolean).join(' · ') || person.epost
+    if (födelsedagar && person.födelsedag) meta = födelsedagsrad(person.födelsedag)
+    text.append(namnRad, el('span', 'katalog-rad-meta', meta))
     rad.append(avatar(person), text)
     if (person.typ === 'kontakt') rad.append(stjärnKnapp(person))
-    rad.addEventListener('click', () => valj(person.id))
+    rad.addEventListener('click', () => valj(person.id, { historik: 'lägg' }))
     lista.append(rad)
   }
 
@@ -162,18 +215,29 @@ function ritaLista() {
     lista.append(visaFlerKnapp)
   }
 
-  ritaAzSkena(synliga)
+  if (födelsedagar) azSkena.replaceChildren()
+  else ritaAzSkena(synliga)
 }
 
+// Pil upp och ned, Home och End flyttar mellan raderna.
+lista.addEventListener('keydown', (händelse) => {
+  const rader = [...lista.querySelectorAll('.katalog-rad')]
+  const nu = rader.indexOf(händelse.target.closest('.katalog-rad'))
+  if (nu < 0) return
+  const mål = { ArrowDown: nu + 1, ArrowUp: nu - 1, Home: 0, End: rader.length - 1 }[händelse.key]
+  if (mål === undefined) return
+  händelse.preventDefault()
+  rader[Math.max(0, Math.min(rader.length - 1, mål))].focus()
+})
+
 function ritaAzSkena(synliga) {
-  const bokstäver = [...new Set(
-    synliga.map((person) => (person.namn?.trim()?.[0] ?? '').toUpperCase()).filter(Boolean),
-  )].sort((a, b) => a.localeCompare(b, 'sv'))
+  const bokstäver = [...new Set(synliga.map((person) => bokstavFör(person.namn)).filter(Boolean))]
+    .sort((a, b) => (a === '#') - (b === '#') || a.localeCompare(b, 'sv'))
   azSkena.replaceChildren()
   for (const bokstav of bokstäver) {
     const knapp = el('button', 'az-bokstav', bokstav)
     knapp.type = 'button'
-    knapp.setAttribute('aria-label', `Hoppa till ${bokstav}`)
+    knapp.setAttribute('aria-label', bokstav === '#' ? 'Hoppa till övriga tecken' : `Hoppa till ${bokstav}`)
     knapp.addEventListener('click', () => {
       const mål = lista.querySelector(`.katalog-rad[data-bokstav="${bokstav}"][data-sektion="alla"]`)
         ?? lista.querySelector(`.katalog-rad[data-bokstav="${bokstav}"]`)
@@ -187,10 +251,44 @@ function formateraFödelsedag(värde) {
   if (!värde) return ''
   const datum = new Date(`${värde}T00:00:00`)
   if (Number.isNaN(datum.getTime())) return ''
-  return new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long' }).format(datum)
+  const text = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }).format(datum)
+  // Nästa födelsedag räknas i lokal tid. 29 februari firas den 28 andra år.
+  const idag = new Date()
+  idag.setHours(0, 0, 0, 0)
+  const firas = (år) => {
+    const dag = new Date(år, datum.getMonth(), datum.getDate())
+    return dag.getMonth() === datum.getMonth() ? dag : new Date(år, datum.getMonth() + 1, 0)
+  }
+  let nästa = firas(idag.getFullYear())
+  if (nästa < idag) nästa = firas(idag.getFullYear() + 1)
+  const dagar = Math.round((nästa - idag) / 86_400_000)
+  const fyller = nästa.getFullYear() - datum.getFullYear()
+  if (fyller <= 0 || dagar > FÖDELSEDAGSFÖNSTER) return text
+  return `${text} (fyller ${fyller} ${omDagar(dagar).toLowerCase()})`
 }
 
-function fältRad(etikett, värde, { länk = null } = {}) {
+async function kopiera(text, vad) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    // Äldre webbläsare och sidor utan urklippsbehörighet.
+    const ruta = el('textarea')
+    ruta.value = text
+    ruta.setAttribute('readonly', '')
+    ruta.style.cssText = 'position:fixed;opacity:0'
+    document.body.append(ruta)
+    ruta.select()
+    const gick = document.execCommand('copy')
+    ruta.remove()
+    if (!gick) {
+      besked.visa('Kunde inte kopiera.')
+      return
+    }
+  }
+  besked.visa(`${vad} kopierad`)
+}
+
+function fältRad(etikett, värde, { länk = null, kopiera: kopierbar = '' } = {}) {
   const rad = el('div', 'detalj-fält')
   rad.append(el('span', 'detalj-etikett', etikett))
   if (!värde) {
@@ -203,6 +301,13 @@ function fältRad(etikett, värde, { länk = null } = {}) {
     rad.append(a)
   } else {
     rad.append(el('span', 'detalj-varde', värde))
+  }
+  if (kopierbar) {
+    const knapp = el('button', 'detalj-kopiera', 'Kopiera')
+    knapp.type = 'button'
+    knapp.setAttribute('aria-label', `Kopiera ${kopierbar.toLowerCase()}`)
+    knapp.addEventListener('click', () => kopiera(värde, kopierbar))
+    rad.append(knapp)
   }
   return rad
 }
@@ -263,15 +368,19 @@ function ritaDetalj() {
 
   const uppgifter = el('div', 'detalj-uppgifter')
   uppgifter.append(
-    fältRad('E-post', person.epost, { länk: person.epost ? `mailto:${person.epost}` : null }),
-    fältRad('Telefon', person.telefon, { länk: person.telefon ? `tel:${person.telefon}` : null }),
-    fältRad('Telefon (extra)', person.telefonExtra, { länk: person.telefonExtra ? `tel:${person.telefonExtra}` : null }),
-    fältRad('Adress', person.adress),
+    fältRad('E-post', person.epost, { länk: person.epost ? `mailto:${person.epost}` : null, kopiera: 'E-post' }),
+    fältRad('Telefon', person.telefon, { länk: person.telefon ? `tel:${person.telefon}` : null, kopiera: 'Telefon' }),
+    fältRad('Telefon (extra)', person.telefonExtra, {
+      länk: person.telefonExtra ? `tel:${person.telefonExtra}` : null,
+      kopiera: 'Extra telefon',
+    }),
+    fältRad('Adress', person.adress, { kopiera: 'Adress' }),
     fältRad('Födelsedag', formateraFödelsedag(person.fodelsedag)),
   )
   if (person.typ === 'kontakt') {
     uppgifter.append(
       fältRad('Företag', person.foretag),
+      fältRad('Grupp', person.grupp),
       fältRad('Anteckning', person.anteckning),
     )
   } else {
@@ -335,59 +444,137 @@ async function laddaAktivitet(person) {
   detalj.append(sektion)
 }
 
-document.addEventListener('visa-katalog', () => valj(null))
+// Skalets tillbakaknapp på mobil. Kom vi hit genom att välja en person går
+// vi tillbaka i historiken, så att webbläsarens bakåtknapp inte öppnar
+// personen igen.
+document.addEventListener('visa-katalog', () => {
+  if (history.state?.tingPerson) history.back()
+  else valj(null, { historik: 'ersätt' })
+})
 
-function valj(id) {
+function personIAdressen() {
+  return new URLSearchParams(location.search).get('person')
+}
+
+// Den valda personen står i adressen (?person=<id>), så att sidan kan
+// laddas om, länkas och backas. historik: 'lägg' ger en ny post första
+// gången en person öppnas, 'ersätt' skriver över den aktuella.
+function skrivAdress(id, historik) {
+  if (!historik || personIAdressen() === id) return
+  const url = new URL(location.href)
+  if (id) url.searchParams.set('person', id)
+  else url.searchParams.delete('person')
+  const lägg = historik === 'lägg' && id && !personIAdressen()
+  history[lägg ? 'pushState' : 'replaceState'](id ? { tingPerson: lägg || Boolean(history.state?.tingPerson) } : null, '', url)
+}
+
+function valj(id, { historik = '' } = {}) {
   valdId = id
+  skrivAdress(id, historik)
   for (const rad of lista.querySelectorAll('.katalog-rad')) {
     rad.classList.toggle('vald', rad.dataset.id === id)
   }
   ritaDetalj()
 }
 
+window.addEventListener('popstate', () => {
+  const id = personIAdressen()
+  if (id && !personer.some((post) => post.id === id)) öppnaFrånAdress()
+  else valj(id)
+})
+
+// Öppnar personen i adressen även när den inte finns bland de rader som
+// lästs in (lång katalog, annan flik eller sökning).
+async function öppnaFrånAdress() {
+  const id = personIAdressen()
+  if (!id) return
+  if (!personer.some((post) => post.id === id)) {
+    let person = null
+    try {
+      const { svar, data } = await api(`/api/personer/${encodeURIComponent(id)}`)
+      if (svar.ok) person = data.person
+    } catch {
+      person = null
+    }
+    if (personIAdressen() !== id) return
+    if (!person) {
+      valj(null, { historik: 'ersätt' })
+      besked.visa('Personen finns inte längre.')
+      return
+    }
+    personer = [person, ...personer]
+    ritaLista()
+  }
+  valj(id)
+}
+
+function listfråga(offset) {
+  const fråga = new URLSearchParams({ typ: aktivTyp, offset: String(offset), limit: String(SIDSTORLEK) })
+  if (sokText) fråga.set('q', sokText)
+  if (aktivGrupp) fråga.set('grupp', aktivGrupp)
+  return `/api/personer?${fråga}`
+}
+
+async function läsFödelsedagar() {
+  const { svar, data } = await api(`/api/personer/fodelsedagar?idag=${lokalDag()}&dagar=${FÖDELSEDAGSFÖNSTER}`)
+  if (!svar.ok) return { svar, data }
+  const sök = sokText.toLowerCase()
+  const poster = (data.fodelsedagar ?? [])
+    .map(({ person, ...födelsedag }) => ({ ...person, födelsedag }))
+    .filter((person) => !sök || String(person.namn ?? '').toLowerCase().includes(sök))
+  return { svar, data: { personer: poster, totalt: poster.length, harFler: false } }
+}
+
 async function ladda() {
+  const nr = ++laddNr
   sidOffset = 0
   visaLaddning(lista, 'Läser katalogen…')
   try {
-    const fråga = new URLSearchParams({ typ: aktivTyp, offset: '0', limit: String(SIDSTORLEK) })
-    if (sokText) fråga.set('q', sokText)
-    if (aktivGrupp) fråga.set('grupp', aktivGrupp)
-    const { svar, data } = await api(`/api/personer?${fråga}`)
+    const { svar, data } = aktivTyp === 'fodelsedagar'
+      ? await läsFödelsedagar()
+      : await api(listfråga(0))
+    if (nr !== laddNr) return
     if (!svar.ok) {
       visaFel(lista, felmeddelande(svar, data), { försök: ladda })
       return
     }
     personer = data.personer ?? []
     harFlerPersoner = Boolean(data.harFler)
-    if (!personer.some((post) => post.id === valdId)) valdId = null
+    totalt = data.totalt ?? personer.length
+    // Före första valet rörs inte adressen: en länk till en person längre
+    // ned i katalogen öppnas av öppnaFrånAdress när listan är läst.
+    if (valdId && !personer.some((post) => post.id === valdId)) valj(null, { historik: 'ersätt' })
+    else ritaDetalj()
     ritaLista()
-    ritaDetalj()
   } catch {
+    if (nr !== laddNr) return
     visaFel(lista, 'Kunde inte läsa katalogen.', { försök: ladda })
   }
 }
 
 async function laddaFler() {
+  if (laddarFler) return
+  laddarFler = true
+  const nr = laddNr
   const nästaOffset = sidOffset + SIDSTORLEK
   try {
-    const fråga = new URLSearchParams({
-      typ: aktivTyp,
-      offset: String(nästaOffset),
-      limit: String(SIDSTORLEK),
-    })
-    if (sokText) fråga.set('q', sokText)
-    if (aktivGrupp) fråga.set('grupp', aktivGrupp)
-    const { svar, data } = await api(`/api/personer?${fråga}`)
+    const { svar, data } = await api(listfråga(nästaOffset))
+    if (nr !== laddNr) return
     if (!svar.ok) {
       besked.visa(felmeddelande(svar, data))
       return
     }
     sidOffset = nästaOffset
-    personer = [...personer, ...(data.personer ?? [])]
+    // En person som redan visas (t.ex. öppnad via länk) läggs inte till igen.
+    const kända = new Set(personer.map((post) => post.id))
+    personer = [...personer, ...(data.personer ?? []).filter((post) => !kända.has(post.id))]
     harFlerPersoner = Boolean(data.harFler)
+    totalt = data.totalt ?? personer.length
     ritaLista()
   } catch {
     besked.visa('Kunde inte läsa fler personer.')
+  } finally {
+    laddarFler = false
   }
 }
 
@@ -411,7 +598,10 @@ function öppnaForm(typ, person = null) {
   fält.grupp.value = person?.grupp ?? ''
   fält.avdelning.value = person?.avdelning ?? ''
   fält.anteckning.value = person?.anteckning ?? ''
-  fält.farg.value = person?.farg ?? '#1a73e8'
+  fält.farg.value = person?.farg ?? STANDARDFÄRG
+  // En ny kontakt får en egen färg av servern om ingen väljs här.
+  färgVald = Boolean(person)
+  document.querySelector('label[for="person-farg"]').textContent = person ? 'Färg' : 'Färg (väljs automatiskt om du inte ändrar)'
   taBortKnapp.hidden = !(person && typ === 'kontakt')
   taBortKnapp.dataset.id = person?.id ?? ''
   taBortKnapp.dataset.version = person?.version ?? ''
@@ -442,7 +632,7 @@ form.addEventListener('submit', async (händelse) => {
     titel: fält.titel.value.trim(),
     adress: fält.adress.value.trim(),
     fodelsedag: fält.fodelsedag.value,
-    farg: fält.farg.value,
+    ...(färgVald ? { farg: fält.farg.value } : {}),
     ...(typ === 'kontakt'
       ? {
         foretag: fält.foretag.value.trim(),
@@ -460,6 +650,15 @@ form.addEventListener('submit', async (händelse) => {
       ? (typ === 'kontakt' ? `/api/kontakter/${id}` : `/api/anvandare/${id}`)
       : '/api/kontakter'
     const { svar, data } = await api(stig, jsonKropp(payload, id ? 'PUT' : 'POST'))
+    if (svar.status === 409 && data?.aktuell?.version) {
+      // Någon annan hann före. Behåll det som står i formuläret och låt
+      // användaren avgöra: spara igen eller avbryt.
+      fält.version.value = data.aktuell.version
+      taBortKnapp.dataset.version = data.aktuell.version
+      dialogFel.textContent = 'Uppgifterna har ändrats på annat håll sedan du öppnade dem, till exempel i en annan flik. Spara igen för att låta dina ändringar gälla, eller avbryt för att se de nya.'
+      dialogFel.hidden = false
+      return
+    }
     if (!svar.ok) {
       dialogFel.textContent = felmeddelande(svar, data)
       dialogFel.hidden = false
@@ -469,7 +668,15 @@ form.addEventListener('submit', async (händelse) => {
     stängForm()
     besked.visa(id ? 'Sparat' : 'Kontakten skapades')
     await Promise.all([ladda(), laddaGrupper()])
-    if (person) valj(person.id)
+    if (person) {
+      // Hamnar den sparade utanför det som visas (sökning, lång lista) läggs
+      // den överst så att den går att se direkt.
+      if (!personer.some((post) => post.id === person.id)) {
+        personer = [person, ...personer]
+        ritaLista()
+      }
+      valj(person.id, { historik: 'lägg' })
+    }
   } catch {
     dialogFel.textContent = 'Kunde inte spara. Försök igen.'
     dialogFel.hidden = false
@@ -480,19 +687,28 @@ form.addEventListener('submit', async (händelse) => {
 
 taBortKnapp.addEventListener('click', async () => {
   const id = taBortKnapp.dataset.id
-  if (!id) return
-  const ok = await bekräfta({ titel: 'Ta bort kontakt', text: 'Ta bort kontakten?' })
-  if (!ok) return
-  const { svar, data } = await api(`/api/kontakter/${id}`, { method: 'DELETE' })
-  if (!svar.ok && svar.status !== 204) {
-    dialogFel.textContent = felmeddelande(svar, data)
+  if (!id || taBortKnapp.disabled) return
+  taBortKnapp.disabled = true
+  try {
+    const ok = await bekräfta({ titel: 'Ta bort kontakt', text: `Ta bort ${fält.namn.value.trim() || 'kontakten'}?` })
+    if (!ok) return
+    const { svar, data } = await api(`/api/kontakter/${id}`, { method: 'DELETE' })
+    // 404 betyder att kontakten redan är borta, till exempel från en annan flik.
+    if (!svar.ok && svar.status !== 204 && svar.status !== 404) {
+      dialogFel.textContent = felmeddelande(svar, data)
+      dialogFel.hidden = false
+      return
+    }
+    stängForm()
+    valj(null, { historik: 'ersätt' })
+    besked.visa('Kontakten togs bort')
+    await Promise.all([ladda(), laddaGrupper()])
+  } catch {
+    dialogFel.textContent = 'Kunde inte ta bort. Försök igen.'
     dialogFel.hidden = false
-    return
+  } finally {
+    taBortKnapp.disabled = false
   }
-  stängForm()
-  valdId = null
-  besked.visa('Kontakten togs bort')
-  await Promise.all([ladda(), laddaGrupper()])
 })
 
 for (const knapp of document.querySelectorAll('[data-dialog-stang]')) {
@@ -500,6 +716,7 @@ for (const knapp of document.querySelectorAll('[data-dialog-stang]')) {
 }
 
 nyKontakt.addEventListener('click', () => öppnaForm('kontakt'))
+fält.farg.addEventListener('input', () => { färgVald = true })
 dialog.addEventListener('click', (händelse) => {
   if (händelse.target === dialog) stängForm()
 })
@@ -507,8 +724,16 @@ dialog.addEventListener('click', (händelse) => {
 for (const knapp of navKnappar) {
   knapp.addEventListener('click', () => {
     aktivTyp = knapp.dataset.typ
-    for (const annan of navKnappar) annan.classList.toggle('aktiv', annan === knapp)
-    valdId = null
+    for (const annan of navKnappar) {
+      annan.classList.toggle('aktiv', annan === knapp)
+      annan.setAttribute('aria-pressed', String(annan === knapp))
+    }
+    if (aktivTyp === 'fodelsedagar' && aktivGrupp) {
+      aktivGrupp = ''
+      ritaGruppfilter()
+    }
+    gruppFilter.hidden = aktivTyp === 'fodelsedagar'
+    valj(null, { historik: 'ersätt' })
     ladda()
   })
 }
@@ -521,13 +746,32 @@ function rensaSökning() {
   ladda()
 }
 
+// Uppdaterar raden på plats i stället för att läsa om listan, så att
+// inlästa sidor och rullningsläget finns kvar.
 async function växlaFavorit(id) {
-  const { svar, data } = await api(`/api/kontakter/${id}/favorit`, { method: 'POST' })
-  if (!svar.ok) {
-    besked.visa(felmeddelande(svar, data))
-    return
+  if (väntandeFavoriter.has(id)) return
+  väntandeFavoriter.add(id)
+  try {
+    const { svar, data } = await api(`/api/kontakter/${id}/favorit`, { method: 'POST' })
+    if (!svar.ok) {
+      besked.visa(felmeddelande(svar, data))
+      if (svar.status === 404) await ladda()
+      return
+    }
+    const rullning = lista.scrollTop
+    personer = personer.map((post) => (post.id === id ? { ...post, ...data.kontakt } : post))
+    if (aktivTyp !== 'fodelsedagar') {
+      personer.sort((a, b) => Number(Boolean(b.favorit)) - Number(Boolean(a.favorit)) ||
+        String(a.namn ?? '').localeCompare(String(b.namn ?? ''), 'sv'))
+    }
+    ritaLista()
+    lista.scrollTop = rullning
+    ritaDetalj()
+  } catch {
+    besked.visa('Kunde inte ändra favoriten. Försök igen.')
+  } finally {
+    väntandeFavoriter.delete(id)
   }
-  await ladda()
 }
 
 sok.addEventListener('input', () => {
@@ -574,6 +818,7 @@ async function start() {
     jag = null
   }
   await Promise.all([ladda(), laddaGrupper()])
+  await öppnaFrånAdress()
 }
 
 start()
