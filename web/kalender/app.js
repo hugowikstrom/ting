@@ -542,7 +542,7 @@ function ritaAgenda() {
   }
 
   if (!antal) {
-    visaTomt(ram, 'Ingen agenda', 'Det finns inga händelser eller uppgifter den här månaden.')
+    visaTomt(ram, 'Ingen agenda', 'Välj Skapa för att lägga in en händelse den här månaden.')
   }
   yta.replaceChildren(ram)
 }
