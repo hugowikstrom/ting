@@ -822,17 +822,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
 
     // --- Mail --------------------------------------------------------
     if (stig === '/api/mail/tradar' && req.method === 'GET') {
-      const tradar = await listaTrådar(dataDir, {
-        mapp: url.searchParams.get('mapp') ?? 'inkorg',
-        q: url.searchParams.get('q') ?? '',
-        etikett: url.searchParams.get('etikett') ?? '',
-        kanal: url.searchParams.get('kanal') ?? '',
-        fil: url.searchParams.get('fil') ?? '',
-        start: url.searchParams.get('start') ?? '',
-        slut: url.searchParams.get('slut') ?? '',
-      })
-      // Äldre klienter räknar med hela urvalet. Dela först efter sökning
-      // och sortering, så att en sida aldrig begränsar sökresultatet.
+      const sida = {}
       if (url.searchParams.has('limit')) {
         const limit = Number(url.searchParams.get('limit'))
         const offset = Number(url.searchParams.get('offset') ?? 0)
@@ -841,14 +831,19 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
           svara(res, 400, { fel: 'Välj 1–200 trådar och en giltig startposition.' })
           return true
         }
-        svara(res, 200, {
-          tradar: tradar.slice(offset, offset + limit),
-          totalt: tradar.length,
-          harFler: offset + limit < tradar.length,
-        })
-      } else {
-        svara(res, 200, { tradar })
+        Object.assign(sida, { limit, offset, efter: url.searchParams.get('efter') })
       }
+      const tradar = await listaTrådar(dataDir, {
+        ...sida,
+        mapp: url.searchParams.get('mapp') ?? 'inkorg',
+        q: url.searchParams.get('q') ?? '',
+        etikett: url.searchParams.get('etikett') ?? '',
+        kanal: url.searchParams.get('kanal') ?? '',
+        fil: url.searchParams.get('fil') ?? '',
+        start: url.searchParams.get('start') ?? '',
+        slut: url.searchParams.get('slut') ?? '',
+      })
+      svara(res, 200, sida.limit ? tradar : { tradar })
       return true
     }
 

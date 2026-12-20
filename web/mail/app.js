@@ -722,6 +722,7 @@ async function visaFler(medTangent) {
 function fortsättning(fråga, data) {
   if (!data.harFler) return null
   fråga.set('offset', Number(fråga.get('offset')) + data.tradar.length)
+  if (data.efter) fråga.set('efter', data.efter)
   fråga.set('limit', sidstorlek)
   return { fråga, totalt: data.totalt }
 }
