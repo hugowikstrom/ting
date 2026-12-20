@@ -312,6 +312,12 @@ function schemalaggSparning() {
   sparTimer = setTimeout(() => spara(), 700)
 }
 
+window.addEventListener('beforeunload', (händelse) => {
+  if (!ospard && !interaktion?.harUtkast()) return
+  händelse.preventDefault()
+  händelse.returnValue = true
+})
+
 window.addEventListener('pagehide', () => {
   if (ospard) spara()
 })
@@ -383,7 +389,7 @@ function ritaVisare(lista) {
 function schemaläggTystOmladdning() {
   clearTimeout(tystOmladdningTimer)
   tystOmladdningTimer = setTimeout(() => {
-    if (ospard || harKonflikt) return
+    if (ospard || harKonflikt || interaktion?.harUtkast()) return
     window.location.reload()
   }, 1200)
 }
@@ -403,7 +409,7 @@ function öppnaStröm() {
   es.addEventListener('sparat', (händelse) => {
     const data = JSON.parse(händelse.data)
     if (!bok || data.version <= bok.version) return
-    if (ospard) {
+    if (ospard || interaktion?.harUtkast()) {
       if (!harKonflikt && bok && data.version !== bok.version) {
         harKonflikt = true
         konflikt.hidden = false

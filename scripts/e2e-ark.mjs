@@ -220,6 +220,16 @@ async function main() {
       String(await page3.locator('.flik:not(.flik-nytt)').count()),
     )
 
+    await page3.click('#formelfalt')
+    await page3.fill('#formelfalt', 'Pågående 🌱')
+    const varning = page3.waitForEvent('dialog', { timeout: 2000 }).catch(() => null)
+    await page3.evaluate(() => { setTimeout(() => location.reload(), 0) })
+    const dialog = await varning
+    if (dialog) await dialog.dismiss()
+    kolla('omladdning mitt i cellredigering går att avbryta',
+      dialog?.type() === 'beforeunload' && await page3.inputValue('#formelfalt') === 'Pågående 🌱')
+    await page3.keyboard.press('Escape')
+
     await page3.click('.meny summary:has-text("Data")')
     await page3.click('#svenskt-lage')
     await skriv(page3, 6, 1, '=1,5+2')
