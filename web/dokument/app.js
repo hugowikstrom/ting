@@ -117,6 +117,7 @@ let modell = null
 let redigerare = null
 let verktyg = null
 let autosparning = null
+let köadeSparningar = 0
 let kommentarer = null
 
 kommentarer = initieraKommentarer({
@@ -431,7 +432,7 @@ function öppnaDokumentStröm(id) {
   dokStröm.addEventListener('sparat', (händelse) => {
     const nyData = JSON.parse(händelse.data)
     if (!dok || nyData.version <= dok.version) return
-    if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) {
+    if (köadeSparningar || autosparning?.harVäntande() || autosparning?.ärKonflikt()) {
       // Vi har egna osparade ändringar — visa konfliktbannern direkt istället
       // för att vänta tills nästa egna sparningsförsök upptäcker den.
       konflikt.hidden = false
@@ -484,17 +485,28 @@ async function öppna(id) {
     data: () => {
       const json = modell.tillJson()
       json.titel = titelFalt.value.trim()
+      köadeSparningar++
       return json
     },
-    spara: (json) => api(`/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`, jsonKropp(json)),
+    spara: async (json) => {
+      // Texten fryses när jobbet köas, versionen först när föregående
+      // sparning har fått svar. Annars får vi konflikt med oss själva.
+      json.version = dok.version
+      try {
+        return await api(`/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`, jsonKropp(json))
+      } finally {
+        köadeSparningar--
+      }
+    },
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         window.addEventListener('beforeunload', varnaFörOsparat)
         setStatus('Sparar…')
       } else if (status.typ === 'sparat') {
-        if (!autosparning.harVäntande()) window.removeEventListener('beforeunload', varnaFörOsparat)
         modell.sättVersion(status.data.version)
         dok.version = status.data.version
+        if (köadeSparningar || autosparning.harVäntande()) return
+        window.removeEventListener('beforeunload', varnaFörOsparat)
         setStatus(`Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false

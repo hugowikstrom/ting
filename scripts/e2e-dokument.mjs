@@ -335,6 +335,33 @@ async function main() {
     e2e.kolla('omladdning mitt i redigering kan avbrytas utan textförlust',
       varnad && await page3.inputValue('#titel') === 'Osparad ändring')
 
+    await page3.waitForFunction(() => document.querySelector('#sparat').textContent.includes('Sparat'))
+    // Fördröj svaren så att två manuella sparningar hamnar i samma kö.
+    const stig = '**/api/dokument/*'
+    const första = Promise.withResolvers()
+    const andra = Promise.withResolvers()
+    const kö = [första, andra]
+    await page3.route(stig, async (rutt) => {
+      if (rutt.request().method() === 'PUT') await kö.shift()?.promise
+      await rutt.continue()
+    })
+    const ärSparning = (begäran) => begäran.method() === 'PUT'
+    const start = page3.waitForRequest(ärSparning)
+    await page3.fill('#titel', 'Första')
+    await page3.keyboard.press('Control+s')
+    await start
+    const nästa = page3.waitForRequest(ärSparning)
+    await page3.fill('#titel', 'Andra')
+    await page3.keyboard.press('Control+s')
+    första.resolve()
+    await nästa
+    e2e.kolla('varningen kvarstår tills hela kön sparats', await page3.evaluate(() =>
+      !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))))
+    const slut = page3.waitForResponse(svar => ärSparning(svar.request()))
+    andra.resolve()
+    e2e.kolla('nästa sparning använder senaste bekräftade version', (await slut).ok())
+    await page3.unroute(stig)
+
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {
