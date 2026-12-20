@@ -368,7 +368,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       if (req.method === 'DELETE') {
-        const borttagen = await taBortUppgift(dataDir, uppgiftTräff[1])
+        const borttagen = await taBortUppgift(dataDir, uppgiftTräff[1], req.headers['if-match'])
         if (!borttagen) {
           svara(res, 404, { fel: 'Hittades inte' })
           return true

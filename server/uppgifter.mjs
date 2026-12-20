@@ -1,6 +1,7 @@
 // Uppgifter (TDL): listor och uppgifter i en gemensam arbetsyta. Servern äger
 // id, version, klar-datum och ansvarigvalidering.
 
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   arDatum,
@@ -175,9 +176,18 @@ export async function sparaLista(dataDir, id, indata) {
       skapad: befintlig.skapad,
       andrad: nuIso(),
     })
+    if (!befintlig.arkiverad && uppdaterad.arkiverad) {
+      kontrolleraAktivLista(await listaListor(dataDir), id)
+    }
     await skrivJson(join(listMapp(dataDir), `${id}.json`), uppdaterad)
     return uppdaterad
   })
+}
+
+function kontrolleraAktivLista(listor, id) {
+  if (!listor.some(lista => lista.id !== id && !lista.arkiverad)) {
+    fel(409, 'Minst en lista måste vara aktiv')
+  }
 }
 
 export async function taBortLista(dataDir, id) {
@@ -186,11 +196,11 @@ export async function taBortLista(dataDir, id) {
     if (!befintlig) return false
     const listor = await listaListor(dataDir)
     if (listor.length <= 1) fel(409, 'Den sista listan kan inte tas bort')
+    if (!befintlig.arkiverad) kontrolleraAktivLista(listor, id)
     const uppgifter = await listaJson(uppgiftMapp(dataDir))
     if (uppgifter.some((post) => post.listaId === id)) {
       fel(409, 'Listan innehåller uppgifter')
     }
-    const { rm } = await import('node:fs/promises')
     await rm(join(listMapp(dataDir), `${id}.json`), { force: true })
     return true
   })
@@ -264,8 +274,34 @@ export async function lasUppgift(dataDir, id) {
   return hydrera(dataDir, post)
 }
 
+// Kort ångerfrist i serverminnet. Bara serverns egen kopia får återanvända
+// ursprungs-id och seriekoppling. Utgång, omstart eller borttagen lista avbryter.
+const borttagna = new Map()
+
+// Även den lokala Wasm-servern utan timers ska kunna ångra.
+function städaBorttagna() {
+  const nu = Date.now()
+  for (const [fil, kopia] of borttagna) {
+    if (kopia.utgår <= nu) borttagna.delete(fil)
+  }
+}
+
+async function återställUppgift(dataDir, id, version) {
+  if (!giltigtId(id)) fel(400, 'Ogiltig uppgift')
+  const fil = join(uppgiftMapp(dataDir), `${id}.json`)
+  städaBorttagna()
+  const post = borttagna.get(fil)?.uppgift
+  if (!post || post.version !== version) fel(409, 'Det går inte längre att ångra')
+  if (!(await lasLista(dataDir, post.listaId))) fel(409, 'Listan finns inte längre')
+  const återställd = { ...post, version: version + 1, andrad: nuIso() }
+  await skrivJson(fil, återställd)
+  borttagna.delete(fil)
+  return hydrera(dataDir, återställd)
+}
+
 export async function skapaUppgift(dataDir, indata, { skapadAv = null } = {}) {
   return serialisera(listMapp(dataDir), async () => {
+    if (indata?.aterstallId) return återställUppgift(dataDir, indata.aterstallId, indata.version)
     await hittaEllerSkapaStandard(dataDir)
     const lista = await lasLista(dataDir, indata?.listaId)
     if (!lista) fel(400, 'Listan finns inte')
@@ -344,18 +380,40 @@ export async function sparaUppgift(dataDir, id, indata) {
         uppgift.nastaId = nästa.id
       }
     }
+    // Ångra får bara dra tillbaka den nya, fortfarande orörda förekomsten.
+    if (!uppgift.klar && befintlig.klar && uppgift.nastaId && indata.angraNastaId === uppgift.nastaId) {
+      const fil = join(uppgiftMapp(dataDir), `${uppgift.nastaId}.json`)
+      const nästa = await lasJson(fil)
+      if (nästa && nästa.version !== 1) fel(409, 'Nästa förekomst har ändrats')
+      await rm(fil, { force: true })
+      delete uppgift.nastaId
+    }
     await skrivJson(join(uppgiftMapp(dataDir), `${id}.json`), uppgift)
 
+    // När nästa förekomst ersätts eller dras tillbaka måste också en
+    // eventuell ångrakopia i en annan flik upphöra att gälla.
+    if (befintlig.nastaId && befintlig.nastaId !== uppgift.nastaId) {
+      borttagna.delete(join(uppgiftMapp(dataDir), `${befintlig.nastaId}.json`))
+    }
     return hydrera(dataDir, uppgift)
   })
 }
 
-export async function taBortUppgift(dataDir, id) {
+export async function taBortUppgift(dataDir, id, villkor) {
   return serialisera(listMapp(dataDir), async () => {
     const befintlig = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
     if (befintlig?.typ !== 'uppgift') return false
-    const { rm } = await import('node:fs/promises')
-    await rm(join(uppgiftMapp(dataDir), `${id}.json`), { force: true })
+    if (villkor !== undefined && villkor !== `"${befintlig.version}"`) {
+      fel(409, 'Uppgiften har ändrats i en annan flik')
+    }
+    const fil = join(uppgiftMapp(dataDir), `${id}.json`)
+    await rm(fil, { force: true })
+    if (villkor) {
+      städaBorttagna()
+      if (borttagna.size >= 100) borttagna.delete(borttagna.keys().next().value)
+      borttagna.set(fil, { uppgift: befintlig, utgår: Date.now() + 60_000 })
+      if (typeof setTimeout === 'function') setTimeout(städaBorttagna, 60_000)?.unref?.()
+    }
     return true
   })
 }

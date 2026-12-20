@@ -472,8 +472,8 @@
   cursor: pointer;
 }
 
-.nav-val:hover .lista-arkiv,
-.nav-val:focus-within .lista-arkiv {
+.listrad:hover .lista-arkiv,
+.listrad:focus-within .lista-arkiv {
   opacity: 1;
 }
 
@@ -660,4 +660,16 @@
   .uppgifter-nav #listor { flex-wrap: nowrap; overflow-x: auto; }
   #listor .nav-val { flex: none; max-width: 70vw; }
   .lista-atgarder .knapp-liten { min-height: 44px; min-width: 44px; }
+}
+
+.listrad { display: flex; align-items: center; min-width: 0; }
+.listrad .nav-val { min-width: 0; flex: 1; }
+#notisval { margin-bottom: 12px; font-size: 13px; }
+#uppgift-serie[hidden], .bulk[hidden] { display: none; }
+.detalj-rad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.detalj-falt input { min-width: 0; box-sizing: border-box; }
+
+@media (max-width: 700px), (hover: none) {
+  .listrad { flex: none; }
+  .lista-arkiv { opacity: 1; width: 44px; height: 44px; font-size: 18px; }
 }

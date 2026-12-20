@@ -2,6 +2,7 @@
 // ansvarig och borttagning, samt kantfall: långa namn, snabba klick,
 // omladdning, bakåtknappen, två flikar, tangentbord, mobil och teman.
 
+import { provaSerie } from './e2e-uppgifter-serie.mjs'
 import {
   skapaDataKatalog,
   skapaE2E,
@@ -74,6 +75,12 @@ async function kantfall(page, server, browser) {
     (await page.inputValue('#uppgift-titel')) === 'Andra',
   )
 
+  await page.click('#valjflera-knapp')
+  await page.check('.uppgift-rad:has-text("Andra") .uppgift-val')
+  await page.fill('#uppgift-sok', 'Första')
+  e2e.kolla('sökning lämnar inga dolda val för massändring', await page.isHidden('#bulk'))
+  await page.fill('#uppgift-sok', '')
+  await page.click('#valjflera-knapp')
   // --- Dubbelklick på kryssrutan -----------------------------------
   await page.dblclick('.uppgift-rad:has-text("Andra") .uppgift-kryss')
   await page.waitForTimeout(700)
@@ -263,12 +270,20 @@ async function kantfall(page, server, browser) {
   await läggTill(page, 'Syns efter arkivering')
   await väntaPåTitel(page, 'Syns efter arkivering')
   e2e.kolla('snabbtillägget hoppar över arkiverade listor', true)
+  await page.click('.uppgifter-nav [data-vy="alla"]')
+  await page.waitForSelector('.uppgift-rad:has-text("Syns efter arkivering")')
+  const valdLista = await page.inputValue('#uppgift-lista')
   await page.click('#visa-arkiverade')
+  e2e.kolla('visning av arkiverade listor ändrar inte valt listfält',
+    await page.inputValue('#uppgift-lista') === valdLista)
   await page.hover(`#listor [data-lista="${första.id}"]`)
-  await page.click(`#listor [data-lista="${första.id}"] .lista-arkiv`)
+  await page.click(`#listor [data-lista="${första.id}"] + .lista-arkiv`)
   await page.waitForFunction(() => document.querySelector('#visa-arkiverade').hidden)
   e2e.kolla('en arkiverad lista kan återställas', true)
+  await page.waitForFunction(() => document.querySelector('#uppgift-lista').value !== '', null, { timeout: 1000 })
+  e2e.kolla('återställning behåller uppgiftens lista', await page.inputValue('#uppgift-lista') === valdLista)
 
+  await page.click('.uppgifter-nav [data-vy="idag"]')
   // --- Två flikar ---------------------------------------------------
   const { page: flik2 } = await e2e.nySida(browser)
   await flik2.goto(`${server.bas}/uppgifter`, { waitUntil: 'networkidle' })
@@ -290,6 +305,20 @@ async function kantfall(page, server, browser) {
   )
   e2e.sidfel.splice(0, e2e.sidfel.length, ...e2e.sidfel.filter((text) => !text.includes('409')))
   await flik2.context().close()
+
+  // En krock vid sista sparningen får inte ge DELETE en nyare version.
+  await läggTill(page, 'Delad uppgift')
+  const stig = api + '/uppgifter/' + await page.getAttribute('.uppgift-rad.vald', 'data-id')
+  await anrop.put(stig, { data: { version: 1, titel: 'Ändrad före borttagning' } })
+  await page.fill('#uppgift-anteckning', 'Osparad')
+  await page.click('#uppgift-ta-bort')
+  await page.click('#bekraftelsedialog button[value="ok"]')
+  await page.waitForFunction(() => /annan flik|togs bort/.test(document.querySelector('#besked').textContent))
+  await page.waitForTimeout(300)
+  const kvar = await anrop.get(stig)
+  e2e.kolla('en krock vid sista sparningen stoppar borttagning',
+    kvar.ok() && (await kvar.json()).uppgift.titel === 'Ändrad före borttagning')
+  e2e.sidfel.splice(0, e2e.sidfel.length, ...e2e.sidfel.filter((text) => !text.includes('409')))
 
   // --- Mobil: bakåtknappen, nya funktioner, teman -------------------
   const TEMAN = [
@@ -334,6 +363,7 @@ async function kantfall(page, server, browser) {
       )
       await e2e.taSkarmbild(mobil, 'e2e-uppgifter-mobil')
     }
+    if (tema === 'svartvit') await provaSerie(mobil, server.bas, e2e.kolla, datum)
     await kontext.close()
   }
 }
@@ -350,6 +380,7 @@ async function main() {
       'standardslistan finns',
       (await page.textContent('#listor')).includes('Mina uppgifter'),
     )
+    e2e.kolla('arkivknappen är fristående', (await page.locator('#listor button button').count()) === 0)
     await e2e.taSkarmbild(page, 'e2e-uppgifter')
 
     await page.fill('#ny-uppgift', 'Skicka veckorapport')
@@ -421,6 +452,7 @@ async function main() {
     e2e.kolla('uppgiften kan tas bort', true)
 
     await kantfall(page, server, browser)
+    await provaSerie(page, server.bas, e2e.kolla, datum)
 
     e2e.kolla(
       'inga sidfel i uppgifterna',

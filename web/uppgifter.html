@@ -34,6 +34,7 @@
         <button type="button" class="nav-val aktiv" data-vy="idag">I dag</button>
         <button type="button" class="nav-val" data-vy="kommande">Kommande</button>
         <button type="button" class="nav-val" data-vy="mina">Tilldelade mig</button>
+        <button type="button" class="nav-val" data-vy="paminnelser">Påminnelser</button>
         <button type="button" class="nav-val" data-vy="alla">Alla</button>
 
         <div class="nav-sektion">
@@ -53,6 +54,11 @@
             <button id="lista-arkivera" type="button" class="knapp-liten">Arkivera</button>
             <button id="lista-ta-bort" type="button" class="knapp-liten">Ta bort listan</button>
           </span>
+        </div>
+
+        <div id="notisval" hidden>
+          <p>Här finns alla aktuella och försenade påminnelser från aktiva listor. Webbläsaren kan visa notiser medan Uppgifter är öppet.</p>
+          <button type="button" id="notiser" class="knapp-liten">Slå på notiser</button>
         </div>
 
         <div class="uppgift-verktyg">
@@ -139,12 +145,22 @@
             <span>Upprepning</span>
             <select id="uppgift-upprepning">
               <option value="">Ingen</option>
-              <option value="dag">Varje dag</option>
-              <option value="vecka">Varje vecka</option>
-              <option value="manad">Varje månad</option>
-              <option value="ar">Varje år</option>
+              <option value="dag">Dagligen</option>
+              <option value="vecka">Veckovis</option>
+              <option value="manad">Månadsvis</option>
+              <option value="ar">Årsvis</option>
             </select>
           </label>
+          <div class="detalj-rad" id="uppgift-serie" hidden>
+            <label class="detalj-falt">
+              <span id="intervall-enhet">Intervall</span>
+              <input id="uppgift-intervall" type="number" min="1" max="365" value="1" required />
+            </label>
+            <label class="detalj-falt">
+              <span>Slutdatum</span>
+              <input id="uppgift-slut" type="date" />
+            </label>
+          </div>
           <p id="uppgift-upprepning-info" class="upprepning-info" hidden>
             När uppgiften bockas av skapas automatiskt en ny med nästa förfallodatum.
           </p>
