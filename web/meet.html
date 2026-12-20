@@ -46,6 +46,7 @@
             <label><input id="lobby-mikrofon" type="checkbox" checked /> Mikrofon</label>
             <label><input id="lobby-kamera" type="checkbox" checked /> Kamera</label>
           </div>
+          <div id="lobby-enheter" class="enhetsval" aria-label="Enheter"></div>
 
           <div id="lobby-rum" class="lobby-rum" hidden>
             <p class="lobby-etikett">Du är inbjuden till</p>
@@ -83,6 +84,7 @@
           </div>
           <div class="rum-topp-knappar">
             <button id="kopiera-lank" class="knapp-liten" type="button">Kopiera länk</button>
+            <button id="vy-talare" class="knapp-liten" type="button" aria-pressed="false" title="Visa den som talar eller delar skärm stort">Talarvy</button>
             <button id="visa-chatt" class="knapp-liten" type="button" aria-pressed="false">Chatt</button>
             <button id="visa-deltagare" class="knapp-liten" type="button">Deltagare</button>
           </div>
@@ -99,7 +101,7 @@
         <div class="rum-innehall">
           <div id="videorutnat" class="videorutnat"></div>
 
-          <div id="vantrum-overlay" class="vantrum-overlay" hidden>
+          <div id="vantrum-overlay" class="vantrum-overlay" role="status" hidden>
             <p>Väntar på att mötesvärden släpper in dig…</p>
           </div>
 
@@ -112,6 +114,21 @@
             <section class="panel-sektion">
               <h2>Deltagare <span id="deltagarantal" class="panel-antal">0</span></h2>
               <div id="deltagarlista" class="deltagarlista"></div>
+            </section>
+
+            <section id="omrostningssektion" class="panel-sektion omrostningssektion" hidden>
+              <h2>Omröstningar <span id="omrostningsantal" class="panel-antal" hidden>0</span></h2>
+              <button id="ny-omrostning" class="knapp-liten" type="button" aria-expanded="false" aria-controls="omrostningsform">Ny omröstning</button>
+              <form id="omrostningsform" class="omrostningsform" hidden>
+                <label class="omrostning-falt"><span>Fråga</span>
+                  <input name="fraga" type="text" maxlength="200" autocomplete="off" placeholder="Vad vill du fråga?" /></label>
+                <div class="omrostning-alternativ"></div>
+                <button type="button" class="knapp-liten" data-fler>Lägg till alternativ</button>
+                <label class="omrostning-flerval"><input name="flerval" type="checkbox" /> Flera val får markeras</label>
+                <button type="submit" class="knapp-liten omrostning-starta">Starta omröstning</button>
+              </form>
+              <p id="omrostningsfel" class="dialog-fel" role="alert" hidden></p>
+              <div id="omrostningslista" class="omrostningslista"></div>
             </section>
 
             <section id="chattsektion" class="panel-sektion chattsektion" hidden>
@@ -141,6 +158,19 @@
           </div>
         </dialog>
 
+        <dialog id="enhetsdialog" class="dialog">
+          <div class="dialog-innehall">
+            <h2>Enheter</h2>
+            <p class="dialog-underrubrik">Bytet gäller direkt och sparas till nästa möte i den här webbläsaren.</p>
+            <div id="rum-enheter" class="enhetsval"></div>
+            <p id="enhetsfel" class="dialog-fel" role="alert" hidden></p>
+            <p id="enheter-saknas" class="enheter-saknas" hidden>Webbläsaren visar inga enheter. Tillåt kamera och mikrofon för den här adressen.</p>
+            <div class="dialog-knappar">
+              <button id="enheter-stang" class="knapp-liten" type="button">Stäng</button>
+            </div>
+          </div>
+        </dialog>
+
         <footer class="rum-kontroller">
           <button id="kontroll-mikrofon" aria-keyshortcuts="Control+D Meta+D" title="Mikrofon (Ctrl+D eller Cmd+D)" class="kontroll aktiv" type="button" aria-pressed="true">Mikrofon</button>
           <button id="kontroll-kamera" aria-keyshortcuts="Control+E Meta+E" title="Kamera (Ctrl+E eller Cmd+E)" class="kontroll aktiv" type="button" aria-pressed="true">Kamera</button>
@@ -166,6 +196,8 @@
               <button type="button" data-emoji="🎉">🎉</button>
             </div>
           </div>
+          <button id="kontroll-omrostning" class="kontroll" type="button" aria-pressed="false">Omröstning</button>
+          <button id="kontroll-enheter" class="kontroll" type="button" aria-haspopup="dialog">Enheter</button>
           <button id="kontroll-tysta-alla" class="kontroll" type="button" hidden>Tysta alla</button>
           <button id="kontroll-lamna" class="kontroll kontroll-fara" type="button">Lämna</button>
         </footer>

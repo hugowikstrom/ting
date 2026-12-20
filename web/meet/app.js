@@ -3,6 +3,10 @@ import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
 import { bekräfta } from '../kontor/bekraftelse.js'
 import { skapaPeerNät } from './peer.js'
+import {
+  kanVäljaHögtalare, läsEnhetsval, skapaEnhetsval, sparaEnhetsval, öppnaMedValdaEnheter,
+} from './enheter.js'
+import { skapaOmröstningar } from './omrostning.js'
 
 const lobby = document.querySelector('#lobby')
 const rumVy = document.querySelector('#rum')
@@ -84,6 +88,52 @@ let lobbyLjudAnalyser = null
 let lobbyLjudRaf = null
 let fokuseradId = null
 let kvalitetIntervall = null
+// Sant medan webbläsaren ännu inte svarat på frågan om kamera och mikrofon.
+let medieVäntar = false
+let strömFörsök = 0
+let strömTimer = null
+let talarvy = false
+let talareId = null
+let talarIntervall = null
+const talarTider = new Map()
+let egenLjudCtx = null
+let egenLjudAnalyser = null
+const enhetsval = läsEnhetsval()
+
+try {
+  talarvy = localStorage.getItem('ting-meet-vy') === 'talare'
+} catch {
+  talarvy = false
+}
+
+function harSpår(typ) {
+  return Boolean(lokalStröm?.getTracks().some((spår) => spår.kind === typ && spår.readyState === 'live'))
+}
+
+// Det de andra ska få veta: en mikrofon eller kamera som inte finns är av.
+function sänderMikrofon() {
+  return mikrofonPå && (medieVäntar || harSpår('audio'))
+}
+
+function sänderKamera() {
+  return kameraPå && (medieVäntar || harSpår('video'))
+}
+
+function egenStatus() {
+  return { kamera: sänderKamera(), mikrofon: sänderMikrofon(), skarm: skarmPå, handUppe }
+}
+
+function uppdateraMedieknappar() {
+  for (const [knapp, typ, på, namn] of [
+    [kontrollMikrofon, 'audio', mikrofonPå, 'Mikrofon'],
+    [kontrollKamera, 'video', kameraPå, 'Kamera'],
+  ]) {
+    const saknas = !rumVy.hidden && !medieVäntar && !harSpår(typ)
+    sättAktiv(knapp, på && !saknas)
+    knapp.classList.toggle('saknas', saknas)
+    knapp.textContent = saknas ? `${namn} saknas` : namn
+  }
+}
 
 function el(tagg, klass = '', text = '') {
   const nod = document.createElement(tagg)
@@ -144,8 +194,13 @@ function säkerställTile(id, person = {}) {
     ? `Du (${anvandare?.namn ?? 'gäst'})`
     : person.namn ?? 'Deltagare')
   const medie = el('span', 'video-medie', id === KLIENT ? '' : 'Ansluter video…')
-  tile.append(video, initialer, namn, medie)
+  const fäst = el('button', 'video-fast', 'Fäst')
+  fäst.type = 'button'
+  fäst.setAttribute('aria-pressed', 'false')
+  tile.append(video, initialer, namn, medie, fäst)
   videorutnat.append(tile)
+  if (id !== KLIENT) sättHögtalare(video)
+  uppdateraFokusLayout()
   return tile
 }
 
@@ -165,8 +220,8 @@ function sättVideo(id, ström) {
 function uppdateraTile(id, person = {}) {
   const tile = säkerställTile(id, person)
   const video = tile.querySelector('video')
-  if (id === KLIENT) person = { ...person, skarm: skarmPå, handUppe }
-  const kameraAv = !person.skarm && (id === KLIENT ? !kameraPå : person.kamera === false)
+  if (id === KLIENT) person = { ...person, ...egenStatus() }
+  const kameraAv = !person.skarm && person.kamera === false
   tile.classList.toggle('delar-skarm', Boolean(person.skarm))
   tile.classList.toggle('kamera-av', kameraAv)
   if (id === KLIENT) {
@@ -178,18 +233,25 @@ function uppdateraTile(id, person = {}) {
   if (person.initialer) initialer.textContent = person.initialer
   if (person.farg) initialer.style.setProperty('--avatar-farg', person.farg)
   const medie = tile.querySelector('.video-medie')
-  medie.textContent = [
+  tile.dataset.medie = [
     person.mikrofon === false ? 'Mikrofon av' : '',
     person.skarm ? 'Delar skärm' : '',
   ].filter(Boolean).join(' · ')
+  tile.dataset.delar = person.skarm ? '1' : ''
+  tile.querySelector('.video-fast').setAttribute('aria-label',
+    `Fäst ${id === KLIENT ? 'din egen bild' : person.namn ?? 'deltagaren'} som stor bild`)
+  skrivMedierad(tile)
   if (kameraAv && video) video.classList.add('dold')
   else video?.classList.remove('dold')
   let handEl = tile.querySelector('.video-hand')
   if (person.handUppe) {
     if (!handEl) {
-      handEl = el('span', 'video-hand', '✋')
+      handEl = el('span', 'video-hand')
       tile.append(handEl)
     }
+    const plats = köplats(id)
+    handEl.textContent = plats ? `✋ ${plats}` : '✋'
+    handEl.title = plats ? `Handen uppe, plats ${plats} i talkön` : 'Handen uppe'
   } else {
     handEl?.remove()
   }
@@ -198,39 +260,195 @@ function uppdateraTile(id, person = {}) {
 
 function taBortTile(id) {
   videorutnat.querySelector(`[data-klient="${CSS.escape(id)}"]`)?.remove()
-  if (fokuseradId === id) {
-    fokuseradId = null
-    uppdateraFokusLayout()
+  talarTider.delete(id)
+  if (talareId === id) talareId = null
+  if (fokuseradId === id) fokuseradId = null
+  uppdateraFokusLayout()
+}
+
+// Texten nere till höger i rutan. "Talar" står i ord, så att ringen runt
+// rutan inte är det enda som visar vem som pratar.
+function skrivMedierad(tile) {
+  const medie = tile.querySelector('.video-medie')
+  const delar = [tile.classList.contains('talar') ? 'Talar' : '', tile.dataset.medie ?? ''].filter(Boolean)
+  if (delar.length || tile.dataset.medie !== undefined) medie.textContent = delar.join(' · ')
+}
+
+// Plats i talkön: den som räckte upp handen först står först.
+function talkö() {
+  return deltagare
+    .filter((post) => post.handUppe)
+    .sort((a, b) => (a.handSedan ?? Infinity) - (b.handSedan ?? Infinity))
+}
+
+function köplats(id) {
+  const kö = talkö()
+  if (kö.length < 2) return 0
+  return kö.findIndex((post) => post.id === id) + 1
+}
+
+// Stor bild: den fästa rutan om någon är fäst. I talarvyn annars den som
+// delar skärm, därefter den som talade senast.
+function storRuta() {
+  if (fokuseradId) return fokuseradId
+  if (!talarvy) return null
+  const andra = deltagare.filter((post) => post.id !== KLIENT)
+  const delar = deltagare.find((post) => post.skarm && post.id !== KLIENT) ?? (skarmPå ? { id: KLIENT } : null)
+  if (delar) return delar.id
+  if (talareId && deltagare.some((post) => post.id === talareId)) return talareId
+  return andra[0]?.id ?? null
+}
+
+function uppdateraFokusLayout() {
+  const stor = storRuta()
+  const finns = Boolean(stor) && Boolean(videorutnat.querySelector(`[data-klient="${CSS.escape(stor)}"]`))
+  videorutnat.classList.toggle('layout-fokus', finns)
+  for (const tile of videorutnat.querySelectorAll('.video-tile')) {
+    const id = tile.dataset.klient
+    tile.classList.toggle('fokuserad', finns && id === stor)
+    const knapp = tile.querySelector('.video-fast')
+    if (!knapp) continue
+    const fäst = id === fokuseradId
+    knapp.setAttribute('aria-pressed', String(fäst))
+    knapp.textContent = fäst ? 'Lossa' : 'Fäst'
   }
 }
 
-// Talare-i-fokus-läge: klick på en platta förstorar den och lägger
-// resten i en rad undertill. Klick på samma platta igen återgår till rutnät.
-function uppdateraFokusLayout() {
-  videorutnat.classList.toggle('layout-fokus', Boolean(fokuseradId))
-  for (const tile of videorutnat.querySelectorAll('.video-tile')) {
-    tile.classList.toggle('fokuserad', tile.dataset.klient === fokuseradId)
-  }
+function fästRuta(id) {
+  fokuseradId = fokuseradId === id ? null : id
+  uppdateraFokusLayout()
 }
 
 videorutnat.addEventListener('click', (händelse) => {
   const tile = händelse.target.closest('.video-tile')
   if (!tile) return
-  const id = tile.dataset.klient
-  fokuseradId = fokuseradId === id ? null : id
-  uppdateraFokusLayout()
+  fästRuta(tile.dataset.klient)
+  // Rutan flyttas i layouten; behåll fokus på dess knapp.
+  if (händelse.target.closest('.video-fast')) tile.querySelector('.video-fast')?.focus()
 })
+
+const vyTalare = document.querySelector('#vy-talare')
+
+function sättTalarvy(på) {
+  talarvy = Boolean(på)
+  sättAktiv(vyTalare, talarvy)
+  try {
+    localStorage.setItem('ting-meet-vy', talarvy ? 'talare' : 'rutnat')
+  } catch {
+    // Valet gäller ändå tills sidan stängs.
+  }
+  uppdateraFokusLayout()
+}
+
+vyTalare.addEventListener('click', () => {
+  // En fäst ruta går före talarvyn. Att byta vy lossar den, annars ser
+  // knappen ut att inte göra något.
+  fokuseradId = null
+  sättTalarvy(!talarvy)
+})
+
+// Vem talar: ljudnivån läses några gånger i sekunden. Den som hörs får en
+// markering direkt; talarvyn byter först när någon annan talat en stund.
+const TALTRÖSKEL = 0.02
+
+function egenLjudnivå() {
+  if (!egenLjudAnalyser || !sänderMikrofon()) return 0
+  const data = new Uint8Array(egenLjudAnalyser.fftSize)
+  egenLjudAnalyser.getByteTimeDomainData(data)
+  let summa = 0
+  for (const värde of data) summa += (värde - 128) ** 2
+  return Math.sqrt(summa / data.length) / 128
+}
+
+function kopplaEgetLjud() {
+  egenLjudCtx?.close().catch(() => {})
+  egenLjudCtx = null
+  egenLjudAnalyser = null
+  const spår = lokalStröm?.getAudioTracks()[0]
+  if (!spår) return
+  try {
+    egenLjudCtx = new (window.AudioContext ?? window.webkitAudioContext)()
+    egenLjudAnalyser = egenLjudCtx.createAnalyser()
+    egenLjudAnalyser.fftSize = 512
+    egenLjudCtx.createMediaStreamSource(new MediaStream([spår])).connect(egenLjudAnalyser)
+  } catch {
+    egenLjudAnalyser = null
+  }
+}
+
+let mäterTalare = false
+
+async function mätTalare() {
+  if (mäterTalare || !peerNät) return
+  mäterTalare = true
+  const nät = peerNät
+  try {
+    const nivåer = await Promise.all(deltagare.map(async (post) => {
+      if (post.id === KLIENT) return [post.id, egenLjudnivå()]
+      if (post.mikrofon === false) return [post.id, 0]
+      return [post.id, await nät.ljudnivå(post.id) ?? 0]
+    }))
+    if (nät !== peerNät) return
+    const nu = Date.now()
+    let starkast = null
+    let nivå = TALTRÖSKEL
+    for (const [id, värde] of nivåer) {
+      if (värde > TALTRÖSKEL) talarTider.set(id, nu)
+      // En avstängd mikrofon ska inte se ut att tala medan markeringen klingar av.
+      else if (deltagare.find((post) => post.id === id)?.mikrofon === false) talarTider.delete(id)
+      // Den egna rösten ska inte flytta den stora bilden till en själv.
+      if (id !== KLIENT && värde > nivå) {
+        nivå = värde
+        starkast = id
+      }
+    }
+    for (const tile of videorutnat.querySelectorAll('.video-tile')) {
+      const talar = nu - (talarTider.get(tile.dataset.klient) ?? 0) < 900
+      if (tile.classList.contains('talar') !== talar) {
+        tile.classList.toggle('talar', talar)
+        skrivMedierad(tile)
+      }
+    }
+    if (starkast && starkast !== talareId) {
+      const tidigareTyst = nu - (talarTider.get(talareId) ?? 0) > 1200
+      if (!talareId || tidigareTyst) {
+        talareId = starkast
+        if (talarvy && !fokuseradId) uppdateraFokusLayout()
+      }
+    }
+  } finally {
+    mäterTalare = false
+  }
+}
+
+function startaTalarmätning() {
+  stoppaTalarmätning()
+  talarIntervall = setInterval(mätTalare, 300)
+}
+
+function stoppaTalarmätning() {
+  if (talarIntervall) clearInterval(talarIntervall)
+  talarIntervall = null
+  talarTider.clear()
+  talareId = null
+  egenLjudCtx?.close().catch(() => {})
+  egenLjudCtx = null
+  egenLjudAnalyser = null
+}
 
 function ritaDeltagare() {
   deltagarantal.textContent = String(deltagare.length)
   deltagarlista.replaceChildren()
-  for (const post of deltagare) {
+  // De som räckt upp handen står överst, i den ordning de bad om ordet.
+  const kö = talkö()
+  const ordnade = [...kö, ...deltagare.filter((post) => !post.handUppe)]
+  for (const post of ordnade) {
     const rad = el('div', 'deltagare-rad')
     const avatar = el('span', 'deltagare-avatar', post.initialer ?? '?')
     avatar.style.setProperty('--avatar-farg', post.farg ?? '#1a73e8')
     const text = el('span', 'deltagare-text')
     const status = el('span', 'deltagare-status', [
-      post.handUppe ? '✋ Handen uppe' : '',
+      post.handUppe ? `✋ Handen uppe${kö.length > 1 ? `, plats ${kö.indexOf(post) + 1}` : ''}` : '',
       post.mikrofon === false ? 'Mikrofon av' : '',
       post.kamera === false ? 'Kamera av' : '',
       post.skarm ? 'Delar skärm' : '',
@@ -266,6 +484,7 @@ function ritaDeltagare() {
       taBortTile(id)
     }
   }
+  uppdateraFokusLayout()
 }
 
 function ritaVäntande(lista) {
@@ -309,7 +528,11 @@ function synligaMeddelanden() {
     .join(' ').toLocaleLowerCase('sv').includes(fråga))
 }
 
-function ritaChatt() {
+function ritaChatt({ tillSlutet = false } = {}) {
+  // Den som läser äldre meddelanden ska inte kastas längst ner av ett nytt.
+  const vidSlutet = tillSlutet ||
+    chattlista.scrollHeight - chattlista.scrollTop - chattlista.clientHeight < 40
+  const läge = chattlista.scrollTop
   chattlista.replaceChildren()
   const poster = synligaMeddelanden()
   sparaChatt.disabled = spararChatt || !poster.length
@@ -334,10 +557,10 @@ function ritaChatt() {
     }
     chattlista.append(rad)
   }
-  chattlista.scrollTop = chattlista.scrollHeight
+  chattlista.scrollTop = vidSlutet ? chattlista.scrollHeight : läge
 }
 
-chattsök.addEventListener('input', ritaChatt)
+chattsök.addEventListener('input', () => ritaChatt({ tillSlutet: true }))
 
 sparaChatt.addEventListener('click', async () => {
   const poster = synligaMeddelanden()
@@ -407,9 +630,24 @@ async function gåMed() {
   if (!rum || !rumVy.hidden) return
   visaFel(lobbyFel, '')
   lobby.hidden = true
-  sättAktiv(kontrollMikrofon, mikrofonPå)
-  sättAktiv(kontrollKamera, kameraPå)
+  medieVäntar = !lobbyStröm
+  if (lobbyStröm) {
+    // Förhandsgranskningen i lobbyn lyckades redan - återanvänd strömmen
+    // istället för att be om kamera/mikrofon en gång till.
+    lokalStröm = lobbyStröm
+    lobbyStröm = null
+    stoppaLobbyMätare()
+    for (const spår of lokalStröm.getAudioTracks()) spår.enabled = mikrofonPå
+    for (const spår of lokalStröm.getVideoTracks()) {
+      spår.enabled = kameraPå
+      // Förhandsvisningen är liten; mötet får kamerans bättre upplösning.
+      spår.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 } }).catch(() => {})
+    }
+    bevakaSpår(lokalStröm)
+  }
   rumVy.hidden = false
+  uppdateraMedieknappar()
+  sättTalarvy(talarvy)
   rumTitel.textContent = rum.namn
   rumStatus.textContent = 'Ansluter…'
   visaFel(rumFel, '')
@@ -451,53 +689,69 @@ async function gåMed() {
     kamera: kameraPå,
     mikrofon: mikrofonPå,
   })
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  uppdateraTile(KLIENT)
 
+  strömFörsök = 0
   öppnaStröm()
   startaTid()
   startaKvalitetspolling()
+  startaTalarmätning()
 
-  if (lobbyStröm) {
-    // Förhandsgranskningen i lobbyn lyckades redan - återanvänd strömmen
-    // istället för att be om kamera/mikrofon en gång till.
-    lokalStröm = lobbyStröm
-    lobbyStröm = null
-    stoppaLobbyMätare()
-    for (const spår of lokalStröm.getAudioTracks()) spår.enabled = mikrofonPå
-    for (const spår of lokalStröm.getVideoTracks()) spår.enabled = kameraPå
-    medieVarning.hidden = true
-    visaFel(rumFel, '')
-  } else {
+  if (medieVäntar) {
     const nät = peerNät
     await startaMedia()
     if (peerNät !== nät) return
+    medieVäntar = false
+    // Nu är det känt om kameran och mikrofonen finns.
+    skickaMedia()
+  } else {
+    medieVarning.hidden = true
+    visaFel(rumFel, '')
   }
   peerNät.sättLokalStröm(lokalStröm)
   sättVideo(KLIENT, lokalStröm)
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  kopplaEgetLjud()
+  uppdateraMedieknappar()
+  uppdateraTile(KLIENT)
+  uppdateraRumsenheter()
 }
 
 function öppnaStröm() {
   es?.close()
-  es = new EventSource(`/api/moten/${rum.id}/strom?klient=${KLIENT}` +
-    `&kamera=${kameraPå ? 1 : 0}&mikrofon=${mikrofonPå ? 1 : 0}`)
+  clearTimeout(strömTimer)
+  const ström = new EventSource(`/api/moten/${rum.id}/strom?klient=${KLIENT}` +
+    `&kamera=${sänderKamera() ? 1 : 0}&mikrofon=${sänderMikrofon() ? 1 : 0}`)
+  es = ström
   es.onopen = () => {
+    strömFörsök = 0
     rumStatus.textContent = 'Uppkopplad'
+    if (rumFel.textContent.includes('Anslutningen till mötet')) visaFel(rumFel, '')
   }
   es.onerror = () => {
+    if (es !== ström) return
     peerNät?.stängAlla()
     rumStatus.textContent = 'Återansluter…'
+    // Vid ett nätavbrott försöker webbläsaren själv igen. Svarar servern
+    // med ett fel (omstart, utloggning, mellanhand) ger den upp för gott,
+    // och då måste sidan öppna en ny ström.
+    if (ström.readyState !== EventSource.CLOSED) return
+    clearTimeout(strömTimer)
+    const väntan = Math.min(15_000, 1000 * 2 ** strömFörsök)
+    strömFörsök++
+    strömTimer = setTimeout(() => återöppnaStröm(ström), väntan)
   }
   es.addEventListener('valkommen', (händelse) => {
     const data = JSON.parse(händelse.data)
     deltagare = data.deltagare ?? []
     chatt = data.chatt ?? []
     vantrumOverlay.hidden = true
+    rumVy.classList.remove('vantar')
     if (handUppe || skarmPå || deltagare.some(p => p.id === KLIENT &&
-        (p.mikrofon !== mikrofonPå || p.kamera !== kameraPå))) skickaMedia()
+        (p.mikrofon !== sänderMikrofon() || p.kamera !== sänderKamera()))) skickaMedia()
     ritaDeltagare()
-    ritaChatt()
-    if (data.vantande) ritaVäntande(data.vantande)
+    ritaChatt({ tillSlutet: true })
+    omröstningar.ersätt(data.omrostningar ?? [])
+    ritaVäntande(data.vantande ?? [])
     for (const post of deltagare) {
       if (post.id !== KLIENT) peerNät.anslut(post.id)
     }
@@ -505,17 +759,33 @@ function öppnaStröm() {
   es.addEventListener('vantar', () => {
     rumStatus.textContent = 'Väntar på att bli insläppt…'
     vantrumOverlay.hidden = false
+    // Det som kräver att man är med i mötet döljs tills man släppts in.
+    rumVy.classList.add('vantar')
   })
   es.addEventListener('insläppt', (händelse) => {
     vantrumOverlay.hidden = true
+    rumVy.classList.remove('vantar')
     rumStatus.textContent = 'Uppkopplad'
     // Valen kan ha ändrats under väntan innan servern tog emot mediestatus.
     skickaMedia()
     const data = JSON.parse(händelse.data)
     deltagare = data.deltagare ?? []
+    // Den som väntat har inte fått något av det som hänt i rummet.
+    if (Array.isArray(data.chatt)) {
+      chatt = data.chatt
+      ritaChatt({ tillSlutet: true })
+    }
+    omröstningar.ersätt(data.omrostningar ?? [])
     ritaDeltagare()
     for (const post of deltagare) {
       if (post.id !== KLIENT) peerNät.anslut(post.id)
+    }
+  })
+  es.addEventListener('omrostning', (händelse) => {
+    const { omrostning } = JSON.parse(händelse.data)
+    const ny = omröstningar.uppdatera(omrostning)
+    if (ny && !omrostning.avslutad && omrostningssektion.hidden) {
+      besked.visa(`Ny omröstning: ${omrostning.fraga}`, { text: 'Visa', kör: () => visaOmröstningar(true) })
     }
   })
   es.addEventListener('nekad', async () => {
@@ -545,7 +815,7 @@ function öppnaStröm() {
     const data = JSON.parse(händelse.data)
     chatt.push(data.meddelande)
     if (chatt.length > 200) chatt.shift()
-    ritaChatt()
+    ritaChatt({ tillSlutet: data.meddelande.av?.id === anvandare?.id })
   })
   es.addEventListener('reaktion', (händelse) => {
     const data = JSON.parse(händelse.data)
@@ -555,11 +825,46 @@ function öppnaStröm() {
     if (!mikrofonPå) return
     mikrofonPå = false
     for (const spår of lokalStröm?.getAudioTracks() ?? []) spår.enabled = false
-    sättAktiv(kontrollMikrofon, false)
-    uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+    uppdateraMedieknappar()
+    uppdateraTile(KLIENT)
     besked.visa('Mötesvärden stängde av din mikrofon')
     await skickaMedia()
   })
+}
+
+async function återöppnaStröm(gammal) {
+  if (es !== gammal || !rum) return
+  try {
+    const { svar } = await api('/api/autentisering/jag')
+    if (es !== gammal || !rum) return
+    if (svar.status === 401) {
+      rumStatus.textContent = 'Utloggad'
+      visaFel(rumFel, 'Du har loggats ut. Logga in igen i en ny flik och välj sedan Försök igen här, eller ladda om sidan.')
+      visaÅteranslut()
+      return
+    }
+  } catch {
+    // Nätet är nere: försök öppna strömmen ändå, den provar igen själv.
+  }
+  if (strömFörsök > 3) {
+    visaFel(rumFel, 'Anslutningen till mötet är bruten. Nya försök görs automatiskt.')
+  }
+  öppnaStröm()
+}
+
+// Efter en utloggning görs inga fler automatiska försök. Knappen låter
+// användaren prova igen när hen har loggat in.
+function visaÅteranslut() {
+  if (rumFel.querySelector('button')) return
+  const knapp = el('button', 'knapp-liten', 'Försök igen')
+  knapp.type = 'button'
+  knapp.id = 'strom-forsok'
+  knapp.addEventListener('click', () => {
+    visaFel(rumFel, '')
+    strömFörsök = 0
+    if (rum) öppnaStröm()
+  })
+  rumFel.append(' ', knapp)
 }
 
 const LJUDBEGRÄNSNINGAR = {
@@ -579,7 +884,7 @@ async function startaMedia() {
       throw new Error('mediaDevices saknas')
     }
     try {
-      ström = await navigator.mediaDevices.getUserMedia({
+      ström = await öppnaMedValdaEnheter(enhetsval, {
         audio: LJUDBEGRÄNSNINGAR,
         video: { width: { ideal: 1280 }, height: { ideal: 720 } },
       })
@@ -604,6 +909,7 @@ async function startaMedia() {
     lokalStröm = ström
     for (const spår of lokalStröm.getAudioTracks()) spår.enabled = mikrofonPå
     for (const spår of lokalStröm.getVideoTracks()) spår.enabled = kameraPå
+    bevakaSpår(lokalStröm)
     medieVarning.hidden = true
     visaFel(rumFel, '')
     return true
@@ -622,7 +928,7 @@ async function startaMedia() {
 async function startaLobbyFörhandsgranskning() {
   if (lobbyStröm || !navigator.mediaDevices?.getUserMedia) return
   try {
-    const ström = await navigator.mediaDevices.getUserMedia({
+    const ström = await öppnaMedValdaEnheter(enhetsval, {
       audio: LJUDBEGRÄNSNINGAR,
       video: { width: { ideal: 640 }, height: { ideal: 360 } },
     })
@@ -632,6 +938,7 @@ async function startaLobbyFörhandsgranskning() {
     }
     lobbyStröm = ström
     uppdateraFörhandsvisning()
+    lobbyEnheter.uppdatera(aktivaEnheter(lobbyStröm))
   } catch {
     return // Tyst - det riktiga felet visas först när man faktiskt går med.
   }
@@ -722,7 +1029,10 @@ medieForsok.addEventListener('click', async () => {
     if (ok && rum && peerNät) {
       peerNät.sättLokalStröm(lokalStröm)
       sättVideo(KLIENT, lokalStröm)
-      uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+      kopplaEgetLjud()
+      uppdateraMedieknappar()
+      uppdateraTile(KLIENT)
+      uppdateraRumsenheter()
       await skickaMedia()
     }
   } finally {
@@ -737,10 +1047,7 @@ async function skickaMedia() {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       fran: KLIENT,
-      kamera: kameraPå,
-      mikrofon: mikrofonPå,
-      skarm: skarmPå,
-      handUppe,
+      ...egenStatus(),
     }),
   }).catch(() => {})
 }
@@ -774,19 +1081,27 @@ document.addEventListener('keydown', (event) => {
 })
 
 kontrollMikrofon.addEventListener('click', async () => {
+  if (kontrollMikrofon.classList.contains('saknas')) {
+    medieForsok.click()
+    return
+  }
   mikrofonPå = !mikrofonPå
   for (const spår of lokalStröm?.getAudioTracks() ?? []) spår.enabled = mikrofonPå
-  sättAktiv(kontrollMikrofon, mikrofonPå)
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  uppdateraMedieknappar()
+  uppdateraTile(KLIENT)
   await skickaMedia()
 })
 
 kontrollKamera.addEventListener('click', async () => {
+  if (kontrollKamera.classList.contains('saknas')) {
+    medieForsok.click()
+    return
+  }
   kameraPå = !kameraPå
   for (const spår of lokalStröm?.getVideoTracks() ?? []) spår.enabled = kameraPå
   for (const spår of bakgrundStröm?.getVideoTracks() ?? []) spår.enabled = kameraPå
-  sättAktiv(kontrollKamera, kameraPå)
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  uppdateraMedieknappar()
+  uppdateraTile(KLIENT)
   await skickaMedia()
 })
 
@@ -858,7 +1173,7 @@ async function startaBakgrund(läge = 'oskarp') {
   await peerNät?.bytVideosspår(utspår)
   sättVideo(KLIENT, bakgrundStröm)
   kontrollBakgrund.classList.add('aktiv')
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  uppdateraTile(KLIENT)
 }
 
 async function stoppaBakgrund() {
@@ -876,7 +1191,7 @@ async function stoppaBakgrund() {
   const kameraSpår = lokalStröm?.getVideoTracks()[0] ?? null
   await peerNät?.bytVideosspår(kameraSpår)
   if (lokalStröm && kameraSpår) sättVideo(KLIENT, lokalStröm)
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  uppdateraTile(KLIENT)
 }
 
 function växlaPopover(popover, knapp) {
@@ -942,6 +1257,7 @@ kontrollSkarm.addEventListener('click', async () => {
     const medie = egenTile?.querySelector('.video-medie')
     if (medie) medie.textContent = 'Delar skärm'
     skarmStröm.getVideoTracks()[0].onended = stoppaSkarm
+    uppdateraFokusLayout()
     await skickaMedia()
   } catch {
     if (peerNät === nät) visaFel(rumFel, 'Skärmdelningen avbröts.')
@@ -954,7 +1270,7 @@ kontrollHand.addEventListener('click', async () => {
   handUppe = !handUppe
   sättAktiv(kontrollHand, handUppe)
   kontrollHand.textContent = handUppe ? 'Sänk handen' : 'Räck upp handen'
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå, handUppe })
+  uppdateraTile(KLIENT)
   await skickaMedia()
 })
 
@@ -1002,7 +1318,8 @@ async function stoppaSkarm() {
   const kameraSpår = lokalStröm?.getVideoTracks()[0] ?? null
   await peerNät?.bytVideosspår(kameraSpår)
   if (lokalStröm && kameraSpår) sättVideo(KLIENT, lokalStröm)
-  uppdateraTile(KLIENT, { kamera: kameraPå, mikrofon: mikrofonPå })
+  uppdateraTile(KLIENT)
+  uppdateraFokusLayout()
   await skickaMedia()
 }
 
@@ -1125,8 +1442,12 @@ async function lämna() {
   }
   es?.close()
   es = null
+  clearTimeout(strömTimer)
+  medieVäntar = false
   stoppaTid()
   stoppaKvalitetspolling()
+  stoppaTalarmätning()
+  if (enhetsdialog.open) enhetsdialog.close()
   fokuseradId = null
   uppdateraFokusLayout()
   peerNät?.stängAlla()
@@ -1141,6 +1462,7 @@ async function lämna() {
   videorutnat.replaceChildren()
   rum = null
   vantrumOverlay.hidden = true
+  rumVy.classList.remove('vantar')
   ritaVäntande([])
   ritaDeltagare()
   rumVy.hidden = true
@@ -1152,6 +1474,9 @@ async function lämna() {
   chattfält.value = ''
   chattsök.value = ''
   ritaChatt()
+  omröstningar.töm()
+  visaOmröstningar(false)
+  visaFel(omrostningsfel, '')
   lobbyMikrofon.checked = mikrofonPå
   lobbyKamera.checked = kameraPå
   skarmPå = false
@@ -1180,16 +1505,260 @@ kontrollLamna.addEventListener('click', async () => {
 })
 window.addEventListener('pagehide', () => {
   if (rum) {
+    // sidbyte: en värd som laddar om ska inte öppna väntrummet för alla.
     fetch(`/api/moten/${rum.id}/lamna`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ fran: KLIENT }),
+      body: JSON.stringify({ fran: KLIENT, sidbyte: true }),
       keepalive: true,
     }).catch(() => {})
   }
   // Förhandsgranskningsströmmen i lobbyn äger inte rum-sessionen - stoppa
   // den explicit om man aldrig gick med, annars lämnas kameran/mikrofonen på.
   lobbyStröm?.getTracks().forEach((spår) => spår.stop())
+})
+
+// --- Enheter ---------------------------------------------------------
+
+const enhetsdialog = document.querySelector('#enhetsdialog')
+const enhetsfel = document.querySelector('#enhetsfel')
+const enheterSaknas = document.querySelector('#enheter-saknas')
+const kontrollEnheter = document.querySelector('#kontroll-enheter')
+
+function aktivaEnheter(ström) {
+  return {
+    mikrofon: ström?.getAudioTracks()[0]?.getSettings?.().deviceId ?? enhetsval.mikrofon,
+    kamera: ström?.getVideoTracks()[0]?.getSettings?.().deviceId ?? enhetsval.kamera,
+    hogtalare: enhetsval.hogtalare,
+  }
+}
+
+function sättHögtalare(video) {
+  if (!enhetsval.hogtalare || !kanVäljaHögtalare()) return
+  video.setSinkId(enhetsval.hogtalare).catch(() => {})
+}
+
+function kommIhåg(slag, deviceId) {
+  enhetsval[slag] = deviceId
+  sparaEnhetsval(enhetsval)
+}
+
+async function nyttSpår(slag, deviceId) {
+  const ström = await navigator.mediaDevices.getUserMedia(slag === 'mikrofon'
+    ? { audio: { ...LJUDBEGRÄNSNINGAR, deviceId: { exact: deviceId } } }
+    : { video: { width: { ideal: 1280 }, height: { ideal: 720 }, deviceId: { exact: deviceId } } })
+  return ström.getTracks()[0]
+}
+
+// Byter mikrofon eller kamera mitt i mötet. Det nya spåret öppnas först, så
+// att ett misslyckat byte lämnar den gamla enheten i drift.
+async function bytEnhetIMötet(slag, deviceId) {
+  if (slag === 'hogtalare') {
+    kommIhåg(slag, deviceId)
+    for (const video of videorutnat.querySelectorAll('.video-tile video')) {
+      if (video.closest('.video-tile').dataset.klient !== KLIENT) {
+        await video.setSinkId(deviceId).catch(() => {
+          visaFel(enhetsfel, 'Högtalaren kunde inte väljas.')
+        })
+      }
+    }
+    return
+  }
+  const typ = slag === 'mikrofon' ? 'audio' : 'video'
+  const nät = peerNät
+  let spår
+  try {
+    spår = await nyttSpår(slag, deviceId)
+  } catch (fel) {
+    visaFel(enhetsfel, `Enheten kunde inte öppnas (${fel?.name ?? 'fel'}). Den tidigare används fortfarande.`)
+    return
+  }
+  if (!nät || peerNät !== nät || !lokalStröm) {
+    spår.stop()
+    return
+  }
+  kommIhåg(slag, deviceId)
+  spår.enabled = typ === 'audio' ? mikrofonPå : kameraPå
+  for (const gammalt of lokalStröm.getTracks().filter((kandidat) => kandidat.kind === typ)) {
+    gammalt.onended = null
+    lokalStröm.removeTrack(gammalt)
+    gammalt.stop()
+  }
+  lokalStröm.addTrack(spår)
+  bevakaSpår(lokalStröm)
+  if (typ === 'audio') {
+    await peerNät.bytSpår('audio', spår)
+    kopplaEgetLjud()
+  } else if (bakgrundPå) {
+    await startaBakgrund(bakgrundLäge)
+  } else if (!skarmPå) {
+    // Under skärmdelning sänds skärmen; kameran kommer tillbaka efteråt.
+    await peerNät.bytSpår('video', spår)
+    sättVideo(KLIENT, lokalStröm)
+  }
+  uppdateraMedieknappar()
+  uppdateraTile(KLIENT)
+  skickaMedia()
+}
+
+// En enhet som dras ur avslutar sitt spår. Byt då till en som finns kvar.
+function bevakaSpår(ström) {
+  for (const spår of ström.getTracks()) {
+    spår.onended = () => enhetFörsvann(spår)
+  }
+}
+
+async function enhetFörsvann(spår) {
+  if (!rum || !lokalStröm?.getTracks().includes(spår)) return
+  const slag = spår.kind === 'audio' ? 'mikrofon' : 'kamera'
+  const namn = slag === 'mikrofon' ? 'Mikrofonen' : 'Kameran'
+  lokalStröm.removeTrack(spår)
+  const nät = peerNät
+  let nytt = null
+  try {
+    const ström = await navigator.mediaDevices.getUserMedia(slag === 'mikrofon'
+      ? { audio: LJUDBEGRÄNSNINGAR }
+      : { video: { width: { ideal: 1280 }, height: { ideal: 720 } } })
+    nytt = ström.getTracks()[0]
+  } catch {
+    nytt = null
+  }
+  if (!nät || peerNät !== nät || !lokalStröm) {
+    nytt?.stop()
+    return
+  }
+  if (nytt) {
+    nytt.enabled = slag === 'mikrofon' ? mikrofonPå : kameraPå
+    lokalStröm.addTrack(nytt)
+    bevakaSpår(lokalStröm)
+    besked.visa(`${namn} kopplades från. Bytte till ${nytt.label || 'en annan enhet'}.`)
+  } else {
+    besked.visa(`${namn} kopplades från och ingen annan hittades.`)
+  }
+  if (slag === 'mikrofon') {
+    await peerNät.bytSpår('audio', nytt)
+    kopplaEgetLjud()
+  } else if (bakgrundPå) {
+    if (nytt) await startaBakgrund(bakgrundLäge)
+    else await stoppaBakgrund()
+  } else if (!skarmPå) {
+    await peerNät.bytSpår('video', nytt)
+    sättVideo(KLIENT, lokalStröm)
+  }
+  uppdateraMedieknappar()
+  uppdateraTile(KLIENT)
+  uppdateraRumsenheter()
+  skickaMedia()
+}
+
+const rumEnheter = skapaEnhetsval(document.querySelector('#rum-enheter'), {
+  prefix: 'rum-enhet',
+  påVal: async (slag, deviceId) => {
+    visaFel(enhetsfel, '')
+    const rot = document.querySelector('#rum-enheter')
+    rot.inert = true
+    try {
+      await bytEnhetIMötet(slag, deviceId)
+    } finally {
+      rot.inert = false
+      await uppdateraRumsenheter()
+    }
+  },
+})
+
+async function uppdateraRumsenheter() {
+  const enheter = await rumEnheter.uppdatera(aktivaEnheter(lokalStröm))
+  enheterSaknas.hidden = enheter.some((enhet) => enhet.label)
+}
+
+const lobbyEnheter = skapaEnhetsval(document.querySelector('#lobby-enheter'), {
+  prefix: 'lobby-enhet',
+  påVal: async (slag, deviceId) => {
+    kommIhåg(slag, deviceId)
+    if (slag === 'hogtalare' || lobby.hidden) return
+    // Förhandsvisningen startas om med den valda enheten.
+    lobbyStröm?.getTracks().forEach((spår) => spår.stop())
+    lobbyStröm = null
+    stoppaLobbyMätare()
+    await startaLobbyFörhandsgranskning()
+  },
+})
+
+kontrollEnheter.addEventListener('click', async () => {
+  visaFel(enhetsfel, '')
+  if (!enhetsdialog.open) enhetsdialog.showModal()
+  await uppdateraRumsenheter()
+})
+document.querySelector('#enheter-stang').addEventListener('click', () => enhetsdialog.close())
+enhetsdialog.addEventListener('close', () => kontrollEnheter.focus())
+
+navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+  if (!lobby.hidden) lobbyEnheter.uppdatera(aktivaEnheter(lobbyStröm))
+  else uppdateraRumsenheter()
+})
+
+// --- Omröstningar ----------------------------------------------------
+
+const omrostningssektion = document.querySelector('#omrostningssektion')
+const omrostningsfel = document.querySelector('#omrostningsfel')
+const omrostningsform = document.querySelector('#omrostningsform')
+const omrostningsantal = document.querySelector('#omrostningsantal')
+const nyOmröstning = document.querySelector('#ny-omrostning')
+const kontrollOmröstning = document.querySelector('#kontroll-omrostning')
+
+const omröstningar = skapaOmröstningar({
+  lista: document.querySelector('#omrostningslista'),
+  form: omrostningsform,
+  konto: () => anvandare?.id ?? null,
+  ärVärd: () => Boolean(anvandare?.id) && anvandare.id === rum?.skapadAv,
+  visaFel: (text) => visaFel(omrostningsfel, text),
+  skicka: async (väg, kropp) => {
+    if (!rum) return 'Mötet är inte anslutet.'
+    try {
+      const { svar, data } = await api(`/api/moten/${rum.id}/${väg}`, jsonKropp({ fran: KLIENT, ...kropp }, 'POST'))
+      return svar.ok ? null : felmeddelande(svar, data)
+    } catch {
+      return 'Det gick inte att nå servern. Försök igen.'
+    }
+  },
+  påÄndring: () => {
+    const väntar = omröstningar?.obesvarade() ?? 0
+    omrostningsantal.textContent = String(omröstningar?.pågående() ?? 0)
+    omrostningsantal.hidden = !(omröstningar?.pågående() ?? 0)
+    kontrollOmröstning.textContent = väntar ? `Omröstning (${väntar})` : 'Omröstning'
+    kontrollOmröstning.title = väntar
+      ? `${väntar} omröstning${väntar === 1 ? '' : 'ar'} väntar på din röst`
+      : 'Omröstningar'
+  },
+})
+omröstningar.återställFormulär()
+
+function visaOmröstningar(synlig) {
+  omrostningssektion.hidden = !synlig
+  sättAktiv(kontrollOmröstning, synlig)
+  if (synlig) {
+    rumPanel.classList.remove('dold')
+    omrostningssektion.scrollIntoView({ block: 'start' })
+  }
+}
+
+kontrollOmröstning.addEventListener('click', () => {
+  visaOmröstningar(omrostningssektion.hidden)
+  if (!omrostningssektion.hidden) (omrostningssektion.querySelector('.omrostning input') ?? nyOmröstning).focus()
+})
+
+function visaOmröstningsformulär(synlig) {
+  omrostningsform.hidden = !synlig
+  nyOmröstning.setAttribute('aria-expanded', String(synlig))
+  nyOmröstning.textContent = synlig ? 'Avbryt' : 'Ny omröstning'
+  if (synlig) omrostningsform.querySelector('[name=fraga]').focus()
+  else visaFel(omrostningsfel, '')
+}
+
+nyOmröstning.addEventListener('click', () => visaOmröstningsformulär(omrostningsform.hidden))
+omrostningsform.addEventListener('skapad', () => {
+  visaOmröstningsformulär(false)
+  nyOmröstning.focus()
 })
 
 // Bara ett rumsval åt gången. Annars kan ett sent svar byta rum mitt i samtalet.

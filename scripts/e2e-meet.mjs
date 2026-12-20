@@ -8,6 +8,8 @@ import {
   skapaWebbläsare,
   startaServer,
 } from './e2e/hjalp.mjs'
+import { körFelkontroller } from './e2e/meet-fel.mjs'
+import { körFunktionskontroller } from './e2e/meet-funktioner.mjs'
 
 const e2e = skapaE2E()
 
@@ -17,7 +19,8 @@ async function main() {
   const browser = await skapaWebbläsare({
     args: [
       '--use-fake-ui-for-media-stream',
-      '--use-fake-device-for-media-stream',
+      // Två låtsaskameror, så att byte av enhet går att prova.
+      '--use-fake-device-for-media-stream=device-count=2',
       '--autoplay-policy=no-user-gesture-required',
       '--disable-features=WebRtcHideLocalIpsWithMdns',
     ],
@@ -347,6 +350,10 @@ async function main() {
     await tre.page.goBack()
     await tre.page.waitForSelector('#lobby:visible')
     e2e.kolla('bakåt återgår till lobbyn utan att gå med', await tre.page.isHidden('#rum'))
+    for (const { kontext } of [ett, två, tre]) await kontext.close()
+    await körFelkontroller({ e2e, server, sidaFör })
+    for (const { kontext } of e2e.sidor.slice(3)) await kontext.close()
+    await körFunktionskontroller({ e2e, server, sidaFör })
     const oväntade = e2e.sidfel.filter((text) =>
       !/Failed to load resource/.test(text) &&
       !/status of 401/.test(text))

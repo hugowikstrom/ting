@@ -389,6 +389,9 @@ Alla appar använder samma lista för mottagare, deltagare och ansvariga.
 | POST   | `/api/moten/:id/chatt`           | skickar ett chattmeddelande          |
 | POST   | `/api/moten/:id/media`           | uppdaterar kamera/mikrofon/skärm     |
 | POST   | `/api/moten/:id/lamna`           | lämnar rummet                        |
+| POST   | `/api/moten/:id/omrostning`      | startar en omröstning i rummet       |
+| POST   | `/api/moten/:id/rosta`           | röstar, ändrar eller tar tillbaka en röst |
+| POST   | `/api/moten/:id/avsluta-omrostning` | avslutar och skriver resultatet i chatten |
 | GET/POST | `/api/uppgifter/listor`        | listar eller skapar listor           |
 | PUT/DELETE | `/api/uppgifter/listor/:id` | ändrar eller tar bort en lista      |
 | GET    | `/api/uppgifter?lista=&status=&fran=&till=&q=` | listar uppgifter |

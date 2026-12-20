@@ -47,6 +47,10 @@ import {
   lasRum,
   listaRum,
   lämnaRum,
+  publiktRum,
+  rösta,
+  skapaOmröstning,
+  avslutaOmröstning,
   signalera,
   skapaRum,
   skickaChatt,
@@ -511,7 +515,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
     // --- Mötesrum (metadata; signaleringen byggs i Meet-fasen) ---------
     if (stig === '/api/moten' && req.method === 'GET') {
       const moten = (await listaRum(dataDir)).map((rum) => ({
-        ...rum,
+        ...publiktRum(rum),
         aktiva: aktivaDeltagare(rum.id).length,
       }))
       svara(res, 200, { moten })
@@ -524,7 +528,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         namn: indata?.namn,
         skapadAv: anvandare?.id ?? null,
       })
-      svara(res, 201, { rum })
+      svara(res, 201, { rum: publiktRum(rum) })
       return true
     }
 
@@ -604,11 +608,11 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 404, { fel: 'Hittades inte' })
         return true
       }
-      svara(res, 200, { rum: { ...rum, deltagare: aktivaDeltagare(rum.id) } })
+      svara(res, 200, { rum: { ...publiktRum(rum), deltagare: aktivaDeltagare(rum.id) } })
       return true
     }
 
-    const mötesÅtgärd = stig.match(/^\/api\/moten\/([^/]+)\/(signal|chatt|media|lamna|reaktion|tysta-alla|slapp-in|neka)$/)
+    const mötesÅtgärd = stig.match(/^\/api\/moten\/([^/]+)\/(signal|chatt|media|lamna|reaktion|tysta-alla|slapp-in|neka|omrostning|rosta|avsluta-omrostning)$/)
     if (mötesÅtgärd) {
       if (req.method !== 'POST') {
         svara(res, 405, { fel: 'Metoden stöds inte' })
@@ -660,7 +664,22 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 202, { ok: true })
         return true
       }
-      lämnaRum(mötesÅtgärd[1], kropp?.fran)
+      if (mötesÅtgärd[2] === 'omrostning') {
+        const omrostning = await skapaOmröstning(dataDir, mötesÅtgärd[1], { ...kropp, anvandare })
+        svara(res, 201, { omrostning })
+        return true
+      }
+      if (mötesÅtgärd[2] === 'rosta') {
+        const omrostning = await rösta(dataDir, mötesÅtgärd[1], { ...kropp, anvandare })
+        svara(res, 200, { omrostning })
+        return true
+      }
+      if (mötesÅtgärd[2] === 'avsluta-omrostning') {
+        const omrostning = await avslutaOmröstning(dataDir, mötesÅtgärd[1], { ...kropp, anvandare })
+        svara(res, 200, { omrostning })
+        return true
+      }
+      lämnaRum(mötesÅtgärd[1], kropp?.fran, { sidbyte: kropp?.sidbyte === true })
       svara(res, 204, null)
       return true
     }
