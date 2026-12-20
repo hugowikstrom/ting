@@ -129,20 +129,24 @@ async function main() {
     await page.waitForSelector('.objekt-namn:has-text("Mötesanteckningar")', { timeout: 5000 })
     e2e.kolla('dokumentet syns i Drive med rätt namn', true)
 
-    // Två flikar: den som öppnades först men sparar sist får 409.
+    // Två flikar med samma version. Håll tillbaka nättrafiken så att båda
+    // hunnit skriva innan A sparas. B måste få konflikten via händelseströmmen
+    // innan dess egen sparning får nå servern.
     await page.goto(`${server.bas}/dokument?id=${id}`)
     await page.waitForSelector('.dok-rubrik')
     const { page: page2 } = await e2e.nySida(browser)
     await page2.goto(`${server.bas}/dokument?id=${id}`)
     await page2.waitForSelector('.dok-rubrik')
 
-    // Båda flikarna skriver med osparade ändringar samtidigt (realistiskt
-    // samtidig-redigeringsscenario) — fliken som sparar sist ska få
-    // konflikten direkt via sin egen SSE-ström istället för att behöva vänta
-    // på ett eget misslyckat sparningsförsök. Skriver man istället EFTER att
-    // den andra fliken redan hunnit spara (inga osparade ändringar än) laddar
-    // den tysta auto-uppdateringen om sidan istället för att visa konflikt —
-    // se "andra fliken uppdateras automatiskt" längre ner.
+    const sparväg = `**/api/dokument/${id}?klient=*`
+    const bådaSkrivit = Promise.withResolvers()
+    const konfliktVisad = Promise.withResolvers()
+    for (const [flik, spärr] of [[page, bådaSkrivit], [page2, konfliktVisad]]) {
+      await flik.route(sparväg, async rutt => {
+        if (rutt.request().method() === 'PUT') await spärr.promise
+        await rutt.continue()
+      })
+    }
     await page.click('.dok-rubrik')
     await page.keyboard.press('End')
     await page.keyboard.type(' A')
@@ -150,8 +154,12 @@ async function main() {
     await page2.click('.dok-rubrik')
     await page2.keyboard.press('End')
     await page2.keyboard.type(' B')
-
-    await page.waitForTimeout(1600)
+    bådaSkrivit.resolve()
+    try {
+      await page2.waitForSelector('#konflikt', { timeout: 8000 })
+    } finally {
+      konfliktVisad.resolve()
+    }
 
     e2e.kolla('den andra fliken får konflikt', await page2.locator('#konflikt').isVisible())
     e2e.kolla('den första fliken har ingen konflikt', !(await page.locator('#konflikt').isVisible()))
