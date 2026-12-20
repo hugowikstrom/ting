@@ -35,9 +35,14 @@ const INTRO = {
   projekt: 'Projekt',
   kontakter: 'Kontakter',
 }
-for (const [nyckel, namn] of Object.entries(INTRO)) {
+const LIGGANDE = {
+  wasm: 'WebAssembly',
+  varianter: 'webb, mobil och WebAssembly',
+}
+for (const [nyckel, namn] of Object.entries({ ...INTRO, ...LIGGANDE })) {
   FILMER[`intro-${nyckel}`] = {
     kalla: `/filmer/intro-${nyckel}.mp4`,
+    mobil: INTRO[nyckel] ? `/filmer/intro-${nyckel}-mobil.mp4` : null,
     beskrivning: `Introduktion till ${namn}`,
     text: `Introduktion till ${namn} i ting. Med berättarröst.`,
     rubrik: 'Introduktionsfilm',
@@ -73,7 +78,16 @@ function skapaDialog() {
   const text = document.createElement('p')
   text.className = 'filmdialog-text'
 
-  innehall.append(stang, video, text)
+  const fler = document.createElement('nav')
+  fler.setAttribute('aria-label', 'Fler introduktionsfilmer')
+  for (const [id, titel] of Object.entries({ start: 'Skrivbordet', varianter: 'Välj variant', wasm: 'WebAssembly' })) {
+    const knapp = document.createElement('button')
+    knapp.type = 'button'
+    knapp.dataset.film = `intro-${id}`
+    knapp.textContent = titel
+    fler.append(knapp)
+  }
+  innehall.append(stang, video, text, fler)
   dialog.append(innehall)
 
   dialog.addEventListener('click', (handelse) => {
@@ -81,11 +95,11 @@ function skapaDialog() {
   })
   dialog.addEventListener('close', () => video.pause())
 
-  return { dialog, video, text }
+  return { dialog, video, text, fler }
 }
 
 if (!document.querySelector('.filmdialog')) {
-  const { dialog, video, text } = skapaDialog()
+  const { dialog, video, text, fler } = skapaDialog()
   document.body.append(dialog)
 
   document.addEventListener('click', (handelse) => {
@@ -95,8 +109,11 @@ if (!document.querySelector('.filmdialog')) {
 
     const nyckel = knapp.dataset.film || STANDARD
     const film = valjFilm(nyckel)
-    if (video.dataset.nyckel !== nyckel) {
-      video.src = film.kalla
+    const kalla = film.mobil && matchMedia('(max-width: 640px)').matches ? film.mobil : film.kalla
+    fler.hidden = !document.body.classList.contains('start')
+    for (const val of fler.children) val.hidden = val.dataset.film === nyckel
+    if (video.getAttribute('src') !== kalla) {
+      video.src = kalla
       video.dataset.nyckel = nyckel
       video.setAttribute('aria-label', film.beskrivning)
       dialog.setAttribute('aria-label', film.rubrik ?? 'Jämförelsefilm')
