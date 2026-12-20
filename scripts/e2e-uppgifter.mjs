@@ -112,6 +112,9 @@ async function kantfall(page, server, browser) {
 
   // --- Snabbdatum --------------------------------------------------
   const fall = [
+    ['Fira den 6 juni 2031', 'Fira', '2031-06-06'],
+    ['Årsmöte 2028-02-29', 'Årsmöte', '2028-02-29'],
+    ['Arkivera 1/5/2032', 'Arkivera', '2032-05-01'],
     ['Ring banken i dag', 'Ring banken', datum(0)],
     ['Skicka brev i morgon', 'Skicka brev', datum(1)],
     ['Boka resa om 2 veckor', 'Boka resa', datum(14)],

@@ -26,13 +26,16 @@ function två(tal) {
   return String(tal).padStart(2, '0')
 }
 
-// Nästa gång dagen infaller, i år eller nästa år. null för t.ex. 31/2.
-function nästaDatum(dag, månad, nu) {
-  for (const år of [Number(nu.slice(0, 4)), Number(nu.slice(0, 4)) + 1]) {
+// Upp till åtta år mellan skottdagar kring t.ex. år 2100.
+function nästaDatum(dag, månad, nu, angivetÅr) {
+  const start = Number(angivetÅr ?? nu.slice(0, 4))
+  const slut = angivetÅr ? start : start + 8
+  for (let år = start; år <= slut; år += 1) {
+    if (år < 1000 || år > 9999) return null
     const prov = new Date(år, månad - 1, dag)
     if (prov.getMonth() !== månad - 1 || prov.getDate() !== dag) continue
     const text = `${år}-${två(månad)}-${två(dag)}`
-    if (text >= nu) return text
+    if (angivetÅr || text >= nu) return text
   }
   return null
 }
@@ -71,16 +74,22 @@ export function tolkaSnabbdatum(text, nu = idag()) {
     return { titel: utan(text, dagTräff), förfaller: datum }
   }
 
-  const månadTräff = text.match(mönster(`(?:den )?(\\d{1,2}) (${Object.keys(MÅNADER).join('|')})`))
+  const månadTräff = text.match(mönster(`(?:den )?(\\d{1,2}) (${Object.keys(MÅNADER).join('|')})(?: (\\d{4}))?`))
   if (månadTräff) {
-    const datum = nästaDatum(Number(månadTräff[1]), MÅNADER[månadTräff[2].toLowerCase()], nu)
+    const datum = nästaDatum(Number(månadTräff[1]), MÅNADER[månadTräff[2].toLowerCase()], nu, månadTräff[3])
     if (datum) return { titel: utan(text, månadTräff), förfaller: datum }
   }
 
+  const iso = text.match(mönster('(\\d{4})-(\\d{2})-(\\d{2})'))
+  if (iso) {
+    const datum = nästaDatum(Number(iso[3]), Number(iso[2]), nu, iso[1])
+    if (datum) return { titel: utan(text, iso), förfaller: datum }
+  }
+
   // Dag/månad tolkas bara sist i texten: "Betala 1/2 av hyran" är inget datum.
-  const snedTräff = text.match(new RegExp(`${FÖRE}(\\d{1,2})/(\\d{1,2})\\s*$`, 'u'))
+  const snedTräff = text.match(new RegExp(`${FÖRE}(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}))?\\s*$`, 'u'))
   if (snedTräff) {
-    const datum = nästaDatum(Number(snedTräff[1]), Number(snedTräff[2]), nu)
+    const datum = nästaDatum(Number(snedTräff[1]), Number(snedTräff[2]), nu, snedTräff[3])
     if (datum) return { titel: utan(text, snedTräff), förfaller: datum }
   }
 

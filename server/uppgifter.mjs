@@ -132,28 +132,36 @@ export async function lasLista(dataDir, id) {
   return post?.typ === 'uppgiftslista' ? post : null
 }
 
+// En lista får inte försvinna mellan kontroll och skrivning av en uppgift.
+// Två borttagningar får inte heller båda räkna den andras lista som kvar.
 export async function säkerställStandardLista(dataDir) {
+  return serialisera(listMapp(dataDir), () => hittaEllerSkapaStandard(dataDir))
+}
+
+async function hittaEllerSkapaStandard(dataDir) {
   const listor = await listaListor(dataDir)
   if (listor.length) return listor[0]
-  return skapaLista(dataDir, { namn: 'Mina uppgifter', farg: '#1a73e8' })
+  return skrivNyLista(dataDir, { namn: 'Mina uppgifter', farg: '#1a73e8' })
 }
 
 export async function skapaLista(dataDir, indata) {
-  return serialisera('uppgiftslista-skapande', async () => {
-    const nu = nuIso()
-    const lista = saneraLista(indata, {
-      id: skapaId(),
-      version: 1,
-      skapad: nu,
-      andrad: nu,
-    })
-    await skrivJson(join(listMapp(dataDir), `${lista.id}.json`), lista)
-    return lista
+  return serialisera(listMapp(dataDir), () => skrivNyLista(dataDir, indata))
+}
+
+async function skrivNyLista(dataDir, indata) {
+  const nu = nuIso()
+  const lista = saneraLista(indata, {
+    id: skapaId(),
+    version: 1,
+    skapad: nu,
+    andrad: nu,
   })
+  await skrivJson(join(listMapp(dataDir), `${lista.id}.json`), lista)
+  return lista
 }
 
 export async function sparaLista(dataDir, id, indata) {
-  return serialisera(`uppgiftslista:${id}`, async () => {
+  return serialisera(listMapp(dataDir), async () => {
     const befintlig = await lasLista(dataDir, id)
     if (!befintlig) fel(404, 'Listan finns inte')
     if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
@@ -173,7 +181,7 @@ export async function sparaLista(dataDir, id, indata) {
 }
 
 export async function taBortLista(dataDir, id) {
-  return serialisera(`uppgiftslista:${id}`, async () => {
+  return serialisera(listMapp(dataDir), async () => {
     const befintlig = await lasLista(dataDir, id)
     if (!befintlig) return false
     const listor = await listaListor(dataDir)
@@ -257,16 +265,16 @@ export async function lasUppgift(dataDir, id) {
 }
 
 export async function skapaUppgift(dataDir, indata, { skapadAv = null } = {}) {
-  await säkerställStandardLista(dataDir)
-  const lista = await lasLista(dataDir, indata?.listaId)
-  if (!lista) fel(400, 'Listan finns inte')
-  if (indata?.ansvarigId && !giltigtId(indata.ansvarigId)) {
-    fel(400, 'Ogiltig ansvarig')
-  }
-  if (indata?.ansvarigId && !(await lasAnvandare(dataDir, indata.ansvarigId))) {
-    fel(400, 'Ansvarig finns inte')
-  }
-  return serialisera(`uppgift-skapande:${lista.id}`, async () => {
+  return serialisera(listMapp(dataDir), async () => {
+    await hittaEllerSkapaStandard(dataDir)
+    const lista = await lasLista(dataDir, indata?.listaId)
+    if (!lista) fel(400, 'Listan finns inte')
+    if (indata?.ansvarigId && !giltigtId(indata.ansvarigId)) {
+      fel(400, 'Ogiltig ansvarig')
+    }
+    if (indata?.ansvarigId && !(await lasAnvandare(dataDir, indata.ansvarigId))) {
+      fel(400, 'Ansvarig finns inte')
+    }
     const nu = nuIso()
     const uppgift = saneraUppgift(indata, {
       id: skapaId(),
@@ -281,7 +289,7 @@ export async function skapaUppgift(dataDir, indata, { skapadAv = null } = {}) {
 }
 
 export async function sparaUppgift(dataDir, id, indata) {
-  return serialisera(`uppgift:${id}`, async () => {
+  return serialisera(listMapp(dataDir), async () => {
     const befintlig = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
     if (befintlig?.typ !== 'uppgift') fel(404, 'Uppgiften finns inte')
     if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
@@ -343,7 +351,7 @@ export async function sparaUppgift(dataDir, id, indata) {
 }
 
 export async function taBortUppgift(dataDir, id) {
-  return serialisera(`uppgift:${id}`, async () => {
+  return serialisera(listMapp(dataDir), async () => {
     const befintlig = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
     if (befintlig?.typ !== 'uppgift') return false
     const { rm } = await import('node:fs/promises')

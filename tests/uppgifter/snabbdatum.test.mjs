@@ -56,3 +56,12 @@ test('sådant som inte är datum lämnas orört', () => {
 test('en uppgift som bara är en datumfras får tom titel', () => {
   assert.deepEqual(tolka('i morgon'), ['', '2026-12-21'])
 })
+
+test('uttryckligt år styr och en ogiltig skottdag får stå kvar', () => {
+  assert.deepEqual(tolka('Fira den 6 juni 2031'), ['Fira', '2031-06-06'])
+  assert.deepEqual(tolka('Fira 29/2/2028'), ['Fira', '2028-02-29'])
+  assert.deepEqual(tolka('Fira 29/2/2027'), ['Fira 29/2/2027', null])
+  assert.deepEqual(tolka('Fira 29 februari 2027'), ['Fira 29 februari 2027', null])
+  assert.deepEqual(tolka('Fira 29/2'), ['Fira', '2028-02-29'])
+  assert.deepEqual(tolka('Fira 2028-02-29'), ['Fira', '2028-02-29'])
+})
