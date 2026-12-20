@@ -65,3 +65,23 @@ test('uttryckligt år styr och en ogiltig skottdag får stå kvar', () => {
   assert.deepEqual(tolka('Fira 29/2'), ['Fira', '2028-02-29'])
   assert.deepEqual(tolka('Fira 2028-02-29'), ['Fira', '2028-02-29'])
 })
+
+test('klockslag tolkas med kl, klockan och punkt eller kolon', () => {
+  const nu = '2026-03-10'
+  assert.deepEqual(tolkaSnabbdatum('Möte på fredag kl 14', nu),
+    { titel: 'Möte', förfaller: '2026-03-13', tid: '14:00' })
+  assert.deepEqual(tolkaSnabbdatum('Ring tandläkaren klockan 9.30', nu),
+    { titel: 'Ring tandläkaren', förfaller: nu, tid: '09:30' })
+  assert.deepEqual(tolkaSnabbdatum('Avstämning i morgon kl. 07:05', nu),
+    { titel: 'Avstämning', förfaller: '2026-03-11', tid: '07:05' })
+})
+
+test('ett tal utan kl är ingen tid, och en omöjlig tid lämnas i titeln', () => {
+  const nu = '2026-03-10'
+  assert.deepEqual(tolkaSnabbdatum('Köp 14 kuvert', nu),
+    { titel: 'Köp 14 kuvert', förfaller: null, tid: null })
+  assert.deepEqual(tolkaSnabbdatum('Möte kl 25', nu),
+    { titel: 'Möte kl 25', förfaller: null, tid: null })
+  assert.deepEqual(tolkaSnabbdatum('Betala 24/12', nu),
+    { titel: 'Betala', förfaller: '2026-12-24', tid: null })
+})

@@ -7,6 +7,7 @@ import { arDatum, giltigtId } from './lagring.mjs'
 import {
   lasLista,
   lasUppgift,
+  listaEtiketter,
   listaListor,
   listaUppgifter,
   säkerställStandardLista,
@@ -352,8 +353,16 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         fran,
         till,
         q: url.searchParams.get('q') ?? '',
+        etikett: url.searchParams.get('etikett') ?? '',
       })
       svara(res, 200, { uppgifter })
+      return true
+    }
+
+    // Alla etiketter i arbetsytan. Filterraden behöver dem även när den
+    // aktuella vyn redan är filtrerad till en enda etikett.
+    if (stig === '/api/uppgifter/etiketter' && req.method === 'GET') {
+      svara(res, 200, { etiketter: await listaEtiketter(dataDir) })
       return true
     }
 

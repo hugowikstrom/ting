@@ -71,6 +71,24 @@ function saneraDelmoment(lista) {
     .filter((del) => del.text)
 }
 
+const TID = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// Fria etiketter: korta, utan dubbletter, högst tio per uppgift. En inledande
+// fyrkant skrivs ofta med av vana och hör inte till namnet.
+export function saneraEtiketter(indata) {
+  const källa = Array.isArray(indata)
+    ? indata
+    : typeof indata === 'string' ? indata.split(/[\n,]/) : []
+  const ut = []
+  for (const rå of källa) {
+    const namn = saneraEnkelText(String(rå ?? '').replace(/^#+/, ''), 40)
+    if (!namn) continue
+    if (!ut.some((annan) => annan.toLowerCase() === namn.toLowerCase())) ut.push(namn)
+    if (ut.length === 10) break
+  }
+  return ut
+}
+
 // En månads- eller årsserie räknas från sin ursprungsdag, inte från förra
 // förekomsten: annars sjunker "den 31:a varje månad" till den 28:e för gott
 // efter en februari. Ankaret ligger kvar så länge serien och förfallodagen är
@@ -102,6 +120,10 @@ function saneraUppgift(indata, {
     ? null
     : indata.forfaller
   if (förfaller !== null && !arDatum(förfaller)) fel(400, 'Ogiltigt förfallodatum')
+  // Ett klockslag hör ihop med en dag: utan förfallodatum finns ingen tid.
+  const förfallerTid = förfaller && TID.test(indata?.forfallerTid ?? '')
+    ? indata.forfallerTid
+    : null
   const upprepning = saneraUpprepning(indata?.upprepning)
   if (upprepning) upprepning.ankare = seriensAnkare(upprepning, förfaller, befintlig, indata)
   const klar = indata?.klar === true
@@ -121,6 +143,8 @@ function saneraUppgift(indata, {
     klar,
     klarDatum,
     forfaller: förfaller,
+    forfallerTid: förfallerTid,
+    etiketter: saneraEtiketter(indata?.etiketter),
     prioritet: saneraEnum(indata?.prioritet, PRIORITETER, 'normal'),
     ansvarigId: giltigtId(indata?.ansvarigId) ? indata.ansvarigId : null,
     upprepning,
@@ -245,10 +269,12 @@ export async function listaUppgifter(dataDir, {
   fran = '',
   till = '',
   q = '',
+  etikett = '',
 } = {}) {
   const poster = (await listaJson(uppgiftMapp(dataDir)))
     .filter((post) => post.typ === 'uppgift' && giltigtId(post.id))
   const text = saneraEnkelText(q, 100).toLowerCase()
+  const sökEtikett = saneraEnkelText(etikett, 40).toLowerCase()
   // En arkiverad lista är avsiktligt gömd ur navigeringen - dess uppgifter
   // ska då inte heller dyka upp i I dag/Kommande/Alla (annars "läcker" de
   // in i de vyerna för alltid, även nya instanser av en återkommande
@@ -267,7 +293,9 @@ export async function listaUppgifter(dataDir, {
       if (fran && post.forfaller < fran) return false
       if (till && post.forfaller > till) return false
     }
-    if (text && !`${post.titel} ${post.anteckning}`.toLowerCase().includes(text)) return false
+    const etiketter = Array.isArray(post.etiketter) ? post.etiketter : []
+    if (sökEtikett && !etiketter.some((namn) => namn.toLowerCase() === sökEtikett)) return false
+    if (text && !`${post.titel} ${post.anteckning} ${etiketter.join(' ')}`.toLowerCase().includes(text)) return false
     return true
   })
   filtrerade.sort((a, b) => {
@@ -277,12 +305,34 @@ export async function listaUppgifter(dataDir, {
       if (!b.forfaller) return -1
       return a.forfaller.localeCompare(b.forfaller)
     }
+    // Samma dag: tidigare klockslag först, tomma tider sist.
+    if ((a.forfallerTid ?? '') !== (b.forfallerTid ?? '')) {
+      if (!a.forfallerTid) return 1
+      if (!b.forfallerTid) return -1
+      return a.forfallerTid.localeCompare(b.forfallerTid)
+    }
     const prio = { hog: 0, normal: 1, lag: 2 }
     return (prio[a.prioritet] ?? 1) - (prio[b.prioritet] ?? 1) ||
       String(a.titel).localeCompare(String(b.titel), 'sv')
   })
   const minne = new Map()
   return Promise.all(filtrerade.map((post) => hydrera(dataDir, post, minne)))
+}
+
+// Alla etiketter som används av öppna uppgifter i aktiva listor, i
+// bokstavsordning. Filterraden i Uppgifter bygger på den här listan.
+export async function listaEtiketter(dataDir) {
+  const arkiverade = new Set(
+    (await listaListor(dataDir)).filter((l) => l.arkiverad).map((l) => l.id),
+  )
+  const namn = new Map()
+  for (const post of await listaJson(uppgiftMapp(dataDir))) {
+    if (post.typ !== 'uppgift' || post.klar || arkiverade.has(post.listaId)) continue
+    for (const etikett of post.etiketter ?? []) {
+      if (!namn.has(etikett.toLowerCase())) namn.set(etikett.toLowerCase(), etikett)
+    }
+  }
+  return [...namn.values()].sort((a, b) => a.localeCompare(b, 'sv'))
 }
 
 export async function lasUppgift(dataDir, id) {

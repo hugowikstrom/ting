@@ -368,6 +368,105 @@ async function kantfall(page, server, browser) {
   }
 }
 
+// Etiketter, klockslag och egna vyer: nya funktioner i varv claude-4.
+async function nyheter(page, server, browser) {
+  await page.goto(`${server.bas}/uppgifter?vy=alla`, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('.uppgift-rad')
+
+  await läggTill(page, 'Tandläkaren på fredag kl 14')
+  await väntaPåTitel(page, 'Tandläkaren')
+  e2e.kolla('snabbtillägget tolkar klockslag', (await page.inputValue('#uppgift-forfaller-tid')) === '14:00',
+    await page.inputValue('#uppgift-forfaller-tid'))
+  e2e.kolla('klockslaget syns i listraden',
+    (await page.textContent('.uppgift-rad.vald .uppgift-datum')).includes('14:00'))
+
+  await page.fill('#uppgift-etiketter', 'hälsa, väntar på svar, hälsa')
+  await page.dispatchEvent('#uppgift-etiketter', 'change')
+  await page.waitForFunction(() =>
+    document.querySelectorAll('.uppgift-rad.vald .uppgift-etikett').length === 2)
+  e2e.kolla('en etikett läggs bara till en gång', true)
+  await page.waitForFunction(() => document.querySelectorAll('.etikettval').length === 2)
+  e2e.kolla('etiketterna hamnar i filterraden', true)
+
+  // En andra uppgift utan etiketter, så att filtret har något att välja bort.
+  await läggTill(page, 'Beställ papper i morgon')
+  await väntaPåTitel(page, 'Beställ papper')
+  const före = Number((await page.textContent('#uppgift-antal')).split(' ')[0])
+  await page.click('.etikettval:has-text("hälsa")')
+  await page.waitForFunction((tidigare) =>
+    Number(document.querySelector('#uppgift-antal').textContent.split(' ')[0]) < tidigare, före)
+  const efter = await page.locator('.uppgift-rad:not(.klar)').count()
+  e2e.kolla('etikettfiltret smalnar av listan', efter >= 1 && efter < före, `${efter} av ${före}`)
+
+  // Etiketten bärs av form och text även i Svartvit, inte bara av färg.
+  await page.evaluate(() => window.valjTema('svartvit'))
+  await page.waitForTimeout(350)
+  const svartvit = await page.evaluate(() => {
+    const vald = document.querySelector('.etikettval.aktiv')
+    const stil = getComputedStyle(vald)
+    const ofylld = getComputedStyle(document.querySelector('.etikettval:not(.aktiv)'))
+    return {
+      fyrkant: getComputedStyle(vald, '::before').content,
+      ram: parseFloat(stil.borderTopWidth),
+      ramOfylld: parseFloat(ofylld.borderTopWidth),
+      vikt: stil.fontWeight,
+      viktOfylld: ofylld.fontWeight,
+    }
+  })
+  // Valet får inte bero på färg: ramen är tjockare och texten fetare, och
+  // fyrkanten märker ut att det är en etikett.
+  e2e.kolla('vald etikett märks med form i Svartvit',
+    svartvit.ram > svartvit.ramOfylld &&
+      Number(svartvit.vikt) > Number(svartvit.viktOfylld) &&
+      svartvit.fyrkant.includes('#'),
+    JSON.stringify(svartvit))
+  await page.evaluate(() => window.valjTema('ting'))
+
+  await page.click('#spara-vy')
+  await page.waitForSelector('#fragadialog[open]')
+  await page.fill('#fraga-falt', 'Hälsa')
+  await page.click('#fragadialog button[value="ok"]')
+  await page.waitForSelector('#egna-vyer .nav-val')
+  e2e.kolla('urvalet kan sparas som en egen vy',
+    (await page.textContent('#egna-vyer .listnamn')) === 'Hälsa')
+
+  // Byt bort filtret och plocka tillbaka det med den sparade vyn.
+  await page.click('.etikettval.aktiv')
+  await page.waitForFunction(() => document.querySelectorAll('.etikettval.aktiv').length === 0)
+  await page.click('.uppgifter-nav [data-vy="idag"]')
+  await page.waitForFunction(() => document.querySelector('#vy-titel').textContent === 'I dag')
+  await page.click('#egna-vyer .nav-val')
+  await page.waitForFunction(() => document.querySelector('#vy-titel').textContent === 'Alla')
+  e2e.kolla('en egen vy återställer vy och etiketter',
+    (await page.locator('.etikettval.aktiv').count()) === 1 &&
+      (await page.textContent('.etikettval.aktiv')) === 'hälsa')
+
+  // Vyn ligger i webbläsaren: den ska överleva en omladdning.
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('#egna-vyer .nav-val')
+  e2e.kolla('egna vyer överlever en omladdning',
+    (await page.textContent('#egna-vyer .listnamn')) === 'Hälsa')
+
+  await page.click('#egna-vyer .lista-arkiv')
+  await page.waitForFunction(() => document.querySelectorAll('#egna-vyer .nav-val').length === 0)
+  e2e.kolla('en egen vy kan tas bort', await page.isVisible('#egna-vyer-tom'))
+
+  // Mobil: filterraden ska gå att svepa utan att spränga sidan.
+  const { page: mobil, kontext } = await e2e.nySida(browser, { viewport: { width: 390, height: 844 } })
+  await kontext.addCookies(await page.context().cookies())
+  await mobil.goto(`${server.bas}/uppgifter?vy=alla`, { waitUntil: 'domcontentloaded' })
+  await mobil.waitForSelector('.etikettval')
+  const mått = await mobil.evaluate(() => {
+    const rot = document.documentElement
+    const knapp = document.querySelector('.etikettval')
+    return { spill: rot.scrollWidth - rot.clientWidth, höjd: knapp.getBoundingClientRect().height }
+  })
+  e2e.kolla('mobil: etikettraden spränger inte sidan', mått.spill === 0, `${mått.spill}px`)
+  e2e.kolla('mobil: etikettknappen går att träffa', mått.höjd >= 28, `${mått.höjd}px`)
+  await e2e.taSkarmbild(mobil, 'e2e-uppgifter-etiketter-mobil')
+  await kontext.close()
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-uppgifter-')
   const browser = await skapaWebbläsare()
@@ -451,6 +550,7 @@ async function main() {
         .some((nod) => nod.textContent === 'Skriv offert till Lars'))
     e2e.kolla('uppgiften kan tas bort', true)
 
+    await nyheter(page, server, browser)
     await kantfall(page, server, browser)
     await provaSerie(page, server.bas, e2e.kolla, datum)
 
