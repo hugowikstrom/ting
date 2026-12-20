@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { get } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -123,4 +124,19 @@ test('för stor förfrågan avvisas med 413', async () => {
     body: 'x'.repeat(32 * 1024 * 1024 + 1),
   })
   assert.equal(svar.status, 413)
+})
+
+test('lokala sökvägar når aldrig serverns dokument, även utan inloggningskrav', async () => {
+  // Skicka den råa sökvägen så att klienten inte normaliserar den först.
+  for (const path of ['/lokalt/api/dokument', '/lokalt/../api/dokument',
+    '/lokalt/%2e%2e/api/dokument', '/lokalt/..%2fapi/dokument', '/lokalt/data/dokument']) {
+    const status = await new Promise((klar, fel) => {
+      get(bas, { path }, svar => {
+        svar.resume()
+        klar(svar.statusCode)
+      }).on('error', fel)
+    })
+    assert.equal(status, 404, path)
+  }
+  assert.equal((await fetch(bas + '/lokalt/api/dokument', { method:'POST' })).status, 405)
 })

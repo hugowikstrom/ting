@@ -124,6 +124,11 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       let stig
       try {
         stig = decodeURIComponent(url.pathname)
+        // URL normaliserar bort även procentkodade punktsegment. En rå
+        // lokal sökväg får aldrig växla till ett vanligt API-anrop.
+        if (req.url.startsWith('/lokalt/') && !stig.startsWith('/lokalt/')) {
+          return svara(res, 404, { fel: 'Hittades inte' })
+        }
       } catch {
         return svara(res, 400, { fel: 'Ogiltig adress' })
       }
