@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Endast statiska skalresurser cachas;
 // API-svar och inloggade sidor går alltid över nätet.
-const CACHE = 'ting-skal-v3'
+const CACHE = 'ting-skal-v4'
 const SKAL = [
   '/',
   '/stil.css',

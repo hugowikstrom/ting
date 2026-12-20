@@ -1,35 +1,32 @@
 :root {
   color-scheme: light dark;
 
-  /* Gamla namn mappas mot Googles ytor så att apparnas CSS följer med utan
-     att varje regel skrivs om. Dokumentets textteckensnitt är kvar som
-     serif; verktygsytorna använder granssnitt.css. */
-  --papper: #f8f9fa;
-  --ark: #ffffff;
-  --bleck: #202124;
-  --damp: #5f6368;
-  --linje: #dadce0;
-  --linje-stark: #bdc1c6;
-  --accent: #1a73e8;
-  --accent-mjuk: #e8f0fe;
-  --fel: #d93025;
-
-  --radie: 8px;
-  --tecken: ui-serif, Georgia, "Iowan Old Style", "Palatino Linotype", serif;
-  --granssnitt: "Roboto", "Helvetica Neue", Arial, system-ui, sans-serif;
+  /* Linne, bläck och petrol. */
+  --papper: #f5f3ed;
+  --ark: #fffefa;
+  --bleck: #192f30;
+  --damp: #506160;
+  --linje: #d7dcd5;
+  --linje-stark: #899a93;
+  --accent: #06605b;
+  --accent-mjuk: #daeee7;
+  --fel: #a33324;
+  --radie: 10px;
+  --tecken: Georgia, "Iowan Old Style", "Liberation Serif", serif;
+  --granssnitt: system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --papper: #202124;
-    --ark: #292a2d;
-    --bleck: #e8eaed;
-    --damp: #9aa0a6;
-    --linje: #3c4043;
-    --linje-stark: #5f6368;
-    --accent: #8ab4f8;
-    --accent-mjuk: #1a3a5c;
-    --fel: #f28b82;
+    --papper: #121e20;
+    --ark: #1c2b2d;
+    --bleck: #f6f4eb;
+    --damp: #b7c8c4;
+    --linje: #394d4e;
+    --linje-stark: #768f8b;
+    --accent: #8ce2cb;
+    --accent-mjuk: #244744;
+    --fel: #ffaf9e;
   }
 }
 
