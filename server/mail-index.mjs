@@ -1,6 +1,6 @@
 // Återskapas ur brevfilerna efter omstart. Inga brevtexter eller
 // sidresultat från andra sökningar hålls kvar. En server har en postlåda.
-import { readdir } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { giltigtId, lasJson } from './lagring.mjs'
 
@@ -32,7 +32,8 @@ export function registrera(mapp, id, post) {
 // andra processer. Utan bevakning görs en ny genomgång nästa gång.
 export async function hämtaIndex(mapp) {
   let index = aktivt
-  if (index?.mapp !== mapp || !index.bevakare) {
+  const kallstart = index?.mapp !== mapp || !index.bevakare
+  if (kallstart) {
     index?.bevakare?.close()
     index = { mapp, brev: new Map(), planerade: new Map(), ändrade: new Set() }
     aktivt = index
@@ -65,7 +66,19 @@ export async function hämtaIndex(mapp) {
   index.ändrade.clear()
   try {
     await iOmgångar(namn, async fil => {
-      sätt(index, fil.slice(0, -5), await lasJson(join(mapp, fil)))
+      const id = fil.slice(0, -5)
+      const stig = join(mapp, fil)
+      // Filbevakningen kan meddela en redan registrerad radering efter
+      // skrivkön. En fil med samma namn kan också ha återskapats utifrån.
+      if (!kallstart && !index.brev.has(id)) {
+        try {
+          await stat(stig)
+        } catch (fel) {
+          if (fel.code === 'ENOENT') return
+          throw fel
+        }
+      }
+      sätt(index, id, await lasJson(stig))
     })
   } catch (fel) {
     index.ogiltigt = true
