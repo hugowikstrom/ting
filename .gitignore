@@ -8,3 +8,8 @@ var/paritet/
 __pycache__/
 *.pyc
 data-demo/
+
+var/design-skarmbilder/
+var/design-kontroll/
+var/design.git/
+var/design-lyft.bundle
