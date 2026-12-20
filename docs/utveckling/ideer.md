@@ -26,18 +26,32 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P2 Sök i alla blad och visa bladnamn.
 
 ## Presentationer
-- [ ] P1 Fördröj två sparningar och prova omladdning under redigering. Kontrollera versionshanteringen i den gemensamma autosparningen.
-- [ ] P2 Utvärdera sökning över alla bilder och talaranteckningar.
+- [x] P1 Fördröj svar på två sparningar, prova avbruten omladdning och hindra export av en äldre version vid sparfel.
+- [x] P1 Bevara grupper och celltext, återställ titel vid ångra och skilj bildspelskommandon från redigering.
+- [x] P2 Sök i bilder och talaranteckningar med klickbart utdrag.
+- [ ] P1 Jämför grupper med ljud, beskurna bilder och tabeller före och efter PPTX-export och återimport. Kontrollera även gränsen 200 bilder.
+- [ ] P2 Ersätt en träff eller alla med bevarad formatering. Lägg till hela ord och valbart skiftläge som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/presentation-editor/tools-and-settings/search).
+- [ ] P2 Flytta eller kopiera flera bilder på en gång i sorteraren som i [LibreOffice Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/arrange_slides.html).
+- [ ] P3 Egen idé. Visa vilka bilder som saknar förklaring till ett diagram och låt talaren lägga en förklaring i anteckningarna.
 
 ## Rita
-- [ ] P1 Kontrollera ångring efter gruppering, dubbla klick och pekgester.
-- [ ] P2 Utvärdera jämn fördelning av markerade objekt.
+- [x] P1 Prova gruppering, ångra, dubbelklick, pekgester och omladdning. Bevara undergrupper och pennstreck.
+- [x] P2 Jämn fördelning fanns redan. Vågrät fördelning provad. Nytt är Markera alla på sidan via Format och Ctrl/Cmd+A.
+- [ ] P1 Jämför PNG-export med duken för Drive-bilder och grupper i olika skalor. Kontrollera avgruppering efter rotation med pekskärm.
+- [ ] P2 Dra en markeringsram och flytta flera objekt med fingret. Se [markering i Draw](https://help.libreoffice.org/latest/en-US/text/shared/02/01140000.html?DbPAR=DRAW&System=WIN).
+- [ ] P2 Låt användaren låsa och dölja lager som i [LibreOffice Draw](https://help.libreoffice.org/latest/en-US/text/sdraw/guide/layer_tipps.html) för att rita ovanpå en planritning.
+- [ ] P3 Egen idé. Visa vilka objekt som blir för små för att läsa vid en vald utskriftsstorlek.
 
 ## Mail
-- [ ] P1 Kontrollera att utkast och bilagor överlever flikbyte och omladdning. Använd bara testpost.
-- [ ] P2 Utvärdera sökfilter för bilagor och olästa brev.
+- [x] P1 Skydda utkast vid stängning och omladdning. Prova köad ändring, öppning av utkast, bilaga utan text och sena nätfel.
+- [x] P2 Kombinera Olästa och Med bilaga med sökord. Filtren avser tråden.
+- [ ] P1 Redigera samma utkast i två flikar och erbjud Spara som nytt utkast vid konflikt. Prova även slängning från en äldre flik.
+- [ ] P2 Sök på filnamn, filtyp och tidsintervall. [Gmail](https://support.google.com/mail/answer/6593?hl=en) har sökfilter för bilagor och [Outlook](https://support.microsoft.com/en-us/outlook/view-only-unread-messages-in-outlook) kan avgränsa en mapp till olästa brev. [Nextcloud Mail](https://docs.nextcloud.com/server/stable/user_manual/en/groupware/mail.html) ger sökning direkt vid brevlistan. Visa vilka brev i tråden som gav träff.
+- [ ] P2 Låt användaren ångra sändning under en kort väntetid.
+- [ ] P3 Egen idé. Visa om en bifogad Drive-fil ändrats sedan brevet påbörjades och låt skribenten välja version.
 
 ## Meet
+- [ ] P1 Följ upp sporadisk timeout på första fjärrbilden vid parallella Chrome-tester. Båda separata omproven gick igenom.
 - [ ] P2 Kontrollera tangentbordsstyrning och genvägar för mikrofon och kamera.
 
 ## Kalender
