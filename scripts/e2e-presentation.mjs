@@ -177,6 +177,42 @@ async function main() {
     await page.evaluate(() => document.querySelector('#bilddialog').close())
     await page.waitForTimeout(100)
 
+    // Kommentarer: författare, omnämnande, tråd och filter.
+    await page.keyboard.press('Control+Alt+m')
+    await page.fill('.kommentarspanel-form textarea', 'Kan vi flytta rubriken? @anna')
+    await page.waitForSelector('.kommentar-personer:not([hidden]) button')
+    await page.click('.kommentar-personer button:text-is("Test Anna")')
+    const medOmnämnande = await page.inputValue('.kommentarspanel-form textarea')
+    e2e.kolla('@ fyller i ett helt namn', medOmnämnande === 'Kan vi flytta rubriken? @Test Anna ', medOmnämnande)
+    await page.click('.kommentarspanel-form button[type=submit]')
+    await page.waitForSelector('.kommentarspanel-lista .kommentar')
+    e2e.kolla(
+      'den egna kommentaren visar rätt författare direkt',
+      (await page.textContent('.kommentarspanel-lista .kommentar strong')) === 'Test Hugo',
+      await page.textContent('.kommentarspanel-lista .kommentar strong'),
+    )
+    e2e.kolla('omnämnandet märks ut i texten',
+      (await page.textContent('.kommentar-omnamnande')) === '@Test Anna')
+
+    await page.click('.kommentar-åtgärder button:text-is("Svara")')
+    await page.fill('.kommentar-svarsform textarea', 'Ja, flytta den uppåt.')
+    await page.click('.kommentar-svarsform button')
+    await page.waitForSelector('.kommentar-svar')
+    e2e.kolla('svaret hamnar i tråden', await page.locator('.kommentarspanel-lista > .kommentar').count() === 1 &&
+      await page.locator('.kommentar-svar').count() === 1)
+
+    await page.selectOption('.kommentarfilter select', 'mig')
+    e2e.kolla('filtret "nämner mig" döljer trådar utan omnämnande av mig',
+      await page.locator('.kommentarspanel-lista > .kommentar').count() === 0)
+    await page.selectOption('.kommentarfilter select', '')
+    await page.fill('.kommentarfilter input', 'flytta den uppåt')
+    e2e.kolla('sökning hittar en tråd på svarets text',
+      await page.locator('.kommentarspanel-lista > .kommentar').count() === 1)
+    await page.fill('.kommentarfilter input', '')
+    e2e.kolla('röstknappen ligger inte över panelens skicka-knapp',
+      await page.locator('.ai-orb').isHidden())
+    await page.keyboard.press('Escape')
+
     await page.click('#verktygsrad [data-kommando="tabell"]')
     await page.waitForSelector('#tabelldialog[open]')
     await page.fill('#tabell-rader', '2')

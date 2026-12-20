@@ -159,7 +159,13 @@ export function skapaModell(presentation) {
       bytId(el)
       nyaId.set(förra, el.id)
     }
-    if (ny.kopplingar) ny.kopplingar = ny.kopplingar.map(par => par.map(id => nyaId.get(id)))
+    // En koppling till ett objekt som inte längre finns på sidan får inte
+    // följa med som ett par av tomma id:n.
+    if (ny.kopplingar) {
+      ny.kopplingar = ny.kopplingar
+        .map(par => par.map(id => nyaId.get(id)))
+        .filter(par => par.every(Boolean))
+    }
     return ny
   }
 
@@ -381,35 +387,43 @@ export function skapaModell(presentation) {
     }, { grupp: 'z' })
   }
 
-  function läggTillKommentar(text, mal = null) {
-    return ändra((d) => {
-      const rensad = String(text ?? '').trim().slice(0, 2000)
-      if (!rensad) return null
-      d.kommentarer = [
-        ...(d.kommentarer ?? []),
-        {
-          id: nyttId(),
-          text: rensad,
-          skapad: new Date().toISOString(),
-          lost: false,
-          ...(mal ? { mal } : {}),
-        },
-      ]
-      return d.kommentarer.at(-1).id
-    }, { grupp: 'kommentar' })
+  // Kommentarer ligger utanför ångra-historiken. Ögonblicksbilden bär bara
+  // bilderna, så ett ångra kunde aldrig ta tillbaka en kommentar ändå — men
+  // det förbrukade ett steg och tömde gör om-kön. Nu ändras de direkt.
+  function läggTillKommentar(text, { mal = null, forfattare = null, svarPa = null } = {}) {
+    const rensad = String(text ?? '').trim().slice(0, 2000)
+    if (!rensad) return null
+    const rot = svarPa && (data.kommentarer ?? []).some((post) => post.id === svarPa)
+      ? svarPa
+      : null
+    const ny = {
+      id: nyttId(),
+      text: rensad,
+      skapad: new Date().toISOString(),
+      lost: false,
+      ...(forfattare ? { forfattare } : {}),
+      ...(rot ? { svarPa: rot } : {}),
+      ...(mal ? { mal } : {}),
+    }
+    data.kommentarer = [...(data.kommentarer ?? []), ny]
+    return ny.id
   }
 
   function sättKommentarLöst(id, lost = true) {
-    ändra((d) => {
-      const kommentar = (d.kommentarer ?? []).find((post) => post.id === id)
-      if (kommentar) kommentar.lost = lost === true
-    }, { grupp: 'kommentar' })
+    const kommentarer = data.kommentarer ?? []
+    const kommentar = kommentarer.find((post) => post.id === id)
+    if (!kommentar) return
+    kommentar.lost = lost === true
+    // Ett svar hör ihop med sin tråd: löser man roten löses hela tråden.
+    for (const post of kommentarer) {
+      if (post.svarPa === id) post.lost = kommentar.lost
+    }
   }
 
   function taBortKommentar(id) {
-    ändra((d) => {
-      d.kommentarer = (d.kommentarer ?? []).filter((post) => post.id !== id)
-    }, { grupp: 'kommentar' })
+    data.kommentarer = (data.kommentarer ?? []).filter(
+      (post) => post.id !== id && post.svarPa !== id,
+    )
   }
 
   function tillJson() {

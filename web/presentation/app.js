@@ -115,13 +115,15 @@ function datum(iso) {
 }
 
 kommentarer = initieraKommentarer({
+  svar: true,
   hämta: () => modell?.data().kommentarer ?? [],
-  läggTill: (text) => {
+  läggTill: (text, extra = {}) => {
     const slide = modell?.data().slides[index]
-    const mal = slide
-      ? { slideId: slide.id, ...(duk?.valtId() ? { elementId: duk.valtId() } : {}) }
-      : null
-    if (modell?.läggTillKommentar(text, mal)) påÄndring('struktur')
+    // Ett svar hör till sin tråd, inte till den bild man råkar stå på.
+    const mal = extra.svarPa || !slide
+      ? null
+      : { slideId: slide.id, ...(duk?.valtId() ? { elementId: duk.valtId() } : {}) }
+    if (modell?.läggTillKommentar(text, { ...extra, mal })) påÄndring('struktur')
   },
   lös: (id, lost) => {
     modell?.sättKommentarLöst(id, lost)
