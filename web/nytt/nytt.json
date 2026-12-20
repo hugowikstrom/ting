@@ -2,6 +2,286 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Ändra bara ett tillfälle i en serie, eller det och alla följande",
+    "text": "När du öppnar ett tillfälle i en återkommande händelse väljer du vad ändringen gäller: hela serien, bara den dagen eller den dagen och alla följande. Ett ändrat tillfälle blir en egen händelse och resten av serien är orörd. Väljer du alla följande delas serien, och tidigare tillfällen ligger kvar som de var."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Serier på valda veckodagar, sista fredagen i månaden och ett visst antal gånger",
+    "text": "En veckoserie kan gälla flera dagar, till exempel måndag, onsdag och fredag. En månadsserie kan följa datumet eller veckodagen, som den tredje torsdagen eller den sista fredagen. Du kan också ange hur många tillfällen serien har. Dialogen skriver ut serien i klartext medan du ställer in den."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Flera gemensamma kalendrar som går att visa och dölja",
+    "text": "Skapa kalendrar för till exempel semester, kunder eller lokaler och välj kalender när du lägger in en händelse. Bocka ur en kalender för att dölja den; valet sparas i din webbläsare. Varje kalender har en färg och ett eget kantmönster, så de går att skilja åt också i temat Svartvit. Förslag på lediga tider räknar bara med de kalendrar du visar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Se vad en kalenderfil innehåller innan den importeras",
+    "text": "Importen visar först en lista över filens händelser. Där står vilka som är nya, vilka som redan finns i kalendern och vilka som inte går att läsa, med skälet. Du väljer vilka som ska med och vilken kalender de hamnar i. Händelser som redan finns är inte förkryssade, så samma fil kan läsas in igen utan dubbletter."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Sök i hela kalendern, dagvy, helgdagarnas namn och utskrift",
+    "text": "Sökfältet letar nu ett år bakåt och två år framåt, inte bara i månaden som visas. En serie visas en gång med sitt närmaste tillfälle. Vyn Dag visar en dag i taget; tryck D eller på dagens rubrik i veckan. Helgdagar och aftnar har sina namn utskrivna. Skriv ut ger den visade perioden utan verktyg och sidopanel."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Omröstningar i mötet",
+    "text": "Välj Omröstning i mötet, skriv en fråga och två till åtta alternativ. Alla ser hur rösterna fördelar sig medan de kommer in, men inte vem som röstat på vad. Du kan ändra eller ta tillbaka din röst tills omröstningen avslutas. Resultatet skrivs då i chatten och följer med när chatten sparas som dokument."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Välj mikrofon, kamera och högtalare",
+    "text": "Före mötet väljer du enheter under förhandsvisningen. Under mötet byter du med knappen Enheter, utan att lämna och utan att bilden hos de andra bryts. Valet sparas i webbläsaren till nästa möte. Dras en kamera eller mikrofon ur byter mötet till en som finns kvar och säger till."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Talarvy som följer den som pratar",
+    "text": "Knappen Talarvy visar den som talar stort och övriga i en rad under. Delar någon sin skärm visas den i stället. Den som hörs markeras med en ram och ordet Talar i alla vyer. Valet av vy finns kvar till nästa möte."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Talkö när flera räcker upp handen",
+    "text": "När fler än en har handen uppe visas vilken plats var och en har i kön, både i deltagarlistan och på videorutan. Den som bad om ordet först står överst. Kön flyttar fram när någon sänker handen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Fäst en deltagare med tangentbordet",
+    "text": "Varje videoruta har en knapp, Fäst, som gör rutan stor tills du väljer Lossa. Tidigare gick det bara att klicka med musen på själva rutan. En fäst ruta ligger kvar även när talarvyn annars skulle byta bild."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Skicka ett brev senare",
+    "text": "Välj Skicka senare och en tid: om en timme, i morgon bitti, på måndag eller en egen tid. Brevet väntar i den nya mappen Schemalagt, där det står när det går i väg. Där kan du avbryta sändningen eller skicka direkt. Ändrar du brevet avbryts schemat."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Ångra en sändning",
+    "text": "Beskedet efter Skicka har knappen Ångra. I en halv minut kan du ta tillbaka brevet. Det öppnas igen med mottagare, ämne och text, så att du kan rätta och skicka på nytt. Efter en sändning står du kvar i mappen du var i."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Mallar för brev som återkommer",
+    "text": "Spara ett brev som mall under Mallar i skrivfönstret och lägg in det i nya brev och svar. I ett svar hamnar mallen före citatet. Skriv {förnamn} i mallen så byts det mot mottagarens förnamn. Mallarna delas av alla på kontoret."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Långa trådar fälls ihop och öppnas vid det nya",
+    "text": "I en tråd med många brev visas lästa brev som en rad var. Det första, det senaste och de olästa står öppna, och läsaren börjar vid det första olästa. Klicka på en rad eller välj Visa alla brev för att fälla ut."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Sökträffen pekas ut i tråden",
+    "text": "När du öppnar en tråd från en sökning är brevet som gav träffen öppet, märkt med ordet Sökträff och det första du ser. Sökningen kräver nu att alla ord finns i samma brev, i valfri ordning."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Skriv ut en hel tråd",
+    "text": "Skriv ut i läsaren ger en utskrift med ämnet och alla brev i tråden, utan menyer och listor. Hopfällda brev fälls ut först, också när du skriver ut från webbläsarens meny. Länkars adresser skrivs ut efter länktexten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Signatur med flera rader",
+    "text": "Signaturen skrivs nu i en textruta och kan ha flera rader, till exempel namn, titel och telefon. Den läggs sist i nya brev och före citatet i svar. Signaturen sparas i webbläsaren och följer inte med till andra enheter."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Kalenderfiler från Outlook, Google, Apple och Thunderbird läses rätt",
+    "text": "Möten från Outlook hoppades tidigare över helt eftersom tidszonerna hade Windows-namn. Veckomöten från Google blev ett enda tillfälle. Nu bevaras veckodagar, antal tillfällen, n:te veckodagen i månaden, mötets längd och påminnelsen. Ett flyttat tillfälle ersätter det ursprungliga i stället för att synas dubbelt, och inställda möten importeras inte."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Möten som krockar syns bredvid varandra i veckan",
+    "text": "Överlappande möten ritades ovanpå varandra, så att det undre varken gick att läsa eller klicka på. De delar nu på dagens bredd. Korta möten visar tid och titel på samma rad. Ett möte som fortsätter efter midnatt står först nästa dag, utan starttid, i stället för att hamna sist bland dagens möten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Avbokade tillfällen följer med när en serie flyttas",
+    "text": "Om du drog en serie till en annan dag kom ett avbokat tillfälle tillbaka, eftersom avbokningen satt fast på det gamla datumet. Nu är det samma tillfälle i ordningen som förblir avbokat, och valda veckodagar flyttas med serien."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Slutet följer med när du ändrar start, och påminnelser kommer oavsett vy",
+    "text": "När du ändrade startdatum eller starttid i dialogen stod slutet kvar. Flyttade du starten bakåt blev händelsen flera dagar lång utan att du bad om det. Nu behålls längden. Påminnelser visades bara för händelser i den period som var framme; de kommer nu även när du bläddrar i en annan månad."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Listan med fler händelser går att stänga med tangentbordet",
+    "text": "Rutan som öppnas från +fler i månaden får nu fokus, har en stängknapp och stängs med Escape. Den stängs också när du öppnar en händelse. På telefon visar månaden händelsens titel i stället för bara klockslaget. Färgvalen har namn och den valda har en bock."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Stora och trasiga kalenderfiler stannar inte upp kalendern",
+    "text": "Mycket stora eller felaktigt skrivna kalenderfiler kunde ta lång tid att läsa. Läsningen har nu fasta gränser, och poster som inte går att tolka redovisas i förhandsgranskningen i stället för att tyst hoppas över."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Den som släpps in från väntrummet ser chatten",
+    "text": "Den som väntat på att bli insläppt fick en tom chatt och såg inte det som skrivits tidigare i mötet. Nu följer de senaste meddelandena och pågående omröstningar med vid insläppet, precis som för den som går rakt in."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Insläppta behöver inte be om insläpp igen",
+    "text": "Den som redan släppts in i ett möte kommer rakt in igen efter en omladdning eller ett kort nätavbrott. Väntrummet finns också kvar när värden själv laddar om sidan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Skärmdelning utan kamera fungerar flera gånger i rad",
+    "text": "En deltagare utan kamera kunde dela skärm en gång, men efter några omgångar kom ingen bild fram hos de andra. Varje ny delning lade till en ny medierad i anslutningen. Nu återanvänds samma sändare, och delningen fungerar hur många gånger som helst."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Mötet ansluter igen efter ett avbrott mot servern",
+    "text": "Om servern startades om eller svarade med ett fel stod mötet kvar på Återansluter utan att försöka igen. Nu görs nya försök med ökande mellanrum, och bilden kopplas upp på nytt. Har du blivit utloggad får du veta det och kan välja Försök igen när du loggat in."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Saknad mikrofon eller kamera visas som av",
+    "text": "Den som gick med utan fungerande mikrofon eller kamera såg ändå ut att ha dem påslagna, både på sina egna knappar och i de andras deltagarlista. Nu står det Mikrofon saknas eller Kamera saknas på knappen, och övriga ser dem som avstängda."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Väntrummet visar bara det som går att använda",
+    "text": "I väntrummet visas inte längre knappar för chatt, deltagare och delning som inte går att använda före insläppet. Du ser att du väntar och kan lämna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Chatten hoppar inte längst ner när du läser äldre meddelanden",
+    "text": "Ett nytt meddelande rullade alltid chatten till slutet, även för den som bläddrat upp för att läsa något äldre. Nu ligger läget kvar tills du själv skriver eller rullar ner."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Radbrytningar försvinner inte längre när du skriver",
+    "text": "Rader som skrevs med Enter kunde flyta ihop till en enda rad i det sparade brevet. Nu finns varje rad och tomrad kvar. Brev som redan sparats med hopslagna rader går inte att återställa."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Text inom vinkelparenteser visas i inkommande brev",
+    "text": "Adresser som Lisa <lisa@example.com> och uttryck som x<y föll bort ur inkommande meddelanden och snabbsvar. De visas nu ordagrant. Utdraget i listan visar också tecken som & i stället för koder."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Listan står kvar när du öppnar ett brev",
+    "text": "Med många trådar hoppade listan tillbaka till toppen varje gång en tråd öppnades, stjärnmärktes eller arkiverades. Nu står den kvar där du var. Tangenterna j och k flyttar markeringen utan fördröjning även med hundratals trådar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Svar, stjärnor och klockslag blir rätt",
+    "text": "Ett svar på ditt eget senaste brev går till mottagaren och inte till dig själv. Stjärnan i listan går att ta bort även när ett äldre brev i tråden bär den. Läsaren visar datum och klockslag i din tidszon; brev strax efter midnatt fick förut gårdagens datum."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "kalender",
+    "rubrik": "Kalendern jämförd med Google Kalender, Outlook, Thunderbird och Nextcloud",
+    "text": "Efter varvet finns det som oftast används: flera kalendrar, serier med veckodagar, ändring av ett tillfälle, förhandsgranskad import och sökning. Det som främst saknas är prenumeration på andras kalendrar, inbjudningar till personer utanför ting, privata kalendrar, tidszon per händelse och påminnelser när kalendern är stängd."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "meet",
+    "rubrik": "Meet jämfört med Jitsi, Google Meet, Teams och BigBlueButton",
+    "text": "Jämförelsen gällde funktionsdjup för ett vanligt arbetsmöte. Med enhetsval, talarvy, talkö och omröstningar finns nu det mesta som används dagligen. Det som saknas mest är en reläserver för deltagare bakom stränga brandväggar, inspelning, textning och grupprum. De stora klarar också fler deltagare, eftersom ting kopplar alla direkt till varandra."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "mail",
+    "rubrik": "Mail jämfört med Thunderbird, Gmail och Outlook",
+    "text": "Efter varvet har ting det mesta av vardagsflödet: mallar, schemalagd sändning, ångra, signatur, utskrift och hopfällda trådar. Störst avstånd finns kvar till riktiga bilagor från datorn, regler med fler villkor än avsändare, påminnelse om obesvarade brev, frånvarosvar och privata brevlådor."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "kalender",
+    "rubrik": "Exporterade tider saknar tidszon",
+    "text": "Kalendern räknar med svensk tid och skriver tider utan tidszon i exporterade filer. Ett program som står i en annan tidszon läser då klockslagen som sina egna. Det vore bättre att ange Europe/Stockholm i filen. Det ändrar hur redan exporterade filer ska tolkas och är därför inte gjort i det här varvet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "meet",
+    "rubrik": "Möten passar för små grupper på samma eller öppna nät",
+    "text": "Varje deltagare skickar sin bild direkt till alla andra. Det fungerar väl för en handfull personer, men belastningen växer snabbt med fler. Bakom vissa företagsnät når bilden inte fram alls, eftersom ingen reläserver är inställd. Chatt, omröstningar och deltagarlista fungerar ändå."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "mail",
+    "rubrik": "Schemalagda brev skickas när postlådan läses",
+    "text": "Ett schemalagt brev flyttas till Skickat första gången någon öppnar Mail efter den valda tiden, och dateras till den tiden. Så länge all post stannar i ting märks ingen skillnad. Den dag Mail skickar e-post utåt behövs en klocka på servern."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "drive",
     "rubrik": "Se var en bild används innan du raderar den",
     "text": "När du raderar en fil eller mapp för alltid visar Drive vilka dokument, presentationer och ritningar som använder bilderna. Du kan avbryta och återställa filen från papperskorgen."
