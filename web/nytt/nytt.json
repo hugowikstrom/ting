@@ -2,6 +2,76 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Hoppa direkt till rätt del av mappen",
+    "text": "I stora mappar visar Drive hundra filer och mappar åt gången. Välj ett intervall eller använd piltangenterna. Markera alla gäller hela listan, även i rutnätet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Hitta arkiverade brev",
+    "text": "Öppna Arkiv för att se trådar du har lagt undan. Välj Ta ur arkivet för att visa dem i sin vanliga mapp igen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Hämta fler brev när du behöver dem",
+    "text": "Mail visar de första 50 trådarna direkt. Välj Visa fler eller fortsätt nedåt med J. Sökningen gäller fortfarande hela mappen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Rädda kalkylarket när det inte går att spara",
+    "text": "Håll fliken öppen och försök spara igen. Du kan också hämta en kopia i formatet .tingark. Importera den senare som ett separat kalkylark med celler och formler."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "drive",
+    "rubrik": "Behåll namnet om sparningen avbryts",
+    "text": "När ett namnbyte misslyckas står namnet kvar i dialogen. Om någon redan har bytt namn ser du det nya namnet innan du väljer hur du vill fortsätta."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Försök spara utkastet igen",
+    "text": "Om anslutningen bryts medan du skriver finns texten kvar i den öppna fliken. Välj Spara utkast igen när anslutningen är tillbaka."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Tydligare besked när ett ark inte går att läsa",
+    "text": "Ett oläsbart ark kunde beskrivas som saknat. Nu kan du försöka öppna det igen, och ett tomt svar vid sparning räknas inte längre som en bekräftelse."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Schemat tar hänsyn till pauser i planen",
+    "text": "Tidigare kunde en lång kedja med väntetid markeras som kritisk. Nu visar den dubbla ramen samma uppgifter och milstolpar som filtret Utan marginal."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "drive",
+    "rubrik": "Stora mappar öppnas snabbare",
+    "text": "I vårt prov med 5 000 filer syntes första raden efter drygt en halv sekund. Tidigare tog det över två sekunder. På långsamma förbindelser kan det fortfarande ta tid att hämta hela fillistan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Hitta tillbaka till brev och arbete",
+    "text": "Gmail och Outlook gör det lätt att lägga undan brev utan att radera dem. Därför har Mail fått en egen arkivvy. LibreOffice kan spara återställningsinformation automatiskt. I Kalkylark behöver du fortfarande själv hämta kopian om sparningen avbryts."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "uppgifter",
     "rubrik": "Etiketter, klockslag och egna vyer i Uppgifter",
     "text": "En uppgift kan nu få fria etiketter, till exempel hemma eller väntar på svar. Filterraden ovanför listan visar alla etiketter i arbetsytan, och flera valda etiketter smalnar av urvalet. Förfallodagen kan kompletteras med ett klockslag, som styr ordningen samma dag och när en påminnelse blir aktuell. Ett urval av vy, etiketter, prioritet och sökord kan sparas som en egen vy i sidopanelen."
