@@ -216,7 +216,7 @@
 
 .ai-mik.spelar {
   border-color: #ff4d6d;
-  color: #d92d4b;
+  color: var(--fel);
   animation: ai-mik-puls 1s ease-in-out infinite;
 }
 

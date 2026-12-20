@@ -178,7 +178,7 @@ select {
   margin-left: -6px;
   border-radius: 50%;
   border: 2px solid var(--papper, #fff);
-  background: var(--visare-farg, #1a73e8);
+  background: color-mix(in srgb, var(--visare-farg, #06605b) 42%, #102c30);
   color: #fff;
   font-size: 10px;
   font-weight: 600;

@@ -349,7 +349,7 @@
 
 .chip-kryss {
   margin-right: 4px;
-  color: #b06000;
+  color: var(--g-warning);
 }
 
 .dag-fler {
@@ -774,6 +774,7 @@
 
 @media (max-width: 700px) {
   .manad { min-width: 0; }
+  .manad-rubrik { padding-inline: 1px; }
   .dag-cell { min-width: 0; padding: 2px; }
   .kalender-period { min-width: 0; font-size: 17px; }
 }

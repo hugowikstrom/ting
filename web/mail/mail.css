@@ -212,7 +212,7 @@
 }
 
 .mail-stjarna.aktiv {
-  color: #f29900;
+  color: var(--g-warning);
 }
 
 .mail-avatar {
@@ -222,7 +222,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--avatar-farg, #1a73e8);
+  background: color-mix(in srgb, var(--avatar-farg, #06605b) 42%, #102c30);
   color: #fff;
   font-size: 11px;
   font-weight: 600;

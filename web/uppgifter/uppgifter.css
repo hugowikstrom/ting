@@ -281,7 +281,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--avatar-farg, #1a73e8);
+  background: color-mix(in srgb, var(--avatar-farg, #06605b) 42%, #102c30);
   color: #fff;
   font-size: 8px;
   font-weight: 600;

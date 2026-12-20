@@ -173,7 +173,7 @@
   margin-left: -6px;
   border: 2px solid var(--papper, var(--g-surface, #fff));
   border-radius: 50%;
-  background: var(--avatar-farg, #1a73e8);
+  background: color-mix(in srgb, var(--avatar-farg, #06605b) 42%, #102c30);
   color: #fff;
   font-size: 9px;
   font-weight: 600;
@@ -511,7 +511,7 @@ body.gantt-drar {
   margin-left: -8px;
   border-radius: 50%;
   border: 2px solid var(--papper, var(--g-surface, #fff));
-  background: var(--visare-farg, #1a73e8);
+  background: color-mix(in srgb, var(--visare-farg, #06605b) 42%, #102c30);
   color: #fff;
   font-size: 11px;
   font-weight: 600;

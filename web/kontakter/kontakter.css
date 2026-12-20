@@ -192,7 +192,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--avatar-farg, #1a73e8);
+  background: color-mix(in srgb, var(--avatar-farg, #06605b) 42%, #102c30);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -525,8 +525,8 @@ a.detalj-varde {
 }
 
 @media (max-width: 600px) {
-  .kontakter-app .topprad > :is(button, a:not(.logga)) { order: 2; }
+  .kontakter-app .topprad > :is(button, a:not(.logga)) { order: 2; flex: 1; text-align: center; }
   .kontakter-app #ny-kontakt { margin-left: 0; }
-  .kontakter-app .knapp-liten { padding-inline: 8px; }
+  .kontakter-app .knapp-liten { padding-inline: 6px; white-space: nowrap; }
   .kontakter-nav { padding: 8px; }
 }
