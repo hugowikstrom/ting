@@ -531,6 +531,38 @@ async function varvKontroller(browser, server, page) {
     e2e.kolla('ändring mellan hämtning och liveanslutning visas', true)
   })
 
+  await prova('fasbyte i tre flikar med nätavbrott', async () => {
+    const plan = await skapa({ titel: 'Fasval', faser: [{ namn: 'Bygg' }, { namn: 'Test' }],
+      uppgifter: [{ titel: 'Start' }] })
+    const mobil = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+    const tredje = await browser.newPage()
+    try {
+      await Promise.all([page, mobil, tredje].map(async sida => {
+        await öppna(sida, plan.id)
+        await sida.click('.uppgiftsrad')
+      }))
+      await mobil.evaluate(() => window.valjTema('svartvit'))
+      await mobil.context().setOffline(true)
+      await mobil.selectOption('#uppgift-fas', { label: 'Bygg' })
+      const spara = '#uppgift-form button[type="submit"]'
+      await mobil.click(spara)
+      await page.fill('#uppgift-titel', 'Nästa steg')
+      await page.click(spara)
+      await sparat(page)
+      await mobil.context().setOffline(false)
+      await sparat(mobil)
+      const [kort] = (await läs(plan.id)).uppgifter
+      e2e.kolla('offlineflytten bevarar nytt namn', kort.titel === 'Nästa steg' && kort.fas === plan.faser[0].id)
+      await tredje.waitForSelector('.fasrad:has-text("Bygg") + .uppgiftsrad:has-text("Nästa steg")', { timeout: 5000 })
+      await tredje.selectOption('#uppgift-fas', { label: 'Test' })
+      await tredje.click(spara)
+      e2e.kolla('båda fasvalen syns i den tredje fliken', /Test.*Bygg/.test(await tredje.textContent('#uppgift-fel')))
+    } finally {
+      await mobil.close()
+      await tredje.close()
+    }
+  })
+
   await prova('samtidig redigering av samma uppgift', async () => {
     const delat = await skapa({ titel: 'Före', uppgifter: [{ titel: 'Gemensam' }] })
     await öppna(page, delat.id)

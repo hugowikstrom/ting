@@ -1048,8 +1048,21 @@ uppgiftForm.addEventListener('submit', (händelse) => {
     farg: uf.fargAuto.checked ? null : uf.farg.value,
   }
 
-  if (!uppgiftOförändrad()) return
-  if (uf.id.value) modell.uppdateraUppgift(uf.id.value, indata)
+  // Under tiden dialogen varit öppen kan fasen eller ett beroende
+  // ha försvunnit. Kontrollera även helt nya kort före sparning.
+  const id = uf.id.value
+  const nu = modell.data()
+  if (id && !nu.uppgifter.some(u => u.id === id)) return uppgiftOförändrad()
+  const till = { ...öppnadUppgift, ...indata, id: id || 'ny-uppgift' }
+  const { plan, fel } = tillämpa(nu, [{
+    namn: 'uppgifter', id: till.id, från: öppnadUppgift ?? undefined, till, plats: nu.uppgifter.length,
+  }])
+  if (fel) {
+    uf.fel.textContent = fel + ' Ditt utkast är kvar här.'
+    uf.fel.hidden = false
+    return
+  }
+  if (id) modell.uppdateraUppgift(id, plan.uppgifter.find(u => u.id === id))
   else modell.läggTillUppgift(indata)
   uppgiftDialog.close()
   påÄndring()

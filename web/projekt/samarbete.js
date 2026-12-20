@@ -1,6 +1,6 @@
 import { beräknaMarginal } from './kritisklinje.js'
 
-// En uppgift är en enhet. Start/slut och status/framsteg/klardatum
+// Fasvalet är oberoende. Start/slut och status/framsteg/klardatum
 // får exempelvis aldrig plockas från olika versioner av samma uppgift.
 const indexera = lista => new Map(lista.map(post => [post.id, post]))
 // Servern kan skicka tillbaka samma fält i en annan ordning.
@@ -45,6 +45,22 @@ export function tillämpa(plan, steg, bakåt = false) {
     const i = id ? ny[namn].findIndex(post => post.id === id) : -1
     const nu = id ? ny[namn][i] : ny[namn]
     if (lika(nu, nytt)) continue
+    if (namn === 'uppgifter' && nu && nytt && väntat && !lika(nu, väntat)) {
+      const { fas: bas, ...före } = väntat
+      const { fas: min, ...eget } = nytt
+      const { fas: deras, ...annat } = nu
+      if (min !== bas && deras !== bas && min !== deras) {
+        const fasnamn = id => ny.faser.find(f => f.id === id)?.namn ?? (id ? 'borttagen fas' : 'utan fas')
+        return { fel: `Olika fasval för ”${nu.titel}”. Ditt val är ”${fasnamn(min)}” och den sparade fasen är ”${fasnamn(deras)}”.` }
+      }
+      if (lika(före, eget) || lika(före, annat) || lika(eget, annat)) {
+        const resultat = structuredClone(lika(före, eget) ? annat : eget)
+        const fas = min === bas ? deras : min
+        if (fas !== undefined) resultat.fas = fas
+        ny.uppgifter[i] = resultat
+        continue
+      }
+    }
     if (!lika(nu, väntat)) {
       const vad = väntat?.titel || väntat?.namn || namn
       return { fel: 'Båda har ändrat ' + vad + '.' }

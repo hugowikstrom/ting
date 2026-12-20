@@ -70,3 +70,16 @@ test('markering kräver egen anslutning och försvinner med fliken', async () =>
   assert.equal(markeraProjekt(id, 'a', val), false)
   kopplaBortProjektStrom(id, 'b', sen)
 })
+
+test('fasbyte följer med vid annan redigering och egen ångra', () => {
+  const bas = { ...plan, faser: ['a','b','c'].map(id => ({ id, namn: id.toUpperCase() })) }
+  const flytt = (fas) => ({ ...bas, uppgifter: [{ ...uppgifter[0], fas }, uppgifter[1]] })
+  const steg = skillnad(bas, flytt('b'))
+  const annan = { ...min, faser: bas.faser }
+  const ny = tillämpa(annan, steg).plan
+  assert.deepEqual(ny.uppgifter[0], { ...min.uppgifter[0], fas: 'b' })
+  assert.deepEqual(tillämpa(ny, steg, true).plan, annan)
+  assert.deepEqual(tillämpa(flytt('b'), skillnad(bas, annan)).plan, ny)
+  assert.match(tillämpa(flytt('c'), steg).fel, /fas.*B.*C/i)
+  assert.match(tillämpa(plan, steg).fel, /fas.*tagits bort/i)
+})
