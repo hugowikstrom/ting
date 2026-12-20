@@ -263,7 +263,7 @@ export function initieraAI({ app = 'dokument' } = {}) {
       rec = typ ? new MediaRecorder(stream, { mimeType: typ }) : new MediaRecorder(stream)
       rec.start(250)
     } catch (fel) {
-      stream.getTracks().forEach((spår) => spår.stop())
+      frigörInspelning()
       sättLäge('')
       status(`Kunde inte starta inspelningen: ${fel.message}`, 'fel')
       return
@@ -275,15 +275,9 @@ export function initieraAI({ app = 'dokument' } = {}) {
       if (händelse.data?.size) bitar.push(händelse.data)
     }
     rec.onstop = () => {
-      clearInterval(timer)
-      timer = null
-      stream?.getTracks().forEach((spår) => spår.stop())
-      stream = null
-      const blob = new Blob(bitar, { type: rec?.mimeType || 'audio/webm' })
-      rec = null
-      bitar = []
+      const blob = new Blob(bitar, { type: rec.mimeType || 'audio/webm' })
       const kasta = kastaInspelning
-      kastaInspelning = false
+      frigörInspelning()
       if (kasta) {
         sättLäge('')
       } else if (blob.size > 0) skickaLjud(blob)
@@ -299,13 +293,30 @@ export function initieraAI({ app = 'dokument' } = {}) {
     }, 500)
   }
 
+  function frigörInspelning() {
+    clearInterval(timer)
+    timer = null
+    if (rec) {
+      // Ett sent stopp från en avbruten inspelning får inte röra nästa.
+      rec.onstop = null
+      rec.ondataavailable = null
+      rec = null
+    }
+    stream?.getTracks().forEach((spår) => spår.stop())
+    stream = null
+    bitar = []
+    kastaInspelning = false
+  }
+
   function stoppaInspelning() {
     if (!rec) return
     try {
       sättLäge('stoppar')
       rec.stop()
     } catch {
+      frigörInspelning()
       sättLäge('')
+      status('Inspelningen avbröts. Försök igen.', 'fel')
     }
   }
 

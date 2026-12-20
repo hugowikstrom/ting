@@ -143,6 +143,25 @@ async function main() {
       return { antal, stopp, status: document.querySelector('.ai-status').textContent }
     })
     e2e.kolla('en mikrofonbegäran, sent svar stängs tyst', mikrofon.antal === 1 && mikrofon.stopp === 1 && !mikrofon.status)
+    const stoppfel = await page.evaluate(async () => {
+      const stoppade = []
+      navigator.mediaDevices.getUserMedia = async () => ({
+        getTracks: () => [1, 2].map(n => ({ stop: () => stoppade.push(n) })),
+      })
+      window.MediaRecorder = class {
+        static isTypeSupported() { return true }
+        start() {}
+        stop() { throw new Error('Inspelningen avbröts') }
+      }
+      document.querySelector('.ai-orb').click()
+      const knapp = document.querySelector('.ai-mik')
+      knapp.click()
+      await Promise.resolve()
+      knapp.click()
+      return { stoppade, redo: !knapp.disabled, fel: document.querySelector('.ai-status').dataset.typ }
+    })
+    e2e.kolla('fel vid stopp frigör båda spåren och låter användaren försöka igen',
+      stoppfel.stoppade.join() === '1,2' && stoppfel.redo && stoppfel.fel === 'fel')
     // Målval och frågehistorik.
     await page.evaluate(() => localStorage.removeItem('ting-ai-historik'))
     await page.reload()
