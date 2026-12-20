@@ -44,3 +44,28 @@ test('Meet begränsar samtidiga strömmar per konto över rum och sessioner', as
     await s.stäng()
   }
 })
+
+test('försvunnet rum under anslutning avslutar strömmen utan dubbla svar', async t => {
+  const { hanteraKontor } = await import('../../server/kontor.mjs')
+  const { EventEmitter } = await import('node:events')
+  const { unlinkSync } = await import('node:fs')
+  const { skapaRum } = await import('../../server/moten.mjs')
+  const s = await startaAuth()
+  t.after(s.stäng)
+  const rum = await skapaRum(s.dataDir, { namn: 'Kortlivat' })
+  const stig = '/api/moten/' + rum.id + '/strom'
+  const req = Object.assign(new EventEmitter(), { method: 'GET' })
+  let avslutad = false
+  let antal = 0
+  const res = Object.assign(new EventEmitter(), {
+    writeHead() {
+      antal++
+      if (antal === 1) unlinkSync(s.dataDir + '/moten/' + rum.id + '.json')
+    },
+    write() {},
+    end() { avslutad = true; this.emit('close') },
+  })
+  await hanteraKontor({ req, res, stig, url: new URL(stig, s.bas), dataDir: s.dataDir })
+  assert.equal(avslutad, true)
+  assert.equal(antal, 1)
+})

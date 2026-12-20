@@ -668,7 +668,9 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         } catch {
           // Redan stängd.
         }
-        throw fel
+        // Strömmens HTTP-svar har redan börjat. Ett nytt felsvar skulle
+        // kasta ERR_HTTP_HEADERS_SENT och kunna stoppa hela tjänsten.
+        console.error('Meet kunde inte ansluta strömmen:', fel.status ?? fel.code)
       }
       return true
     }
@@ -776,7 +778,24 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         start: url.searchParams.get('start') ?? '',
         slut: url.searchParams.get('slut') ?? '',
       })
-      svara(res, 200, { tradar })
+      // Äldre klienter räknar med hela urvalet. Dela först efter sökning
+      // och sortering, så att en sida aldrig begränsar sökresultatet.
+      if (url.searchParams.has('limit')) {
+        const limit = Number(url.searchParams.get('limit'))
+        const offset = Number(url.searchParams.get('offset') ?? 0)
+        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200 ||
+            !Number.isSafeInteger(offset) || offset < 0) {
+          svara(res, 400, { fel: 'Välj 1–200 trådar och en giltig startposition.' })
+          return true
+        }
+        svara(res, 200, {
+          tradar: tradar.slice(offset, offset + limit),
+          totalt: tradar.length,
+          harFler: offset + limit < tradar.length,
+        })
+      } else {
+        svara(res, 200, { tradar })
+      }
       return true
     }
 
