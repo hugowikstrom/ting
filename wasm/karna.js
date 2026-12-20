@@ -11,6 +11,32 @@ class TextDecoder {
   }
 }
 
+// Frågesträngens parametrar. En Map duger inte: samma namn kan förekomma
+// flera gånger (?id=a&id=b), och servern läser dem med getAll.
+class Sökparametrar {
+  #par
+  constructor(par) {
+    this.#par = par.map(([namn, värde]) => [String(namn), String(värde)])
+  }
+
+  get(namn) {
+    const träff = this.#par.find(([n]) => n === namn)
+    return träff ? träff[1] : null
+  }
+
+  getAll(namn) {
+    return this.#par.filter(([n]) => n === namn).map(([, värde]) => värde)
+  }
+
+  has(namn) {
+    return this.#par.some(([n]) => n === namn)
+  }
+
+  * [Symbol.iterator]() {
+    yield* this.#par
+  }
+}
+
 Object.assign(globalThis, {
   TextDecoder,
   Buffer, process: { env: {} }, setInterval() {}, clearInterval() {},
@@ -20,7 +46,7 @@ Object.assign(globalThis, {
     constructor(stig, bas) {
       const { parametrar, ...url } = JSON.parse(tolkaUrl(stig, bas))
       Object.assign(this, url)
-      this.searchParams = new Map(parametrar)
+      this.searchParams = new Sökparametrar(parametrar)
     }
   },
   console: { error: logga, warn: logga, log: logga },
