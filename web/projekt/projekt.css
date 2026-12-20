@@ -29,16 +29,6 @@
   min-height: 0;
 }
 
-.startvy {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 48px 24px;
-}
-
-.startvy h1 {
-  margin: 0 0 8px;
-}
-
 .projektlista {
   display: grid;
   gap: 8px;
@@ -340,7 +330,7 @@
   padding: 0 8px;
   border: none;
   border-radius: 5px;
-  background: var(--stapel-farg, var(--app-farg, #137333));
+  background: var(--stapel-farg, #06605b);
   color: #fff;
   font-size: 11px;
   cursor: grab;
@@ -415,7 +405,7 @@ body.gantt-drar {
   padding: 0;
   border: none;
   border-radius: 3px;
-  background: var(--stapel-farg, var(--app-farg, #137333));
+  background: var(--stapel-farg, #06605b);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
   cursor: grab;
   touch-action: none;
