@@ -16,6 +16,7 @@ import {
   arDatum,
 } from './lagring.mjs'
 import { lasPerson } from './personer.mjs'
+import { projektläge } from '../web/projekt/lage.js'
 import {
   saneraKommentarer,
   anslutDokumentStrom,
@@ -111,7 +112,33 @@ function saneraBeroenden(beroenden, giltigaId) {
   return ut.slice(0, 20)
 }
 
-async function saneraUppgift(dataDir, uppgift, giltigaId) {
+// Beroenden får inte bilda en cirkel: då finns ingen ordning att räkna en
+// kritisk linje i. Uppgifterna gås igenom i tur och ordning och ett beroende
+// släpps igenom bara om det inte leder tillbaka till uppgiften själv via de
+// beroenden som redan godkänts.
+function brytCirklar(uppgifter) {
+  const godkända = new Map(uppgifter.map((u) => [u.id, []]))
+  function nårTillbaka(från, mål) {
+    const kö = [från]
+    const sedda = new Set()
+    while (kö.length) {
+      const id = kö.pop()
+      if (id === mål) return true
+      if (sedda.has(id)) continue
+      sedda.add(id)
+      kö.push(...(godkända.get(id) ?? []))
+    }
+    return false
+  }
+  for (const u of uppgifter) {
+    for (const beroende of u.beroenden) {
+      if (!nårTillbaka(beroende, u.id)) godkända.get(u.id).push(beroende)
+    }
+    u.beroenden = godkända.get(u.id)
+  }
+}
+
+async function saneraUppgift(dataDir, uppgift, giltigaId, fasId) {
   const titel = saneraEnkelText(uppgift?.titel, 200)
   if (!titel) return null
   const typ = saneraEnum(uppgift?.typ, TYPER, 'uppgift')
@@ -129,7 +156,7 @@ async function saneraUppgift(dataDir, uppgift, giltigaId) {
     start,
     slut,
     framsteg: heltal(uppgift?.framsteg, 0, 100, 0),
-    fas: giltigtId(uppgift?.fas) ? uppgift.fas : null,
+    fas: fasId.has(uppgift?.fas) ? uppgift.fas : null,
     tilldelad: await lösTilldelade(dataDir, uppgift?.tilldelad),
     beroenden: saneraBeroenden(uppgift?.beroenden, giltigaId),
     status: saneraEnum(uppgift?.status, STATUSAR, uppgift?.framsteg >= 100 ? 'klar' : 'ej-paborjad'),
@@ -142,6 +169,7 @@ export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = 
   const faserKälla = Array.isArray(källa.faser) ? källa.faser : []
   if (faserKälla.length > MAX_FASER) throw fel(413, `Projektet har för många faser (högst ${MAX_FASER})`)
   const faser = faserKälla.map(saneraFas).filter(Boolean)
+  const fasId = new Set(faser.map((fas) => fas.id))
 
   const uppgifterKälla = Array.isArray(källa.uppgifter) ? källa.uppgifter : []
   if (uppgifterKälla.length > MAX_UPPGIFTER) {
@@ -153,9 +181,10 @@ export async function saneraProjekt(dataDir, indata = {}, kommentarAlternativ = 
   const giltigaId = new Set(medId.map((u) => u.id))
   const uppgifter = []
   for (const u of medId) {
-    const ren = await saneraUppgift(dataDir, u, giltigaId)
+    const ren = await saneraUppgift(dataDir, u, giltigaId, fasId)
     if (ren) uppgifter.push(ren)
   }
+  brytCirklar(uppgifter)
 
   return {
     titel: saneraEnkelText(källa.titel, 300) || 'Namnlöst projekt',
@@ -210,6 +239,7 @@ export async function listaProjekt(dataDir) {
     try {
       const projekt = await lasProjekt(dataDir, fil.slice(0, -5))
       if (!projekt) continue
+      const läge = projektläge(projekt.uppgifter)
       ut.push({
         id: projekt.id,
         titel: projekt.titel,
@@ -217,6 +247,10 @@ export async function listaProjekt(dataDir) {
         skapad: projekt.skapad,
         andrad: projekt.andrad,
         antalUppgifter: projekt.uppgifter.length,
+        klara: läge.klara,
+        framsteg: läge.framsteg,
+        forsenade: läge.forsenade,
+        slut: läge.slut,
       })
     } catch {
       // En trasig fil stoppar inte listan.
@@ -258,9 +292,16 @@ export function sparaProjekt(dataDir, id, indata = {}, { författare = null } = 
       return { konflikt: true, aktuell: befintlig }
     }
 
+    // Ett fält som saknas eller har fel form (t.ex. uppgifter som text) får
+    // inte tömma projektet: då gäller det som redan är sparat. En tom lista
+    // är däremot ett giltigt sätt att ta bort allt.
+    const ändring = { ...indata }
+    for (const fält of ['faser', 'uppgifter', 'kommentarer']) {
+      if (!Array.isArray(ändring[fält])) delete ändring[fält]
+    }
     const ren = await saneraProjekt(
       dataDir,
-      { ...befintlig, ...indata },
+      { ...befintlig, ...ändring },
       { författare, befintliga: befintlig.kommentarer },
     )
     const projekt = {

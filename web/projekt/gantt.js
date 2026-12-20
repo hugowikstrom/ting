@@ -6,6 +6,10 @@
 export const RADHOJD = 36
 
 const DAG_MS = 24 * 60 * 60 * 1000
+// Längsta tidslinje som ritas. Ett felskrivet årtal (2206 i stället för 2026)
+// skulle annars ge hundratusentals dagrutor och låsa sidan.
+export const MAX_DAGAR = 3 * 366
+
 const ZOOMER = {
   vecka: { dagbredd: 32 },
   manad: { dagbredd: 10 },
@@ -39,7 +43,7 @@ const MÅNADSNAMN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'se
 // genom staplarna) loopas pilen i stället utanför radbandet och kommer in
 // i målstapeln från vänster — samma princip som etablerade gnattbibliotek
 // använder, fast med räta linjer i stället för kurvor.
-function beräknaPilväg(från, till) {
+function beräknaPilväg(från, till, radhöjd = RADHOJD) {
   const x1 = från.vänster + från.bredd
   const y1 = från.mittY
   const x2 = till.vänster
@@ -59,7 +63,7 @@ function beräknaPilväg(från, till) {
   const marginal = 14
   const stubX = x1 + marginal
   const runtX = Math.min(x1, x2) - marginal
-  const kortSteg = RADHOJD / 2 - 4
+  const kortSteg = radhöjd / 2 - 4
   const mellanY = y2 >= y1 ? y1 + kortSteg : y1 - kortSteg
   return `M ${x1} ${y1} H ${stubX} V ${mellanY} H ${runtX} V ${y2} H ${x2 - 6}`
 }
@@ -76,7 +80,12 @@ function beräknaIntervall(rader) {
     if (r.uppgift.start < min) min = r.uppgift.start
     if (r.uppgift.slut > max) max = r.uppgift.slut
   }
-  return { start: läggTillDagar(min, -2), slut: läggTillDagar(max, 5) }
+  const start = läggTillDagar(min, -2)
+  const slut = läggTillDagar(max, 5)
+  if (diffDagar(start, slut) + 1 > MAX_DAGAR) {
+    return { start, slut: läggTillDagar(start, MAX_DAGAR - 1), avkortad: true }
+  }
+  return { start, slut }
 }
 
 export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () => {} }) {
@@ -86,10 +95,27 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
     zoom = ZOOMER[nyZoom] ? nyZoom : 'vecka'
   }
 
-  function rita(rader, kritiska = new Set()) {
+  let idagVänster = null
+
+  // Rullar schemat så att dagens datum hamnar en tredjedel in från vänster.
+  // Ger false när idag ligger utanför den ritade tidslinjen.
+  function gåTillIdag() {
+    if (idagVänster === null) return false
+    element.scrollLeft = Math.max(0, idagVänster - element.clientWidth / 3)
+    return true
+  }
+
+  function rita(rader, kritiska = new Set(), försenade = new Set()) {
+    // Schemat ritas om från grunden vid varje ändring. Den stapel som hade
+    // fokus får tillbaka det, annars tappar tangentbordsanvändaren sin plats.
+    const fokusId = element.contains(document.activeElement)
+      ? document.activeElement.dataset.id
+      : null
     element.replaceChildren()
+    // På telefon är staplarna 44 px höga för att gå att träffa med ett finger.
+    const radhöjd = window.matchMedia('(max-width: 640px)').matches ? 48 : RADHOJD
     const { dagbredd } = ZOOMER[zoom]
-    const { start, slut } = beräknaIntervall(rader)
+    const { start, slut, avkortad = false } = beräknaIntervall(rader)
     const antalDagar = Math.max(1, diffDagar(start, slut) + 1)
     const totalBredd = antalDagar * dagbredd
 
@@ -118,7 +144,12 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       const cell = document.createElement('span')
       cell.className = 'gantt-manad'
       cell.style.width = `${(j - i) * dagbredd}px`
-      cell.textContent = `${MÅNADSNAMN[månad]} ${år}`
+      // Texten följer med när man rullar i sidled, så att månaden syns
+      // också när dess första dag har rullat ur bild.
+      const månadstext = document.createElement('span')
+      månadstext.className = 'gantt-manadtext'
+      månadstext.textContent = `${MÅNADSNAMN[månad]} ${år}`
+      cell.append(månadstext)
       månadsrad.append(cell)
       i = j
     }
@@ -143,7 +174,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
     const kropp = document.createElement('div')
     kropp.className = 'gantt-kropp'
     kropp.style.width = `${totalBredd}px`
-    kropp.style.height = `${rader.length * RADHOJD}px`
+    kropp.style.height = `${rader.length * radhöjd}px`
 
     // Rutnät (ett vertikalt streck per dag) som bakgrund.
     const rutnat = document.createElement('div')
@@ -214,7 +245,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
         const dagDelta = Math.round(dx / dagbredd)
         if (!flyttad || dagDelta === 0) {
           stapel.style.left = `${ursprungligVänster}px`
-          stapel.style.width = `${ursprungligBredd}px`
+          if (u.typ !== 'milstolpe') stapel.style.width = `${ursprungligBredd}px`
           if (!flyttad) påKlicka(u.id)
           return
         }
@@ -234,6 +265,27 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
         påÄndraDatum(u.id, { start: nyStart, slut: nySlut })
       }
 
+      // Tangentbord: Enter/mellanslag öppnar uppgiften (ett klick utan
+      // pekare har detail 0), pilarna flyttar den en dag och med skift
+      // ändras bara slutdatumet.
+      stapel.addEventListener('click', (händelse) => {
+        if (händelse.detail === 0) påKlicka(u.id)
+      })
+      stapel.addEventListener('keydown', (händelse) => {
+        if (händelse.key !== 'ArrowLeft' && händelse.key !== 'ArrowRight') return
+        if (händelse.altKey || händelse.ctrlKey || händelse.metaKey) return
+        händelse.preventDefault()
+        const steg = händelse.key === 'ArrowRight' ? 1 : -1
+        if (händelse.shiftKey) {
+          if (u.typ === 'milstolpe') return
+          const nySlut = läggTillDagar(u.slut, steg)
+          if (nySlut < u.start) return
+          påÄndraDatum(u.id, { start: u.start, slut: nySlut })
+        } else {
+          påÄndraDatum(u.id, { start: läggTillDagar(u.start, steg), slut: läggTillDagar(u.slut, steg) })
+        }
+      })
+
       stapel.addEventListener('pointerdown', börja('flytta'))
       stapel.addEventListener('pointermove', pågår)
       stapel.addEventListener('pointerup', släpp)
@@ -242,18 +294,18 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
         stapel.classList.remove('dras')
         document.body.classList.remove('gantt-drar')
         stapel.style.left = `${ursprungligVänster}px`
-        stapel.style.width = `${ursprungligBredd}px`
+        if (u.typ !== 'milstolpe') stapel.style.width = `${ursprungligBredd}px`
       })
       return { börja, pågår }
     }
 
     rader.forEach((rad, index) => {
-      const y = index * RADHOJD
+      const y = index * radhöjd
       if (rad.typ === 'fas') {
         const header = document.createElement('div')
         header.className = 'gantt-faslinje'
         header.style.top = `${y}px`
-        header.style.height = `${RADHOJD}px`
+        header.style.height = `${radhöjd}px`
         header.style.background = rad.fas.farg
         kropp.append(header)
         return
@@ -261,25 +313,30 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
 
       const u = rad.uppgift
       const kritisk = kritiska.has(u.id)
+      const sen = försenade.has(u.id)
+      // Uppgifter som börjar efter den avkortade tidslinjens slut ritas inte.
+      if (diffDagar(start, u.start) >= antalDagar) return
       const stapelrad = document.createElement('div')
       stapelrad.className = 'gantt-stapelrad'
       stapelrad.style.top = `${y}px`
-      stapelrad.style.height = `${RADHOJD}px`
+      stapelrad.style.height = `${radhöjd}px`
 
       if (u.typ === 'milstolpe') {
         // En milstolpe har ingen varaktighet — ritas som en romb mitt i sin
         // dag i stället för en stapel. Beroendepilar ankras i rombens
         // centrum (bredd 0), inte i en kant som för vanliga uppgifter.
         const mitt = diffDagar(start, u.start) * dagbredd + dagbredd / 2
-        barPositioner.set(u.id, { vänster: mitt, bredd: 0, mittY: y + RADHOJD / 2 })
+        barPositioner.set(u.id, { vänster: mitt, bredd: 0, mittY: y + radhöjd / 2 })
 
         const diamant = document.createElement('button')
         diamant.type = 'button'
-        diamant.className = `gantt-milstolpe status-${u.status}${kritisk ? ' kritisk' : ''}`
+        diamant.className = `gantt-milstolpe status-${u.status}${kritisk ? ' kritisk' : ''}${sen ? ' forsenad' : ''}`
+        diamant.dataset.id = u.id
         diamant.style.left = `${mitt}px`
         if (u.farg) diamant.style.setProperty('--stapel-farg', u.farg)
-        diamant.title = `${u.titel} (${u.start})`
-        diamant.setAttribute('aria-label', u.titel)
+        diamant.title = `${u.titel} (${u.start}${sen ? ', försenad' : ''})`
+        diamant.setAttribute('aria-label', `${u.titel}, milstolpe ${u.start}${sen ? ', försenad' : ''}`)
+        diamant.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight')
 
         // Etiketten är ett syskon, inte ett barn — annars ärver texten
         // rombens 45°-rotation.
@@ -288,8 +345,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
         text.style.left = `${mitt + 12}px`
         text.textContent = u.titel
 
-        const drag = kopplaDrag(diamant, u)
-        diamant.addEventListener('pointerdown', drag.börja('flytta'))
+        kopplaDrag(diamant, u)
 
         stapelrad.append(diamant, text)
         kropp.append(stapelrad)
@@ -297,17 +353,22 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       }
 
       const vänster = diffDagar(start, u.start) * dagbredd
-      const bredd = Math.max(dagbredd * 0.6, (diffDagar(u.start, u.slut) + 1) * dagbredd - 2)
-      barPositioner.set(u.id, { vänster, bredd, mittY: y + RADHOJD / 2 })
+      const bredd = Math.min(
+        totalBredd - vänster,
+        Math.max(dagbredd * 0.6, (diffDagar(u.start, u.slut) + 1) * dagbredd - 2),
+      )
+      barPositioner.set(u.id, { vänster, bredd, mittY: y + radhöjd / 2 })
 
       const stapel = document.createElement('button')
       stapel.type = 'button'
-      stapel.className = `gantt-stapel status-${u.status}${kritisk ? ' kritisk' : ''}`
+      stapel.className = `gantt-stapel status-${u.status}${kritisk ? ' kritisk' : ''}${sen ? ' forsenad' : ''}`
+      stapel.dataset.id = u.id
       stapel.style.left = `${vänster}px`
       stapel.style.width = `${bredd}px`
       if (u.farg) stapel.style.setProperty('--stapel-farg', u.farg)
-      stapel.title = `${u.titel} (${u.start} – ${u.slut}, ${u.framsteg}%)`
-      stapel.setAttribute('aria-label', u.titel)
+      stapel.title = `${u.titel} (${u.start} – ${u.slut}, ${u.framsteg}%${sen ? ', försenad' : ''})`
+      stapel.setAttribute('aria-label', `${u.titel}, ${u.start} till ${u.slut}, ${u.framsteg} %${sen ? ', försenad' : ''}`)
+      stapel.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight')
 
       const fyllning = document.createElement('span')
       fyllning.className = 'gantt-fyllning'
@@ -339,7 +400,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
       svg.setAttribute('class', 'gantt-pilar')
       svg.setAttribute('width', String(totalBredd))
-      svg.setAttribute('height', String(rader.length * RADHOJD))
+      svg.setAttribute('height', String(rader.length * radhöjd))
       const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
       defs.innerHTML = '<marker id="gnatt-pilhuvud" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" /></marker>'
       svg.append(defs)
@@ -351,7 +412,7 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
           if (!från || !till) continue
           const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
           path.setAttribute('class', 'gantt-pil')
-          path.setAttribute('d', beräknaPilväg(från, till))
+          path.setAttribute('d', beräknaPilväg(från, till, radhöjd))
           path.setAttribute('marker-end', 'url(#gnatt-pilhuvud)')
           svg.append(path)
         }
@@ -361,17 +422,29 @@ export function skapaGantt({ element, påKlicka = () => {}, påÄndraDatum = () 
 
     // --- Dagens datum ------------------------------------------------
     const todayOffset = diffDagar(start, iDag())
+    idagVänster = null
     if (todayOffset >= 0 && todayOffset < antalDagar) {
+      idagVänster = todayOffset * dagbredd + dagbredd / 2
       const linje = document.createElement('div')
       linje.className = 'gantt-idag'
       linje.style.left = `${todayOffset * dagbredd + dagbredd / 2}px`
-      linje.style.height = `${rader.length * RADHOJD}px`
+      linje.style.height = `${rader.length * radhöjd}px`
       kropp.append(linje)
     }
 
     yta.append(huvud, kropp)
     element.append(yta)
+    if (avkortad) {
+      const not = document.createElement('p')
+      not.className = 'gantt-avkortad'
+      not.setAttribute('role', 'note')
+      not.textContent = 'Tidslinjen visar tre år från första uppgiften. Kontrollera årtalen på de uppgifter som slutar senare.'
+      element.append(not)
+    }
+    if (fokusId) {
+      [...element.querySelectorAll('[data-id]')].find((nod) => nod.dataset.id === fokusId)?.focus({ preventScroll: true })
+    }
   }
 
-  return { rita, sättZoom }
+  return { rita, sättZoom, gåTillIdag }
 }

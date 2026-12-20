@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { skapaProjekt, sparaProjekt } from '../../server/projekt.mjs'
+import { listaProjekt, skapaProjekt, sparaProjekt } from '../../server/projekt.mjs'
 
 test('en milstolpe låser slut till start oavsett vad klienten skickar', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-milstolpe-'))
@@ -50,6 +50,94 @@ test('en fas utan namn sparas aldrig — samma princip gäller vid spara som vid
     })
     assert.equal(resultat.projekt.faser.length, 1)
     assert.equal(resultat.projekt.faser[0].namn, 'Planering')
+  } finally {
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('ett beroende som sluter en cirkel tas bort när projektet sparas', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-cirkel-'))
+  try {
+    const a = '11111111-1111-4111-8111-111111111111'
+    const b = '22222222-2222-4222-8222-222222222222'
+    const c = '33333333-3333-4333-8333-333333333333'
+    const projekt = await skapaProjekt(dataDir, {
+      titel: 'Cirkel',
+      uppgifter: [
+        { id: a, titel: 'A', start: '2026-06-01', slut: '2026-06-02', beroenden: [c, a] },
+        { id: b, titel: 'B', start: '2026-06-03', slut: '2026-06-04', beroenden: [a] },
+        { id: c, titel: 'C', start: '2026-06-05', slut: '2026-06-06', beroenden: [b] },
+      ],
+    })
+    const [ua, ub, uc] = projekt.uppgifter
+    assert.equal(ua.beroenden.includes(a), false, 'ingen uppgift beror på sig själv')
+    // Kedjan A → B → C → A bryts på exakt ett ställe; övriga beroenden behålls.
+    const kvar = ua.beroenden.length + ub.beroenden.length + uc.beroenden.length
+    assert.equal(kvar, 2)
+    const beror = new Map(projekt.uppgifter.map((u) => [u.id, u.beroenden]))
+    for (const startId of [a, b, c]) {
+      const kö = [...beror.get(startId)]
+      const sedda = new Set()
+      while (kö.length) {
+        const id = kö.pop()
+        assert.notEqual(id, startId, 'ingen kedja leder tillbaka till sin början')
+        if (sedda.has(id)) continue
+        sedda.add(id)
+        kö.push(...beror.get(id))
+      }
+    }
+  } finally {
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('en sparning utan giltig uppgiftslista behåller de uppgifter som finns', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-behall-'))
+  try {
+    const projekt = await skapaProjekt(dataDir, {
+      titel: 'Behåll',
+      faser: [{ namn: 'Fas' }],
+      uppgifter: [{ titel: 'A', start: '2026-06-01', slut: '2026-06-02' }],
+    })
+    const ett = await sparaProjekt(dataDir, projekt.id, { version: 1, uppgifter: 'trasigt', faser: null })
+    assert.equal(ett.projekt.uppgifter.length, 1)
+    assert.equal(ett.projekt.faser.length, 1)
+    const två = await sparaProjekt(dataDir, projekt.id, { version: 2, uppgifter: [] })
+    assert.equal(två.projekt.uppgifter.length, 0, 'en tom lista är däremot ett giltigt sätt att tömma')
+  } finally {
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('en uppgift pekar aldrig på en fas som inte finns', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-fas-'))
+  try {
+    const projekt = await skapaProjekt(dataDir, {
+      titel: 'Fas',
+      uppgifter: [{ titel: 'A', start: '2026-06-01', slut: '2026-06-02', fas: '44444444-4444-4444-8444-444444444444' }],
+    })
+    assert.equal(projekt.uppgifter[0].fas, null)
+  } finally {
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('projektlistan visar hur långt varje projekt har kommit', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-lista-'))
+  try {
+    await skapaProjekt(dataDir, {
+      titel: 'Läge',
+      uppgifter: [
+        { titel: 'A', start: '2020-06-01', slut: '2020-06-02', framsteg: 100, status: 'klar' },
+        { titel: 'B', start: '2020-06-03', slut: '2020-06-04', framsteg: 0, status: 'pagar' },
+      ],
+    })
+    const [post] = await listaProjekt(dataDir)
+    assert.equal(post.antalUppgifter, 2)
+    assert.equal(post.klara, 1)
+    assert.equal(post.framsteg, 50)
+    assert.equal(post.forsenade, 1)
+    assert.equal(post.slut, '2020-06-04')
   } finally {
     await rm(dataDir, { recursive: true, force: true })
   }

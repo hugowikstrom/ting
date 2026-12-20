@@ -33,6 +33,282 @@ async function skapaUppgift(page, { titel, start, slut, fas, tilldela, beroende 
   await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
 }
 
+
+// --- Varv claude-1: rättningar och nya funktioner ---------------------
+
+function isoPlus(dagar) {
+  const d = new Date()
+  d.setDate(d.getDate() + dagar)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Varje kontroll körs för sig så att ett fel i en inte döljer de andra.
+async function prova(namn, fn) {
+  try {
+    await fn()
+  } catch (fel) {
+    e2e.kolla(namn, false, String(fel.message).split('\n')[0])
+  }
+}
+
+async function varvKontroller(browser, server, page) {
+  const anrop = page.request
+  async function skapa(data) {
+    const svar = await anrop.post(`${server.bas}/api/projekt`, { data })
+    return svar.json()
+  }
+  async function läs(id) {
+    return (await anrop.get(`${server.bas}/api/projekt/${id}`)).json()
+  }
+  async function öppna(sida, id) {
+    await sida.goto(`${server.bas}/projekt?id=${id}`)
+    await sida.waitForSelector('#titel:not([hidden])')
+  }
+  const sparat = (sida) => sida.waitForFunction(
+    () => /Sparat/.test(document.querySelector('#sparat').textContent), null, { timeout: 5000 })
+
+  await prova('ett tomt projekt förklarar hur man börjar', async () => {
+    const tomt = await skapa({ titel: 'Tomt' })
+    await öppna(page, tomt.id)
+    e2e.kolla('ett tomt projekt förklarar hur man börjar', await page.isVisible('#tomt-projekt'))
+    await page.click('#tomt-projekt [data-kommando="ny-uppgift"]')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    await page.fill('#uppgift-titel', 'Första')
+    await page.click('#uppgift-form button[type="submit"]')
+    await page.waitForSelector('.uppgiftsrad')
+    e2e.kolla('det tomma läget försvinner när första uppgiften finns', !(await page.isVisible('#tomt-projekt')))
+    await sparat(page)
+  })
+
+  const plan = await skapa({
+    titel: 'Åäö 🚀 Plan',
+    faser: [{ namn: 'Planering' }],
+    uppgifter: [
+      { titel: 'Klar sak', start: isoPlus(-10), slut: isoPlus(-8), framsteg: 100, status: 'klar' },
+      { titel: 'Sen sak', start: isoPlus(-6), slut: isoPlus(-2), framsteg: 0, status: 'pagar' },
+      { titel: 'Kommande', start: isoPlus(1), slut: isoPlus(5), framsteg: 0 },
+      { titel: 'Mål', typ: 'milstolpe', start: isoPlus(8) },
+    ],
+  })
+  plan.uppgifter[2].beroenden = [plan.uppgifter[1].id]
+  plan.uppgifter[1].fas = plan.faser[0].id
+  await anrop.put(`${server.bas}/api/projekt/${plan.id}`, { data: plan })
+
+  await prova('uppgiftsraderna fyller listan och linjerar med rubrikerna', async () => {
+    await öppna(page, plan.id)
+    await page.waitForSelector('.uppgiftsrad')
+    const mått = await page.evaluate(() => {
+      const lista = document.querySelector('#uppgiftslista').getBoundingClientRect()
+      const rad = document.querySelector('.uppgiftsrad')
+      const huvud = [...document.querySelectorAll('.uppgiftslista-huvud > span')].map((n) => Math.round(n.getBoundingClientRect().left))
+      const celler = [...rad.children].map((n) => Math.round(n.getBoundingClientRect().left))
+      const listrader = [...document.querySelectorAll('#uppgiftslista > *')].map((n) => Math.round(n.getBoundingClientRect().top))
+      const ganttrader = [...document.querySelectorAll('.gantt-faslinje, .gantt-stapelrad')].map((n) => Math.round(n.getBoundingClientRect().top)).sort((a, b) => a - b)
+      return { bredd: Math.round(rad.getBoundingClientRect().width), lista: Math.round(lista.width), huvud, celler, listrader, ganttrader }
+    })
+    e2e.kolla('uppgiftsraderna fyller listans bredd', mått.bredd === mått.lista, `${mått.bredd} av ${mått.lista}`)
+    e2e.kolla(
+      'kolumnerna linjerar med rubrikerna',
+      mått.huvud.every((x, i) => Math.abs(x - mått.celler[i]) <= 1),
+      `${mått.huvud} / ${mått.celler}`,
+    )
+    e2e.kolla(
+      'listans rader ligger i höjd med schemats rader',
+      mått.listrader.length === mått.ganttrader.length && mått.listrader.every((y, i) => Math.abs(y - mått.ganttrader[i]) <= 1),
+      `${mått.listrader} / ${mått.ganttrader}`,
+    )
+  })
+
+  await prova('projektets läge sammanfattas', async () => {
+    const text = (await page.textContent('#projekt-lage')).replace(/\s+/g, ' ')
+    e2e.kolla('projektets läge sammanfattas', /1 av 4 klara/.test(text) && /1 försenad/.test(text) && /%/.test(text), text)
+    e2e.kolla('den försenade uppgiften märks ut i listan', (await page.locator('.uppgiftsrad.forsenad').count()) === 1 &&
+      (await page.textContent('.uppgiftsrad.forsenad')).includes('Sen sak'))
+    e2e.kolla('den försenade stapeln märks ut i schemat', (await page.locator('.gantt-stapel.forsenad').count()) === 1)
+    // Markera den som klar: både märkningen och sammanfattningen följer med.
+    await page.click('.uppgiftsrad.forsenad')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    await page.selectOption('#uppgift-status', 'klar')
+    e2e.kolla('status Klar sätter framsteget till 100 %', (await page.inputValue('#uppgift-framsteg')) === '100')
+    await page.fill('#uppgift-framsteg', '40')
+    e2e.kolla('sänkt framsteg tar en klar uppgift tillbaka till Pågår', (await page.inputValue('#uppgift-status')) === 'pagar')
+    await page.fill('#uppgift-framsteg', '100')
+    e2e.kolla('100 % framsteg sätter status Klar', (await page.inputValue('#uppgift-status')) === 'klar')
+    await page.click('#uppgift-form button[type="submit"]')
+    await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
+    const efter = (await page.textContent('#projekt-lage')).replace(/\s+/g, ' ')
+    e2e.kolla('läget räknas om när en uppgift blir klar', /2 av 4 klara/.test(efter) && !/försenad/.test(efter), efter)
+    await sparat(page)
+    await page.goto(`${server.bas}/projekt`)
+    await page.waitForSelector('.projektrad')
+    const rad = page.locator('.projektrad', { hasText: 'Åäö 🚀 Plan' })
+    e2e.kolla('projektlistan visar hur långt projektet kommit', /2 av 4 klara/.test(await rad.textContent()), await rad.textContent())
+    e2e.kolla('projektlistan har en framstegsmätare', (await rad.locator('.projektrad-matare').count()) === 1)
+  })
+
+  await prova('schemat går att styra med tangentbordet', async () => {
+    await öppna(page, plan.id)
+    await page.waitForSelector('.gantt-stapel')
+    const stapel = page.locator('.gantt-stapel[aria-label^="Kommande"]')
+    await stapel.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#uppgift-dialog[open]', { timeout: 2000 }).catch(() => {})
+    e2e.kolla('Enter på en stapel öppnar uppgiften', (await page.locator('#uppgift-dialog[open]').count()) === 1)
+    e2e.kolla('rätt uppgift öppnas', (await page.inputValue('#uppgift-titel')) === 'Kommande')
+    await page.keyboard.press('Escape')
+    await page.locator('.gantt-stapel[aria-label^="Kommande"]').focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    let u = await page.evaluate(() => [...document.querySelectorAll('.uppgiftsrad')].find((r) => r.textContent.includes('Kommande')).textContent)
+    e2e.kolla('högerpil flyttar uppgiften en dag i taget', u.includes(isoPlus(3)) && u.includes(isoPlus(7)), u)
+    e2e.kolla(
+      'fokus stannar på stapeln efter flytten',
+      await page.evaluate(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Kommande') ?? false),
+    )
+    await page.keyboard.press('Shift+ArrowLeft')
+    u = await page.evaluate(() => [...document.querySelectorAll('.uppgiftsrad')].find((r) => r.textContent.includes('Kommande')).textContent)
+    e2e.kolla('skift och vänsterpil kortar uppgiften en dag', u.includes(isoPlus(3)) && u.includes(isoPlus(6)), u)
+    await sparat(page)
+    const disk = await läs(plan.id)
+    const kommande = disk.uppgifter.find((x) => x.titel === 'Kommande')
+    e2e.kolla('tangentbordsflytten sparas', kommande.start === isoPlus(3) && kommande.slut === isoPlus(6), `${kommande.start}–${kommande.slut}`)
+  })
+
+  await prova('Idag-knappen visar dagens datum i schemat', async () => {
+    const synlig = () => page.evaluate(() => {
+      const rot = document.querySelector('#gantt-rot').getBoundingClientRect()
+      const linje = document.querySelector('.gantt-idag')?.getBoundingClientRect()
+      return Boolean(linje) && linje.left >= rot.left && linje.right <= rot.right
+    })
+    e2e.kolla('schemat öppnas med dagens datum i bild', await synlig())
+    await page.evaluate(() => { document.querySelector('#gantt-rot').scrollLeft = 0 })
+    await page.selectOption('#zoomval', 'vecka')
+    await page.setViewportSize({ width: 700, height: 800 })
+    await page.evaluate(() => { document.querySelector('#gantt-rot').scrollLeft = 99999 })
+    await page.click('#ga-till-idag')
+    await page.waitForTimeout(100)
+    e2e.kolla('Idag-knappen visar dagens datum i schemat', await synlig())
+    await page.setViewportSize({ width: 1280, height: 800 })
+  })
+
+  await prova('en uppgift kan inte bero på något som beror på den själv', async () => {
+    await page.click('.uppgiftsrad:has-text("Sen sak")')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    const val = await page.evaluate(() => Object.fromEntries(
+      [...document.querySelectorAll('#uppgift-beroenden option')].map((o) => [o.textContent.replace(/ \(.*/, ''), o.disabled])))
+    e2e.kolla('en uppgift kan inte bero på något som beror på den själv', val.Kommande === true && val['Klar sak'] === false, JSON.stringify(val))
+    await page.keyboard.press('Escape')
+    e2e.kolla('kritisk linje visas', (await page.locator('.gantt-stapel.kritisk').count()) >= 1)
+  })
+
+  await prova('datum långt fram i tiden låser inte schemat', async () => {
+    const långt = await skapa({
+      titel: 'Långt fram',
+      uppgifter: [
+        { titel: 'Nära', start: '2026-12-01', slut: '2026-12-05' },
+        { titel: 'Fel år', start: '2026-12-01', slut: '9999-12-31' },
+      ],
+    })
+    await page.goto(`${server.bas}/projekt?id=${långt.id}`, { timeout: 15_000 })
+    await page.waitForSelector('.uppgiftsrad', { timeout: 15_000 })
+    const celler = await page.locator('.gantt-dag').count()
+    e2e.kolla('datum långt fram i tiden låser inte schemat', celler > 0 && celler <= 1200, `${celler} dagar ritade`)
+    e2e.kolla('schemat säger att tidslinjen är avkortad', await page.isVisible('.gantt-avkortad'))
+    await page.click('.uppgiftsrad:has-text("Fel år")')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    await page.click('#uppgift-form button[type="submit"]')
+    e2e.kolla(
+      'dialogen stoppar en uppgift som är orimligt lång',
+      (await page.locator('#uppgift-dialog[open]').count()) === 1 && /år/.test(await page.textContent('#uppgift-fel')),
+    )
+    await page.fill('#uppgift-slut', '2026-12-10')
+    await page.click('#uppgift-form button[type="submit"]')
+    await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
+    e2e.kolla('med rimliga datum visas hela tidslinjen igen', !(await page.isVisible('.gantt-avkortad')))
+    await sparat(page)
+  })
+
+  await prova('en ändring överlever en omedelbar omladdning', async () => {
+    const snabb = await skapa({ titel: 'Snabb' })
+    await öppna(page, snabb.id)
+    await page.fill('#titel', 'Snabb och ändrad')
+    await page.reload()
+    await page.waitForSelector('#titel:not([hidden])')
+    e2e.kolla('en ändring överlever en omedelbar omladdning', (await page.inputValue('#titel')) === 'Snabb och ändrad', await page.inputValue('#titel'))
+    await page.fill('#titel', 'Lämnad direkt')
+    await page.click('a.logga')
+    await page.waitForURL((url) => url.pathname === '/')
+    await page.waitForTimeout(300)
+    e2e.kolla('en ändring överlever att man lämnar sidan direkt', (await läs(snabb.id)).titel === 'Lämnad direkt')
+  })
+
+  await prova('en öppen dialog överlever att någon annan sparar', async () => {
+    const delat = await skapa({ titel: 'Delat' })
+    const { page: annan } = await e2e.nySida(browser)
+    await öppna(page, delat.id)
+    await öppna(annan, delat.id)
+    await page.click('#verktygsrad [data-kommando="ny-uppgift"]')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    await page.fill('#uppgift-titel', 'Halvskriven')
+    await annan.fill('#titel', 'Delat, ändrat av en annan')
+    await sparat(annan)
+    await page.waitForTimeout(1200)
+    e2e.kolla(
+      'en öppen dialog överlever att någon annan sparar',
+      (await page.locator('#uppgift-dialog[open]').count()) === 1 &&
+        (await page.inputValue('#uppgift-titel').catch(() => '')) === 'Halvskriven',
+    )
+    // När dialogen sparas ska den andras ändring finnas kvar och uppgiften läggas till.
+    await page.click('#uppgift-form button[type="submit"]')
+    await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
+    await page.waitForTimeout(2000)
+    const disk = await läs(delat.id)
+    e2e.kolla(
+      'uppgiften sparas ovanpå den andras ändring',
+      disk.titel === 'Delat, ändrat av en annan' && disk.uppgifter.some((u) => u.titel === 'Halvskriven'),
+      `${disk.titel} · ${disk.uppgifter.map((u) => u.titel)}`,
+    )
+    await annan.context().close()
+  })
+
+  await prova('mobil: läge, Idag och tangentbord utan sidspill', async () => {
+    for (const [tema, schema] of [['ting', 'light'], ['8-bit', 'dark'], ['svartvit', 'light']]) {
+      const kontext = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: schema })
+      await kontext.addInitScript((t) => localStorage.setItem('ting-tema', t), tema)
+      const mobil = await kontext.newPage()
+      mobil.on('pageerror', (fel) => e2e.sidfel.push(fel.message))
+      await öppna(mobil, plan.id)
+      await mobil.waitForSelector('.gantt-stapel')
+      await mobil.waitForSelector('#temaknapp')
+      const mått = await mobil.evaluate(() => {
+        const rot = document.documentElement
+        const läge = document.querySelector('#projekt-lage')
+        const idag = document.querySelector('#ga-till-idag').getBoundingClientRect()
+        const stil = getComputedStyle(läge)
+        return {
+          spill: rot.scrollWidth - rot.clientWidth,
+          läge: läge.checkVisibility() && läge.textContent.includes('klara'),
+          idag: idag.width >= 44 && idag.height >= 44,
+          kontrast: stil.color !== stil.backgroundColor,
+        }
+      })
+      e2e.kolla(`mobil ${tema} ${schema}: inget sidspill i projektet`, mått.spill === 0, `${mått.spill}px`)
+      e2e.kolla(`mobil ${tema} ${schema}: läget syns`, mått.läge)
+      e2e.kolla(`mobil ${tema} ${schema}: Idag-knappen är en full tryckyta`, mått.idag)
+      await mobil.evaluate(() => { document.querySelector('#gantt-rot').scrollLeft = 0 })
+      await mobil.locator('#ga-till-idag').scrollIntoViewIfNeeded()
+      await mobil.click('#ga-till-idag')
+      await mobil.waitForTimeout(100)
+      e2e.kolla(`mobil ${tema} ${schema}: Idag rullar schemat till dagens datum`, await mobil.evaluate(() => {
+        const rot = document.querySelector('#gantt-rot').getBoundingClientRect()
+        const linje = document.querySelector('.gantt-idag').getBoundingClientRect()
+        return linje.left >= rot.left && linje.right <= rot.right
+      }))
+      await kontext.close()
+    }
+  })
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-projekt-')
   const browser = await skapaWebbläsare()
@@ -231,6 +507,8 @@ async function main() {
     await page.waitForTimeout(1600)
 
     e2e.kolla('den andra fliken får konflikt', await page2.locator('#konflikt').isVisible())
+
+    await varvKontroller(browser, server, page)
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))

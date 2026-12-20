@@ -902,7 +902,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
             : svara(res, 404, { fel: 'Projektet finns inte' })
         }
 
-        if (req.method === 'PUT') {
+        // POST sparar på samma sätt som PUT. Webbläsarens sendBeacon, som
+        // används när sidan lämnas mitt i en ändring, kan bara skicka POST.
+        if (req.method === 'PUT' || req.method === 'POST') {
           const resultat = await sparaProjekt(
             data,
             id,
