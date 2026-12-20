@@ -2,6 +2,62 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Dela upp arbetet i flera nivåer",
+    "text": "Lägg en underuppgift under en annan och vik ihop grenar när du vill få överblick. När du bockar av sista barnet blir även föräldern klar. Dina gamla delmoment finns kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Spara en kontakt med bara namn",
+    "text": "Du kan lägga till telefonnummer utan att fylla i e-post. I Kalender kan du välja personen som deltagare. Mail berättar när adressen saknas."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Bläddra förbi de första 200 sökträffarna",
+    "text": "Sök i hela Drive och välj en sida med upp till hundra träffar. Du kan markera filer på flera sidor och flytta dem tillsammans."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "drive",
+    "rubrik": "Rätt urval efter namnbyte",
+    "text": "En markerad fil som byter namn och försvinner ur sökresultatet tas också bort från markeringen. Den följer inte med om du sedan flyttar eller tar bort träffarna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Fortsätt där du slutade i inkorgen",
+    "text": "Om du tar bort ett tidigare brev i en annan flik kunde nästa sida hoppa över en tråd. Nu utgår Mail från den sista tråden du hämtade."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Hitta fältet som behöver ändras",
+    "text": "Kalender och Projekt flyttar fokus till exempelvis ett felaktigt slutdatum. En skärmläsare kan läsa felbeskedet tillsammans med fältet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "mail",
+    "rubrik": "Första öppningen kan ta längre tid",
+    "text": "Efter en omstart behöver Mail gå igenom breven en gång. Sedan går det snabbare att bläddra vidare. En ny sökning i brevtexter kan fortfarande ta tid."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Hitta sådant som behöver följas upp",
+    "text": "I Outlook kan du spara en sökning som en mapp. I ting skulle det vara användbart för exempelvis olästa brev med bilagor. I LibreOffice Writer finns också en kontroll av dokumentets läsbarhet för fler användare. En liknande kontroll saknas i Skrivaren."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "drive",
     "rubrik": "Hoppa direkt till rätt del av mappen",
     "text": "I stora mappar visar Drive hundra filer och mappar åt gången. Välj ett intervall eller använd piltangenterna. Markera alla gäller hela listan, även i rutnätet."

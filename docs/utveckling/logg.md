@@ -4,11 +4,64 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 12. Inga nya beslut behövs. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren.
+
 Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos ägaren.
 
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 12 · Drive, Mail, Uppgifter, Kontakter och tillgänglighet
+
+**Nästa varv** enligt ordinarie tur efter Presentationer, Rita och Mail är Meet, Kalender och Uppgifter. Stäm av det parallella arbetet med Presentationer och Rita. Börja med att prova dialoger och redigeringsflöden hela vägen med tangentbord och skärmläsare. Se [idélistan](ideer.md). Backlog-profilen pekar på huvudträdet, därför är denna logg och listan underlag för nästa agent.
+
+### Omfattning och stora listor
+
+Varvets fyra uttryckliga uppdrag styrde funktionerna. Presentationer och Rita ingick i tillgänglighetsproven. Ingen ändring i de undantagna appfilerna, inloggningen, delningsmodellen, registreringspolicyn, CardDAV eller TURN. Arbetet gjordes i design-lyft, med separata provservrar och den inloggade demokopian på 8297. Ingen produktionsleverans.
+
+Kör `node scripts/prestanda-listor.mjs 2`. Isolerad server, 20 000 små filer i en mapp, 20 000 brev i lika många trådar. Chrome 1280 × 800 i ny kontext per vy. Tid till bildrutan efter att första raden fått mått. Kall avser första öppning i processen, varm en senare öppning. Byte gäller okomprimerat listsvar. Andra sidan mättes från Node inklusive JSON-tolkning med varm server och offset i Mail.
+
+| Vy | Kall / varm (ms) | Byte | Rader | Andra sidan (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Drive lista | 1 383 / 165 | 41 020 | 100 | 39,4 |
+| Drive rutnät | – / 145 och 168 | 41 020 | 100 | samma API |
+| Mail | 991 / 160 | 37 613 | 50 | 8,7 |
+
+Rullningens 95:e percentil låg på 16,7–16,8 ms. En tidigare mätning under parallell testlast gav 2 072 ms och 41 032 byte i Drive samt 2 445 ms i Mail vid första öppningen. Resultaten visar stor variation vid kallstart. Varv 11 använde mindre provmängder.
+
+- **Drive** sorterar på servern med id som sista skiljetecken och skickar begärd sida. Sökningen stannade vid 200. Nytt prov fick först 200 i stället för 100 och når nu även fil 205. Chrome skapar riktiga filer och provar pilar, flerval, rutnät, sista sidan och namnbyte som lämnar sökningen. En sådan fil kunde annars ligga kvar osynligt i massvalet. Markera alla begär en separat kompakt lista över id, förälder och version. Vanlig bläddring läser från metadata i minnet och sorterar om vid varje fråga. Samtidiga ändringar kan flytta sidgränsen. Äldre filväljare och papperskorgen använder fortfarande egna osidade svar.
+- **Mail** bygger ett index över brevhuvuden vid första läsningen i processen. Vid bläddring läses bara sidans brev för utdrag. Datum och tråd-id ersätter löpnummer i klienten. En radering mellan anrop kunde ge en lucka. Prov med lika datum, borttagning och nytt brev, J/K över sidgränsen, Enter, stjärna, läst, oläst och sökning. Sena filsignaler kunde orsaka fem läsförsök för tre rader. Nu kontrolleras att en borttagen fil verkligen har återkommit innan den läses. Sidproven gröna 20 gånger i följd. Kallstart, ny sökning i brödtext och drift utan filbevakning kan kräva genomgång av hela brevlådan. Kontaktens aktivitetsvy kan också läsa hela brevlådan.
+- **Uppgifter** lagrar ett träd i den befintliga uppgiftsfilen. Varje delmoment har eget id och foralderId. Högst 50 noder, ingen tyst trunkering. Vikning, avbockning uppåt och nedåt, omflyttning av barn vid borttagning, nya id för upprepade träd och avvisning av cirklar eller saknade föräldrar. Äldre rader får null vid läsning och skrivs först vid sparning. `node scripts/prova-uppgifter-migrering.mjs` provade fyra kopierade demouppgifter med tom lista och fyra med tillagda äldre rader. Alla fält bevarades efter sparning och borttagning av nya föräldrafält med hänsyn till version, ändringstid samt standardvärden för etiketter och tid. Omvänd kontroll gäller tidigare platta listor. Äldre kod kan förlora nya relationer om den sparar trädet. Ta kopia före återgång. Barn har ännu inte egna datum eller ansvariga.
+- **Kontakter** kan sparas och importeras med enbart namn. Kalender kan välja en telefonkontakt. Mail förklarar varför Till och Kopia behöver en adress, även servern kontrollerar detta. Användarprofilens krav kvarstår. Upprepad import utan adress kan ge dubbletter. En provkontakt finns kvar i demokopian. Chrome mot 8297 gav 120/120 delprov i Kontakter, Kalender och Mail vid 390 och 1280 px i tio teman och båda lägen.
+
+### Tillgänglighet per app
+
+Kör `node scripts/prova-tillganglighet.mjs` mot 8297 med demots lösenord i miljövariabeln TING_DEMOLOSEN. Kör också med `--redigera` och `--tangenter`. Alla elva ingångar och fem öppna arbetsytor mättes med reducerad rörelse, 1280 × 800, 640 × 400 och 390 × 800 i tio teman, ljust och mörkt. 640 × 400 simulerar utrymmet vid 200 % zoom. Det är inte ett prov med webbläsarens zoomreglage. Antal nedan gäller kontrollerade textförekomster, inklusive upprepningar. Kontrastgräns 4,5 eller 3 för stor text. Ogenomskinliga RGB-ytor med direkt text, utan logotyp, genomskinliga färglager, bakgrundsbilder eller ritad grafik. CSS-övergångar behövde avslutas före avläsning för att inte blanda två teman.
+
+Dessutom provades sidspill, namn för vanliga kontroller i Chromes tillgänglighetsträd och 15 tabbsteg per bredd med kontroll av kontur eller skugga. Tabbstegen är ett urval i grundtemat. Knappar i Drive, Mail och Uppgifter samt datumfält i Kalender saknade ibland båda fokusmarkeringarna. Gemensam kontur tillagd. Ingen kvarvarande avvikelse i det uppmätta urvalet. Ingångarna mättes om efter rättning, arbetsytorna mättes före den sista förstärkningen av fokus. Tab och Enter utan mus öppnade de fem arbetsytorna och ytterligare tolv prov gjordes i 390 och 1280 px.
+
+| App | Textprov ingång / arbetsyta | Övrigt faktiskt provat | Avgränsning |
+| --- | ---: | --- | --- |
+| Drive | 22 540 | Ny, pilbyte, Ctrl+A, fel vid namnbyte kopplat till fält | Alla radmenyer ej genomgångna utan mus |
+| Skrivaren | 4 300 / 1 170 | Öppna dokument, samtidiga ändringar i två flikar | Dokumentets egen läsordning ej granskad |
+| Kalkylark | 5 060 / 2 966 | Öppna ark, befintliga cell- och dialogprov | Rutnätets uppläsning ej provad |
+| Presentationer | 4 180 / 1 740 | Öppna presentation | Bildinnehåll och talarvy ej fullständigt granskade |
+| Rita | 2 380 / 1 440 | Öppna ritning | Tangentbord för alla ritverktyg återstår |
+| Mail | 4 900 | Skriv, mottagarfel, J och K | Hela flödet med bilaga ej provat utan mus |
+| Meet | 1 660 | Tom möteskod gav inget svar. Nu besked och fokus på kodfältet | Kontrast på rörlig video ej mätt |
+| Kalender | 3 120 | Skapa, felaktigt slutdatum får fokus och beskrivning | Kontrollen för sluttid även läst i kod |
+| Uppgifter | 1 566 | Ny uppgift, vikning med Enter, avbockning med mellanslag | Fullständig uppläsning av trädet återstår |
+| Projekt | 1 300 / 3 640 | Öppna projekt, för lång uppgift ger fokus och besked vid slutdatum | Färgkontrast i alla schemastaplar ej mätt |
+| Kontakter | 4 760 | Ny kontakt, dubblettadress får fokus och beskrivning | Alla steg i importdialogen ej provade utan mus |
+
+Detta är en delgranskning mot WCAG 2.2 AA. Gemensamma regler för minskad rörelse och tvingade färger lästes i CSS. Appspecifika animationer, alla roller och felvägar, fokus som skyms av fasta paneler, verklig zoom, skärmläsare och fullständig tangentbordsanvändning i varje huvudflöde återstår. Kantfall som långa namn, åäö och emoji, dubbelklick, tomma lägen, samtidiga flikar, omladdning, historik, stora filer och ångra/gör om täcks i olika urval i skripten. Ingen komplett kombination av alla kantfall i varje app.
+
+### Slutkontroll
+
+Alla 20 webbläsarskript i package.json gick igenom inklusive omprov. Skrivaren föll först när B sparade före A. Provet styr nu ordningen på nätanropen och kräver att B ser konflikten via händelseströmmen före sin egen sparning. 99/99. Wasm föll först på ordningen mellan ett.txt och Lokalt dokument. QuickJS saknar Intl och använder nu Chromes svenska numeriska jämförelse. Hela lokala omprovet grönt inklusive 20 MiB, omstart och förhandsvisning. Drive 93/93, Mail 95/95, Meet 184/184, Uppgifter 184/184 inklusive vikning och bibehållet fokus i 40 kombinationer, Kontakter 50/50, Nytt 74/74 och teman 564/564. Första enhetskörningen föll på sena signaler i Mail. Sist npm test 566/566, inga överhopp. De två ursprungliga Drive-proven var redan rättade i varv 1. SVG identifieras av innehållet men visas inte direkt vid hämtning. Svartvit behåller färgproven i båda lägen. Åtta nya poster på /nytt, skalcache v38.
+
+Lokala körloggar finns i var/design-kontroll/v12. Statusfilen avser första omgången. Se även dok2, wasm2, mail2, meet2, uppgifter2, sluttest, matt2, aa3, red och tab2. Egen demo stoppad. Incheckat med separat index i samma katalog eftersom ordinarie index är monterat skrivskyddat. Vid nästa session med skrivbart index, kontrollera först att inga andra ändringar har tillkommit och kör git reset HEAD -- . för att synka indexet med grenen. Det lämnar arbetsfilerna orörda.
 
 ## 2026-12-20 · Varv 11 · Drive, Mail och Kalkylark
 

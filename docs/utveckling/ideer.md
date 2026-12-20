@@ -3,19 +3,53 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 12 · Stora listor, underuppgifter, kontakter och tillgänglighet
+
+Tidigare beskrivningar av platta delmoment, kravet på e-post och gränsen för sökträffar i Drive är historiska. Varv 12 prioriterade de fyra uttryckliga uppdragen. Källorna nedan är vägledning för egna lösningar.
+
+### Drive
+- [x] P1 Läs en sida, sök förbi 200 träffar, behåll flerval och förhandsvisning mellan sidor. Ta bort markeringen när ett namnbyte gör att filen lämnar sökningen.
+- [ ] P1 Hantera ändringar från andra flikar mitt i ett massval. Visa vad som har tillkommit och försvunnit före borttagning. Prova två sidor med exakt samma datum och storlek och en samtidig uppladdning.
+- [ ] P2 Kombinera filtyp, datumintervall och namn direkt ovanför resultatet. [Google Drive](https://support.google.com/drive/answer/2375114/13952129?co=GENIE.Platform%3DAndroid) har filter som går att kombinera med sökord. Inför samma sidstöd i filväljarna och papperskorgen.
+
+### Mail
+- [x] P1 Hämta endast sidans brevtexter för listutdrag efter indexering. Återuppta efter trådens datum och id även om tidigare trådar tagits bort.
+- [ ] P1 Mät kallstart med långa brev, indexera brödtext så att nya fritextsökningar inte behöver läsa alla brev. Prova omstart och leverans utifrån under indexering.
+- [ ] P2 Spara en sökning som en mapp med antal olästa som i [Outlook](https://support.microsoft.com/en-us/outlook/mail/use-search-folders-to-find-messages-or-other-outlook-items). Börja med olästa brev med bilagor.
+
+### Uppgifter
+- [x] P1 Bevara delmoment och gör dem till ett vikbart träd med automatisk avbockning och skydd mot cirklar.
+- [ ] P2 Ge barn egna datum och ansvariga. Visa nästa öppna steg i dagvyn. [Google Tasks](https://support.google.com/tasks/answer/12132599?hl=en) begränsar upprepning av underuppgifter. Behåll möjligheten att upprepa hela tings träd och komplettera med relativa datum per steg.
+- [ ] P2 Flytta en gren med tangentbordet. Visa tydligt om en sparning från ett äldre program skulle platta ut trädet.
+
+### Kontakter
+- [x] P1 Spara och importera utan e-post, lägg till i Kalender och förklara saknad adress i Mail.
+- [ ] P1 Föreslå möjliga dubbletter efter telefonnummer utan att slå ihop familjemedlemmar med delat nummer. Prova upprepad import av en telefonlista.
+- [ ] P2 Separata adressböcker med grupper enligt [Nextclouds handbok](https://docs.nextcloud.com/server/stable/Nextcloud_User_Manual.pdf#page=105). Invänta ägarens beslut före delning eller synkronisering.
+
+### Presentationer, Rita och Skrivaren
+- [ ] P2 Presentationer. Komplettera utskrift av sex bilder per sida med valbart antal och en bild med talaranteckningar. Jämför [Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/printing.html?DbPAR=IMPRESS) och [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/presentation-editor/tools-and-settings/save-print-download).
+- [ ] P2 Rita. Utöka lagerpanelen med sökning efter objektnamn på alla sidor och hoppa dit med Enter. Jämför [LibreOffices navigator](https://help.libreoffice.org/latest/en-GB/text/shared/01/navigator.html).
+- [ ] P2 Skrivaren. Kontrollera rubriknivåer, kontrast och bildbeskrivningar före export som i [Writer](https://help.libreoffice.org/latest/en-GB/text/swriter/01/accessibility_check.html?DbPAR=WRITER).
+
+### Alla appar
+- [x] P1 Synligare fokus på knappar och datum. Knyt fältfel till inmatningen i Drive, Meet, Kalender, Projekt, Mail och Kontakter.
+- [ ] P1 Fortsätt WCAG-prov med verklig webbläsarzoom, skärmläsare, kompletta tangentbordsflöden, synligt fokus vid klibbiga paneler, rörelse samt kontrast för symboler, konturer och sammansatta ytor. Ta först mobilens redigeringsvyer och öppna dialoger.
+- [ ] P3 Egen idé. Visa var en ändrad kontakt behövs i kommande möten, oskickade brev och öppna uppgifter, med en granskningsbar lista före varje uppdatering.
+
 ## Varv 11 · Stora listor och återställning
 
 ### Drive
 - [x] P1 Behåll namn vid misslyckad skrivning och berätta när objekt inte gick att läsa vid start. Prova omstart mitt i namnbytet.
 - [ ] P1 Kontrollera avbrott mellan innehåll, version, kvot och metadata. Erbjud återställning av en mapp med förhandsgranskning av skillnader. [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/en/files/version_control.html) låter användaren gå tillbaka till en äldre filversion.
 - [x] P2 Välj ett intervall direkt i stora mappar. Markeringar och piltangenter fungerar över sidgränsen.
-- [ ] P2 Hämta endast en sida metadata åt gången, med stabil ordning även för identiska datum. Behåll Markera alla för hela resultatet.
+- [x] P2 Hämta endast en sida metadata åt gången, med stabil ordning även för identiska datum. Behåll Markera alla för hela resultatet.
 
 ### Mail
 - [x] P1 Läs 50 trådar i taget med fortsatt sökning i hela mappen. Prova samtidig leverans, stjärnor och läst/oläst. Behåll brevtext vid fel.
 - [ ] P1 Spara ett lokalt utkast vid förlorad kontakt efter aktivt val. Förhindra dubbla utkast om svaret på första sparningen försvinner efter filbytet.
 - [x] P2 Egen arkivvy med återföring. [Gmail](https://support.google.com/mail/answer/6576?hl=en) låter arkiverade brev finnas i all e-post och [Outlook](https://support.microsoft.com/sv-se/outlook/mail/archive-in-outlook-for-windows) har en arkivmapp.
-- [ ] P2 Inför stabil sidmarkör och undvik omläsning av hela brevlådan vid varje sidbyte. Prova borttagning på föregående sida mellan två hämtningar.
+- [x] P2 Inför stabil sidmarkör och undvik omläsning av hela brevlådan vid varje sidbyte. Prova borttagning på föregående sida mellan två hämtningar.
 
 ### Kalkylark
 - [x] P1 Nytt försök och hämtning av separat kopia vid sparfel. Kontrollera återimport över 8 MiB med formler och långa celler.
