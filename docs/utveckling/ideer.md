@@ -66,20 +66,32 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P2 Låt användaren ångra sändning under en kort väntetid som i [Outlook](https://support.microsoft.com/en-us/outlook/mail/how-to-recall-an-email-in-outlook-requirements-limitations-steps).
 - [ ] P3 Egen idé. Visa om en bifogad Drive-fil ändrats sedan brevet påbörjades och låt skribenten välja version.
 
+## Jämförelse för varv 6
+
+[LibreOffice](https://www.libreoffice.org/) har ingen direkt motsvarighet till de tre apparna. Writer är relevant för ett mötesprotokoll som går att redigera vidare. Nästa steg är rubriker för beslut och ansvariga i protokollet. För möten, bokningar och påminnelser utgår prioriteringen nedan från de andra sviternas dokumentation.
+
 ## Meet
+
+- [x] P1 Varv 6. Tre anslutningar, två konton, väntrum, skärmdelning med avstängd kamera och ny deltagare samt avbrott vid chatt och bilaga.
+- [x] P2 Filtrera chatten, spara visade rader som gemensamt dokument och räck upp handen med tangentbordet.
+- [ ] P1 Prova fysiska enheter på olika nät, växling mellan wifi och mobilnät och längre avbrott. Bevara ett oskickat meddelande vid omladdning.
+- [ ] P2 Prioritera tillfällig mikrofon och synlig talkö. [Google Meet](https://support.google.com/a/users/answer/9896256?co=GENIE.Platform%3DDesktop&hl=en) och [Nextcloud Talk](https://docs.nextcloud.com/server/stable/user_manual/en/talk/call.html) har tillfällig mikrofon. Hand och reaktioner fanns redan i ting.
+- [ ] P3 Egen idé. Markera en rad som beslut, gör den till uppgift och visa i nästa möte om beslutet fortfarande väntar på någon.
 - [x] P1 Förhindra samtidiga första anslutningserbjudanden. Tio Chrome-körningar under last.
 - [x] P1 Håll isär anslutningar vid återanslutning och avsluta sena kameraflöden. Rensa chatten vid rumsbyte och visa reaktioner på mobil.
 - [x] P2 Välj mikrofon och kamera före anslutning. Använd Ctrl/Cmd+D respektive Ctrl/Cmd+E i mötet som i [Google Meet](https://support.google.com/meet/answer/9298571?hl=en).
-- [ ] P1 Prova väntrum med två olika konton, riktiga enheter, skärmdelning och nätbortfall under chatt med bilaga.
-- [ ] P2 Lägg till tillfällig mikrofon medan en tangent hålls nere som i [Teams](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams) och en genväg för handuppräckning som i [Nextcloud Talk](https://docs.nextcloud.com/server/stable/user_manual/en/talk/call.html).
 - [ ] P3 Egen idé. Visa före anslutning vilka egna dokument som har osparade ändringar och kan behöva sparas före skärmdelning.
 
 ## Kalender
+
+- [x] P1 Varv 6. Nätfel vid import och borttagning, två flikar, pekdragning och ångra, midnatt, veckonummer, helger och Enter på befintlig händelse.
+- [x] P2 Hitta en ledig tid inom arbetstiderna, avboka ett tillfälle med ångra och bevara enkla lokala serier med datumundantag i ICS. Kontrollerat med libical.
+- [ ] P1 Förhandsgranska förenklingar före import. Bevara antal, valda veckodagar och ändrade förekomster (COUNT, BYDAY och RECURRENCE-ID). Jämför [ONLYOFFICE](https://helpcenter.onlyoffice.com/workspace/userguides/calendar-add-recurring-event.aspx). Prova den dubbla hösttimmen och serier den 31:a hos mottagaren.
+- [ ] P2 Flera gemensamma färgkodade kalendrar och val av vilka som räknas vid tidsförslag. Föreslå också gemensamma luckor över flera dagar.
 - [x] P1 Återställ ändrade utkast i samma webbläsare utan att bjuda in deltagare.
 - [x] P1 Bevara seriestart, svar och mötesrum. Prova veckobyte vid sommartid, kort februari, skottår och tider över midnatt. Räkna även poster efter importgränsen.
 - [x] P2 Duplicera ett tillfälle och välj eget intervall. Jämför [ONLYOFFICEs återkommande händelser](https://helpcenter.onlyoffice.com/workspace/userguides/calendar-module/events/calendar-add-recurring-event).
-- [ ] P1 Prova borttagning vid nätfel, pekdragning och tur och retur med ICS. Import förenklar serier till ett tillfälle.
-- [ ] P2 Redigera eller avboka bara en förekomst, hela serien eller alla följande som i [Google Kalender](https://support.google.com/calendar/answer/37115?hl=en-UG).
+- [ ] P2 Redigera en enskild förekomst eller ändra alla följande som i [Google Kalender](https://support.google.com/calendar/answer/37115?hl=en-UG).
 - [ ] P2 Låt användaren granska dubbletter före import och hoppa över dem som i [Outlook](https://support.microsoft.com/en-us/outlook/delete-duplicate-calendar-items).
 - [ ] P3 Egen idé. Förhandsvisa kommande tillfällen på helgdagar, vid korta månader och tidsomställningar innan serien sparas.
 
@@ -115,6 +127,11 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
   det ger varven en prioritering som kommer från dem som använder ting.
 
 ## Uppgifter
+
+- [x] P1 Varv 6. Separera arkivknappen, behåll en aktiv lista och skydda mot borttagning efter konflikt och dubbla återkomster.
+- [x] P2 Ångra enskild avbockning eller borttagning, välj intervall och slutdatum samt se aktuella och missade påminnelser med frivilliga systemnotiser.
+- [ ] P1 Ge påminnelser även när alla flikar är stängda. Jämför klockslag och flexibla intervall i [Microsoft To Do](https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do). Prova flera öppna enheter och nekad behörighet.
+- [ ] P2 Ge tavlan kolumner per lista innan nya statusfält införs. Visa delmomentens framsteg på kortet. Egen idé är att flagga kort som saknar en tillräckligt lång ledig tid före förfallodagen.
 - [x] P1 Bevara sista listan vid samtidig borttagning och tolka uttryckliga årtal.
 - [x] P2 Snabbdatum med årtal, ISO-datum och nästa skottdag.
 - [ ] P2 Visa när arbetet kan börja separat från sista dagen som i [Nextcloud Tasks](https://github.com/nextcloud/tasks/blob/main/CHANGELOG.md). Föreslå sedan luckor mellan möten som räcker för den uppskattade tiden.
@@ -126,7 +143,7 @@ Deck (och LibreOffice, som saknar en egen uppgiftsapp). ting har redan:
 listor med färg och arkiv, delmoment, upprepning, ansvarig, prioritet,
 datum i klartext i snabbtillägget, sök, sortering, flerval och AI-diktering.
 
-### Byggt i det här varvet
+### Tidigare genomgång
 
 - **Tilldelade mig** – vy med allt öppet där jag är ansvarig (To Do: ”Tilldelat mig”, Planner: ”Mina uppgifter”).
 - **Hantera listor** – byt namn, arkivera och ta bort från listhuvudet (fanns bara i API:t).
@@ -136,15 +153,15 @@ datum i klartext i snabbtillägget, sök, sortering, flerval och AI-diktering.
 
 ### Saknas, ordnat efter nytta
 
-1. **Påminnelser som når fram.** I dag ett besked i öppen flik. Alla jämförda har notiser; Nextcloud via CalDAV-larm. Förslag: daglig mejlsammanfattning (”I dag: 3, försenat: 1”) via tings egen SMTP, plus webbnotiser för den som tillåter det. Kräver en serverklocka.
-2. **Ångra.** ”Ångra” i beskedet efter avbockning, borttagning och flytt (Google Tasks, To Do). Kräver att det delade beskedet (`web/kontor/besked.js`) får en åtgärdsknapp. Borttagning borde gå via en papperskorg i 30 dagar.
+1. **Påminnelser utan öppen app.** Utvärdera schemalagd sammanfattning eller webbpush med uttryckligt samtycke.
+2. **Utöka Ångra.** Flytt, massändringar och papperskorg i 30 dagar.
 3. **Ordna om utan mus.** Alt+pil upp/ned och ”Flytta upp/ned” i detaljpanelen; dra med finger på mobil.
 4. **Uppgifter i kalendern, åt båda håll.** Kalendern visar redan uppgifter med datum; saknas: dra en uppgift till en dag för att sätta datum, och klockslag på uppgifter (Google Tasks har tid).
 5. **Tavla (kanban).** Kolumner per status eller per lista med dra-och-släpp (Planner, Nextcloud Deck). Samma data, ny vy; kräver ett statusfält utöver klar/öppen.
 6. **Etiketter och filter.** Fria etiketter med färg, filter på etikett, ansvarig och prioritet (Planner, Nextcloud Tasks). Sparade filter som egna vyer.
 7. **Min dag.** To Do:s dagliga plan: välj på morgonen vad som ska göras i dag utan att ändra förfallodatum, med förslag från försenat och kommande.
 8. **Start- och förfallodatum, uppskattad tid.** Nextcloud Tasks har start, förfallodatum och procent klart. Ger underlag för veckoplanering.
-9. **Upprepning på riktigt.** Gränssnittet väljer bara dag/vecka/månad/år; intervall (varannan), veckodagar (”varje vardag”), slutdatum och ”räkna från avbockning” saknas. Servern klarar redan intervall och slutdatum.
+9. **Upprepning på riktigt.** Välj vardagar och räkna från avbockning.
 10. **Kommentarer och historik per uppgift.** Vem ändrade vad och när; kommentarsdelen finns redan som delad modul (`web/kontor/kommentarer.js`).
 11. **Bilagor och länkar till Drive.** Bifoga en fil ur Drive eller länka ett dokument (Planner, To Do).
 12. **Privata listor och delning per lista.** I dag ser alla i kontoret alla listor. Google Tasks är helt privat, To Do delar per lista. Kräver ett ägar- och delningsfält på listan och kontroll på servern.

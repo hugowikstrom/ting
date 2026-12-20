@@ -1,6 +1,118 @@
 [
   {
     "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Spara mötesanteckningar utan inspelning",
+    "text": "Välj Spara som dokument i chatten. De meddelanden som visas blir ett gemensamt dokument i Skrivaren med tid och avsändare. Bilagornas namn följer med."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Sök i möteschatten",
+    "text": "Skriv ett namn, ett ord eller ett filnamn för att hitta rätt meddelanden. Du kan till exempel söka på ”beslut” innan du sparar anteckningarna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Räck upp handen med tangentbordet",
+    "text": "Tryck Ctrl+Skift+H under mötet för att räcka upp handen. Tryck igen för att ta ned den. På Mac använder du Cmd i stället för Ctrl."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Delad skärm syns även för den som ansluter senare",
+    "text": "Deltagare som kom in mitt under en delning kunde få se kamerabilden. Nu ser de den delade skärmen även när kameran är avstängd."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Färre avbrott i mötet",
+    "text": "Ett dubbelklick skapar bara ett rum. Gäster stannar i väntrummet om värden stänger en av flera mötesflikar. Om nätet bryts när du skickar ett chattmeddelande kan du försöka igen utan att skriva om texten."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Hitta en ledig tid",
+    "text": "Ange mötets längd med start- och sluttiden. Välj arbetstider och se vilka tider som är lediga den dagen i den gemensamma kalendern. Tryck på ett förslag för att använda det."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Avboka en gång i en serie",
+    "text": "Öppna tillfället och välj att avboka bara det datumet. Resten av serien ligger kvar. Du kan ångra direkt i beskedet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Flytta möten med fingret",
+    "text": "I veckovyn går det att dra ett möte på pekskärmen. Om du råkar flytta det fel kan du ångra tidsändringen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Kalenderfiler tar hänsyn till sommartid",
+    "text": "När du importerar en kalenderfil räknas UTC och kända tidszoner om till svensk tid. Enkla lokala serier och avbokade datum följer med vid export och import."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kalender",
+    "rubrik": "Veckonummer och röda dagar i månadsvyn",
+    "text": "Veckonumret står vid måndagen. Midsommarafton, julafton och nyårsafton markeras inte längre som helgdagar. Ett möte som slutar vid midnatt tar inte plats nästa dag."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "kalender",
+    "rubrik": "Kontrollera avancerade serier efter import",
+    "text": "En serie som upprepas ett visst antal gånger eller följer en annan tidszon kan bli ett enda tillfälle. Läs beskedet efter importen innan du förlitar dig på kalendern."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Ångra när en uppgift försvinner",
+    "text": "Bockade du av eller tog bort fel uppgift? Tryck på Ångra i beskedet längst ned för att få tillbaka den. Det gäller en uppgift i taget."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Se även missade påminnelser",
+    "text": "Under Påminnelser samlas aktuella och försenade uppgifter som du bett om en påminnelse för. Du kan slå på webbläsarnotiser medan Uppgifter är öppet. Nästa gång du öppnar appen finns missade påminnelser kvar."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Planera varannan vecka",
+    "text": "Välj hur ofta en uppgift ska återkomma och när serien ska sluta. Du kan till exempel lägga in städning varannan vecka fram till semestern."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "uppgifter",
+    "rubrik": "Enklare att välja rätt lista",
+    "text": "Arkivering har fått en egen knapp bredvid listans namn. Det går inte längre att arkivera den sista aktiva listan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från möte till uppföljning",
+    "text": "Google Meet och Nextcloud Talk visar hur tangentbordet kan underlätta möten. Google Kalender och ONLYOFFICE ger fler val för serier och Microsoft To Do har tidsbestämda påminnelser. I ting prioriterade vi att spara beslut, avboka enstaka datum och hitta missade uppgifter."
+  },
+  {
+    "datum": "2026-12-20",
     "typ": "rattning",
     "app": "mail",
     "rubrik": "Tillbaka till listan efter återställning",

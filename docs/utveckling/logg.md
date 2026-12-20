@@ -6,6 +6,36 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
 
+## 2026-12-20 · Varv 6 · Meet, Kalender och Uppgifter
+
+**Nästa varv** tar Projekt, Kontakter och startsidan/skalet/inloggningen. Börja med sparning i två flikar och tangentbord samt mobil i skalet. Stäm av Kalkylark med parallellarbetet. Den gemensamma arbetsytan är oförändrad. Inga nya beslut krävs av Hugo.
+
+### Meet
+
+- Sök efter namn, text och fil i chatten. Spara visade meddelanden ur de senaste 200 med tider, avsändare och bilagenamn som ett gemensamt dokument i Skrivaren. Öppna via beskedet. Ingen inspelning. Ctrl/Cmd+Skift+H växlar handen. Reaktioner och hand fanns redan.
+- 20/26 före första rättningen. Med kameran av doldes delningen och nya deltagare kunde få kameran i stället för delad skärm. Stäng nu också gamla videoanslutningar. Kort avbrott vid chatt eller bilaga medger nytt försök. Dubbelklick skapade två rum. Serverprov visade att väntande gäster släpptes in om en av värdens två flikar lämnade. Rättat.
+- Chrome med tre anslutningar, två konton, låtsaskamera och mikrofon, skärmdelning, insläpp och nekande, frånkopplat nät under sändning med och utan stor Drive-bilaga. Även tom sökning, ångra/gör om, bakåt och omladdning. Sökning och utrymme för sparknappen i 40 kombinationer, sparande och öppning på båda bredderna. Kvar fysiska enheter, skilda nät, längre avbrott och oskickade utkast efter omladdning.
+
+### Kalender
+
+- Hitta en ledig tid med angivna arbetstider och mötets längd i den gemensamma kalendern. Avboka en förekomst med Ångra. Dra på pekskärm i veckan och ångra tidsändringar. Visa veckonummer i månaden. Rättade Enter på befintligt möte, C bakom dialog, aftnar som röda dagar och extra dag när mötet slutar 00.00. Skydda borttagning mot nätfel och annan fliks ändringar (204 före, 409 efter).
+- UTC och namngivna zoner räknas vid ICS-import om till Europe/Stockholm. Flytande tider behåller sitt klockslag. Tid utan slut får en timme. Tider som inte finns vid vårbytet och okända zoner hoppas över. Enkla lokala serier med intervall, slut och EXDATE överlever tur och retur. Testade importavbrott och fil över 2 MiB. En Chrome-export med 29 händelser gav noll fel i libical 3.0.20 och samma tolkade poster efter omskrivning. Det jämför filinnehåll, inte varje instans i mottagarens kalender.
+- 20/25 före första UI-rättningen. Demo 140/140 med mus och CDP-pekgest i tio teman och båda lägen. Även 12 kombinationer med årsskifte, tangentbord, 300 tecken med åäö och emoji, dubbelklick, utkast efter omladdning, två flikar, tom agenda och bakåt. ICS tur och retur i samma 12 kombinationer.
+- Kvar flera kalendrar och redigering av ett tillfälle eller alla följande. Undantag är fasta datum, så ett byte av veckodag kan ge nya tillfällen. Avancerade regler och serier bundna till UTC eller andra zoner kan förenklas till ett tillfälle. Den dubbla hösttimmen kan inte särskiljas i lagrad lokal tid. Jämför fler externa filer före bredare stöd.
+
+### Uppgifter
+
+- Ångra en enskild avbockning eller borttagning från det gemensamma beskedet. Borttagna poster kan återställas med samma id så länge servern håller kopian i minnet (högst 60 sekunder, 100 poster). Ingen massångra eller papperskorg. Välj intervall och slutdatum. Samlad vy för aktuella och missade påminnelser med frivilliga systemnotiser medan appen är öppen. Ingen leverans med stängd app.
+- Rättade nästlade knappar, dolda massval vid sökning och samtidig arkivering av sista aktiva listan. Skydda mot radering efter konflikt med annan flik, även under pågående sparning. Oberoende granskning fann att en ersatt återkomst kunde återställas som dubblett. Regressionstest gav 201 före och 409 efter.
+- Demoprov i 40 kombinationer med påminnelse från annan vy, varannan vecka med slutdatum, nästa förekomst och båda ångraåtgärderna. Verifierade notisen med Chromes getNotifications. Kvar leverans vid stängd app, tavla, massflytt och prov med flera enheter.
+
+### Verifiering och överlämning
+
+- Chrome mot demo 8297, därefter stoppad. Innehåll från prov kan ligga kvar i demokopian. 390 och 1280 px, ljust och mörkt, minst ting, 8-bit och Svartvit. Varje enskild funktion och varje kantfall har inte provats i alla kombinationer. Granskningen fokuserade på samtidighet, resursstädning, validering, felvägar och kontroller vid skrivning.
+- 19/19 webbläsarskript gröna efter omprov. Meet 82/82, Kalender 39/39, Uppgifter 99/99, Nytt 52/52. Wasm föll först eftersom QuickJS saknar Intl. Webbläsaren gör nu tidszonsformateringen lokalt. Nytt sommartidsprov och hela Wasm-skriptet gröna. Sist npm test 360/360 utan överhopp. Båda gamla Drive-proven gröna. SVG fanns felaktigt bland typer för direktvisning före rättningen i varv 1, MIME var rätt. Teman 439/439 inklusive Svartvits färgprov i båda lägen.
+- Skalcachen v16. Sexton poster på /nytt. Källor och prioriteringar i [idélistan](ideer.md). Körloggar i var/design-kontroll/v6. Backlog-profilens ting avser huvudträdet och andra paritetsuppgifter. Den här grenens plan och minne hålls i repot.
+- Incheckat på design-lyft utan push eller driftändring. Ordinarie index är skrivskyddat även vid git reset. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v6/index" git status` tills ordinarie index kan uppdateras. Gamla indexet kan visa skenbara dubbla ändringar.
+
 ## 2026-12-20 · Varv 5 · Presentationer, Rita och Mail
 
 **Nästa varv** tar Meet, Kalender och Uppgifter enligt turordningen. Börja med att stämma av Kalkylarks sparning med parallellarbetet. Startsidan, skalet och inloggningen har ännu inte fått sitt eget ordinarie varv.
