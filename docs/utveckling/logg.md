@@ -6,6 +6,41 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
 
+## 2026-12-20 · Varv 7 · Projekt, Kontakter och startsidan med skalet, inloggningen och Nytt i ting
+
+**Nästa varv** tar Drive, Skrivaren och Kalkylark enligt turordningen. Stäm först av parallellarbetet. Prova navigering innan Skrivaren läst sitt första svar och fördröjd andra sparning i Kalkylark. Om de apparna redan fått sitt varv, gå vidare till Presentationer, Rita och Mail. Långa obrutna titlar i demots presentations- och ritlistor gav 2 007 respektive 2 038 px sidbredd vid 1 280 px.
+
+Inga nya ägarbeslut behövdes. Gemensam arbetsyta, registreringspolicy och inloggningsbeteende är oförändrade. Fortsatt öppna frågor om delning och registrering ligger hos Hugo. Backlog-profilens ting avser huvudträdet. Det här varvets prioriteringar, jämförelser och källor ligger i [idélistan](ideer.md).
+
+### Projekt
+
+- Uppföljning visar vem som har flest samtidiga öppna arbeten och vilken dag, otilldelat arbete och klickbara milstolpar. Beläggningen räknar uppgifter, inte timmar. En gemensam, ersättbar baslinje visas med streck i schemat och jämförs med planerat slut eller registrerat klardatum. Äldre klara uppgifter saknar ibland datum. Borttagna och nya uppgifter syns i jämförelsen.
+- Dubbla fas-id, endast en av flera lika långa kritiska vägar och en extra dag för milstolpar rättade. Dubbel ram och tillgängligt namn även i Svartvit, fasfärger ur temat, tydligare staplar och rättad radhöjd på mobil. Ett andra finger ska inte kunna avsluta det första fingrets drag.
+- Chrome med 500 uppgifter, lång titel, åäö och emoji, dubbelklick, ångra/gör om i titel, bakåt och omladdning. Två flikar, tangentbord och tomläge i e2e. Pekdrag via Chrome DevTools och sparat datum efter omladdning. Uppföljning och kritisk markering i 40 kombinationer. Kvar fysisk pekskärm, arbetsdagar, ångra schemadrag och närmare prov av AI och kommentarer.
+
+### Kontakter
+
+- Jämför två kort före sammanslagning. Samma namn eller telefon ger förslag. Första kortets adress behålls och motstridiga uppgifter sparas i anteckningen. Över 2 000 tecken avvisas. Det andra kortet hamnar i den gemensamma papperskorgen. Återställning tar tillbaka det men backar inte sammanslagningen. Manuell permanent radering, ingen tidsstyrd tömning.
+- Flera etiketter per kontakt med gruppfilter och vCard. Utskrift av valt kort eller hela den filtrerade listan. Rättade radering från gammal flik, tappade vCard-etiketter, nästlade knappar, dubbla aktivitetsanrop och för stor import som skickades till servern. Sparade kort kunde hamna utanför första sidan och försvinna ur vyn. Initialer gav 🌿🧑 i stället för ÅÖ före rättning.
+- Chrome i 40 kombinationer för etiketter, sammanslagning, utskrift, papperskorg och återställning. Utskriftsanrop och utskriftsstil kontrollerade utan fysisk skrivare. Två mobilflikar i mörkt läge, versionskonflikt vid borttagning, lång text, ångra/gör om och permanent radering. Omladdning tappar ännu osparade kontaktutkast. Kvar gruppadministration och flera aktiva e-postadresser.
+
+### Startsidan och skalet
+
+- Gemensamma filer ersätter Mina filer. Den lokala varianten visar Lokala filer. Ritningar och projekt kan också skapas och öppnas. Stjärnor och de tolv senaste öppnade filerna från de fem redigerarna sparas per konto i webbläsaren. Endast sökvägar sparas och bara filer som finns i listorna visas. Spärrad lagring begränsar fästning till öppen sida.
+- Förstoringsglaset söker på begäran i elva appar genom deras ordinarie API:er. Upp till tio träffar per app. Filnamn, uppladdningar, projekt, personer, öppna och klara uppgifter, brev, kalender och senaste mötesrum ingår. Ingen fulltextsökning inne i dokument. Kalender öppnar agendan vid seriens start, Mail visar tråden utan att ändra lässtatus. Mail och Meet ingår bara på webben.
+- Regressioner under arbetet visade förlorat fokus på en genväg när en annan flik uppdaterade den och att en tidigare stängning kunde tömma en ny sökning. Båda rättade och omprovade. Enskilda appfel visas med övriga träffar kvar. Chrome på demot 8297 öppnade sökningen från samtliga elva appar, Nytt och startsidan på båda bredderna. Även kontobyte, snabba dubbelklick på fem skapandeknappar, bakåt, ångra/gör om, omladdning, långa namn och två flikar. Sökning, fästning, filsök och appväxlare i 40 kombinationer.
+
+### Tillgänglighet och Nytt i ting
+
+- Riktad genomgång mot [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Mätte i Chrome vid 320 px och 640 × 400 CSS-pixlar, motsvarande 200 % på 1280 × 800. Tio teman i båda lägen. Kontrollerade utvalda textpar inklusive platshållare (minst 4,5), fältramar (minst 3), omflöde, minskad rörelse, etiketter och fokus. Före rättning låg lösenordsramen på 1,19, sökramen i Nytt på 1,22 och filsök på 2,66 i prov. Typfiltren krävde 179–290 px sidrullning vid 320 px. Mikrofonen kunde täcka kontot. Omprov gröna. Färgproven i Svartvit var redan rättade och passerar i båda lägena.
+- Hopplänk på Start och Nytt, synligare fokus, Tab stänger kontomenyn och Escape återför fokus. Nytt har avstängbar snedstrecksgenväg. Rensa filter och Försök igen återför fokus. Sökning vid läsfel kunde ta bort omprovsknappen. Rättat och söktexten förbereds nu en gång per post. Två flikar, 450 tecken, snabba ändringar och filter, tangentbord, bakåt och omladdning provade i urval. Ingen fullständig bedömning av överensstämmelse. Skärmläsare, webbläsarens faktiska zoomreglage och berättarfilmer återstår.
+
+### Verifiering och överlämning
+
+- Chrome på demokopian och separata demokataloger på 8298–8300. 40 kombinationer avser 390 och 1280 px, tio teman och båda lägen. Alla enskilda funktioner och kantfall har inte provats i varje kombination. Demoprocesserna är stoppade. Testposter kan ligga kvar i demokopian.
+- 19/19 webbläsarskript gröna efter omprov. Projekt 95/95, Kontakter 34/34, Teman 564/564, Nytt 59/59. Drive först 33/34 med sidfel i Skrivaren när testet lämnade den direkt efter adressbytet. skapaModell fick null och läste block. Oförändrat omprov 34/34. Orsaken behöver isoleras i parallellarbetet. Inga ändringar i de tre reserverade apparna. Sist npm test 368/368 utan överhopp. Båda historiska Drive-testerna är gröna. SVG identifierades rätt men tilläts tidigare felaktigt för direktvisning. Rättat i varv 1.
+- 18 nya poster på /nytt. Skalcachen v17. Lokala körloggar i var/design-kontroll/v7/slut. Incheckat på design-lyft utan push eller driftsättning. Ordinarie git reset misslyckas eftersom index.lock i arbetsträdets Git-katalog är skrivskyddad. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v7/index" git status`. Ordinarie status kan visa skenbara dubbla ändringar tills index återställts från HEAD.
+
 ## 2026-12-20 · Varv 6 · Meet, Kalender och Uppgifter
 
 **Nästa varv** tar Projekt, Kontakter och startsidan/skalet/inloggningen. Börja med sparning i två flikar och tangentbord samt mobil i skalet. Stäm av Kalkylark med parallellarbetet. Den gemensamma arbetsytan är oförändrad. Inga nya beslut krävs av Hugo.

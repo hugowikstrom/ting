@@ -19,6 +19,7 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P2 Låt bakåt och framåt navigera mellan mappar och sökningar.
 
 ## Skrivaren
+- [ ] P1 Varv 7. När Drive lämnar det nya dokumentet direkt efter adressbytet fick skapaModell vid ett tillfälle null i stället för dokumentet. Prova navigering innan svaret lästs, även med långsamt nät. Samordna med parallellarbetet.
 - [x] P1 Prova två flikar, skydda osparat vid omladdning och rätta köade sparningar.
 - [x] P1 Rätta sökning i dialog, träffar över formatgränser och ångring.
 - [x] P2 Visa text kring träffen och välj om skiftläget ska matcha.
@@ -33,6 +34,7 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P2 Sök i alla blad och visa bladnamn.
 
 ## Presentationer
+- [ ] P1 Varv 7. Långa obrutna titlar i exempeldata gav 2 007 px sidbredd i listan vid 1 280 px. Prova även Rita (2 038 px) och behåll åtkomst till radknapparna.
 - [x] P1 Uppdatera miniatyrerna, behåll dold anteckningspanel och hindra duplicering förbi 200 bilder.
 - [x] P2 Ge flera markerade bilder eller alla samma övergång i ett steg.
 - [x] P1 Fördröj svar på två sparningar, prova avbruten omladdning och hindra export av en äldre version vid sparfel.
@@ -98,11 +100,9 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 ## Uppgifter, Projekt och Kontakter tillsammans
 
 1. **Spara när sidan lämnas.** Se varv 4 och kvarvarande risk vid köad ändring.
-2. **Ångra i beskedet.** Det delade beskedet (`web/kontor/besked.js`) saknar
-   åtgärdsknapp. Med en sådan kan avbockning, borttagning och flytt få
+2. **Ångra i beskedet.** Det delade beskedet fick en åtgärdsknapp i varv 6. Nu kan avbockning, borttagning och flytt få
    "Ångra" i alla appar i stället för en bekräftelsefråga före.
-3. **Papperskorg för allt.** Drive har en; uppgifter, projekt och kontakter
-   tas bort direkt. En gemensam papperskorg i 30 dagar vore tryggare än
+3. **Papperskorg för allt.** Drive och Kontakter har en. Uppgifter har kortvarig återställning. Projekt tas bort direkt. En gemensam papperskorg i 30 dagar vore tryggare än
    bekräftelsedialoger.
 4. **Adress för allt.** Uppgifter och Kontakter har nu vald post i adressen.
    Samma sak i Projekt (vald uppgift) gör att en länk i ett mejl eller en
@@ -116,6 +116,9 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
    för den som vill.
 
 ## Nytt i ting
+
+- [x] P1 Varv 7. Omflöde, valbart kortkommando, fokus vid rensning och omprov samt åtkomst till Försök igen efter sökning.
+- [ ] P2 Ge varje post en beständig länk och låt den visa vägen till rätt funktion.
 
 - **Olästmarkering.** En prick på Nytt i ting i appväxlaren när det finns
   poster sedan senaste besöket.
@@ -181,6 +184,12 @@ datum i klartext i snabbtillägget, sök, sortering, flerval och AI-diktering.
 - **Rimlighetskontroll av datum.** ”Varje månad den 31:a” och uppgifter som skjutits upp fem gånger får en diskret fråga: ska den här verkligen göras?
 
 ## Projekt
+- [x] P1 Varv 7. Skilj dubbla fas-id, lika långa kritiska kedjor och milstolpar utan varaktighet. Märk kritiska staplar även i Svartvit och följ temat i faserna.
+- [x] P2 Uppföljning med resursöverlapp, milstolpar och en gemensam baslinje. Flytta på pekskärm och kontrollera efter omladdning.
+- [ ] P1 Ångra senast flyttade stapel med versionskontroll. Visa därefter en förhandsvisning av vilka beroenden som bryts.
+- [ ] P2 Lägg arbetstid och ledighet per person ovanpå överlappen. Låt ansvariga välja arbetsdagar och koppla en hel grupp arbeten till en milstolpe som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/workspace/userguides/projects-module/projects-gantt-chart).
+- [ ] P2 Flera namngivna jämförelseplaner som i [Microsoft Project](https://support.microsoft.com/en-us/project/set-and-save-a-baseline). Visa även verklig start och förklara när en baslinje hamnar utanför schemat.
+- [ ] P3 Egen idé. Visa hur en föreslagen flytt ändrar både slutdatumet och antalet dagar med dubbelbokningar innan någon sparar.
 - [x] P1 Kontrollera ursprung för ändringar, föråldrade dialoger, versionsglapp vid anslutning och brutna beroenden.
 - [x] P2 Hämta planen som XLSX bredvid CSV. [Microsoft Project](https://support.microsoft.com/en-us/project/export-or-import-data-to-another-file-format) har även val av kolumner och import. Börja med en förhandsvisning av skillnader innan en arbetsbok läses tillbaka.
 - [ ] P2 Skapa beroenden direkt i schemat som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/workspace/userguides/projects-module/tasks/projects-link-tasks). Visa först vilka datum som skulle behöva ändras.
@@ -212,11 +221,9 @@ märkning av försenade uppgifter; tangentbordsstyrning av staplar; knappen Idag
 5. **Underuppgifter och sammanfattningsstaplar.** Faser är en nivå. Project och OpenProject har
    godtyckligt djup och en stapel för fasen som spänner över sina uppgifter. En fasstapel i schemat
    är ett litet första steg.
-6. **Baslinje.** Spara planen som den såg ut vid start och rita den som en tunn skuggstapel under den
-   aktuella. Det är så man ser hur mycket ett projekt har glidit.
+6. **Baslinje.** Första steget klart i varv 7. Se fortsatt jämförelse ovan.
 7. **Fler beroendetyper och fördröjning.** Start till start, slut till slut och "börjar 2 dagar efter".
-8. **Belastning per person.** Vem har för mycket samtidigt. ProjectLibre och Project har
-   resursdiagram. En enkel rad per person med överlapp markerade räcker långt.
+8. **Belastning per person.** Överlapp klara i varv 7. Antal timmar återstår.
 9. **Utskrift och PDF av schemat**, samt export direkt till Kalkylark i ting. CSV med komma
    hamnar i en kolumn i svenskt Excel.
 10. **Filter och sök:** mina uppgifter, försenade, en fas i taget. Fäll ihop faser.
@@ -251,18 +258,20 @@ märkning av försenade uppgifter; tangentbordsstyrning av staplar; knappen Idag
 
 ### Iakttagelser som inte är åtgärdade
 
-- Kritisk linje märks bara med röd ram och går förlorad i temat Svartvit.
-- Fasernas färger är hårdkodade (åtta färger med vit text) och följer inte temat. Orange fas med vit
-  text har svag kontrast.
-- Staplar för uppgifter som inte är påbörjade ritas halvgenomskinliga och är svåra att läsa i mörkt läge.
 - På telefon ligger listan och schemat under varandra och rullar var för sig; det är svårt att se
   vilken stapel som hör till vilken rad. En kombinerad vy för smala skärmar behövs.
 - Kommentarer hör till projektet, inte till en uppgift.
 
 ## Kontakter
+- [x] P1 Varv 7. Stoppa radering från en äldre flik, ta bort nästlade knappar, bevara etiketter i vCard och avvisa för stora importer före överföring.
+- [x] P2 Gemensam papperskorg, flera etiketter och utskrift av kort eller filtrerad lista. Initialer hämtas ur bokstäver.
+- [ ] P1 Bevara utkast efter omladdning. Erbjud jämförelse om någon hunnit ändra det sparade kortet.
+- [ ] P2 Bevara flera användbara e-postadresser efter sammanslagning. Ge kontroll över varje fält, möjlighet att backa och en samlad vy med dubblettförslag.
+- [ ] P2 Byt namn på en grupp för alla medlemmar, ta med etiketter i CSV och lägg till adressetiketter för utskrift.
+- [ ] P3 Egen idé. Visa hur många framtida möten och öppna projekt som berörs av ett adressbyte innan kontakten slås ihop.
 - [x] P1 Bevara telefon 2 och flera rader i CSV. Skydda mot dubbletter vid samtidig adressändring.
 - [x] P2 Förhandsgranska import och förklara överhopp innan användaren bestämmer sig.
-- [ ] P2 Jämför och slå ihop personer, se [Google Kontakter](https://support.google.com/contacts/answer/7078226?hl=en-en). Bevara båda anteckningarna och visa varje fält som byts ut.
+- [x] P2 Jämför och slå ihop personer, se [Google Kontakter](https://support.google.com/contacts/answer/7078226?hl=en-en). Bevara båda anteckningarna och visa varje fält som byts ut.
 
 
 Jämfört med Google Kontakter, Outlook People, Nextcloud Contacts och Thunderbirds
@@ -279,9 +288,9 @@ adressbok (december 2026). Ordnat efter nytta för den som använder ting till v
 
 1. **Kontakt utan e-postadress.** Alla fyra tillåter ett namn och ett telefonnummer. I ting krävs e-post både i formuläret och vid import (rader utan hoppas över). Kräver en genomgång av Mail, Kalender och personväljaren, som utgår från att alla har en adress.
 2. **Flera e-postadresser, nummer och adresser med etikett** (arbete, privat, mobil). I dag ett fält plus "Telefon (extra)". vCard-importen tar bara de två första numren.
-3. **Slå ihop dubbletter.** Google och Outlook föreslår sammanslagning. ting stoppar samma e-post men inte samma person med två adresser eller samma namn.
-4. **Papperskorg och ångra.** Borttagning är slutgiltig. Google har 30 dagars papperskorg; Uppgifter i ting har redan ångra-mönster att låna.
-5. **Flera grupper per kontakt** (etiketter). I dag en grupp. Byt namn på och ta bort grupp saknas också; en grupp försvinner när sista medlemmen lämnar.
+3. **Slå ihop dubbletter.** Klart i varv 7. Se fortsatt arbete ovan.
+4. **Ångra.** Erbjud direkt återställning från beskedet. Papperskorgen töms manuellt.
+5. **Flera grupper per kontakt.** Klart i varv 7. Gemensam gruppadministration återstår.
 6. **Bild på personen.** Initialer och färg i dag.
 7. **CardDAV-synk** mot telefonens adressbok. Nextclouds huvudnummer; utan det måste man exportera och importera för hand.
 8. **Para ihop kolumner vid import.** Låt användaren granska kolumner och välja text för telefonnummer med inledande nolla som i [LibreOffice Calc](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html?DbPAR=CALC&System=UNIX).
@@ -289,9 +298,9 @@ adressbok (december 2026). Ordnat efter nytta för den som använder ting till v
 10. **Fler fält**: webbplats, organisationsnummer, sociala konton, egna fält. Namn uppdelat i för- och efternamn så att listan kan sorteras på efternamn.
 11. **Utkast i formuläret** som överlever omladdning och stängd flik.
 12. **Privata kontakter.** Alla i arbetsytan ser och kan ändra alla kontakter. Outlook och Google skiljer på egna och delade.
-13. **Utskrift** av en kontaktlista eller adressetiketter (Thunderbird, LibreOffice via kopplad utskrift).
+13. **Utskrift** av adressetiketter. Kort och lista klara i varv 7.
 14. **Födelsedagar i Kalender** som en egen, avstängbar kalender, och en påminnelse dagen innan.
-15. **Initialer av bokstäver**, inte av emoji, när ett namn börjar med en symbol (ligger i den delade `server/lagring.mjs`).
+15. **Initialer av bokstäver.** Klart i varv 7.
 
 ### Större idéer som de stora inte har
 
@@ -305,9 +314,14 @@ adressbok (december 2026). Ordnat efter nytta för den som använder ting till v
 - **Mottagarlistor.** En grupp som går att välja som mottagare i Mail och bjuda in som helhet i Kalender, med ett tydligt "skickas till 14 personer".
 
 ## Startsidan, skalet och inloggningen
+- [x] P1 Varv 7. Namnge gemensamma och lokala filer rätt. Synlig fokusmarkering, hopplänk, kontomenyns tangentbord, kontrast, förstoring och plats för kontoknappen.
+- [x] P2 Personliga genvägar till fästa och senast öppnade filer, inklusive ritningar och projekt. Gemensam sökning från skalet.
+- [ ] P1 Fortsätt med skärmläsare, filmers textalternativ, verklig webbläsarzoom och prov av fokus i alla appars verktygsrader.
+- [ ] P2 Filtrera efter app, datum och person som i [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/en/webinterface.html). Visa nästa förekomst av en serie och erbjud fler än tio träffar per källa. Mät serverarbete och överförda data vid stora kalendrar och långa chattar.
+- [ ] P2 Ta bort enskilda genvägar ur historiken och visa uppladdade Drive-filer. Lägg till miniatyrer och mallar som i [LibreOffice Start Center](https://help.libreoffice.org/latest/en-US/text/shared/guide/startcenter.html).
+- [ ] P3 Egen idé. Samla en persons nästa möte, aktuella filer och blockerade projekt i ett överlämningskort som går att granska innan det delas.
 - [x] P1 Behåll färgprovens färger i Svartvit.
 - [ ] P1 Kartlägg hur inloggade konton delar filer och vilka behörigheter som är avsedda. Skilj på intern åtkomst och publika delningslänkar.
 - [x] P1 Isolera fel per fillista, fånga skapandefel och hindra dubbla anrop. Förtydliga fel och fokus vid inloggning.
 - [x] P2 Sök på filnamn i startsidans tre listor. Styr appväxlaren med tangentbord även på liten skärm och lokalt.
-- [ ] P2 Visa senast öppnade filer med miniatyrer och mallar som i [LibreOffice Start Center](https://help.libreoffice.org/latest/en-US/text/shared/guide/startcenter.html). Ta med ritningar och ge möjlighet att fästa filer.
 - [ ] P3 Egen idé. En samlad vy inför nästa möte med inbjudan, senast ändrade underlag och ett tydligt besked om vad som finns tillgängligt utan nät.

@@ -2,6 +2,132 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Sök i hela kontoret",
+    "text": "Välj förstoringsglaset i överkanten och tryck på Enter efter sökordet. Du får upp till tio träffar per app bland filnamn, projekt, brev, händelser, uppgifter, personer och de senaste mötesrummen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Fäst filer och hitta tillbaka",
+    "text": "Stjärnan vid en fil på startsidan fäster den överst. Där ser du också de senaste filer du öppnat i Skrivaren, Kalkylark, Presentationer, Rita och Projekt. Genvägarna hör till ditt konto i den här webbläsaren."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Tydligare vilka filer som delas",
+    "text": "Listorna på startsidan heter nu Gemensamma filer. Alla i kontoret har samma tillgång som tidigare. Kör du ting lokalt står det Lokala filer."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Jämför planen med utfallet",
+    "text": "Öppna Uppföljning och spara en baslinje för projektet. Ett streck visar den ursprungliga planen i schemat. Du ser hur många dagar slutdatumet flyttats och när en uppgift blev klar om datumet finns."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Se samtidiga uppgifter och nästa milstolpe",
+    "text": "Under Uppföljning ser du när någon har som flest öppna uppgifter samtidigt. Fäll ut namnet för att se vilka arbeten det gäller. Milstolparna står i datumordning och går att öppna direkt."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Kritiska uppgifter syns även i Svartvit",
+    "text": "En dubbel ram markerar kritiska uppgifter, även när flera kedjor är lika långa. Milstolpar lägger inte längre till en arbetsdag. Fasernas färger följer temat."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Flytta uppgifter med fingret",
+    "text": "Dra en stapel i schemat för att byta datum. På små skärmar stämmer radernas höjd bättre överens med listan och ett extra finger stör inte draget."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "projekt",
+    "rubrik": "Samtidiga arbeten säger inte hur många timmar som behövs",
+    "text": "Två korta uppgifter kan rymmas samma dag. Beläggningen räknar överlappande uppgifter och tar ännu ingen hänsyn till arbetstid eller ledighet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Granska och slå ihop två kontakter",
+    "text": "Kontakter föreslår kort med samma namn eller telefonnummer. Granska resultatet innan du bekräftar. Den andra e-postadressen och andra uppgifter som skiljer sig åt sparas i anteckningen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Hämta tillbaka en kontakt ur papperskorgen",
+    "text": "Borttagna kort hamnar i kontorets gemensamma papperskorg tills någon raderar dem permanent. Om du återställer det andra kortet efter en sammanslagning finns uppgifterna fortfarande kvar på det första."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Ordna personer med flera etiketter",
+    "text": "En kontakt kan tillhöra flera grupper. Skriv en etikett per rad och välj sedan gruppen för att se alla som hör dit. Etiketterna följer med i vCard."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Skriv ut ett kort eller en hel lista",
+    "text": "Skriv ut en enskild kontakt eller välj en grupp och skriv ut listan. Även de som ligger längre ned än de inlästa raderna följer med."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "En äldre flik kan inte kasta ett ändrat kort",
+    "text": "Om någon har sparat en ny version får du ett besked när du försöker ta bort kontakten. Läs in de nya uppgifterna och kontrollera kortet först."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "kontakter",
+    "rubrik": "Spara kontaktkortet före omladdning",
+    "text": "Osparade ändringar i formuläret försvinner om sidan laddas om. Ett lokalt utkast skulle göra det lättare att fortsätta där du slutade."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Bokstäver i initialerna",
+    "text": "Namn som börjar med en emoji får nu initialer från bokstäverna i namnet. Om det saknas bokstäver visas ett frågetecken."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Tydligare fokus och fält vid förstoring",
+    "text": "Fälten på startsidan, vid inloggning och i Nytt i ting har tydligare kanter. På startsidan och i Nytt i ting kan du hoppa direkt till innehållet med tangentbordet. Escape i kontomenyn tar dig tillbaka till kontoknappen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Filtrera Nytt i ting på liten skärm",
+    "text": "Filtren fördelas på flera rader och du kan stänga av sökgenvägen med snedstreck. Om nyheterna inte kunde läsas ligger Försök igen kvar även när du skriver i sökfältet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från senaste filen till en samlad sökning",
+    "text": "LibreOffice visar nyligen öppnade filer och Nextcloud samlar sökträffar från flera appar. Båda arbetssätten passar ting. Jämförelsen med Microsoft Project, ONLYOFFICE och Google Kontakter pekade också på nyttan av att jämföra planer, följa milstolpar och granska dubbletter."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "meet",
     "rubrik": "Spara mötesanteckningar utan inspelning",
     "text": "Välj Spara som dokument i chatten. De meddelanden som visas blir ett gemensamt dokument i Skrivaren med tid och avsändare. Bilagornas namn följer med."
