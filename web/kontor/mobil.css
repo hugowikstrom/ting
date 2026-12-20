@@ -11,13 +11,14 @@
     height: 100dvh;
   }
 
+  /* Samma indrag som på skrivbordet, så att loggan står kvar på sin plats.
+     Luften under raden behövs när innehållet bryts till flera rader. */
   body .topprad, body.start .topp {
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
-    padding: 6px 10px;
+    padding: 0 var(--logga-indrag) 6px;
   }
-  .topprad a.logga { display: flex; align-items: center; }
   #ting-skal { margin-inline-start: auto; }
   .skal .skal-appar { display: none; }
   .skal .skal-panel {
@@ -60,8 +61,8 @@
   .mobilrad [aria-current] .skal-app-ikon { background: var(--accent-mjuk); }
   body .ai-orb { bottom: calc(var(--botten) + 10px); }
 
+  /* Loggan står kvar även i arbetsläge; bakåtknappen får plats bredvid. */
   body:has(#startvy[hidden], #brot .brot-skilj + .brot-knapp, .katalog-rad.vald, .mail-lasare.öppen) {
-    & .topprad .logga { display: none; }
     & #mobil-bak {
       display: block;
       font-size: 24px;

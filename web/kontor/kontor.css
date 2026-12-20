@@ -7,14 +7,10 @@ body.kontor-app {
   min-height: 100dvh;
 }
 
+/* Toppradens höjd, indrag, mellanrum och ram står i granssnitt.css, som
+   varje sida laddar. Här finns bara det som är appramens eget. */
 .topprad {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-height: 3.2rem;
-  padding: 0.4rem 1rem;
-  border-bottom: 1px solid var(--linje);
-  background: var(--ark);
+  flex: 0 0 auto;
 }
 
 .sidtitel {

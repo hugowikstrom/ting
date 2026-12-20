@@ -315,7 +315,10 @@ async function start() {
         window.location.assign('/' + app)
       }
     })
-    topp.prepend(bak)
+    // Loggan står först i raden. Bakåtknappen får plats bredvid den.
+    const logga = topp.querySelector('.logga')
+    if (logga) logga.after(bak)
+    else topp.prepend(bak)
   }
 
   skal.addEventListener('keydown', händelse => {

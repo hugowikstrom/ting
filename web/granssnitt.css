@@ -33,6 +33,13 @@
   --g-font-size-status: 12px;
 
   --g-focus: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-primary);
+
+  /* Ordmärket. Samma storlek, samma band och samma indrag på varje sida.
+     Allt som rör loggan styrs härifrån; ingen app sätter egna värden. */
+  --logga-storlek: 1.6rem;
+  --logga-band: 2rem;
+  --logga-indrag: 16px;
+  --logga-mitt: calc((var(--g-topbar-h) - var(--linjebredd, 1px) - var(--logga-band)) / 2);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -53,19 +60,43 @@ body {
 
 .topp,
 .topprad {
+  display: flex;
+  align-items: center;
   min-height: var(--g-topbar-h);
-  padding: 0 16px;
+  padding: 0 var(--logga-indrag);
   gap: 12px;
   border-top: var(--topplinje, none);
   background: var(--toppbakgrund, var(--g-surface));
   border-bottom: var(--linjebredd) solid var(--g-outline);
 }
 
+/* Ordmärket finns en gång. Varje sida och app använder den här delen och
+   lägger sitt eget bredvid loggan, aldrig på den. Loggan står i ett eget
+   band överst till vänster: måttet räknas från toppradens kant, inte från
+   dess innehåll, så läget är detsamma även när raden växer eller bryts. */
 .logga {
   transition: none;
   --logga-bla: light-dark(#1a73e8, #8ab4f8);
-  font: 600 1.3rem Georgia, "Iowan Old Style", "Liberation Serif", serif;
+  flex: 0 0 auto;
+  align-self: start;
+  justify-self: start;
+  order: 0;
+  height: var(--logga-band);
+  margin: var(--logga-mitt) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: Georgia, "Iowan Old Style", "Liberation Serif", "Tinos", serif;
+  font-size: var(--logga-storlek);
+  font-weight: 600;
+  font-style: normal;
+  font-variant: normal;
+  line-height: var(--logga-band);
   letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
   color: var(--logga-bla);
   text-decoration: none;
 }
@@ -399,10 +430,11 @@ body .skriv-knapp:hover {
 }
 
 @media screen and (max-width: 900px) {
+  /* Raden bryts men behåller loggans indrag och överkant. */
   body .topprad {
     height: auto;
     flex-wrap: wrap;
-    padding: 6px 10px;
+    padding: 0 var(--logga-indrag) 6px;
     gap: 6px;
   }
 
@@ -477,6 +509,13 @@ body :is(.topprad, .topp, .verktygsrad) :is(.knapp, .knapp-liten, .filmknapp) {
   body :is(button, summary, a[href], select, textarea, input:not([type=hidden]), [role=button]) {
     min-block-size: 44px !important;
     min-inline-size: 44px !important;
+  }
+
+  /* Ordmärket får hela tumgreppet på varje sida, även där det inte är en
+     länk. Rutan växer nedåt och åt höger; glyferna står kvar på sin plats. */
+  body :is(.topp, .topprad) .logga {
+    min-block-size: 44px;
+    min-inline-size: 44px;
   }
 }
 
