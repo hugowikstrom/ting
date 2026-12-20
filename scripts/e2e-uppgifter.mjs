@@ -25,6 +25,7 @@ async function läggTill(page, text) {
   await page.fill('#ny-uppgift', text)
   await page.press('#ny-uppgift', 'Enter')
   await page.waitForFunction(() => document.querySelector('#ny-uppgift').value === '')
+  await page.waitForSelector('#snabbtillagg:not([data-sparar])')
   await page.waitForSelector('.uppgift-rad.vald')
 }
 
@@ -36,7 +37,20 @@ function datum(dagar) {
 }
 
 async function provaTräd(page, namn) {
+  await läggTill(page, 'Förarbete ' + namn)
+  const id = await page.locator('.uppgift-rad.vald').getAttribute('data-id')
   await läggTill(page, 'Träd ' + namn)
+  await page.press('#beroende-nytt', 'Enter')
+  await page.selectOption('#beroende-val', id)
+  await page.waitForSelector('.beroende-rad')
+  await page.reload()
+  await page.waitForSelector('.beroende-rad')
+  e2e.kolla(namn + ' visar beroendet efter omladdning',
+    (await page.textContent('.beroende-rad')).includes('Öppen · Förarbete ' + namn) &&
+    (await page.textContent('.uppgift-rad.vald')).includes('Väntar'))
+  await page.press('.beroende-ta-bort', 'Enter')
+  await page.waitForSelector('.beroende-rad', { state: 'detached' })
+  e2e.kolla(namn + ' tar bort beroendet', !(await page.textContent('.uppgift-rad.vald')).includes('Väntar'))
   for (const [nr, text] of ['Resa', 'Boka', 'Tåg 🚄'].entries()) {
     if (nr) await page.selectOption('#delmoment-under', { index: nr })
     await page.fill('#delmoment-nytt', text)

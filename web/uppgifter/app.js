@@ -499,6 +499,9 @@ function skapaRad(task) {
     const badgeKlass = allaKlara ? 'uppgift-delmoment-badge uppgift-delmoment-badge-klar' : 'uppgift-delmoment-badge'
     meta.append(el('span', badgeKlass, `${klara}/${task.delmoment.length}`))
   }
+  if (!task.klar && task.foregangare?.some(u => !u.klar)) {
+    meta.append(el('span', 'uppgift-etikett', 'Väntar'))
+  }
   if (task.prioritet === 'hog') meta.append(el('span', 'uppgift-prioritet', 'Hög'))
   kropp.append(meta)
   kropp.addEventListener('click', () => välj(task.id))
@@ -650,7 +653,65 @@ function fyllDetalj(task, { behållFokus = false } = {}) {
       : [])
   }
   renderDelmoment(task)
+  visaBeroenden(task)
   ritar = false
+}
+
+const beroenden = document.querySelector('#beroenden')
+const nyttBeroende = document.querySelector('#beroende-nytt')
+const beroendeVal = document.querySelector('#beroende-val')
+let valSerie = 0
+
+function visaBeroenden(task) {
+  valSerie++
+  nyttBeroende.hidden = task.klar
+  beroendeVal.hidden = true
+  beroenden.replaceChildren()
+  for (const före of task.foregangare ?? []) {
+    const rad = el('div', 'beroende-rad')
+    const text = el('span', 'delmoment-text', (före.klar ? 'Klar' : 'Öppen') + ' · ' + före.titel)
+    const bort = el('button', 'beroende-ta-bort', '×')
+    bort.type = 'button'
+    bort.setAttribute('aria-label', 'Ta bort beroendet till ' + före.titel)
+    bort.addEventListener('click', () => ändraBeroende(task.id, ids => ids.filter(id => id !== före.id)))
+    rad.append(text, bort)
+    beroenden.append(rad)
+  }
+}
+
+nyttBeroende.addEventListener('click', async () => {
+  const serie = ++valSerie
+  try {
+    const { svar, data } = await api('/api/uppgifter?status=oppna')
+    const task = hittaTask(valdId)
+    if (!task || serie !== valSerie) return
+    if (!svar.ok) return besked.visa(felmeddelande(svar, data))
+    const val = data.uppgifter.filter(u => u.id !== task.id && !task.beroenden?.includes(u.id))
+    if (!val.length) return besked.visa('Det finns inga fler öppna uppgifter.')
+    const namn = new Map(listor.map(l => [l.id, l.namn]))
+    beroendeVal.replaceChildren(new Option('Välj uppgift…', ''))
+    for (const u of val) beroendeVal.add(new Option(u.titel + ' · ' + namn.get(u.listaId), u.id))
+    nyttBeroende.hidden = true
+    beroendeVal.hidden = false
+    beroendeVal.focus()
+  } catch {
+    besked.visa('Kunde inte läsa uppgifterna.')
+  }
+})
+
+beroendeVal.addEventListener('change', () => {
+  const före = beroendeVal.value
+  if (före) ändraBeroende(valdId, ids => [...new Set([...ids, före])])
+})
+
+async function ändraBeroende(id, ändra) {
+  spolaSparning()
+  await skrivUppgift(id, task => ({ beroenden: ändra(task.beroenden ?? []) }))
+  ritaUppgifter()
+  if (valdId === id && hittaTask(id)) {
+    visaBeroenden(hittaTask(id))
+    if (!nyttBeroende.hidden) nyttBeroende.focus()
+  }
 }
 
 function visaStatus(task) {
@@ -754,6 +815,7 @@ async function sparaDelmoment(ändra) {
   ritaUppgifter()
   if (valdId === id) {
     visaStatus(sparad)
+    visaBeroenden(sparad)
     renderDelmoment(sparad)
   }
   if (sparad.klar && (sparad.upprepning || (vy !== 'alla' && !vy.startsWith('lista:')))) {
@@ -824,6 +886,14 @@ window.addEventListener('popstate', () => {
 })
 
 function ersättTask(ny) {
+  for (const u of uppgifter) {
+    const före = u.foregangare?.find(f => f.id === ny.id)
+    if (före) {
+      före.klar = ny.klar
+      före.titel = ny.titel
+      if (u.id === valdId) visaBeroenden(u)
+    }
+  }
   const index = uppgifter.findIndex((task) => task.id === ny.id)
   if (index >= 0) uppgifter[index] = ny
   else uppgifter.push(ny)

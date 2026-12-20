@@ -192,6 +192,7 @@ function saneraUppgift(indata, {
     upprepning,
     paminnelse: saneraPåminnelse(indata?.paminnelse),
     delmoment,
+    beroenden: indata.beroenden ?? [],
     ordning: Number.isFinite(Number(indata?.ordning)) ? Number(indata.ordning) : 0,
     skapadAv: skapadAv ?? befintlig?.skapadAv ?? null,
     // Servern äger kopplingen till nästa förekomst av en återkommande
@@ -290,7 +291,40 @@ export async function taBortLista(dataDir, id) {
   })
 }
 
-async function hydrera(dataDir, uppgift, minne = null) {
+// Kör under samma skrivlås som ändringen. Två samtidiga flikar kan
+// annars godkänna varsin halva av en cirkel. Följ bara berörda grenar.
+async function kontrolleraBeroenden(dataDir, post, tidigare = null) {
+  const idn = post.beroenden ?? []
+  if (!Array.isArray(idn) || idn.length > 50 || !idn.every(id => giltigtId(id)) ||
+      new Set(idn).size !== idn.length) fel(400, 'Välj högst 50 olika uppgifter')
+  const ändrat = JSON.stringify(idn) !== JSON.stringify(tidigare?.beroenden ?? [])
+  if (!ändrat && (!post.klar || tidigare?.klar)) return
+  const kö = [...idn]
+  const besökta = new Set()
+  for (const id of kö) {
+    if (id === post.id) fel(400, 'Uppgifterna kan inte vänta på varandra')
+    if (besökta.has(id)) continue
+    besökta.add(id)
+    const före = await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
+    if (före?.typ !== 'uppgift') fel(400, 'Uppgiften som måste bli klar först saknas')
+    if (post.klar && !före.klar && idn.includes(id) &&
+        (!tidigare?.klar || !tidigare.beroenden?.includes(id))) {
+      fel(400, `Gör klart ”${före.titel}” först`)
+    }
+    if (ändrat) kö.push(...(före.beroenden ?? []))
+  }
+}
+
+async function kontrolleraBorttagning(dataDir, id) {
+  const efter = (await listaJson(uppgiftMapp(dataDir))).find(u => u.beroenden?.includes(id))
+  if (efter) fel(409, `Ta först bort beroendet i ”${efter.titel}”`)
+}
+
+async function hydrera(dataDir, uppgift, minne = null, index = null) {
+  const föregångare = await Promise.all((uppgift.beroenden ?? []).map(async id => {
+    const före = index ? index.get(id) : await lasJson(join(uppgiftMapp(dataDir), `${id}.json`))
+    return { id, titel: före?.titel ?? 'Saknad uppgift', klar: före?.klar === true }
+  }))
   let ansvarig = null
   if (uppgift.ansvarigId) {
     // En lista har ofta samma ansvarig på många rader: läs varje person en gång.
@@ -301,6 +335,7 @@ async function hydrera(dataDir, uppgift, minne = null) {
   }
   return {
     ...uppgift,
+    foregangare: föregångare,
     delmoment: läsDelmoment(uppgift.delmoment),
     ansvarig: ansvarig ? publikAnvandare(ansvarig) : null,
   }
@@ -316,7 +351,7 @@ export async function listaUppgifter(dataDir, {
 } = {}) {
   const poster = (await listaJson(uppgiftMapp(dataDir)))
     .filter((post) => post.typ === 'uppgift' && giltigtId(post.id))
-  const text = saneraEnkelText(q, 100).toLowerCase()
+  const text = saneraEnkelText(q, 100).normalize().toLowerCase()
   const sökEtikett = saneraEnkelText(etikett, 40).toLowerCase()
   // En arkiverad lista är avsiktligt gömd ur navigeringen - dess uppgifter
   // ska då inte heller dyka upp i I dag/Kommande/Alla (annars "läcker" de
@@ -338,7 +373,7 @@ export async function listaUppgifter(dataDir, {
     }
     const etiketter = Array.isArray(post.etiketter) ? post.etiketter : []
     if (sökEtikett && !etiketter.some((namn) => namn.toLowerCase() === sökEtikett)) return false
-    if (text && !`${post.titel} ${post.anteckning} ${etiketter.join(' ')}`.toLowerCase().includes(text)) return false
+    if (text && !`${post.titel} ${post.anteckning} ${etiketter.join(' ')} ${(post.delmoment ?? []).map(d => d.text).join(' ')}`.normalize().toLowerCase().includes(text)) return false
     return true
   })
   filtrerade.sort((a, b) => {
@@ -359,7 +394,8 @@ export async function listaUppgifter(dataDir, {
       String(a.titel).localeCompare(String(b.titel), 'sv')
   })
   const minne = new Map()
-  return Promise.all(filtrerade.map((post) => hydrera(dataDir, post, minne)))
+  const index = new Map(poster.map(post => [post.id, post]))
+  return Promise.all(filtrerade.map((post) => hydrera(dataDir, post, minne, index)))
 }
 
 // Alla etiketter som används av öppna uppgifter i aktiva listor, i
@@ -405,6 +441,7 @@ async function återställUppgift(dataDir, id, version) {
   if (!post || post.version !== version) fel(409, 'Det går inte längre att ångra')
   if (!(await lasLista(dataDir, post.listaId))) fel(409, 'Listan finns inte längre')
   const återställd = { ...post, version: version + 1, andrad: nuIso() }
+  await kontrolleraBeroenden(dataDir, återställd)
   await skrivJson(fil, återställd)
   borttagna.delete(fil)
   return hydrera(dataDir, återställd)
@@ -430,6 +467,7 @@ export async function skapaUppgift(dataDir, indata, { skapadAv = null } = {}) {
       andrad: nu,
       skapadAv,
     })
+    await kontrolleraBeroenden(dataDir, uppgift)
     await skrivJson(join(uppgiftMapp(dataDir), `${uppgift.id}.json`), uppgift)
     return hydrera(dataDir, uppgift)
   })
@@ -460,6 +498,7 @@ export async function sparaUppgift(dataDir, id, indata) {
         befintlig,
       },
     )
+    await kontrolleraBeroenden(dataDir, uppgift, befintlig)
     // Bockas en återkommande uppgift av skapas nästa förekomst automatiskt
     // med nytt förfallodatum, istället för att serien bara tar slut. Öppnas
     // uppgiften igen och bockas av på nytt (ett felklick) finns förekomsten
@@ -481,6 +520,7 @@ export async function sparaUppgift(dataDir, id, indata) {
         const nästa = saneraUppgift(
           {
             ...uppgift,
+            beroenden: [], // Kopplingen gäller just denna förekomst.
             forfaller: nästaFörfaller,
             klar: false,
             delmoment: upprepaDelmoment(uppgift.delmoment),
@@ -496,6 +536,7 @@ export async function sparaUppgift(dataDir, id, indata) {
       const fil = join(uppgiftMapp(dataDir), `${uppgift.nastaId}.json`)
       const nästa = await lasJson(fil)
       if (nästa && nästa.version !== 1) fel(409, 'Nästa förekomst har ändrats')
+      await kontrolleraBorttagning(dataDir, uppgift.nastaId)
       await rm(fil, { force: true })
       filÄndrad(fil)
       delete uppgift.nastaId
@@ -518,6 +559,7 @@ export async function taBortUppgift(dataDir, id, villkor) {
     if (villkor !== undefined && villkor !== `"${befintlig.version}"`) {
       fel(409, 'Uppgiften har ändrats i en annan flik')
     }
+    await kontrolleraBorttagning(dataDir, id)
     const fil = join(uppgiftMapp(dataDir), `${id}.json`)
     await rm(fil, { force: true })
     filÄndrad(fil)
