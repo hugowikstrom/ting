@@ -128,6 +128,15 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return svara(res, 400, { fel: 'Ogiltig adress' })
       }
 
+      // Egen statisk rot före autentisering. Fall aldrig vidare till serverns API.
+      if (stig === '/lokalt' || stig.startsWith('/lokalt/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        if (stig === '/lokalt') return res.writeHead(308, { Location: '/lokalt/' + url.search }).end()
+        const lokal = stig.slice('/lokalt'.length).replace(/\/$/, '') || '/'
+        if (/^\/+(api|data)(\/|$)/.test(lokal) || lokal.includes('\0')) return svara(res, 404, { fel: 'Hittades inte' })
+        return await tjanaStatisk(res, req, resolve(webb, '../dist/lokalt'), lokal, true)
+      }
+
       // Webhook för chattflöden och sociala medier. Ingen session: en brygga
       // utanför ting lämnar meddelanden med kanalnyckeln (se Mail →
       // Kanaler och AI). Nyckeln tas helst i huvudet; ?nyckel= finns för
