@@ -733,5 +733,5 @@
   .drive-huvud { padding: 12px; overflow: auto; }
   .drive-verktyg { flex-wrap: wrap; gap: 8px; }
   .lagring { order: 1; }
-  .drive-app .sokfalt { min-width: 0; max-width: none; }
+  .drive-app .sokfalt { order: 1; flex-basis: 100%; max-width: none; }
 }

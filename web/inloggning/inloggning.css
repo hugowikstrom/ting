@@ -12,8 +12,7 @@
   padding: 36px 32px 30px;
   border: 1px solid var(--g-border, var(--linje, #dadce0));
   border-radius: 18px;
-  background: var(--papper);
-  height: auto;
+  background: var(--ark);
   box-shadow: 0 18px 60px rgb(0 0 0 / 0.12);
 }
 
@@ -28,7 +27,6 @@
   height: 112px;
   border-radius: 17px 17px 0 0;
   background: #e3eee6;
-
 }
 
 .inloggning-loga {
@@ -70,8 +68,7 @@
   padding: 0 12px;
   border: 1px solid var(--g-border, var(--linje, #dadce0));
   border-radius: 8px;
-  background: var(--papper);
-  height: auto;
+  background: var(--g-surface, var(--ark, #fff));
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
 }
@@ -86,8 +83,7 @@
   margin-top: 16px;
   height: 42px;
   border-radius: 8px;
-  background: var(--papper);
-  height: auto;
+  background: var(--g-primary, var(--accent, #06605b));
   color: var(--ark);
   font-weight: 500;
 }
@@ -101,8 +97,7 @@
   margin: 4px 0 0;
   padding: 9px 11px;
   border-radius: 8px;
-  background: var(--papper);
-  height: auto;
+  background: rgb(217 48 37 / 0.10);
   color: var(--fel, #d93025);
   font-size: 13px;
 }
@@ -123,8 +118,7 @@
 
 .lank-knapp {
   border: 0;
-  background: var(--papper);
-  height: auto;
+  background: none;
   padding: 0;
   color: var(--g-primary, #06605b);
   font-size: 13px;
@@ -165,14 +159,12 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--papper);
-  height: auto;
+  background: var(--g-border, var(--linje, #dadce0));
 }
 
 .inloggningsknapp-sekundar {
   margin-top: 10px;
-  background: var(--papper);
-  height: auto;
+  background: transparent;
   color: var(--g-primary, var(--accent, #06605b));
   border: 1px solid var(--g-border, var(--linje, #dadce0));
 }
@@ -193,8 +185,7 @@
   height: 64px;
   margin: 0 auto 10px !important;
   border-radius: 50%;
-  background: var(--papper);
-  height: auto;
+  background: var(--g-primary-soft, var(--accent-mjuk, #e8f0fe));
   color: var(--g-primary, var(--accent, #06605b));
   font-size: 32px;
   line-height: 64px;
@@ -217,8 +208,7 @@
   margin: 0 0 12px;
   padding: 12px 14px 12px 34px;
   border-radius: 10px;
-  background: var(--papper);
-  height: auto;
+  background: var(--g-surface-2, var(--papper, #f8f9fa));
   text-align: left;
   font-size: 13px;
 }
@@ -238,8 +228,7 @@
   margin-top: 12px !important;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--papper);
-  height: auto;
+  background: rgb(251 188 4 / 0.16);
   font-size: 13px;
   text-align: left;
 }
