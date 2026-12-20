@@ -1102,3 +1102,236 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   align-self: center;
   margin-bottom: 6px;
 }
+
+/* --- Varv claude-3: långa trådar, sökträff, schema, mallar, utskrift ---- */
+
+/* Utan det här breddar en lång rad utan mellanslag hela läsaren på telefon. */
+.meddelanden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.meddelande-utdrag {
+  display: none;
+  margin: 0;
+}
+
+.meddelande.hopfalld {
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.meddelande.hopfalld:hover {
+  background: var(--g-surface-2, var(--papper));
+}
+
+.meddelande.hopfalld .meddelande-huvud {
+  margin-bottom: 0;
+  align-items: center;
+}
+
+.meddelande.hopfalld .meddelande-huvud:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.meddelande.hopfalld :is(.meddelande-text, .meddelande-bilagor, .meddelande-epost, .meddelande-meta > :not(.meddelande-tid)) {
+  display: none;
+}
+
+.meddelande.hopfalld .meddelande-utdrag {
+  display: block;
+  padding-left: 40px;
+  overflow: hidden;
+  color: var(--damp);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Träffen bärs av ramen och ordet Sökträff, inte av färgen. */
+.meddelande.traff {
+  padding-left: 12px;
+  border-left: 4px double var(--bleck);
+}
+
+.traff-marke {
+  justify-self: end;
+  padding: 1px 6px;
+  border: var(--linjebredd, 1px) solid var(--bleck);
+  border-radius: var(--knappradie, 4px);
+  color: var(--bleck);
+  font-weight: 600;
+}
+
+.lasare-visa-alla {
+  flex-basis: 100%;
+  align-self: flex-start;
+  width: fit-content;
+}
+
+.mail-schema {
+  justify-self: start;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border: var(--linjebredd, 1px) dashed var(--bleck);
+  border-radius: var(--knappradie, 4px);
+  color: var(--bleck);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lasare-schema {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: var(--linjebredd, 1px) dashed var(--bleck);
+  border-radius: var(--radie, 8px);
+}
+
+.lasare-schema-text {
+  flex: 1 1 12rem;
+  color: var(--bleck);
+  font-weight: 600;
+}
+
+
+.skriv-knappar {
+  flex-wrap: wrap;
+}
+
+.skriv-status {
+  min-width: 3rem;
+}
+
+.senare-forslag {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.senare-val {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: var(--linjebredd, 1px) solid var(--linje-stark, var(--linje));
+  border-radius: var(--knappradie, 6px);
+  background: var(--ark);
+  color: var(--bleck);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.senare-val:hover,
+.senare-val:focus-visible {
+  border-color: var(--bleck);
+}
+
+.senare-egen {
+  display: grid;
+  gap: 4px;
+  color: var(--bleck);
+  font-size: 13px;
+}
+
+.senare-egen :is(input, textarea) {
+  min-height: 40px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  font: inherit;
+}
+
+.mall-lista {
+  margin-bottom: 14px;
+}
+
+.mall-rad .mall-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mall-namn {
+  color: var(--bleck);
+  overflow-wrap: anywhere;
+}
+
+.mall-utdrag {
+  overflow: hidden;
+  color: var(--damp);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mall-rad .knapp-liten {
+  flex: none;
+  min-height: 40px;
+}
+
+@media (max-width: 700px) {
+  .skriv-knappar .skriv-status {
+    flex-basis: 3rem;
+  }
+
+  .lasare-schema .knapp-liten,
+  #mail-skriv-ut {
+    min-height: 40px;
+  }
+}
+
+/* Utskrift av en tråd: bara rubriken och breven, hela tråden på papperet. */
+@media print {
+  .mail-app :is(.topprad, .mail-nav, .mail-lista, .skriv-panel, .besked, .ai-orb, .ai-panel, .mobilrad,
+    .lasare-atgarder, .lasare-visa-alla, .lasare-schema button, .snabbsvar, #ting-skal, dialog) {
+    display: none !important;
+  }
+
+  html,
+  body.mail-app,
+  .mail-app .mail-ram,
+  .mail-app .mail-lasare {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .mail-app .mail-lasare {
+    padding: 0 !important;
+  }
+
+  .mail-app .meddelande {
+    break-inside: avoid-page;
+  }
+
+  .mail-app :is(.lasare-amne, .meddelande-text, .meddelande-av strong, .traff-marke) {
+    color: #000 !important;
+  }
+
+  .mail-app .meddelande-text a::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mail-lasare {
+    transition: none;
+  }
+}

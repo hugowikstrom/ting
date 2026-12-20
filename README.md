@@ -371,7 +371,11 @@ Alla appar använder samma lista för mottagare, deltagare och ansvariga.
 | GET    | `/api/mail/oversikt`             | mappantal och etiketter              |
 | POST   | `/api/mail/meddelanden`          | skapar utkast eller meddelande       |
 | GET/PUT/DELETE | `/api/mail/meddelanden/:id` | hämtar, ändrar eller tar bort      |
-| POST   | `/api/mail/meddelanden/:id/skicka` | skickar i den lokala postlådan     |
+| POST   | `/api/mail/meddelanden/:id/skicka` | skickar i den lokala postlådan; `{skickas}` (ISO-tid) schemalägger |
+| POST   | `/api/mail/meddelanden/:id/angra` | tar tillbaka ett nyss skickat brev (30 s, avsändaren) eller avbryter ett schema |
+| GET/POST | `/api/mail/mallar`             | listar eller skapar brevmallar       |
+| PUT/DELETE | `/api/mail/mallar/:id`       | ändrar eller tar bort en mall        |
+| POST   | `/api/mail/tradar/:trad/stjarna` | sätter eller tar bort trådens stjärna `{stjarna}` |
 | POST   | `/api/mail/meddelanden/:id/stjarna` | stjärnmärker                     |
 | POST   | `/api/mail/tradar/:trad/las`     | markerar tråden läst                 |
 | POST   | `/api/mail/tradar/:trad/flytta`  | flyttar tråden `{mapp}`              |

@@ -7,6 +7,7 @@ import {
   skapaWebbläsare,
   startaServer,
 } from './e2e/hjalp.mjs'
+import { körClaude3, stubbaAI } from './e2e/mail-claude3.mjs'
 
 const e2e = skapaE2E()
 
@@ -14,7 +15,8 @@ async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-mail-')
   const browser = await skapaWebbläsare()
   const server = await startaServer(dataDir)
-  const { page } = await e2e.nySida(browser)
+  const { page, kontext } = await e2e.nySida(browser)
+  await stubbaAI(kontext)
   try {
     await page.goto(`${server.bas}/mail`, { waitUntil: 'networkidle' })
     await page.waitForSelector('.mail-lista')
@@ -280,6 +282,8 @@ async function main() {
     await page.waitForSelector('#filterreglerdialog[open]')
     await page.keyboard.press('Escape')
     e2e.kolla('Escape stänger filterdialogen', !await page.isVisible('#filterreglerdialog'))
+
+    await körClaude3({ e2e, browser, page, bas: server.bas })
 
     e2e.kolla(
       'inga sidfel i mailen',

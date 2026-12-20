@@ -21,6 +21,7 @@ import {
 } from './lagring.mjs'
 import {
   KANALER,
+  htmlTillText,
   lasTråd,
   sättLeverans,
   svaraPåTråd,
@@ -129,7 +130,7 @@ export async function sparaInställningar(dataDir, indata, { anvandare = null } 
 // --- Lärande ---------------------------------------------------------
 
 function renText(html, max = 1500) {
-  return saneraText(String(html ?? '').replace(/<[^>]*>/g, ' '), 100_000)
+  return saneraText(htmlTillText(html), 100_000)
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

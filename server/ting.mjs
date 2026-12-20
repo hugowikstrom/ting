@@ -154,13 +154,15 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       // tjänster som bara kan anropa en fast adress.
       if (stig === '/api/kanaler/inkommande') {
         if (req.method !== 'POST') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        const given = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1] ??
+          req.headers['x-ting-nyckel'] ?? url.searchParams.get('nyckel')
+        if (!(await nyckelStämmer(data, given))) return svara(res, 401, { fel: 'Fel eller saknad kanalnyckel' })
+        // Taket räknar bara anrop med rätt nyckel. Annars kan vem som helst
+        // stänga ute bryggan genom att skicka skräp utan nyckel.
         const nu = Date.now()
         while (webhookTider.length && webhookTider[0] < nu - 60_000) webhookTider.shift()
         if (webhookTider.length >= 120) return svara(res, 429, { fel: 'För många meddelanden — försök igen strax' })
         webhookTider.push(nu)
-        const given = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1] ??
-          req.headers['x-ting-nyckel'] ?? url.searchParams.get('nyckel')
-        if (!(await nyckelStämmer(data, given))) return svara(res, 401, { fel: 'Fel eller saknad kanalnyckel' })
         try {
           const { meddelande, dubblett } = await taEmot(data, tolkaJson(await lasKropp(req)), { chatta: ai.chatta })
           return svara(res, dubblett ? 200 : 201, { id: meddelande.id, trad: meddelande.trad, dubblett })

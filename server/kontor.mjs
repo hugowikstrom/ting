@@ -77,6 +77,12 @@ import {
   filterRegler,
   läggTillFilterRegel,
   taBortFilterRegel,
+  listaMallar,
+  sparaMall,
+  taBortMall,
+  stjärnaTråd,
+  ångraSändning,
+  ÅNGRA_SÄNDNING_MS,
 } from './mail.mjs'
 import {
   genereraVCard,
@@ -740,7 +746,12 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       const meddelande = await skickaMeddelande(dataDir, skickaTräff[1], {
         version: kropp?.version,
         anvandare,
+        skickas: kropp?.skickas,
       })
+      if (meddelande.mapp !== 'skickat') {
+        svara(res, 200, { meddelande })
+        return true
+      }
       // Ett skickat svar är ett exempel på hur man brukar svara.
       if (meddelande.svarTill) {
         const inkommet = await lasMeddelande(dataDir, meddelande.svarTill)
@@ -749,7 +760,54 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
             .catch((orsak) => console.error('inkorg: lärandet misslyckades:', orsak.message))
         }
       }
+      svara(res, 200, {
+        meddelande,
+        angraTill: new Date(Date.parse(meddelande.datum) + ÅNGRA_SÄNDNING_MS).toISOString(),
+      })
+      return true
+    }
+
+    const ångraTräff = stig.match(/^\/api\/mail\/meddelanden\/([^/]+)\/angra$/)
+    if (ångraTräff) {
+      if (req.method !== 'POST') {
+        svara(res, 405, { fel: 'Metoden stöds inte' })
+        return true
+      }
+      if (!giltigtId(ångraTräff[1])) {
+        svara(res, 404, { fel: 'Hittades inte' })
+        return true
+      }
+      const kropp = await läsKropp(req)
+      const meddelande = await ångraSändning(dataDir, ångraTräff[1], { version: kropp?.version, anvandare })
       svara(res, 200, { meddelande })
+      return true
+    }
+
+    if (stig === '/api/mail/mallar') {
+      if (req.method === 'GET') {
+        svara(res, 200, { mallar: await listaMallar(dataDir) })
+        return true
+      }
+      if (req.method === 'POST') {
+        svara(res, 201, { mallar: await sparaMall(dataDir, null, await läsKropp(req)) })
+        return true
+      }
+      svara(res, 405, { fel: 'Metoden stöds inte' })
+      return true
+    }
+
+    const mallTräff = stig.match(/^\/api\/mail\/mallar\/([^/]+)$/)
+    if (mallTräff) {
+      const mallId = decodeURIComponent(mallTräff[1])
+      if (req.method === 'PUT') {
+        svara(res, 200, { mallar: await sparaMall(dataDir, mallId, await läsKropp(req)) })
+        return true
+      }
+      if (req.method === 'DELETE') {
+        svara(res, 200, { mallar: await taBortMall(dataDir, mallId) })
+        return true
+      }
+      svara(res, 405, { fel: 'Metoden stöds inte' })
       return true
     }
 
@@ -863,7 +921,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       return true
     }
 
-    const trådÅtgärd = stig.match(/^\/api\/mail\/tradar\/([^/]+)\/(las|olast|flytta|aterstall|arkivera)$/)
+    const trådÅtgärd = stig.match(/^\/api\/mail\/tradar\/([^/]+)\/(las|olast|flytta|aterstall|arkivera|stjarna)$/)
     if (trådÅtgärd) {
       if (req.method !== 'POST') {
         svara(res, 405, { fel: 'Metoden stöds inte' })
@@ -886,6 +944,12 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
       if (trådÅtgärd[2] === 'flytta') {
         const kropp = await läsKropp(req)
         const meddelanden = await flyttaTråd(dataDir, trådÅtgärd[1], kropp?.mapp)
+        svara(res, 200, { meddelanden })
+        return true
+      }
+      if (trådÅtgärd[2] === 'stjarna') {
+        const kropp = await läsKropp(req)
+        const meddelanden = await stjärnaTråd(dataDir, trådÅtgärd[1], kropp?.stjarna === true)
         svara(res, 200, { meddelanden })
         return true
       }
