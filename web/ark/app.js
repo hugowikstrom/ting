@@ -878,7 +878,12 @@ async function startaKalkylark(id) {
           visaBesked('Lös konflikten innan du laddar ner kalkylarket.')
           return
         }
-        window.location.href = `/api/ark/${bok.id}/xlsx`
+        const länk = document.createElement('a')
+        länk.href = `/api/ark/${bok.id}/xlsx`
+        länk.download = `${titelFalt.value.trim() || 'kalkylark'}.xlsx`
+        document.body.append(länk)
+        länk.click()
+        länk.remove()
       },
       'skriv-ut': () => skrivUtKalkyl(),
       'infoga-rad-over': () => {
