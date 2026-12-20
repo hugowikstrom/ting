@@ -1,6 +1,13 @@
 [
   {
     "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Ordmärket står på samma ställe i hela ting",
+    "text": "Loggan hade olika storlek, indrag och höjd på skrivbordet, i Kalkylark och på en delad fil, och försvann helt i arbetsläge på telefonen. Nu kommer den från en enda gemensam del: samma Georgia, samma storlek, samma blå färg och röda prick och samma plats i överkanten på varje sida, i alla tio teman, i ljust och mörkt läge och i alla bredder. På telefonen står den kvar, med bakåtknappen bredvid sig."
+  },
+  {
+    "datum": "2026-12-20",
     "typ": "funktion",
     "app": "ark",
     "rubrik": "Arbeta i samma kalkylark",
