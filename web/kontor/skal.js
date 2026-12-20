@@ -3,6 +3,7 @@
 // användaren till inloggningen.
 
 import { monteraSökning } from './sok.js'
+import { märkEtikett, nyaSedanBesök, visaMärke } from '/nytt/marke.js'
 
 const APPAR = [
   { namn: 'Drive', stig: '/drive', klass: 'drive' },
@@ -236,6 +237,62 @@ async function start() {
 
   rad.append(mer)
   skal.append(rad)
+
+  // Nyhetsmärket: hur många poster Nytt i ting har fått sedan användarens
+  // senaste besök. Märket sitter på appväxlaren, på raden i panelen, på
+  // knappen Mer i mobilraden och på rutan på skrivbordet. Siffran är dold för
+  // skärmläsare; antalet står i stället i etiketten på länken eller knappen.
+  const nyttRad = appPanel.querySelector('.skal-nytt')
+  const nyttIkon = nyttRad?.querySelector('.skal-app-ikon')
+  const nyttRuta = document.querySelector('.kontor-lankar a[href$="/nytt"]')
+
+  function sättNyhetsmärke(antal) {
+    const sedan = `${märkEtikett(antal)} sedan ditt senaste besök`
+    for (const [behållare, nod] of [[nyttIkon, nyttRad], [nyttRuta, nyttRuta]]) {
+      visaMärke(behållare, antal)
+      if (!nod) continue
+      if (antal) {
+        nod.setAttribute('aria-label', `Nytt i ting, ${sedan}`)
+        nod.title = `Nytt i ting: ${sedan}`
+      } else {
+        nod.removeAttribute('aria-label')
+        nod.removeAttribute('title')
+      }
+    }
+    visaMärke(apparKnapp, antal)
+    apparKnapp.setAttribute('aria-label', antal ? `Appar, ${märkEtikett(antal)} i Nytt i ting sedan ditt senaste besök` : 'Appar')
+    // Knappen Mer behåller sitt namn. Antalet står i beskrivningen i stället.
+    visaMärke(mer, antal)
+    if (antal) mer.title = `Nytt i ting: ${sedan}`
+    else mer.removeAttribute('title')
+  }
+
+  // På själva nyhetssidan finns inget oläst kvar: där nollställer app.js
+  // besöket och säger till när listan är läst.
+  const påNyhetssidan = document.body.classList.contains('nytt-app')
+  let senastRäknat = 0
+  async function uppdateraNyhetsmärke(tvinga = false) {
+    if (påNyhetssidan) return sättNyhetsmärke(0)
+    if (!tvinga && Date.now() - senastRäknat < 30_000) return
+    senastRäknat = Date.now()
+    try {
+      sättNyhetsmärke(await nyaSedanBesök())
+    } catch {
+      /* Nyheterna går inte att läsa just nu. Lämna märket som det är. */
+    }
+  }
+
+  uppdateraNyhetsmärke(true)
+  document.addEventListener('nytt-besokt', () => sättNyhetsmärke(0))
+  window.addEventListener('storage', (händelse) => {
+    if (händelse.key?.endsWith('ting-nytt-besok')) uppdateraNyhetsmärke(true)
+  })
+  window.addEventListener('pageshow', (händelse) => {
+    if (händelse.persisted) uppdateraNyhetsmärke(true)
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') uppdateraNyhetsmärke()
+  })
 
   const topp = document.querySelector('.topprad')
   if (topp) {

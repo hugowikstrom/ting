@@ -297,3 +297,63 @@
 .skal .mobilrad :focus-visible {
   outline-offset: -3px;
 }
+
+/* Nyhetsmärket för Nytt i ting: en liten ring med antalet i. Ringen bärs av
+   form och siffra, inte av färg, så den fungerar även i Svartvit. */
+.nytt-marke {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid var(--g-surface, var(--ark, #fff));
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--ark);
+  font: 600 11px/1 var(--granssnitt);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+
+.skal-appar {
+  position: relative;
+}
+
+.skal-appar > .nytt-marke {
+  top: -1px;
+  right: -2px;
+}
+
+.skal-app-ikon {
+  position: relative;
+}
+
+.skal-app-ikon > .nytt-marke {
+  top: -7px;
+  right: -9px;
+}
+
+.start .kontor-lankar a:has(> .nytt-marke) {
+  position: relative;
+}
+
+.start .kontor-lankar > a > .nytt-marke {
+  top: 10px;
+  right: 10px;
+}
+
+@media screen and (max-width: 640px) {
+  /* Mobilraden: märket sitter över rutnätet på knappen Mer. */
+  .skal .mobilrad .skal-app:has(> .nytt-marke) {
+    position: relative;
+  }
+
+  .skal .mobilrad .skal-app > .nytt-marke {
+    top: 6px;
+    right: calc(50% - 25px);
+  }
+}

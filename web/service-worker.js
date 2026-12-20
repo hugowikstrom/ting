@@ -17,6 +17,7 @@ const SKAL = [
 const VALFRIA = [
   '/nytt/nytt.css',
   '/nytt/app.js',
+  '/nytt/marke.js',
   '/nytt/nytt.json',
 ]
 
