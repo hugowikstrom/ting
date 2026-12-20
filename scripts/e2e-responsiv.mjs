@@ -11,34 +11,116 @@ import {
 const e2e = skapaE2E()
 
 const SIDOR = [
-  { stig: '/mail', vänta: '#mail-lista' },
-  { stig: '/kalender', vänta: '#kalender-yta' },
-  { stig: '/uppgifter', vänta: '#uppgiftslista' },
-  { stig: '/kontakter', vänta: '#katalog-lista' },
-  { stig: '/meet', vänta: '#lobby' },
+  { app: 'drive', rad: '.objekt-namn:has-text("Mobil")', detalj: '#brot .brot-knapp:has-text("Mobil")' },
+  { app: 'dokument', rad: '.dokumentrad-namn', detalj: '.dok-stycke' },
+  { app: 'ark', rad: '.arkrad-namn', detalj: '.cell' },
+  { app: 'presentation', rad: '.presentationsrad-namn', detalj: '#duk' },
+  { app: 'rita', rad: '.presentationsrad-namn', detalj: '#duk' },
+  { app: 'mail', rad: '.mail-rad', detalj: '.lasare-amne' },
+  { app: 'meet', rad: '.senaste-rad', detalj: '#rum', tillbaka: '#kontroll-lamna' },
+  { app: 'kalender', rad: 'button.agenda-rad, .kalender-chip', detalj: '#handelse-dialog[open]', tillbaka: '#handelse-dialog [data-dialog-stang]' },
+  { app: 'uppgifter', rad: '.uppgift-titel', detalj: '.uppgift-detalj.öppen #uppgift-titel', tillbaka: '#detalj-stang' },
+  { app: 'projekt', rad: '.projektrad-namn', detalj: '#redigerare' },
+  { app: 'kontakter', rad: '.katalog-rad', detalj: '.detalj-namn' },
 ]
+
+async function skapaObjekt(bas, anrop) {
+  const api = bas + '/api/'
+  const idag = new Date().toLocaleDateString('sv-SE')
+  const { anvandare } = await (await anrop.get(api + 'anvandare')).json()
+  const hugo = anvandare.find((post) => post.epost === 'test-hugo@example.org')
+  const { listor } = await (await anrop.get(api + 'uppgifter/listor')).json()
+  async function skapa(stig, data = { titel: 'Mobil' }) {
+    const svar = await anrop.post(api + stig, { data })
+    if (!svar.ok()) throw new Error(stig + ': ' + await svar.text())
+  }
+  for (const typ of ['dokument', 'ark', 'presentationer', 'ritningar', 'projekt']) await skapa(typ)
+  await skapa('drive/mappar', { namn: 'Mobil', foralder: null })
+  await skapa('moten', { namn: 'Mobil' })
+  await skapa('mail/meddelanden', { amne: 'Mobil', text: 'Hej', till: [hugo.id], mapp: 'inkorg' })
+  await skapa('uppgifter/uppgifter', { listaId: listor[0].id, titel: 'Mobil', forfaller: idag })
+  await skapa('kalender', { titel: 'Mobil', helaDagen: true, startDatum: idag, slutDatum: idag })
+}
+
+async function kontrollera(page, namn, mobil) {
+  const mått = await page.evaluate(() => {
+    const rot = document.documentElement
+    const meny = document.querySelector('.mobilrad')
+    const rad = meny?.getBoundingClientRect()
+    // Ett modalt blad täcker med avsikt alla underliggande knappar.
+    const dialog = document.querySelector('dialog:modal')
+    const små = new Set()
+    const småFält = new Set()
+    for (const knapp of document.querySelectorAll('button, a[href], summary, input, select, textarea, [role="button"]')) {
+      const { width, height } = knapp.getBoundingClientRect()
+      if (!width || !height || !knapp.checkVisibility() || knapp.closest('details:not([open]) > :not(summary)')) continue
+      const namn = knapp.id || knapp.className || knapp.tagName
+      if (width < 44 || height < 44) små.add(namn + ' ' + Math.floor(width) + '×' + Math.floor(height))
+      if (knapp.matches('input, select, textarea') && parseFloat(getComputedStyle(knapp).fontSize) < 16) {
+        småFält.add(namn)
+      }
+    }
+    return {
+      spill: rot.scrollWidth - rot.clientWidth,
+      botten: rad && rad.height >= 44 && rad.bottom === innerHeight &&
+        (!!dialog || [...meny.children].every((knapp) => {
+          const yta = knapp.getBoundingClientRect()
+          return knapp.contains(document.elementFromPoint(yta.x + yta.width / 2, yta.y + yta.height / 2))
+        })),
+      små: [...små],
+      småFält: [...småFält],
+    }
+  })
+  e2e.kolla(namn + ' utan sidspill', mått.spill === 0, mått.spill + 'px')
+  if (mobil) {
+    e2e.kolla(namn + ' visar bottenrad', mått.botten)
+    e2e.kolla(namn + ' har minst 16 px i fält', !mått.småFält.length, mått.småFält.join(', '))
+    e2e.kolla(namn + ' har minst 44 × 44 px tryckytor', !mått.små.length, mått.små.join(', '))
+  }
+}
 
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-responsiv-')
-  const browser = await skapaWebbläsare()
+  const browser = await skapaWebbläsare({
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  })
   const server = await startaServer(dataDir)
   try {
     for (const [bredd, höjd] of [[390, 844], [768, 1024]]) {
       const { page } = await e2e.nySida(browser, {
         viewport: { width: bredd, height: höjd },
       })
-      for (const sida of SIDOR) {
-        await page.goto(`${server.bas}${sida.stig}`, { waitUntil: 'networkidle' })
-        await page.waitForSelector(sida.vänta)
-        const mått = await page.evaluate(() => ({
-          bredd: document.documentElement.scrollWidth,
-          fönster: window.innerWidth,
-        }))
-        e2e.kolla(
-          `${sida.stig} på ${bredd}px utan horisontell överflödning`,
-          mått.bredd <= mått.fönster + 2,
-          `${mått.bredd} > ${mått.fönster}`,
-        )
+      const mobil = bredd === 390
+      if (mobil) await skapaObjekt(server.bas, page.request)
+      page.setDefaultTimeout(5000)
+      for (const { app, rad, detalj, tillbaka = '#mobil-bak' } of SIDOR) {
+        const namn = app + ' ' + bredd + 'px'
+        try {
+          await page.goto(server.bas + '/' + app, { waitUntil: 'domcontentloaded' })
+          await page.waitForSelector(rad)
+          await page.waitForSelector('#temaknapp')
+          await kontrollera(page, namn, mobil)
+          if (!mobil) continue
+          if (app === 'drive') {
+            const mer = page.getByRole('button', { name: 'Mer', exact: true })
+            await mer.click()
+            await page.waitForSelector('.skal-panel .skal-kontakter')
+            await mer.click()
+            await page.waitForSelector('.skal-panel', { state: 'hidden' })
+          }
+          await page.click(rad)
+          if (app === 'meet') await page.click('#lobby-ga-med')
+          await page.waitForSelector(detalj)
+          await page.waitForSelector('#temaknapp')
+          await kontrollera(page, namn + ' detalj', true)
+          await page.click(tillbaka)
+          if (app === 'meet') await page.click('#bekraftelsedialog button[value="ok"]')
+          await page.waitForSelector(rad)
+          await page.waitForSelector(detalj, { state: 'hidden' })
+          e2e.kolla(namn + ' öppnar objekt och återgår till listan', true)
+        } catch (fel) {
+          e2e.kolla(namn + ' flöde', false, fel.message)
+        }
       }
       await page.context().close()
     }
