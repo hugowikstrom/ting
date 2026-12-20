@@ -89,10 +89,9 @@ async function skickaLänk() {
     epost.focus()
     return
   }
-  // Interna adresser (t.ex. namn@ting.local) är inga riktiga brevlådor. Säg
-  // det direkt i stället för att låta någon vänta på ett mejl som aldrig kommer.
+  // Adresser utan riktig brevlåda (interna testdomäner) kan inte få någon länk.
   if (/\.(local|localhost|test|invalid)$/i.test(adress)) {
-    visaFel(`${adress} är en intern adress utan brevlåda, så dit kan ingen länk mejlas. Skriv din riktiga e-postadress, till exempel namn@nattviken.com.`)
+    visaFel('Den adressen har ingen brevlåda. Skriv din riktiga e-postadress, till exempel namn@nattviken.com.')
     epost.select()
     return
   }
