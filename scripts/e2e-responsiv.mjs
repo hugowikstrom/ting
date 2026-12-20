@@ -79,6 +79,43 @@ async function kontrollera(page, namn, mobil) {
   }
 }
 
+async function provaWebbapp(page, bas) {
+  await page.goto(bas + '/')
+  const cdp = await page.context().newCDPSession(page)
+  const { data, errors } = await cdp.send('Page.getAppManifest')
+  const manifest = JSON.parse(data)
+  e2e.kolla('Chrome läser installationsnamn, startadress och färg', !errors.length &&
+    manifest.name === 'ting – kontoret' && manifest.short_name === 'ting' &&
+    manifest.start_url === '/' && manifest.display === 'standalone' && manifest.theme_color === '#fffefa')
+  for (const storlek of [192, 512]) {
+    const ikon = manifest.icons.find(i => i.sizes === `${storlek}x${storlek}`)
+    e2e.kolla('installerbar ikon ' + storlek, await page.evaluate(async ({ ikon, storlek }) => {
+      const bild = new Image()
+      bild.src = ikon.src
+      await bild.decode()
+      return bild.naturalWidth === storlek && bild.naturalHeight === storlek
+    }, { ikon, storlek }))
+  }
+  await cdp.detach()
+  for (const [läge, färg] of [['dark', '#1c2b2d'], ['light', '#fffefa']]) {
+    await page.emulateMedia({ colorScheme: läge })
+    await page.waitForFunction(f => document.querySelector('meta[name="theme-color"]').content === f, färg)
+    e2e.kolla('webbappens temafärg i ' + läge, true)
+  }
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await page.context().setOffline(true)
+  try {
+    await page.goto(bas + '/drive')
+    await page.getByRole('heading', { name: 'Ingen anslutning' }).waitFor()
+  } finally {
+    await page.context().setOffline(false)
+  }
+  await page.getByRole('link', { name: 'Försök igen' }).click()
+  await page.waitForSelector('#temaknapp')
+  e2e.kolla('felsidan återgår till samma app efter nätavbrott', new URL(page.url()).pathname === '/drive')
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-responsiv-')
   const browser = await skapaWebbläsare({
@@ -93,6 +130,7 @@ async function main() {
       const mobil = bredd === 390
       if (mobil) await skapaObjekt(server.bas, page.request)
       page.setDefaultTimeout(5000)
+      if (mobil) await provaWebbapp(page, server.bas)
       for (const { app, rad, detalj, tillbaka = '#mobil-bak' } of SIDOR) {
         const namn = app + ' ' + bredd + 'px'
         try {
