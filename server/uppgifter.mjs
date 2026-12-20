@@ -71,6 +71,22 @@ function saneraDelmoment(lista) {
     .filter((del) => del.text)
 }
 
+// En månads- eller årsserie räknas från sin ursprungsdag, inte från förra
+// förekomsten: annars sjunker "den 31:a varje månad" till den 28:e för gott
+// efter en februari. Ankaret ligger kvar så länge serien och förfallodagen är
+// oförändrade; byter användaren datum eller intervall flyttas det med.
+function seriensAnkare(upprepning, förfaller, befintlig, indata) {
+  const tidigare = befintlig?.upprepning
+  const sammaSerie = tidigare &&
+    tidigare.typ === upprepning.typ &&
+    tidigare.intervall === upprepning.intervall &&
+    (befintlig.forfaller ?? null) === förfaller
+  if (sammaSerie && arDatum(tidigare.ankare)) return tidigare.ankare
+  // En nyskapad förekomst i en pågående serie bär med sig ankaret.
+  if (!befintlig && arDatum(indata?.upprepning?.ankare)) return indata.upprepning.ankare
+  return förfaller ?? dagensDatum()
+}
+
 function saneraUppgift(indata, {
   id,
   version,
@@ -86,6 +102,8 @@ function saneraUppgift(indata, {
     ? null
     : indata.forfaller
   if (förfaller !== null && !arDatum(förfaller)) fel(400, 'Ogiltigt förfallodatum')
+  const upprepning = saneraUpprepning(indata?.upprepning)
+  if (upprepning) upprepning.ankare = seriensAnkare(upprepning, förfaller, befintlig, indata)
   const klar = indata?.klar === true
   let klarDatum = null
   if (klar) {
@@ -105,7 +123,7 @@ function saneraUppgift(indata, {
     forfaller: förfaller,
     prioritet: saneraEnum(indata?.prioritet, PRIORITETER, 'normal'),
     ansvarigId: giltigtId(indata?.ansvarigId) ? indata.ansvarigId : null,
-    upprepning: saneraUpprepning(indata?.upprepning),
+    upprepning,
     paminnelse: saneraPåminnelse(indata?.paminnelse),
     delmoment: saneraDelmoment(indata?.delmoment),
     ordning: Number.isFinite(Number(indata?.ordning)) ? Number(indata.ordning) : 0,

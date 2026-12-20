@@ -274,6 +274,31 @@ async function genomgång(browser, server) {
     return text.includes('1980') && /fyller \d+ om 3 dagar/.test(text)
   })
 
+  // Utskrift från Födelsedagar: raden bär ett eget födelsedagsobjekt, och ett
+  // kort som skrivs ut därifrån fick tidigare ett ogiltigt datum och kastade.
+  await prova('ett kort kan skrivas ut från Födelsedagar', async () => {
+    await page.click(`.katalog-rad[data-id="${räv.id}"]`)
+    await page.evaluate(() => {
+      window.utskrivet = ''
+      window.print = () => { window.utskrivet = document.querySelector('#utskrift').textContent }
+    })
+    await page.click('.detalj-knappar button:has-text("Skriv ut")')
+    await page.waitForFunction(() => window.utskrivet !== '')
+    const text = await page.evaluate(() => window.utskrivet)
+    return text.includes('asa@example.com') && /Om 3 dagar/.test(text) && !/Invalid|undefined|NaN/.test(text)
+  })
+
+  await prova('hela födelsedagslistan kan skrivas ut', async () => {
+    await page.evaluate(() => {
+      window.utskrivet = ''
+      window.print = () => { window.utskrivet = document.querySelector('#utskrift').textContent }
+    })
+    await page.click('#skriv-lista')
+    await page.waitForFunction(() => window.utskrivet !== '')
+    const text = await page.evaluate(() => window.utskrivet)
+    return text.includes('asa@example.com') && !/Invalid|undefined|NaN/.test(text)
+  })
+
   await prova('Födelsedagar har ett tomt läge när sökningen inte träffar', async () => {
     await page.fill('#sok', 'zzz')
     await page.waitForSelector('#katalog-lista .tillstand-tomt')

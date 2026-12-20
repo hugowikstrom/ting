@@ -145,7 +145,16 @@ async function varvKontroller(browser, server, page) {
     e2e.kolla('sänkt framsteg tar en klar uppgift tillbaka till Pågår', (await page.inputValue('#uppgift-status')) === 'pagar')
     await page.fill('#uppgift-framsteg', '100')
     e2e.kolla('100 % framsteg sätter status Klar', (await page.inputValue('#uppgift-status')) === 'klar')
+    e2e.kolla('klardatum föreslås när uppgiften blir klar', (await page.inputValue('#uppgift-klardatum')) === isoPlus(0),
+      await page.inputValue('#uppgift-klardatum'))
     await page.click('#uppgift-form button[type="submit"]')
+    await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
+    // En klar uppgift ska öppnas med sitt datum, inte med ett tomt fält.
+    await page.click('.uppgiftsrad.status-klar')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    e2e.kolla('en klar uppgift öppnas med sitt klardatum', (await page.inputValue('#uppgift-klardatum')) === isoPlus(0),
+      await page.inputValue('#uppgift-klardatum'))
+    await page.click('#uppgift-dialog [data-dialog-stang]')
     await page.waitForSelector('#uppgift-dialog', { state: 'hidden' })
     const efter = (await page.textContent('#projekt-lage')).replace(/\s+/g, ' ')
     e2e.kolla('läget räknas om när en uppgift blir klar', /2 av 4 klara/.test(efter) && !/försenad/.test(efter), efter)

@@ -144,12 +144,27 @@ export function läggTillMånader(varde, antal) {
 
 const UPPREPNING_DAGAR = { dag: 1, vecka: 7 }
 
-// Nästa förekomst av ett återkommande-mönster ({typ, intervall}) efter `datum`.
+// Nästa förekomst av ett återkommande-mönster ({typ, intervall, ankare}) efter
+// `datum`. Månader och år räknas från ankaret, seriens ursprungsdag, när ett
+// sådant finns. Annars skulle en kort månad flytta hela serien för gott:
+// den 31 januari blir den 28 februari och sedan den 28 varje månad.
 export function nastaUpprepning(datum, upprepning) {
   if (!upprepning?.typ || !ärDatum(datum)) return null
   const intervall = Math.max(1, Number(upprepning.intervall) || 1)
-  if (upprepning.typ === 'manad') return läggTillMånader(datum, intervall)
-  if (upprepning.typ === 'ar') return läggTillMånader(datum, 12 * intervall)
+  if (upprepning.typ === 'manad' || upprepning.typ === 'ar') {
+    const steg = upprepning.typ === 'ar' ? 12 * intervall : intervall
+    const ankare = ärDatum(upprepning.ankare) && upprepning.ankare <= datum
+      ? upprepning.ankare
+      : datum
+    let antal = steg
+    let nästa = läggTillMånader(ankare, antal)
+    // Ett ankare långt bakåt kräver flera steg innan datumet passeras.
+    for (let varv = 0; nästa && nästa <= datum && varv < 4000; varv += 1) {
+      antal += steg
+      nästa = läggTillMånader(ankare, antal)
+    }
+    return nästa
+  }
   const dagar = UPPREPNING_DAGAR[upprepning.typ]
   return dagar ? läggTillDagar(datum, dagar * intervall) : null
 }

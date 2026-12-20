@@ -87,3 +87,52 @@ test('projektlistan bär läget och en sparning kan inte tömma projektet av mis
     await s.stäng()
   }
 })
+
+test('en uppgift som blir klar utan datum får dagens, medan äldre klara lämnas orörda', async () => {
+  const s = await startaAuth()
+  try {
+    const headers = await medKonto(s)
+    const skapat = await s.json('/api/projekt', { ...jsonInit({ titel: 'Klardatum' }, 'POST'), headers })
+    const id = skapat.data.id
+    const uppgift = {
+      id: '11111111-1111-4111-8111-111111111111',
+      titel: 'Första', start: '2026-01-01', slut: '2026-01-05',
+      status: 'pagar', framsteg: 50,
+    }
+    const ettan = await s.json(`/api/projekt/${id}`, {
+      ...jsonInit({ version: 1, uppgifter: [uppgift] }), headers,
+    })
+    assert.equal(ettan.data.uppgifter[0].klardatum, null)
+
+    const idag = new Date().toISOString().slice(0, 10)
+    const tvåan = await s.json(`/api/projekt/${id}`, {
+      ...jsonInit({
+        version: ettan.data.version,
+        uppgifter: [{ ...uppgift, status: 'klar', framsteg: 100 }],
+      }),
+      headers,
+    })
+    assert.equal(tvåan.data.uppgifter[0].klardatum, idag, 'klardatum sätts när uppgiften blir klar')
+
+    // Ett rensat klardatum ska stanna rensat: en uppgift som redan är klar
+    // utan datum får inte plötsligt stämplas med dagens.
+    const trean = await s.json(`/api/projekt/${id}`, {
+      ...jsonInit({
+        version: tvåan.data.version,
+        uppgifter: [{ ...tvåan.data.uppgifter[0], klardatum: null }],
+      }),
+      headers,
+    })
+    assert.equal(trean.data.uppgifter[0].klardatum, null, 'användaren kan rensa datumet')
+    const fyran = await s.json(`/api/projekt/${id}`, {
+      ...jsonInit({
+        version: trean.data.version,
+        uppgifter: trean.data.uppgifter.map((u) => ({ ...u, titel: u.titel + '!' })),
+      }),
+      headers,
+    })
+    assert.equal(fyran.data.uppgifter[0].klardatum, null, 'en redan klar uppgift utan datum får inget påhittat')
+  } finally {
+    await s.stäng()
+  }
+})

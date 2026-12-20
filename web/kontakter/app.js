@@ -143,10 +143,12 @@ function omDagar(dagar) {
 const FÖDELSEDAG_KORT = new Intl.DateTimeFormat('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' })
 
 function födelsedagsrad(post) {
+  if (!Number.isFinite(post?.dagarKvar)) return ''
   // Åldern står före datumet: den får inte klippas bort på en smal skärm.
   const delar = [omDagar(post.dagarKvar)]
   if (post.fyller > 0) delar.push(`fyller ${post.fyller}`)
-  delar.push(FÖDELSEDAG_KORT.format(new Date(`${post.datum}T00:00:00`)))
+  const dag = new Date(`${post.datum}T00:00:00`)
+  if (!Number.isNaN(dag.getTime())) delar.push(FÖDELSEDAG_KORT.format(dag))
   return delar.join(' · ')
 }
 
@@ -541,8 +543,8 @@ async function öppnaFrånAdress() {
   valj(id)
 }
 
-function listfråga(offset) {
-  const fråga = new URLSearchParams({ typ: aktivTyp, offset: String(offset), limit: String(SIDSTORLEK) })
+function listfråga(offset, limit = SIDSTORLEK) {
+  const fråga = new URLSearchParams({ typ: aktivTyp, offset: String(offset), limit: String(limit) })
   if (sokText) fråga.set('q', sokText)
   if (aktivGrupp) fråga.set('grupp', aktivGrupp)
   return `/api/personer?${fråga}`
@@ -1004,8 +1006,10 @@ function skrivUt(poster) {
   for (const post of poster) {
     const kort = el('article')
     kort.append(el('h2', '', post.namn))
+    // I Födelsedagar bär raden ett eget födelsedagsobjekt. Posten själv har
+    // inte fälten, så den får inte skickas vidare som om den vore det.
     const fält = [post.titel, post.foretag || post.avdelning, post.epost, post.telefon,
-      post.telefonExtra, post.adress, post.födelsedag && födelsedagsrad(post)]
+      post.telefonExtra, post.adress, post.födelsedag && födelsedagsrad(post.födelsedag)]
     kort.append(el('p', '', fält.filter(Boolean).join(' · ')))
     utskrift.append(kort)
   }
@@ -1019,9 +1023,14 @@ document.querySelector('#skriv-lista').addEventListener('click', async (event) =
   const fråga = listfråga(0)
   const poster = new Map()
   try {
+    // Servern tillåter 200 per sida; större sidor gör utskrift av en lång
+    // katalog fyra gånger snabbare än med listans vanliga sidstorlek.
+    const SIDA = 200
     let offset = 0
-    while (true) {
-      const { svar, data } = aktivTyp === 'fodelsedagar' ? await läsFödelsedagar() : await api(listfråga(offset))
+    let varv = 0
+    while (varv < 200) {
+      varv += 1
+      const { svar, data } = aktivTyp === 'fodelsedagar' ? await läsFödelsedagar() : await api(listfråga(offset, SIDA))
       if (fråga !== listfråga(0)) return
       if (!svar.ok) return besked.visa(felmeddelande(svar, data))
       for (const person of data.personer) poster.set(person.id, person)

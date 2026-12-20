@@ -679,8 +679,10 @@ function öppnaUppgiftDialog(id) {
   uf.start.value = befintlig?.start ?? idagIso()
   uf.slut.value = befintlig?.slut ?? läggTillDagarIso(idagIso(), 7)
   uf.status.value = befintlig?.status ?? 'ej-paborjad'
-  visaKlardatum()
+  // Värdet först, visningen sedan: annars skrivs dagens föreslagna datum
+  // genast över och en klar uppgift utan datum öppnas med ett tomt fält.
   klardatum.value = befintlig?.klardatum ?? ''
+  visaKlardatum()
   uf.framsteg.value = String(befintlig?.framsteg ?? 0)
   uf.framstegVärde.textContent = `${uf.framsteg.value} %`
   fyllFasVal(befintlig?.fas ?? '')

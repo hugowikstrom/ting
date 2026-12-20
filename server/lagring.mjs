@@ -157,7 +157,14 @@ export function saneraUpprepning(indata) {
     ? Math.min(365, Math.floor(Number(indata.intervall)))
     : 1
   const slutDatum = arDatum(indata?.slutDatum) ? indata.slutDatum : null
-  return { typ: indata.typ, intervall, slutDatum }
+  // Ankaret är seriens ursprungsdag. Det sätts av uppgifter.mjs och håller
+  // månads- och årsserier kvar på rätt dag efter en kort månad.
+  return {
+    typ: indata.typ,
+    intervall,
+    slutDatum,
+    ...(arDatum(indata?.ankare) ? { ankare: indata.ankare } : {}),
+  }
 }
 
 const PÅMINNELSE_VAL = [0, 1, 2, 3, 7]
