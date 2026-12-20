@@ -523,7 +523,7 @@ export function skapaDrive({
     return init
   }
 
-  const namnordning = typeof Intl === 'undefined' ? jämförNamn
+  const namnordning = typeof Intl === 'undefined' ? globalThis.jämförFilnamn
     : new Intl.Collator('sv', { numeric: true, sensitivity: 'base' }).compare
 
   // Äldre filväljare begär fortfarande en osidad lista.

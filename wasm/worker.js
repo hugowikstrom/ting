@@ -101,6 +101,8 @@ async function starta() {
     const bytes = Uint8Array.fromBase64?.(text) ?? Buffer.from(text, 'base64')
     return vm.newArrayBuffer(bytes.buffer)
   })
+  const filnamn = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' })
+  koppla('jämförFilnamn', (a, b) => vm.newNumber(filnamn.compare(vm.getString(a), vm.getString(b))))
   bind('zontid', (timeZone, ms) => {
     try {
       return new Intl.DateTimeFormat('sv-SE', {
