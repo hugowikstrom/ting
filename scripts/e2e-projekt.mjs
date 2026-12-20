@@ -130,6 +130,165 @@ async function varvKontroller(browser, server, page) {
     )
   })
 
+  await prova('marginal och filter i uppgiftslistan', async () => {
+    await öppna(page, plan.id)
+    await page.waitForSelector('.uppgiftsrad')
+    try {
+    // "Sen sak" slutar isoPlus(-2) och "Kommande" börjar isoPlus(1): två
+    // lediga dagar emellan. Milstolpen isoPlus(8) är projektets sista dag.
+    const marginaler = await page.$$eval('.uppgiftsrad',
+      (rader) => rader.map((rad) => [
+        rad.querySelector('.uppgiftsrad-titel').textContent,
+        rad.querySelector('.uppgiftsrad-marginal').textContent,
+      ]))
+    const karta = Object.fromEntries(marginaler)
+    // Kommande har tre dagar kvar till milstolpen, och Sen sak ärver dem
+    // plus sina egna två lediga dagar. Klar sak har ingen efterföljare och
+    // räknas mot projektets sista dag.
+    e2e.kolla('marginalen räknas på planens glapp',
+      karta['Sen sak'] === '5 d' && karta['Kommande'] === '3 d' &&
+        karta['Klar sak'] === '16 d' && karta['Mål'] === 'ingen',
+      JSON.stringify(karta))
+
+    await page.click('.uppgiftsrad:has-text("Kommande")')
+    await page.waitForSelector('#uppgift-dialog[open]')
+    e2e.kolla('dialogen förklarar marginalen',
+      (await page.textContent('#uppgift-marginal')).startsWith('Marginal: 3 dagar'),
+      await page.textContent('#uppgift-marginal'))
+    await page.press('#uppgift-dialog', 'Escape')
+
+    await page.fill('#filter-sok', 'sak')
+    await page.waitForFunction(() => document.querySelectorAll('.uppgiftsrad').length === 2)
+    e2e.kolla('fritextfiltret visar hur stor del som syns',
+      (await page.textContent('#filter-antal')) === '2 av 4 uppgifter',
+      await page.textContent('#filter-antal'))
+    e2e.kolla('schemat följer filtret',
+      (await page.locator('.gantt-stapel').count()) === 2)
+
+    await page.fill('#filter-sok', '')
+    await page.selectOption('#filter-status', 'kritisk')
+    await page.waitForFunction(() => document.querySelectorAll('.uppgiftsrad').length === 1)
+    const utanMarginal = await page.$$eval('.uppgiftsrad-titel', (n) => n.map((e) => e.textContent))
+    e2e.kolla('Utan marginal visar bara det som styr slutdatumet',
+      utanMarginal.length === 1 && utanMarginal[0].includes('Mål'),
+      JSON.stringify(utanMarginal))
+
+    await page.selectOption('#filter-fas', { label: 'Planering' })
+    await page.waitForFunction(() => document.querySelectorAll('.uppgiftsrad').length === 0)
+    e2e.kolla('tomma faser faller bort ur ett urval',
+      (await page.locator('.fasrad').count()) === 0)
+
+    await page.click('#filter-rensa')
+    await page.waitForFunction(() => document.querySelectorAll('.uppgiftsrad').length === 4)
+    e2e.kolla('Rensa tar tillbaka alla uppgifter',
+      (await page.textContent('#filter-antal')) === '4 uppgifter' &&
+        await page.isHidden('#filter-rensa'))
+
+    // Ingen marginal måste synas utan färg.
+    await page.evaluate(() => window.valjTema('svartvit'))
+    await page.waitForTimeout(300)
+    const svartvit = await page.evaluate(() => {
+      const ingen = document.querySelector('.uppgiftsrad-ingen-marginal')
+      const annan = [...document.querySelectorAll('.uppgiftsrad-marginal')]
+        .find((n) => !n.classList.contains('uppgiftsrad-ingen-marginal'))
+      const a = getComputedStyle(ingen)
+      const b = getComputedStyle(annan)
+      return { vikt: a.fontWeight, annanVikt: b.fontWeight, linje: a.textDecorationLine, text: ingen.textContent }
+    })
+    e2e.kolla('ingen marginal märks utan färg i Svartvit',
+      Number(svartvit.vikt) > Number(svartvit.annanVikt) &&
+        svartvit.linje.includes('underline') && svartvit.text === 'ingen',
+      JSON.stringify(svartvit))
+    } finally {
+      // Filtret är en vy, inte data: lämna aldrig ett urval kvar åt de
+      // kontroller som kommer efter, inte ens när något gått fel.
+      await page.evaluate(() => window.valjTema('ting'))
+      await öppna(page, plan.id)
+      await page.waitForSelector('.uppgiftsrad')
+    }
+  })
+
+  await prova('tavlan visar och flyttar uppgifter', async () => {
+    await öppna(page, plan.id)
+    await page.waitForSelector('.uppgiftsrad')
+    try {
+      await page.click('#visa-tavla')
+      await page.waitForSelector('.tavlakort')
+      const antal = await page.$$eval('.tavlakolumn',
+        (kolumner) => Object.fromEntries(kolumner.map((k) => [k.dataset.status,
+          k.querySelectorAll('.tavlakort').length])))
+      e2e.kolla('tavlan delar upp uppgifterna efter läge',
+        antal['ej-paborjad'] === 2 && antal.pagar === 1 && antal.klar === 1,
+        JSON.stringify(antal))
+      e2e.kolla('schemat är dolt när tavlan visas', await page.isHidden('#projekt-split'))
+
+      // Menyn på kortet är det som fungerar på pekskärm.
+      await page.selectOption('.tavlakolumn[data-status="pagar"] .tavlakort-flytta', 'klar')
+      await page.waitForFunction(() =>
+        document.querySelector('.tavlakolumn[data-status="klar"]').querySelectorAll('.tavlakort').length === 2)
+      await sparat(page)
+      const sparad = await läs(plan.id)
+      const sen = sparad.uppgifter.find((u) => u.titel === 'Sen sak')
+      e2e.kolla('en flytt på tavlan sparas med klardatum och framsteg',
+        sen.status === 'klar' && sen.framsteg === 100 && sen.klardatum === isoPlus(0),
+        JSON.stringify({ status: sen.status, framsteg: sen.framsteg, klardatum: sen.klardatum }))
+
+      // Korten ligger i fasordning, inte i modellens: peka ut kortet på titeln.
+      await page.selectOption(
+        '.tavlakort:has(.tavlakort-titel:text-is("Sen sak")) .tavlakort-flytta', 'pagar')
+      await page.waitForFunction(() =>
+        document.querySelector('.tavlakolumn[data-status="pagar"]').querySelectorAll('.tavlakort').length === 1)
+      await sparat(page)
+
+      await page.fill('#filter-sok', 'Mål')
+      await page.waitForFunction(() => document.querySelectorAll('.tavlakort').length === 1)
+      e2e.kolla('filtret gäller också på tavlan', true)
+      await page.click('#filter-rensa')
+      await page.waitForFunction(() => document.querySelectorAll('.tavlakort').length === 4)
+
+      await page.click('.tavlakolumn[data-status="klar"] .tavlakort-titel')
+      await page.waitForSelector('#uppgift-dialog[open]')
+      e2e.kolla('ett kort öppnar uppgiften', (await page.inputValue('#uppgift-titel')).length > 0)
+      await page.press('#uppgift-dialog', 'Escape')
+    } finally {
+      await page.click('#visa-schema')
+      await page.waitForSelector('.gantt-stapel')
+    }
+  })
+
+  await prova('tavlan på telefon och i Svartvit', async () => {
+    const { page: mobil, kontext } = await e2e.nySida(browser, { viewport: { width: 390, height: 844 } })
+    try {
+      await kontext.addCookies(await page.context().cookies())
+      await mobil.goto(`${server.bas}/projekt?id=${plan.id}`, { waitUntil: 'domcontentloaded' })
+      await mobil.waitForSelector('.uppgiftsrad')
+      await mobil.evaluate(() => window.valjTema('svartvit'))
+      await mobil.click('#visa-tavla')
+      await mobil.waitForSelector('.tavlakort')
+      const mått = await mobil.evaluate(() => {
+        const rot = document.documentElement
+        const kolumner = [...document.querySelectorAll('.tavlakolumn')]
+          .map((k) => Math.round(k.getBoundingClientRect().left))
+        const meny = document.querySelector('.tavlakort-flytta').getBoundingClientRect()
+        const sen = document.querySelector('.tavlakort.forsenad .tavlakort-forsenad')
+        return {
+          spill: rot.scrollWidth - rot.clientWidth,
+          enSpalt: new Set(kolumner).size === 1,
+          menyhöjd: Math.round(meny.height),
+          sentext: sen?.textContent ?? '',
+        }
+      })
+      e2e.kolla('mobil: tavlan spränger inte sidan', mått.spill === 0, `${mått.spill}px`)
+      e2e.kolla('mobil: kolumnerna ligger under varandra', mått.enSpalt)
+      e2e.kolla('mobil: flyttmenyn går att träffa', mått.menyhöjd >= 40, `${mått.menyhöjd}px`)
+      // I Svartvit finns ingen röd färg kvar: ordet måste stå där.
+      e2e.kolla('Svartvit: försenad står i ord på kortet', mått.sentext === 'Försenad', mått.sentext)
+      await e2e.taSkarmbild(mobil, 'e2e-projekt-tavla-mobil')
+    } finally {
+      await kontext.close()
+    }
+  })
+
   await prova('projektets läge sammanfattas', async () => {
     const text = (await page.textContent('#projekt-lage')).replace(/\s+/g, ' ')
     e2e.kolla('projektets läge sammanfattas', /1 av 4 klara/.test(text) && /1 försenad/.test(text) && /%/.test(text), text)

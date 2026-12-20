@@ -10,8 +10,9 @@ import { skapaModell } from './modell.js'
 import { skapaGantt, MAX_DAGAR } from './gantt.js'
 import { byggCsv } from './csv.js'
 import { projektläge, lägestext, ärFörsenad, idagIso } from './lage.js'
-import { beräknaKritiskLinje } from './kritisklinje.js'
+import { beräknaKritiskLinje, beräknaMarginal } from './kritisklinje.js'
 import { kopplaUppföljning } from './uppfoljning.js'
+import { skapaTavla } from './tavla.js'
 
 const startvy = document.querySelector('#startvy')
 const projektlista = document.querySelector('#projektlista')
@@ -32,6 +33,17 @@ const lägeEl = document.querySelector('#projekt-lage')
 const lägeText = document.querySelector('#projekt-lage-text')
 const lägeFyllning = document.querySelector('#projekt-lage-fyllning')
 const tomtProjekt = document.querySelector('#tomt-projekt')
+const filterEl = document.querySelector('#projekt-filter')
+const filterSök = document.querySelector('#filter-sok')
+const filterFas = document.querySelector('#filter-fas')
+const filterStatus = document.querySelector('#filter-status')
+const filterMina = document.querySelector('#filter-mina')
+const filterAntal = document.querySelector('#filter-antal')
+const filterRensa = document.querySelector('#filter-rensa')
+const tavlaEl = document.querySelector('#tavla')
+const splitEl = document.querySelector('#projekt-split')
+const visaSchemaKnapp = document.querySelector('#visa-schema')
+const visaTavlaKnapp = document.querySelector('#visa-tavla')
 
 const besked = skapaBesked(document.querySelector('#besked'))
 
@@ -44,6 +56,9 @@ let autosparning = null
 let kommentarer = null
 let personValjare = null
 let rader = []
+// Marginal per uppgift, räknad om vid varje ritning. Tom karta vid cykel.
+let marginaler = new Map()
+let jag = null
 
 const gantt = skapaGantt({
   element: ganttRotEl,
@@ -203,18 +218,83 @@ function läggTillDagarIso(iso, antal) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// --- Filter -------------------------------------------------------------
+// Filtret arbetar bara på vad som visas: modellen och det som sparas rörs
+// inte. Schemat och listan ritas från samma rader, så de följs åt.
+
+function filterAktivt() {
+  return Boolean(filterSök.value.trim() || filterFas.value || filterStatus.value || filterMina.checked)
+}
+
+function uppgiftSynlig(u, idag) {
+  const text = filterSök.value.trim().toLowerCase()
+  if (text && !`${u.titel} ${u.beskrivning ?? ''}`.toLowerCase().includes(text)) return false
+  if (filterFas.value && (u.fas ?? '') !== (filterFas.value === 'utan' ? '' : filterFas.value)) return false
+  if (filterStatus.value === 'forsenad') {
+    if (!ärFörsenad(u, idag)) return false
+  } else if (filterStatus.value === 'kritisk') {
+    if ((marginaler.get(u.id) ?? 0) !== 0) return false
+  } else if (filterStatus.value && u.status !== filterStatus.value) return false
+  if (filterMina.checked) {
+    const mina = (u.tilldelad ?? []).some((p) => p.id === jag?.id ||
+      (jag?.epost && p.epost && p.epost.toLowerCase() === jag.epost.toLowerCase()))
+    if (!mina) return false
+  }
+  return true
+}
+
+function fyllFasfilter(faser) {
+  const valt = filterFas.value
+  const val = [['', 'Alla faser'], ...faser.map((fas) => [fas.id, fas.namn]), ['utan', 'Utan fas']]
+  filterFas.replaceChildren(...val.map(([värde, text]) => {
+    const nod = document.createElement('option')
+    nod.value = värde
+    nod.textContent = text
+    return nod
+  }))
+  filterFas.value = val.some(([värde]) => värde === valt) ? valt : ''
+}
+
+function uppdateraFilterrad(synliga, totalt) {
+  const aktivt = filterAktivt()
+  filterEl.hidden = totalt === 0
+  filterRensa.hidden = !aktivt
+  filterAntal.textContent = aktivt
+    ? `${synliga} av ${totalt} uppgifter`
+    : `${totalt} uppgifter`
+}
+
+for (const fält of [filterSök, filterFas, filterStatus, filterMina]) {
+  fält.addEventListener(fält === filterSök ? 'input' : 'change', ritaAllt)
+}
+filterRensa.addEventListener('click', () => {
+  filterSök.value = ''
+  filterFas.value = ''
+  filterStatus.value = ''
+  filterMina.checked = false
+  ritaAllt()
+})
+
 function byggRader() {
   const data = modell.data()
   const ut = []
+  const idag = idagIso()
+  const synliga = data.uppgifter.filter((u) => uppgiftSynlig(u, idag))
+  fyllFasfilter(data.faser)
+  uppdateraFilterrad(synliga.length, data.uppgifter.length)
   const grupper = new Map(data.faser.map(fas => [fas.id, []]))
   const övriga = []
-  for (const u of data.uppgifter) (grupper.get(u.fas) ?? övriga).push(u)
+  for (const u of synliga) (grupper.get(u.fas) ?? övriga).push(u)
   function grupp(fas, uppgifter, färg) {
     if (fas) ut.push({ typ: 'fas', fas, färg })
     for (const uppgift of uppgifter) ut.push({ typ: 'uppgift', uppgift, färg })
   }
+  const aktivt = filterAktivt()
   data.faser.forEach((fas, i) => {
     const färg = 'color-mix(in srgb, var(--accent) ' + (100 - i % 4 * 23) + '%, var(--bleck))'
+    // En tom fas hör hemma i den ofiltrerade vyn, men inte i ett urval:
+    // då är rubriken bara en rad utan innehåll.
+    if (aktivt && grupper.get(fas.id).length === 0) return
     grupp(fas, grupper.get(fas.id), färg)
   })
   if (övriga.length) grupp(data.faser.length ? { id: null, namn: 'Utan fas' } : null, övriga, 'var(--damp)')
@@ -300,6 +380,24 @@ function ritaUppgiftslista() {
     }
     knapp.append(slut)
 
+    // Marginal: dagar kvar innan uppgiften skjuter projektets sista dag
+    // framför sig. Noll betyder att den styr slutdatumet.
+    const marginal = document.createElement('span')
+    marginal.className = 'uppgiftsrad-marginal'
+    const dagar = marginaler.get(u.id)
+    if (dagar === undefined) {
+      marginal.textContent = '–'
+      marginal.title = 'Marginalen kan inte räknas ut: beroendena bildar en slinga'
+    } else if (dagar === 0) {
+      marginal.textContent = 'ingen'
+      marginal.classList.add('uppgiftsrad-ingen-marginal')
+      marginal.title = 'Ingen marginal: blir uppgiften sen flyttas projektets slutdatum'
+    } else {
+      marginal.textContent = `${dagar} d`
+      marginal.title = `${dagar} dagars marginal innan projektets slutdatum påverkas`
+    }
+    knapp.append(marginal)
+
     const framsteg = document.createElement('span')
     framsteg.className = 'uppgiftsrad-framsteg'
     if (u.typ !== 'milstolpe') {
@@ -333,10 +431,70 @@ function ritaLäge() {
   tomtProjekt.hidden = !tomt
 }
 
+// --- Tavla --------------------------------------------------------------
+// Tavlan delar filter, marginal och färger med listan; bara ordningen skiljer.
+
+let vyläge = 'schema'
+
+const tavla = skapaTavla({
+  element: tavlaEl,
+  initialer,
+  avatarfärg,
+  påÖppna: (id) => öppnaUppgiftDialog(id),
+  påFlytta: (id, status) => {
+    const u = modell?.data().uppgifter.find((post) => post.id === id)
+    if (!u || u.status === status) return
+    // Klardatumet stämplas av servern vid övergången, precis som i dialogen.
+    modell.uppdateraUppgift(id, { status, ...(status === 'klar' ? { framsteg: 100 } : {}) })
+    påÄndring()
+  },
+})
+
+function sättVyläge(nytt) {
+  vyläge = nytt
+  const tavlaVald = nytt === 'tavla'
+  splitEl.hidden = tavlaVald
+  tavlaEl.hidden = !tavlaVald
+  for (const [knapp, vald] of [[visaSchemaKnapp, !tavlaVald], [visaTavlaKnapp, tavlaVald]]) {
+    knapp.classList.toggle('aktiv', vald)
+    knapp.setAttribute('aria-pressed', String(vald))
+  }
+  // Zoom och Idag styr bara schemat.
+  for (const fält of [zoomval, document.querySelector('#ga-till-idag')]) {
+    if (fält) fält.disabled = tavlaVald
+  }
+  ritaAllt()
+}
+
+visaSchemaKnapp.addEventListener('click', () => sättVyläge('schema'))
+visaTavlaKnapp.addEventListener('click', () => sättVyläge('tavla'))
+
+function ritaTavla() {
+  const data = modell.data()
+  const idag = idagIso()
+  const uppgifter = rader.filter((rad) => rad.typ === 'uppgift').map((rad) => rad.uppgift)
+  const färger = new Map(rader.filter((rad) => rad.typ === 'uppgift')
+    .map((rad) => [rad.uppgift.id, rad.färg]))
+  tavla.rita({
+    uppgifter,
+    faser: data.faser,
+    marginaler,
+    färger,
+    försenade: new Set(uppgifter.filter((u) => ärFörsenad(u, idag)).map((u) => u.id)),
+  })
+}
+
 function ritaAllt() {
+  marginaler = beräknaMarginal(modell?.data().uppgifter ?? [])
   rader = byggRader()
-  ritaUppgiftslista()
-  ritaGantt()
+  // Bara den vy som syns ritas: med hundratals uppgifter är schemat det
+  // dyraste arbetet, och det ritas om när man går tillbaka till det.
+  if (vyläge === 'tavla') {
+    ritaTavla()
+  } else {
+    ritaUppgiftslista()
+    ritaGantt()
+  }
   ritaLäge()
   ritaUppföljning()
 }
@@ -666,6 +824,19 @@ function uppgiftOförändrad() {
   return false
 }
 
+const marginalText = document.querySelector('#uppgift-marginal')
+
+// Förklarar i dialogen varför en uppgift är kritisk, eller hur mycket den
+// tål. En ny uppgift har ingen plats i kedjan ännu och får ingen text.
+function visaMarginal(befintlig) {
+  const dagar = befintlig ? marginaler.get(befintlig.id) : undefined
+  marginalText.hidden = dagar === undefined
+  if (dagar === undefined) return
+  marginalText.textContent = dagar === 0
+    ? 'Marginal: ingen. Blir den här uppgiften sen flyttas projektets slutdatum.'
+    : `Marginal: ${dagar} ${dagar === 1 ? 'dag' : 'dagar'} innan projektets slutdatum påverkas.`
+}
+
 function öppnaUppgiftDialog(id) {
   if (!modell) return
   const befintlig = id ? modell.data().uppgifter.find((u) => u.id === id) : null
@@ -687,6 +858,7 @@ function öppnaUppgiftDialog(id) {
   uf.framstegVärde.textContent = `${uf.framsteg.value} %`
   fyllFasVal(befintlig?.fas ?? '')
   fyllBeroendenVal(befintlig?.id ?? null, befintlig?.beroenden ?? [])
+  visaMarginal(befintlig)
   uf.fargAuto.checked = !befintlig?.farg
   uf.farg.disabled = uf.fargAuto.checked
   uf.farg.value = befintlig?.farg ?? '#137333'
@@ -884,3 +1056,11 @@ if (id) {
 }
 
 initieraAI({ app: 'projekt' })
+
+// Vem jag är behövs bara av filtret "Mina": misslyckas anropet står kryssrutan
+// kvar men matchar ingen, vilket är tydligare än att dölja den.
+api('/api/autentisering/jag')
+  .then(({ svar, data }) => {
+    if (svar.ok) jag = data.anvandare
+  })
+  .catch(() => {})

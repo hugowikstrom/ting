@@ -15,6 +15,64 @@ function tillDatum(iso) {
   return new Date(år, månad - 1, dag)
 }
 
+function dagarMellan(från, till) {
+  return Math.round((tillDatum(till) - tillDatum(från)) / (24 * 60 * 60 * 1000))
+}
+
+// Marginal: hur många dagar en uppgift kan dra över sitt slutdatum innan
+// projektets sista dag flyttar sig, räknat på planens verkliga datum.
+// Den kritiska linjen ovan mäter varaktighet och ser därför inte glappen i
+// planen; marginalen gör det, och svarar på den fråga en planerare ställer:
+// "hur sent får den här bli?". En uppgift utan efterföljare har marginal
+// fram till projektets sista dag. En uppgift med efterföljare har det minsta
+// av glappet fram till varje efterföljare plus efterföljarens egen marginal.
+// Vid en cykel ges en tom karta, precis som ovan.
+export function beräknaMarginal(uppgifter) {
+  const ut = new Map()
+  if (!Array.isArray(uppgifter) || uppgifter.length === 0) return ut
+
+  const byId = new Map(uppgifter.map((u) => [u.id, u]))
+  const efter = new Map(uppgifter.map((u) => [u.id, []]))
+  const kvar = new Map(uppgifter.map((u) => [u.id, 0]))
+  for (const u of uppgifter) {
+    for (const b of u.beroenden ?? []) {
+      if (!byId.has(b) || b === u.id) continue
+      efter.get(b).push(u.id)
+      kvar.set(u.id, kvar.get(u.id) + 1)
+    }
+  }
+
+  const kö = uppgifter.filter((u) => kvar.get(u.id) === 0).map((u) => u.id)
+  const ordning = []
+  while (kö.length) {
+    const id = kö.shift()
+    ordning.push(id)
+    for (const barnId of efter.get(id) ?? []) {
+      kvar.set(barnId, kvar.get(barnId) - 1)
+      if (kvar.get(barnId) === 0) kö.push(barnId)
+    }
+  }
+  if (ordning.length !== uppgifter.length) return ut
+
+  const sista = uppgifter.reduce((bäst, u) => (u.slut > bäst ? u.slut : bäst), uppgifter[0].slut)
+  for (const id of [...ordning].reverse()) {
+    const u = byId.get(id)
+    const barn = efter.get(id) ?? []
+    if (barn.length === 0) {
+      ut.set(id, Math.max(0, dagarMellan(u.slut, sista)))
+      continue
+    }
+    // Efterföljaren startar dagen efter: ett glapp på noll dagar ger ingen
+    // egen marginal, men efterföljarens marginal ärvs.
+    const minsta = Math.min(...barn.map((barnId) => {
+      const glapp = Math.max(0, dagarMellan(u.slut, byId.get(barnId).start) - 1)
+      return glapp + (ut.get(barnId) ?? 0)
+    }))
+    ut.set(id, Math.max(0, minsta))
+  }
+  return ut
+}
+
 function varaktighetDagar(uppgift) {
   if (uppgift.typ === 'milstolpe') return 0
   const dagar = Math.round((tillDatum(uppgift.slut) - tillDatum(uppgift.start)) / (24 * 60 * 60 * 1000)) + 1
