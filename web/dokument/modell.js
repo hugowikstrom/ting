@@ -763,6 +763,15 @@ export function skapaModell(dokument) {
     }, { grupp: 'bildstorlek' })
   }
 
+  function växlaHållIhop(index) {
+    return ändra((d) => {
+      const block = d.block[index]
+      if (!['stycke', 'rubrik'].includes(block?.typ)) return null
+      block.hallIhopMedNasta = !(block.hallIhopMedNasta ?? block.typ === 'rubrik')
+      return true
+    }, { grupp: 'hallIhop' })
+  }
+
   function sättRadavstand(blockIndex, värde) {
     return ändra((d) => {
       const block = d.block[blockIndex]
@@ -1034,6 +1043,7 @@ export function skapaModell(dokument) {
     sättJustering,
     sättLista,
     växlaBockad,
+    växlaHållIhop,
     sättRadavstand,
     sättBildstorlek,
     sättIndrag,

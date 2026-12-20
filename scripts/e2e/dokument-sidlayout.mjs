@@ -27,6 +27,11 @@ export async function testaSidlayout(page, e2e) {
     titel.style.height = '25px'
     paginera({ rot, sida })
     const ihop = titel.previousElementSibling.classList.contains('dok-sidspacer')
+    // Ett försättsblad med tomma titelstycken och en förankrad ruta.
+    const tom = { typ: 'stycke', stil: 'Titel', stycketeckenGrad: 12, runs: [], radavstand: 1.15 }
+    const omslag = [tom, tom, tom, { ...p('Åäö'), ankare }, tom, tom, tom, tom]
+    skapaRedigerare({ rot, modell: { data: () => ({ block: omslag, stilar: { Titel: { storlek: 28 } } }) } }).rita()
+    const enSida = paginera({ rot, sida }) === 1 && getComputedStyle(rot.firstChild).fontSize === '16px'
     rot.replaceChildren(titel)
     titel.style.cssText = 'font:16px/20px sans-serif'
     titel.textContent = Array(9).fill('Rad').join('\n')
@@ -60,8 +65,9 @@ export async function testaSidlayout(page, e2e) {
     }
     const utskrift = rader.join('') === titel.textContent && rader[0].trim().split('\n').length === 7 &&
       rader[1].trim().split('\n').length === 2
-    return { tabb, flyt, ihop, delad, utskrift, zoom }
+    return { enSida, tabb, flyt, ihop, delad, utskrift, zoom }
   })
+  e2e.kolla('tomma titelstycken och förankrad textruta ryms på försättsbladet', resultat.enSida)
   e2e.kolla('högerställt tabbstopp och vald ledare i förteckningen', resultat.tabb)
   e2e.kolla('brödtext sveper runt en ankrad ruta med två stycken', resultat.flyt)
   e2e.kolla('sidbrytning före stycke med keepNext', resultat.ihop)

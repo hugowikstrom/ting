@@ -19,6 +19,7 @@ export function kopplaVerktyg({ rot, modell, redigerare, påÄndring = () => {},
   const storlekMindre = rot.querySelector('#storlek-mindre')
   const storlekStorre = rot.querySelector('#storlek-storre')
   const rensaFormat = rot.querySelector('#rensa-format')
+  const hållIhop = rot.querySelector('#hall-ihop')
   const radavstand = rot.querySelector('#radavstand')
   const formatMålareKnapp = rot.querySelector('#format-malare')
 
@@ -143,6 +144,10 @@ export function kopplaVerktyg({ rot, modell, redigerare, påÄndring = () => {},
       }
       knapp.setAttribute('aria-pressed', String(aktiv))
     }
+    if (hållIhop) {
+      hållIhop.disabled = !['stycke', 'rubrik'].includes(block?.typ)
+      hållIhop.setAttribute('aria-pressed', String(block?.hallIhopMedNasta ?? block?.typ === 'rubrik'))
+    }
     if (radavstand) {
       radavstand.value = block?.radavstand ? String(block.radavstand) : ''
     }
@@ -178,6 +183,13 @@ export function kopplaVerktyg({ rot, modell, redigerare, påÄndring = () => {},
       lista(läge === 'nummer' ? true : läge === 'checklista' ? 'checklista' : false)
     })
   }
+  hållIhop?.addEventListener('click', () => {
+    const nu = redigerare.aktuell()
+    if (!nu || nu.cell || !modell.växlaHållIhop(nu.blockIndex)) return
+    redigerare.rita()
+    redigerare.fokusera(nu.blockIndex, null, nu.start)
+    efterStrukturell()
+  })
   radavstand?.addEventListener('change', () => {
     const nu = redigerare.aktuell()
     if (!nu || nu.cell) return

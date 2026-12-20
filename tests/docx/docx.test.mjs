@@ -818,3 +818,14 @@ test('ankrad textruta håller ihop flera stycken och lämnar plats åt brödtext
   assert.equal(igen.block[0].ankare.sida, 'hoger')
   assert.equal(igen.block[0].ankare.id, igen.block[1].ankare.id)
 })
+
+test('tomma stycken behåller stycketecknets egen grad vid import och export', () => {
+  const dokument = saneraDokument(lasDocx(byggDocx({
+    'word/document.xml': kropp(`<w:p><w:pPr><w:rPr><w:sz w:val="25"/></w:rPr></w:pPr><w:r/></w:p>
+      <w:p><w:pPr><w:rPr><w:sz w:val="28"/></w:rPr></w:pPr><w:r><w:t>Å</w:t></w:r></w:p>`),
+  }), { titel: 'Tomrader' }))
+  assert.equal(dokument.block[0].stycketeckenGrad, 12.5)
+  assert.equal(dokument.block[1].runs[0].storlek, undefined)
+  const igen = lasDocx(skrivDocx(dokument), { titel: 'Rundtur' })
+  assert.equal(igen.block[0].stycketeckenGrad, 12.5)
+})

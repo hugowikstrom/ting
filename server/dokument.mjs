@@ -310,6 +310,8 @@ function saneraBlock(block, djup = 0) {
   for (const namn of ['hallIhopMedNasta', 'skyddaEnstakaRader']) {
     if (typeof block[namn] === 'boolean') yta[namn] = block[namn]
   }
+  const grad = block.stycketeckenGrad
+  if (Number.isFinite(grad) && grad >= 1 && grad <= 200) yta.stycketeckenGrad = Math.round(grad * 2) / 2
   const ruta = block.ankare
   if (typeof ruta?.id === 'string' && UUID.test(ruta.id) && ['vanster', 'hoger'].includes(ruta.sida)) {
     yta.ankare = {

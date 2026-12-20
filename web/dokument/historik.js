@@ -16,6 +16,7 @@ const GRUPPNAMN = {
   checklista: 'Bockade av',
   indrag: 'Ändrade indrag',
   bildstorlek: 'Ändrade bildstorlek',
+  hallIhop: 'Ändrade sidbrytning mellan stycken',
   radavstand: 'Ändrade radavstånd',
   niva: 'Ändrade rubriknivå',
   sida: 'Ändrade sidinställningar',

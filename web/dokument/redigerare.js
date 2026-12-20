@@ -385,7 +385,13 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
 
   function påInput(händelse) {
     if (komponerar) return
-    synkaElement(händelse.target)
+    const el = händelse.currentTarget
+    // Chrome lägger in en platshållare när sista tecknet raderas.
+    // Den får inte sparas som en extra rad eller dölja tomradens grad.
+    if (händelse.inputType?.startsWith('delete') && el.childNodes.length === 1 && el.firstChild.nodeName === 'BR') {
+      el.replaceChildren()
+    }
+    synkaElement(el)
   }
 
   function påPaste(händelse) {
@@ -700,6 +706,10 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
         if (stil.farg) el.style.color = stil.farg
       }
 
+      if (block.stycketeckenGrad) {
+        el.classList.add('dok-egen-grad')
+        el.style.setProperty('--stycketecken-grad', `${block.stycketeckenGrad}pt`)
+      }
       if (block.typ === 'rubrik' && block.nummer) {
         const nummer = document.createElement('span')
         nummer.className = 'dok-rubrik-nummer'

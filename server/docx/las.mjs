@@ -656,6 +656,11 @@ function läsParagraph(p, ctx) {
     ? { typ: 'rubrik', niva: stilInfo.niva, justering, runs }
     : { typ: 'stycke', stil: stilInfo?.namn ?? 'Normal', justering, runs }
 
+  // På en tom rad bestämmer stycketecknet graden, även när stilen
+  // anger en annan storlek. Det är inte ett format för texten i stycket.
+  const grad = läsRPr(forsta(pPr, 'rPr')).storlek
+  if (grad) block.stycketeckenGrad = grad
+
   // Styckeluft: dokumentets grundvärde, stilens och styckets egna i tur och
   // ordning. Word lägger ihop arvet så; tas bara det sista med försvinner
   // luften i de flesta dokument.

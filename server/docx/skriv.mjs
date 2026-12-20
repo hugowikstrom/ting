@@ -173,6 +173,7 @@ function skrivParagraph(block, ctx, { numId = null, ilvl = 0, länkar = true, fo
     }))
   }
 
+  if (block.stycketeckenGrad) pPr.push(rPr({ storlek: block.stycketeckenGrad }))
   const pPrXml = pPr.length ? element('w:pPr', null, pPr.join('')) : ''
   const runs = (block.runs ?? []).map((run) => skrivRun(run, ctx, { länkar })).join('')
   return element('w:p', null, pPrXml + former + runs)

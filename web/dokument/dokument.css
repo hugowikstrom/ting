@@ -291,6 +291,11 @@
   outline: none;
 }
 
+/* Låt stilens ordinarie grad gälla igen så snart användaren skriver. */
+.dok-egen-grad:empty {
+  font-size: var(--stycketecken-grad) !important;
+}
+
 .dok-stycke:focus:empty::before {
   content: "Skriv här…";
   color: var(--damp);
