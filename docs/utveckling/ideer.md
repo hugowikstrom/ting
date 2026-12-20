@@ -3,6 +3,19 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 14 · Ta med kontoret
+
+- [x] P1 Startsidan. Samla hämtning och granskning av uppackade mappar. Kontrollera dubbletter igen vid import och jämför en återläst demokopia. [Google Takeout](https://support.google.com/accounts/answer/3024190) ger användaren val av data. [Nextcloud](https://docs.nextcloud.com/server/stable/admin_manual/gdpr/subject_rights.html) beskriver uttag app för app.
+- [x] P1 Skrivaren, Kalkylark, Kalender och Uppgifter. Prova sparning utan nät, omstart, krockar och återanslutning i Chrome.
+- [x] P2 Projekt. Hämta det öppna projektet som JSON med beroenden, baslinje och kommentarer. [Microsoft Project](https://support.microsoft.com/en-us/project/export-your-project-online-project-to-microsoft-excel) har Excel-uttag. ting har redan XLSX för tabeller.
+- [x] P2 Kontakter. Ge markerade personer ett CSV-val bredvid vCard som i [Google Kontakter](https://support.google.com/contacts/answer/7199294?hl=en). Kontrollera svenska tecken och telefonnummer i kalkylprogram. Se [Calc om CSV](https://help.libreoffice.org/latest/ug/text/scalc/guide/csv_files.html) och [ONLYOFFICE om filformat](https://helpcenter.onlyoffice.com/docs/userguides/spreadsheet-editor/tools-and-settings/save-print-download).
+- [ ] P1 Flytt. Dela upp större arkiv i volymer och stöd återstart av import när en del redan har skrivits. Verifiera med en brevlåda större än 32 MiB och ett kontor större än 256 MiB. Lägg till en kontroll av kontoreferenser efter återläsning.
+- [ ] P1 Utan nät. Visa när en läskopia inte ryms på enheten. Lägg till direkt konfliktlösning i Kalender och Uppgifter, prov med utgången session och flera samtidiga skrivande flikar. Gör Drive-bilder och fler kalendervyer valbara inför resa.
+- [ ] P2 OpenDocument och Rita. Bevara blandad formatering, bilder, kalkylformler och avancerade former i utbytesfiler. Jämför sidvis med Writer, Calc, Impress och Draw.
+- [ ] P2 Kontakter. Visa skillnader fält för fält vid en dubblett och låt användaren välja vilka värden som ska behållas.
+- [ ] P2 Projekt. Visa vilka kontakter och dokument som behöver följa med om en projektplan ska flyttas.
+- [ ] P3 Startsidan. Föreslå ett resepaket utifrån veckans möten, med tillhörande handlingar och en kontroll att allt faktiskt går att öppna utan nät.
+
 ## Varv 13 · Hitta saker
 
 ### Sök i ting

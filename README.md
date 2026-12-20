@@ -11,6 +11,28 @@ någon amerikansk molntjänst. Det är hela poängen — att man äger sina egna
 filer. Inloggningen är inbyggd och arbetsytan är gemensam: alla inloggade ser
 samma mail, kalender, uppgifter och kontakter.
 
+## Flytta filer och arbeta utan nät
+
+På startsidan öppnar **Importera eller exportera** sidan `/flytta`.
+Se [utbytesformat och återläsning](docs/export.md) för begränsningar och
+hur en administratör återläser original i en ny katalog.
+
+Välj **Arbeta utan nät** i kontomenyn på en egen enhet med HTTPS eller
+localhost. Öppna filerna i Skrivaren och Kalkylark och de vyer av Uppgifter
+och Kalender du behöver medan du har nät. När du saknar nät kan du öppna
+startsidan igen för att hitta de lokala kopiorna. Tryck på köbeskedet för
+att försöka synka igen. Ha minst en flik öppen när nätet kommer tillbaka.
+Kontrollera att kön tömts innan du byter enhet.
+
+Ett dokument eller ark som krockar med en ny serverversion kan sparas som
+kopia. För andra krockar kan du hämta din köade ändring som JSON innan du
+tar bort den och för in ändringen manuellt. Nya dokument och ark, mötesrum,
+återkommande händelser och borttagning kräver nät. Den lokala kön ligger
+i webbläsarens Cache Storage per konto. Utloggning rensar läskopior men
+behåller oskickade ändringar. Logga in med samma konto och aktivera läget
+igen för att fortsätta. Rensad eller undanträngd webbplatsdata kan inte
+återskapas från servern om den aldrig hann synkas.
+
 ## Kom igång
 
 Kör servern med Node 24 med inbyggda SQLite och FTS5. Mail bygger ett
@@ -777,7 +799,7 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
 
 **Kontakter**
 
-- Katalogen är gemensam och saknar grupper, import/export och synkning mot
+- Katalogen är gemensam och har grupper, vCard och CSV. Den saknar synkning mot
   externa kontaktböcker. Användare kan inte självregistrera sig.
 - Kontaktborttagning påverkar inte historiska mail eller kalenderhändelser;
   de behåller sin sparade namn-/e-postögonblicksbild.

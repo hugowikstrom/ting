@@ -3,6 +3,76 @@
     "datum": "2026-12-20",
     "typ": "funktion",
     "app": "ting",
+    "rubrik": "Hämta ditt kontor i en zip-fil",
+    "text": "Välj Importera eller exportera på startsidan. Hämta en app eller hela kontoret med en innehållsförteckning. När en administratör hämtar hela kontoret följer också original med för återläsning på servern."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Granska en mapp innan du flyttar in",
+    "text": "Välj en uppackad mapp från till exempel Google Takeout eller Nextcloud. Du ser nya poster, dubbletter och filer som inte kan läsas innan du bestämmer dig. Det du importerar delas med kontoret."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Fortsätt arbeta utan nät",
+    "text": "Välj Arbeta utan nät i kontomenyn på din egen enhet. Öppna först de dokument, kalkylark, uppgifter och kalendervyer du behöver. När nätet försvinner hittar du dem från startsidan. Håll en flik öppen när du får nät igen tills kön är tom."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Behåll båda versionerna efter ett avbrott",
+    "text": "Om någon annan hann ändra dokumentet medan du var utan nät kan du spara din egen version som en kopia. Samma möjlighet finns i Kalkylark."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Spara projektplanen som JSON",
+    "text": "Välj Exportera JSON i Arkiv. Du får med bland annat faser, beroenden, kommentarer och baslinje från det öppna projektet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Ta med valda kontakter till ett kalkylark",
+    "text": "Välj Markera flera och sedan Exportera CSV. Du får en tabell med namn, kontaktuppgifter och anteckningar. För en annan adressbok kan du fortfarande välja vCard."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Markera alla fungerar igen efter gruppbyte",
+    "text": "Du kan göra ett nytt urval direkt efter att du satt en grupp. Om katalogen inte kan läsas rensas den gamla markeringen så att du inte råkar ta bort kontakter som du inte ser."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Läs in brev från ett annat e-postprogram",
+    "text": "Välj en mbox-fil eller enskilda EML-filer på startsidans flyttsida. Du får läskopior i Mail. Originalen med bilagor sparas i Drive."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ting",
+    "rubrik": "Kontrollera utseendet efter en flytt",
+    "text": "Text och cellvärden följer med till redigerbara kopior av OpenDocument-filer. Bilder, formler och layout kan saknas i kopian. Originalfilen finns kvar i Drive."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Vad behöver följa med till ett annat kontor?",
+    "text": "Google Takeout samlar flera tjänster i ett uttag. I Nextcloud kan du hämta material per app. Båda sätten behövs i ting. För en kontaktlista som ska bearbetas i LibreOffice Calc är en CSV-tabell lättare att arbeta med än en adressbok."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ting",
     "rubrik": "Hitta ord mitt i en fil eller ett brev",
     "text": "Öppna Sök i ting och skriv ett eller flera ord. Du kan avgränsa till en app och en tidsperiod. Det markerade utdraget visar varför du fick träffen. Välj den för att exempelvis gå till rätt cell, presentationsbild eller brev."
   },

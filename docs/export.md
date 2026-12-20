@@ -61,3 +61,30 @@ Arbetet delar kö med Drives zip-export. Högst tre jobb får vara aktiva
 eller vänta tillsammans. Standardtaket är 256 MiB arbetsdata per jobb,
 inklusive lästa JSON-poster och genererade filer, samt 65 534 arkivposter.
 Om ett kontor överskrider taket återstår appvis export eller serverbackup.
+
+## Importera från en annan tjänst
+
+Packa upp exempelvis Google Takeout eller en Nextcloud-hämtning lokalt.
+På startsidan väljer du **Importera eller exportera** och sedan **Välj mapp**
+eller **Välj filer**. Välj högst 500 filer, 2 000 poster och 32 MiB åt gången.
+En IMAP-klient behöver först spara breven som mbox eller EML.
+
+1. Granska varje rad. Avbryt med **Rensa urval**. En ny granskning krävs om
+   filerna eller dubblettbesluten ändras innan du sparar.
+2. Välj **Importera nya poster**. Granska resultatet även vid nätfel. Varje
+   post sparas för sig. Efter ett avbrott kan vissa redan finnas i kontoret.
+3. Öppna arbetskopiorna och kontrollera resultatet. Om konverteringen
+   misslyckas sparas bara originalet i Drive.
+
+vCard går till Kontakter och ICS till Kalender. Kontakter jämförs på e-post
+eller, när adress saknas, namn och telefon. Kalendern jämför bland annat
+händelsens UID. Brev identifieras med Message-ID eller innehållet om id saknas.
+Mail får en läskopia. Originalbrev med bilagor och kontorspaket i ODF och
+OOXML sparas i Drive med katalogstrukturen. Lika filinnehåll räknas som
+dubblett även i andra mappar. ODF-kopiorna är avsedda för text och cellvärden.
+JSON från det öppna projektets Arkiv-meny innehåller projektets aktuella
+redigeringsfält utan arkivets yttre lista eller fil-id.
+
+Provfilerna under tests/import bygger på bland annat [vCard](https://www.rfc-editor.org/rfc/rfc6350),
+[iCalendar](https://www.rfc-editor.org/rfc/rfc5545), [mbox](https://www.rfc-editor.org/rfc/rfc4155)
+och [OpenDocument](https://docs.oasis-open.org/office/OpenDocument/v1.3/os/part3-schema/OpenDocument-v1.3-os-part3-schema.html).
