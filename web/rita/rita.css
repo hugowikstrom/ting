@@ -16,7 +16,7 @@
 
 .rita-forhandsstrok {
   fill: none;
-  stroke: var(--app-farg, #9334e6);
+  stroke: var(--accent);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -25,6 +25,6 @@
 }
 
 #penna-knapp[aria-pressed="true"] {
-  background: var(--g-vald-bakgrund, #e8f0fe);
-  color: var(--app-farg, #9334e6);
+  background: var(--accent-mjuk);
+  color: var(--accent);
 }
