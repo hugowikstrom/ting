@@ -1,3 +1,4 @@
+import { kontrolleraOrigin } from './origin.mjs'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -124,8 +125,10 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
     await driv.synkaNative()
   }
 
+  const tillåtetUrsprung = auth?.kontrolleraOrigin ?? kontrolleraOrigin
   return createServer(async (req, res) => {
     try {
+      if (!tillåtetUrsprung(req)) return svara(res, 403, { fel: 'Ogiltig origin' })
       const url = new URL(req.url, 'http://ting.invalid')
       let stig
       try {
@@ -902,10 +905,6 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       }
 
       // Projekt — projektplanering med gnattschema.
-      if ((stig === '/api/projekt' || stig.startsWith('/api/projekt/')) && auth && !auth.kontrolleraOrigin(req)) {
-        return svara(res, 403, { fel: 'Ogiltig origin' })
-      }
-
       if (stig === '/api/projekt' && req.method === 'GET') {
         return svara(res, 200, { projekt: await listaProjekt(data) })
       }
