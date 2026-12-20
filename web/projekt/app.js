@@ -516,12 +516,17 @@ function visaFjärrkonflikt() {
 // in i den öppna sidan. Sidan laddas inte om: en öppen dialog med halvskriven
 // text, rullningsläget och zoomen ska finnas kvar.
 let hämtarFjärr = false
+let nästaFjärrversion = 0
 
 async function hanteraFjärrSparat(payload) {
   // Beskedet om den egna sparningen kan komma före svaret på den. Vänta in
   // svaret, annars ser den egna versionen ut som någon annans.
   await pågåendeSparning.catch(() => {})
-  if (!projekt || payload.version <= projekt.version || hämtarFjärr) return
+  if (!projekt || payload.version <= projekt.version) return
+  if (hämtarFjärr) {
+    nästaFjärrversion = Math.max(nästaFjärrversion, payload.version)
+    return
+  }
   if (autosparning?.harVäntande() || autosparning?.ärKonflikt()) return visaFjärrkonflikt()
 
   hämtarFjärr = true
@@ -539,7 +544,7 @@ async function hanteraFjärrSparat(payload) {
 
     projekt = data
     modell = skapaModell(data)
-    if (document.activeElement !== titelFalt) titelFalt.value = data.titel ?? ''
+    if (titelFalt.value !== data.titel) titelFalt.value = data.titel ?? ''
     document.title = `${data.titel || 'Namnlöst'} · Projekt · ting`
     ritaAllt()
     kommentarer?.rita()
@@ -548,6 +553,9 @@ async function hanteraFjärrSparat(payload) {
     // Nästa sparning får i stället en vanlig versionskonflikt.
   } finally {
     hämtarFjärr = false
+    const version = nästaFjärrversion
+    nästaFjärrversion = 0
+    if (version > projekt.version) hanteraFjärrSparat({ version })
   }
 }
 
@@ -654,10 +662,22 @@ function fyllBeroendenVal(uppgiftId, valda) {
   document.querySelector('#uppgift-beroenden-hjalp').hidden = spärrade.size === 0
 }
 
+let öppnadUppgift
+
+function uppgiftOförändrad() {
+  if (!uf.id.value) return true
+  const nu = modell.data().uppgifter.find((u) => u.id === uf.id.value)
+  if (JSON.stringify(nu) === öppnadUppgift) return true
+  uf.fel.textContent = 'Uppgiften har ändrats eller tagits bort i en annan flik. Kopiera din text och öppna uppgiften på nytt.'
+  uf.fel.hidden = false
+  return false
+}
+
 function öppnaUppgiftDialog(id) {
   if (!modell) return
   const befintlig = id ? modell.data().uppgifter.find((u) => u.id === id) : null
   uppgiftRubrik.textContent = befintlig ? 'Redigera uppgift' : 'Ny uppgift'
+  öppnadUppgift = JSON.stringify(befintlig)
   uf.id.value = befintlig?.id ?? ''
   uf.titel.value = befintlig?.titel ?? ''
   uf.milstolpe.checked = befintlig?.typ === 'milstolpe'
@@ -727,11 +747,9 @@ uppgiftForm.addEventListener('submit', (händelse) => {
     farg: uf.fargAuto.checked ? null : uf.farg.value,
   }
 
-  // Uppgiften kan ha tagits bort av någon annan medan dialogen var öppen.
-  // Då läggs den till igen i stället för att ändringen tyst försvinner.
-  if (!uf.id.value || !modell.uppdateraUppgift(uf.id.value, indata)) {
-    modell.läggTillUppgift(indata)
-  }
+  if (!uppgiftOförändrad()) return
+  if (uf.id.value) modell.uppdateraUppgift(uf.id.value, indata)
+  else modell.läggTillUppgift(indata)
   uppgiftDialog.close()
   påÄndring()
 })
@@ -739,7 +757,7 @@ uppgiftForm.addEventListener('submit', (händelse) => {
 uf.taBort.addEventListener('click', async () => {
   if (!uf.id.value) return
   const ok = await bekräfta({ titel: 'Ta bort uppgift', text: `Ta bort "${uf.titel.value}"?` })
-  if (!ok) return
+  if (!ok || !uppgiftOförändrad()) return
   modell.taBortUppgift(uf.id.value)
   uppgiftDialog.close()
   påÄndring()
@@ -773,16 +791,37 @@ async function taBortProjekt() {
   window.location.href = '/projekt'
 }
 
-// --- CSV-export ----------------------------------------------------------
+// --- Export ----------------------------------------------------------
 
 function exporteraCsv() {
   if (!modell) return
-  const csv = byggCsv(modell.data())
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  laddaNer(new Blob([byggCsv(modell.data())], { type: 'text/csv;charset=utf-8' }), 'csv')
+}
+
+async function exporteraXlsx(knapp) {
+  knapp.disabled = true
+  try {
+    await autosparning.vänta()
+    if (autosparning.harVäntande() || autosparning.ärKonflikt()) {
+      besked.visa('Projektet måste vara sparat innan du kan exportera XLSX.')
+      return
+    }
+    const svar = await fetch(`/api/projekt/${projekt.id}/xlsx?version=${projekt.version}`)
+    if (svar.status === 409) return besked.visa('Projektet har ändrats. Ladda om och försök igen.')
+    if (!svar.ok) throw new Error()
+    laddaNer(await svar.blob(), 'xlsx')
+  } catch {
+    besked.visa('Kunde inte exportera projektet. Försök igen.')
+  } finally {
+    knapp.disabled = false
+  }
+}
+
+function laddaNer(blob, filtyp) {
   const url = URL.createObjectURL(blob)
   const länk = document.createElement('a')
   länk.href = url
-  länk.download = `${titelFalt.value.trim() || 'projekt'}.csv`
+  länk.download = `${titelFalt.value.trim() || 'projekt'}.${filtyp}`
   länk.click()
   // Webbläsaren hinner börja läsa blobben innan adressen släpps.
   setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -825,6 +864,7 @@ document.addEventListener('click', (händelse) => {
   else if (kommando === 'ny-fas') nyFas()
   else if (kommando === 'ta-bort') taBortProjekt()
   else if (kommando === 'exportera-csv') exporteraCsv()
+  else if (kommando === 'exportera-xlsx') exporteraXlsx(knapp)
   else if (kommando === 'stang') window.location.href = '/'
 })
 

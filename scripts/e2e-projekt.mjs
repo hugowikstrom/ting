@@ -6,6 +6,7 @@
 
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { lasXlsx } from '../server/xlsx/las.mjs'
 import {
   skapaE2E,
   skapaDataKatalog,
@@ -49,6 +50,16 @@ async function prova(namn, fn) {
   } catch (fel) {
     e2e.kolla(namn, false, String(fel.message).split('\n')[0])
   }
+}
+
+async function hämtaXlsx(sida) {
+  await sida.click('.meny summary:has-text("Arkiv")')
+  const [fil] = await Promise.all([
+    sida.waitForEvent('download', { timeout: 5000 }),
+    sida.click('[data-kommando="exportera-xlsx"]'),
+  ])
+  const bok = lasXlsx(await readFile(await fil.path()))
+  return { namn: fil.suggestedFilename(), blad: bok.blad[0] }
 }
 
 async function varvKontroller(browser, server, page) {
@@ -271,6 +282,38 @@ async function varvKontroller(browser, server, page) {
     await annan.context().close()
   })
 
+  await prova('ändring mellan hämtning och liveanslutning visas', async () => {
+    const plan = await skapa({ titel: 'Före anslutning' })
+    const adress = `${server.bas}/api/projekt/${plan.id}`
+    await page.route(adress, async (route) => {
+      const svar = await route.fetch()
+      await anrop.put(adress, { data: { version: 1, titel: 'Ny vid anslutning' } })
+      await route.fulfill({ response: svar })
+    }, { times: 1 })
+    await öppna(page, plan.id)
+    await page.waitForFunction(() => document.querySelector('#titel').value === 'Ny vid anslutning', null, { timeout: 5000 })
+    e2e.kolla('ändring mellan hämtning och liveanslutning visas', true)
+  })
+
+  await prova('samtidig redigering av samma uppgift', async () => {
+    const delat = await skapa({ titel: 'Före', uppgifter: [{ titel: 'Gemensam' }] })
+    await öppna(page, delat.id)
+    await page.focus('#titel')
+    await anrop.put(`${server.bas}/api/projekt/${delat.id}`, { data: { version: 1, titel: 'Efter' } })
+    await page.waitForFunction(() => document.title.startsWith('Efter'), null, { timeout: 5000 })
+    e2e.kolla('ett orört fokuserat titelfält följer fjärrändringar', await page.inputValue('#titel') === 'Efter')
+    await page.click('.uppgiftsrad')
+    await page.fill('#uppgift-titel', 'Mitt utkast')
+    delat.uppgifter[0].titel = 'Annans ändring'
+    await anrop.put(`${server.bas}/api/projekt/${delat.id}`, { data: { version: 2, uppgifter: delat.uppgifter } })
+    await page.waitForSelector('.uppgiftsrad:has-text("Annans ändring")', { timeout: 5000 })
+    await page.click('#uppgift-form button[type="submit"]')
+    e2e.kolla('en gammal dialog skriver inte över någon annans ändring',
+      await page.isVisible('#uppgift-fel') && await page.inputValue('#uppgift-titel') === 'Mitt utkast' &&
+      await page.isVisible('.uppgiftsrad:has-text("Annans ändring")'))
+    await page.keyboard.press('Escape')
+  })
+
   await prova('mobil: läge, Idag och tangentbord utan sidspill', async () => {
     for (const [tema, schema] of [['ting', 'light'], ['8-bit', 'dark'], ['svartvit', 'light']]) {
       const kontext = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: schema })
@@ -304,6 +347,9 @@ async function varvKontroller(browser, server, page) {
         const linje = document.querySelector('.gantt-idag').getBoundingClientRect()
         return linje.left >= rot.left && linje.right <= rot.right
       }))
+      const { namn, blad } = await hämtaXlsx(mobil)
+      e2e.kolla(`mobil ${tema} ${schema}: exportera projektet till XLSX`,
+        namn === 'Åäö 🚀 Plan.xlsx' && blad.celler.A2.v === 'Klar sak' && blad.celler.G2.v === 1)
       await kontext.close()
     }
   })
@@ -496,6 +542,16 @@ async function main() {
       'csv-exporten innehåller uppgifterna och milstolpen',
       csv.includes('Kravspec') && csv.includes('Lansering') && csv.includes('Milstolpe'),
     )
+
+    await prova('XLSX med datum, framsteg och beroenden', async () => {
+      await page.fill('#titel', 'Åäö 🚀')
+      const { namn, blad } = await hämtaXlsx(page)
+      const c = blad.celler
+      e2e.kolla('XLSX inväntar sparningen och använder den nya titeln', namn === 'Åäö 🚀.xlsx')
+      e2e.kolla('XLSX med datum, framsteg och beroenden',
+        c.A1.v === 'Uppgift' && c.E2.v === Date.parse('2026-02-04') / 86400000 + 25569 &&
+        c.G2.v === 0.5 && c.I3.v === 'Kravspec' && c.B5.v === 'Milstolpe')
+    })
 
     // Konflikt: den flik som öppnades först men sparar sist får 409.
     const { page: page2 } = await e2e.nySida(browser)

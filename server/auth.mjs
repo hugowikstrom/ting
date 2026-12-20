@@ -847,6 +847,7 @@ export function skapaAuth({
     init,
     hanteraOffentlig,
     krävInloggning,
+    kontrolleraOrigin,
     hashLosenord,
     verifieraLosenord,
     skapaSession,

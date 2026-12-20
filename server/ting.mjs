@@ -65,6 +65,7 @@ import {
 } from './rita.mjs'
 import {
   listaProjekt,
+  projektArbetsbok,
   lasProjekt,
   skapaProjekt,
   sparaProjekt,
@@ -853,6 +854,10 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       }
 
       // Projekt — projektplanering med gnattschema.
+      if ((stig === '/api/projekt' || stig.startsWith('/api/projekt/')) && auth && !auth.kontrolleraOrigin(req)) {
+        return svara(res, 403, { fel: 'Ogiltig origin' })
+      }
+
       if (stig === '/api/projekt' && req.method === 'GET') {
         return svara(res, 200, { projekt: await listaProjekt(data) })
       }
@@ -864,6 +869,24 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           { författare: aktuell.namn },
         )
         return svara(res, 201, projekt)
+      }
+
+      const projektXlsx = stig.match(/^\/api\/projekt\/([^/]+)\/xlsx$/)
+      if (projektXlsx && req.method === 'GET') {
+        const id = projektXlsx[1]
+        const projekt = giltigtId(id) && await lasProjekt(data, id)
+        if (!projekt) return svara(res, 404, { fel: 'Projektet finns inte' })
+        if (url.searchParams.get('version') !== String(projekt.version)) {
+          return svara(res, 409, { fel: 'Projektet har ändrats. Ladda om och försök igen.' })
+        }
+        const fil = skrivXlsx(projektArbetsbok(projekt))
+        res.writeHead(200, {
+          ...SÄKERHETS_HUVUDEN,
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': 'attachment; filename="projekt.xlsx"',
+          'Cache-Control': 'no-store',
+        })
+        return res.end(fil)
       }
 
       const projektStrömTräff = stig.match(/^\/api\/projekt\/([^/]+)\/strom$/)
@@ -899,6 +922,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         req.on('close', påStäng)
         res.on('close', påStäng)
         anslutProjektStrom(id, { klientId, anvandare: aktuell, svar: res })
+        // En sparning kan ha blivit klar mellan sidans GET och anslutningen.
+        // Rapportera versionen bara till den nya lyssnaren.
+        res.write(`event: sparat\ndata: ${JSON.stringify({ version: projekt.version })}\n\n`)
         return
       }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { listaProjekt, skapaProjekt, sparaProjekt } from '../../server/projekt.mjs'
+import { saneraProjekt, listaProjekt, skapaProjekt, sparaProjekt } from '../../server/projekt.mjs'
 
 test('en milstolpe låser slut till start oavsett vad klienten skickar', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-milstolpe-'))
@@ -141,4 +141,14 @@ test('projektlistan visar hur långt varje projekt har kommit', async () => {
   } finally {
     await rm(dataDir, { recursive: true, force: true })
   }
+})
+
+test('beroenden till bortsorterade uppgifter rensas och dubbla id:n skiljs åt', async () => {
+  const a = '11111111-1111-4111-8111-111111111111'
+  const b = '22222222-2222-4222-8222-222222222222'
+  const { uppgifter } = await saneraProjekt(null, {
+    uppgifter: [{ id: a, titel: 'A', beroenden: [b] }, { id: b, titel: '' }, { id: a, titel: 'B' }],
+  })
+  assert.deepEqual(uppgifter[0].beroenden, [])
+  assert.notEqual(uppgifter[0].id, uppgifter[1].id)
 })
