@@ -51,6 +51,13 @@
             <a class="knapp" href="/nytt"><svg aria-hidden="true"><use href="/kontor/appar.svg#nytt"/></svg>Nytt i ting</a>
           </nav>
         </div>
+        <section id="vecka" class="vecka" aria-label="Den här veckan" hidden>
+          <div class="vecka-huvud">
+            <h2 id="vecka-rubrik">Den här veckan</h2>
+            <p id="vecka-sammanfattning" role="status"></p>
+          </div>
+          <ol id="vecka-lista" class="vecka-lista"></ol>
+        </section>
       </section>
       <aside class="sidopanel">
         <h2>Gemensamma filer</h2>
@@ -58,6 +65,7 @@
           <p>Stjärnan fäster en genväg för ditt konto i den här webbläsaren.</p>
           <nav id="fasta" aria-label="Fästa filer"></nav>
           <nav id="senaste" aria-label="Senast öppnade"></nav>
+          <button id="glom-senaste" type="button" class="knapp-liten" hidden>Rensa senast öppnade</button>
           <p role="status" id="filbesked"></p>
         </div>
         <input id="filsok" type="search" aria-label="Sök på filnamn" placeholder="Sök på filnamn" aria-controls="lista ark-lista presentationslista ritlista projektlista" />
