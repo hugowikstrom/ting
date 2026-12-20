@@ -1,3 +1,4 @@
+import { testaArkMeny } from './e2e/ark-meny.mjs'
 // E2E mot en riktig ting-server. Skapar ett tillfälligt datakatalog, startar
 // servern på en ledig port och kör webbläsaren genom det viktigaste flödet:
 // skriv, formel, klistra in, ångra, ladda om, två sessioner, spara på disk.
@@ -525,6 +526,7 @@ async function main() {
     const id = new URL(page.url()).searchParams.get('id')
     await page.waitForSelector('.cell')
     kolla('nytt kalkylark öppnas', Boolean(id), page.url())
+    await testaArkMeny(page)
 
     await skriv(page, 1, 1, 'Artikel')
     await skriv(page, 1, 2, 'Pris')
