@@ -1,3 +1,4 @@
+import { kanImporteras } from './katalog.js'
 // Förhandsvisning i en dialog. Bilder (inkl. SVG, alltid via <img> som
 // aldrig kör inbäddad script), video, ljud, PDF och text visas direkt;
 // OOXML visas aldrig inline, utan laddas ner eller öppnas i respektive app.
@@ -89,7 +90,7 @@ export function skapaFörhandsvisning({ dialog, påLaddaNer, påÖppna, hämtaLi
       post.slag === 'dokument' ||
       post.slag === 'ark' ||
       post.slag === 'presentation' ||
-      /(wordprocessingml|spreadsheetml|presentationml)/.test(mime)
+      kanImporteras(post)
 
     nerKnapp.hidden = post.slag === 'mapp'
     oppnaKnapp.hidden = !kanÖppnas

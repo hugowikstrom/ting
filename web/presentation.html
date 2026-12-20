@@ -32,7 +32,7 @@
           <summary>Arkiv</summary>
           <div class="meny-lista">
             <button type="button" data-kommando="ny">Ny presentation</button>
-            <button type="button" data-kommando="importera">Importera .pptx…</button>
+            <button type="button" data-kommando="importera">Importera .pptx eller .odp…</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner .pptx</button>
             <button type="button" data-kommando="presentera">Presentera</button>
             <button type="button" data-kommando="handout">Skriv ut eller PDF…</button>
@@ -243,6 +243,7 @@
         <h1>Presentationer</h1>
         <p>Skapa din första bild med text och former. Visa sedan presentationen i helskärm.</p>
         <button id="ny-presentation" class="knapp" type="button">Ny presentation</button>
+        <button type="button" class="knapp" data-kommando="importera">Importera PPTX eller ODP…</button>
         <div id="presentationslista" class="presentationslista" aria-label="Presentationer"></div>
       </section>
 
@@ -412,7 +413,7 @@
       </form>
     </dialog>
 
-    <input id="filvaljare" type="file" accept=".pptx" hidden />
+    <input id="filvaljare" type="file" accept=".pptx,.odp" hidden />
 
     <div id="besked" class="besked" hidden></div>
     <script type="module" src="/presentation/app.js"></script>

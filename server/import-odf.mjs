@@ -2,6 +2,7 @@
 // med text och cellvärden. Direktimport i Kalkylark läser även enkla formler.
 import { lasZip, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { attribut, avkodaXml, barn, forsta, hittaAlla, lokal, tolkaXml } from './ooxml/xml.mjs'
+import { läsGrafik } from './odf-grafik.mjs'
 import { nummerTillKolumn } from './xlsx/las.mjs'
 
 function antal(nod, namn, max) {
@@ -115,12 +116,7 @@ export function läsOdf(data, titel, { kalkylark = false, maxCeller = 200000 } =
     const blad = barn(forsta(kropp, 'spreadsheet'), 'table').map(t => läsBlad(t, gräns))
     return { typ: 'ark', titel, blad, aktivaBlad: blad[0]?.namn }
   }
-  if (forsta(kropp, 'presentation')) {
-    const slides = barn(forsta(kropp, 'presentation'), 'page').map(sida => ({
-      element: [{ typ: 'text', x: 40, y: 30, bredd: 880, hojd: 480,
-        runs: [{ text: Array.from(stycken(sida), text).join('\n') }] }],
-    }))
-    return { typ: 'presentation', titel, slides }
-  }
+  const grafik = forsta(kropp, 'presentation') ?? forsta(kropp, 'drawing')
+  if (grafik) return läsGrafik(filer, rot, grafik, titel)
   throw new Error('Okänd OpenDocument-fil')
 }

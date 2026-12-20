@@ -84,6 +84,11 @@ function formateraDatum(iso) {
   }
 }
 
+export function kanImporteras(post) {
+  return /(wordprocessingml|spreadsheetml|presentationml)/.test(post.mime ?? '') ||
+    (post.mime === 'application/zip' && /[.]od[tspg]$/i.test(post.namn))
+}
+
 function åtgärderFör(post) {
   const ut = []
   if (post.slag === 'mapp') {
@@ -93,7 +98,7 @@ function åtgärderFör(post) {
   } else if (post.slag === 'binar') {
     ut.push({ id: 'forhandsvisa', text: 'Förhandsvisa' })
     ut.push({ id: 'ladda-ner', text: 'Ladda ner' })
-    if (/(wordprocessingml|spreadsheetml|presentationml)/.test(post.mime ?? '')) {
+    if (kanImporteras(post)) {
       ut.push({ id: 'oppna-i-ting', text: 'Öppna i ting' })
     }
     ut.push({ id: 'kopiera', text: 'Kopiera' })

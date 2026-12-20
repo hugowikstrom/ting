@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="/kontor/mobil.css" />
   </head>
   <body class="kontor-app rita-app">
+    <input id="filvaljare" type="file" accept=".odg" hidden />
     <header class="topprad">
       <a class="logga" href="/" title="Till skrivbordet" aria-label="ting">t<span class="logga-i">i</span>ng</a>
 
@@ -32,6 +33,7 @@
           <summary>Arkiv</summary>
           <div class="meny-lista">
             <button type="button" data-kommando="ny">Ny ritning</button>
+            <button type="button" data-kommando="importera">Importera .odg…</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner PNG</button>
             <button type="button" data-kommando="ladda-ner-svg">Ladda ner SVG</button>
             <button type="button" data-kommando="ta-bort">Ta bort ritningen</button>
@@ -221,6 +223,7 @@
         <h1>Ritningar</h1>
         <p>Rita på fri hand eller kombinera former och pilar. Dra en ram från en tom yta för att markera flera objekt.</p>
         <button id="ny-presentation" class="knapp" type="button">Ny ritning</button>
+        <button type="button" class="knapp" data-kommando="importera">Importera ODG…</button>
         <div id="presentationslista" class="presentationslista" aria-label="Ritningar"></div>
       </section>
 

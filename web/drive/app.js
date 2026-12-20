@@ -1,3 +1,4 @@
+import { kanImporteras } from './katalog.js'
 import { api, jsonKropp } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { kopplaMeny } from '../kontor/meny.js'
@@ -113,10 +114,6 @@ function appUrl(post) {
   if (post.mal.typ === 'ark') return `/ark?id=${encodeURIComponent(id)}`
   if (post.mal.typ === 'presentation') return `/presentation?id=${encodeURIComponent(id)}`
   return '/'
-}
-
-function ärOffice(mime) {
-  return /(wordprocessingml|spreadsheetml|presentationml)/.test(mime ?? '')
 }
 
 // --- Katalogen -------------------------------------------------------
@@ -592,7 +589,7 @@ async function öppnaITing(post) {
     window.location.href = appUrl(post)
     return
   }
-  if (post.slag === 'binar' && ärOffice(post.mime)) {
+  if (post.slag === 'binar' && kanImporteras(post)) {
     setStatus('Öppnar…')
     const { svar, data } = await api(`/api/drive/objekt/${post.id}/oppna`, { method: 'POST' })
     if (!svar.ok) {
@@ -600,7 +597,8 @@ async function öppnaITing(post) {
       besked.visa(data?.fel ?? `Kunde inte öppna filen (${svar.status})`)
       return
     }
-    window.location.href = appUrl(data.objekt)
+    window.location.href = data.innehall?.typ === 'ritning'
+      ? '/rita?id=' + encodeURIComponent(data.innehall.id) : appUrl(data.objekt)
     return
   }
   besked.visa('Filen kan inte öppnas i ting.')

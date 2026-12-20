@@ -1,3 +1,4 @@
+import { saneraInsats, saneraLinje, saneraPresentationsRuns, saneraStycken } from './presentation.mjs'
 import { filÄndrad } from './soksignal.mjs'
 // Ritningar: en vektorbaserad ritapp (som LibreOffice Draw) med flera sidor,
 // former, frihandspenna, text och bilder. Samma lagrings- och
@@ -12,7 +13,6 @@ import {
   saneraFärg,
   saneraJustering,
   saneraKommentarer,
-  saneraRuns,
   saneraTeckensnitt,
   saneraText,
   anslutDokumentStrom,
@@ -40,7 +40,6 @@ const FORMER = new Set([
   // Formbiblioteket: flödesschemats vanligaste figurer.
   'romb', 'hexagon', 'parallellogram', 'chevron', 'plus', 'dubbelpil',
 ])
-const LINJESTILAR = new Set(['streckad', 'punktad'])
 
 function fel(status, meddelande) {
   return Object.assign(new Error(meddelande), { status })
@@ -84,16 +83,6 @@ function saneraFyllning(varde) {
     }
   }
   return saneraFärg(varde) ?? '#e8f0fe'
-}
-
-function saneraLinje(linje) {
-  return {
-    farg: saneraFärg(linje?.farg) ?? '#1a73e8',
-    bredd: tal(linje?.bredd, 0, 40, 2),
-    stil: LINJESTILAR.has(linje?.stil) ? linje.stil : 'heldragen',
-    ...(linje?.pilStart ? { pilStart: true } : {}),
-    ...(linje?.pilSlut ? { pilSlut: true } : {}),
-  }
 }
 
 function saneraPunkter(punkter) {
@@ -146,12 +135,19 @@ function saneraElement(element, räknare, djup = 0) {
     return barn.length ? { ...grund, barn } : null
   }
 
+  if (element.typ === 'text' || element.typ === 'form') {
+    const insats = saneraInsats(element.insats)
+    const stycken = saneraStycken(element.stycken)
+    if (insats) grund.insats = insats
+    if (stycken) grund.stycken = stycken
+  }
+
   if (element.typ === 'text') {
     return {
       ...grund,
       justering: saneraJustering(element.justering),
       lodratt: saneraLodratt(element.lodratt),
-      runs: saneraRuns(element.runs),
+      runs: saneraPresentationsRuns(element.runs),
     }
   }
 
@@ -164,7 +160,7 @@ function saneraElement(element, räknare, djup = 0) {
       skugga: Boolean(element.skugga),
       justering: saneraJustering(element.justering),
       lodratt: saneraLodratt(element.lodratt),
-      runs: saneraRuns(element.runs),
+      runs: saneraPresentationsRuns(element.runs),
     }
   }
 

@@ -1002,6 +1002,25 @@ verktygsrad.addEventListener('click', e => {
   }
 }, true)
 
+const filvaljare = document.querySelector('#filvaljare')
+filvaljare.addEventListener('change', async () => {
+  const fil = filvaljare.files?.[0]
+  filvaljare.value = ''
+  if (!fil || filvaljare.disabled) return
+  if (fil.size > 32 * 1024 ** 2) return besked.visa('Filen är för stor (högst 32 MiB).')
+  filvaljare.disabled = true
+  try {
+    besked.visa('Importerar ritningen…')
+    const { svar, data } = await api('/api/ritningar/import?namn=' + encodeURIComponent(fil.name), { method: 'POST', body: fil })
+    if (!svar.ok) return besked.visa(data?.fel ?? 'Kunde inte läsa ritningen.')
+    window.location.href = '/rita?id=' + encodeURIComponent(data.id)
+  } catch {
+    besked.visa('Kunde inte importera ritningen. Kontrollera anslutningen.')
+  } finally {
+    filvaljare.disabled = false
+  }
+})
+
 nyKnapp.addEventListener('click', nyRitning)
 laddaOm.addEventListener('click', () => window.location.reload())
 
@@ -1150,6 +1169,7 @@ document.addEventListener('click', (händelse) => {
   if (!knapp) return
   if (knapp.closest('#verktygsrad')) return
   const kommando = knapp.dataset.kommando
+  if (kommando === 'importera') return filvaljare.click()
   if (!modell && !['ny', 'stang'].includes(kommando)) {
     besked.visa('Öppna en ritning först.')
     return

@@ -12,7 +12,7 @@ import { tolkaBrev } from './import-brev.mjs'
 const nyckel = randomBytes(32)
 const paketdel = new Map([
   ['docx', 'word/document.xml'], ['pptx', 'ppt/presentation.xml'], ['xlsx', 'xl/workbook.xml'],
-  ['odt', 'content.xml'], ['ods', 'content.xml'], ['odp', 'content.xml'],
+  ['odt', 'content.xml'], ['ods', 'content.xml'], ['odp', 'content.xml'], ['odg', 'content.xml'],
 ])
 
 function fel(status, meddelande) {

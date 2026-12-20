@@ -110,6 +110,13 @@ async function kontrolleraSvg(page) {
   e2e.kolla('svg innehåller inga skript', !/<script|javascript:/i.test(text))
   const taggar = [...text.matchAll(/<(\w+)[\s/>]/g)].map((m) => m[1])
   e2e.kolla('svg bär med sig texten som text', taggar.includes('text'), taggar.join(','))
+  const diagonal = await page.evaluate(async () => {
+    const { ritningTillSvg } = await import('/rita/svg.js')
+    const linje = { fran: { x: 0, y: 1 }, till: { x: 1, y: 0 } }
+    const element = [{ typ: 'form', form: 'linje', x: 5, y: 10, bredd: 90, hojd: 50, linje }]
+    return ritningTillSvg({ element }, { bredd: 200, hojd: 100 })
+  })
+  e2e.kolla('sned linje från Draw behåller riktningen i SVG', diagonal.includes('<line x1="5" y1="60" x2="95" y2="10"'))
   const dukEfter = await page.locator('body > div[style*="-20000px"]').count()
   e2e.kolla('mätkopian städas bort efter exporten', dukEfter === 0)
 }

@@ -9,7 +9,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { lasRitning } from './rita.mjs'
+import { lasRitning, skapaRitning } from './rita.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { crc32, listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
 import { skrivZip } from './ooxml/zip-skriv.mjs'
@@ -1044,6 +1044,28 @@ export function skapaDrive({
     }
   }
 
+  async function sparaGrafik(fil, alternativ) {
+    const karta = await laddaUppBilder(fil.bilder)
+    if (karta.size !== (fil.bilder?.length ?? 0)) throw fel(422, 'Alla bilder kunde inte sparas. Kontrollera ledigt utrymme i Drive.')
+    function koppla(element) {
+      if (element.typ === 'bild' && karta.has(element.fil)) element.fil = karta.get(element.fil)
+      for (const barn of element.barn ?? []) koppla(barn)
+    }
+    for (const sida of fil.slides ?? fil.sidor) {
+      for (const element of sida.element ?? []) koppla(element)
+    }
+    return fil.typ === 'ritning' ? skapaRitning(dataDir, fil, alternativ) : skapaPresentation(dataDir, fil, alternativ)
+  }
+
+  async function importeraGrafik(data, namn, typ, alternativ) {
+    await säkerställ()
+    const fil = tolkaImport(() => typ === 'ritning' || /[.]odp$/i.test(namn)
+      ? läsOdf(data, utanÄndelse(namn))
+      : lasPptx(data, { titel: namn }))
+    if (typ === 'ritning' ? !fil.sidor : !fil.slides) throw fel(400, 'Fel filtyp för den här appen.')
+    return sparaGrafik(fil, alternativ)
+  }
+
   async function oppna(id) {
     await säkerställ()
     const post = hämtaObjekt(id)
@@ -1052,6 +1074,11 @@ export function skapaDrive({
 
     // En fil som redan öppnats en gång öppnas igen mot samma ting-dokument i
     // stället för att importeras på nytt.
+    // Rita har egen filista. Originalet i Drive minns vilken ritning som öppnades.
+    if (post.oppnad?.typ === 'ritning') {
+      const innehall = await lasRitning(dataDir, post.oppnad.id)
+      if (innehall) return { objekt: post, innehall }
+    }
     if (post.oppnad?.länk) {
       const befintlig = objekt.get(post.oppnad.länk)
       let innehallDok = null
@@ -1080,16 +1107,17 @@ export function skapaDrive({
     const typ = bestamMime(data)
     const titel = utanÄndelse(post.namn) || standardNamn('dokument')
 
-    if (typ.filtyp === 'zip' && /\.od[tsp]$/i.test(post.namn)) {
+    if (typ.filtyp === 'zip' && /\.od[tspg]$/i.test(post.namn)) {
       const odf = tolkaImport(() => läsOdf(data, titel))
-      const skapa = { ark: skapaArk, dokument: skapaDokument, presentation: skapaPresentation }[odf.typ]
-      const innehall = await skapa(dataDir, odf)
-      const länk = await skapaLänk(odf.typ, innehall.id, post.foralder, titel)
-      post.oppnad = { typ: odf.typ, id: innehall.id, länk: länk.id }
+      const innehall = odf.typ === 'ark' ? await skapaArk(dataDir, odf)
+        : odf.typ === 'dokument' ? await skapaDokument(dataDir, odf)
+          : await sparaGrafik(odf)
+      const länk = odf.typ === 'ritning' ? null : await skapaLänk(odf.typ, innehall.id, post.foralder, titel)
+      post.oppnad = { typ: odf.typ, id: innehall.id, länk: länk?.id }
       post.version += 1
       post.andrad = new Date().toISOString()
       await skrivObjekt(post)
-      return { objekt: länk, innehall }
+      return { objekt: länk ?? post, innehall }
     }
 
     if (typ.filtyp === 'docx') {
@@ -1116,18 +1144,7 @@ export function skapaDrive({
 
     if (typ.filtyp === 'pptx') {
       const importerad = tolkaImport(() => lasPptx(data, { titel }))
-      const karta = await laddaUppBilder(importerad.bilder)
-      for (const slide of importerad.slides ?? []) {
-        for (const element of slide.element ?? []) {
-          if (element.typ === 'bild' && karta.has(element.fil)) element.fil = karta.get(element.fil)
-        }
-      }
-      const innehallDok = await skapaPresentation(dataDir, {
-        titel: importerad.titel,
-        storlek: importerad.storlek,
-        tema: importerad.tema,
-        slides: importerad.slides,
-      })
+      const innehallDok = await sparaGrafik(importerad)
       const länk = await skapaLänk('presentation', innehallDok.id, post.foralder, innehallDok.titel || titel)
       post.oppnad = { typ: 'presentation', id: innehallDok.id, länk: länk.id }
       post.version += 1
@@ -1496,6 +1513,7 @@ export function skapaDrive({
 
   return {
     init: säkerställ,
+    importeraGrafik: iTur(importeraGrafik),
     synligtMål(typ, id) {
       const länk = objekt.get(nativeNycklar.get(typ + ':' + id))
       return !länk || !iKorgen(länk)

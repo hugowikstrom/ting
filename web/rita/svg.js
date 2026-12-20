@@ -161,8 +161,10 @@ function formSvg(element, gradienter) {
   const vrid = rotation(element, x, y, bredd, hojd)
 
   if (element.form === 'linje') {
-    const mitt = y + hojd / 2
-    return `<line x1="${tal(x)}" y1="${tal(mitt)}" x2="${tal(x + bredd)}" y2="${tal(mitt)}"` +
+    const fran = linje.fran ?? { x: 0, y: 0.5 }
+    const till = linje.till ?? { x: 1, y: 0.5 }
+    return `<line x1="${tal(x + fran.x * bredd)}" y1="${tal(y + fran.y * hojd)}"` +
+      ` x2="${tal(x + till.x * bredd)}" y2="${tal(y + till.y * hojd)}"` +
       ` stroke="${fly(linje.farg ?? '#1a73e8')}" stroke-width="${tal(Math.max(1, linjebredd))}"` +
       `${streck(linje.stil, Math.max(1, linjebredd))}${vrid}/>`
   }

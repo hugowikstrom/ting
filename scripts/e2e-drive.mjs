@@ -7,6 +7,7 @@ import { mkdir, rename, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { skrivZip } from '../server/ooxml/zip-skriv.mjs'
 import { lasZip } from '../server/ooxml/zip.mjs'
 import {
   ROT,
@@ -600,6 +601,38 @@ async function återhämtning(browser) {
   }
 }
 
+async function provaOpenDocument(page, bas) {
+  for (const [app, typ, format] of [['rita', 'drawing', 'odg'], ['presentation', 'presentation', 'odp']]) {
+    const name = 'Ön 🌿.' + format
+    const xml = `<office:document-content><office:body><office:${typ}><draw:page>
+      <draw:rect svg:x="2cm" svg:y="1cm" svg:width="7cm" svg:height="3cm">
+        <text:p>Åland 🌿</text:p>
+      </draw:rect></draw:page></office:${typ}></office:body></office:document-content>`
+    const fil = { name, mimeType: 'application/zip', buffer: skrivZip(new Map([['content.xml', xml]])) }
+    await page.goto(bas + '/drive')
+    await page.setInputFiles('#filvaljare', fil)
+    await radMeny(page, name, 'oppna-i-ting')
+    await page.waitForURL('**/' + app + '?id=*')
+    await page.waitForSelector('#duk:has-text("Åland")')
+    const url = page.url()
+    await page.goto(bas + '/drive')
+    await radMeny(page, name, 'oppna-i-ting')
+    await page.waitForURL(url)
+    e2e.kolla(format + ' från Drive öppnar samma arbetskopia igen', true)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto(bas + '/' + app)
+    await page.evaluate(() => window.valjTema('svartvit'))
+    const [val] = await Promise.all([page.waitForEvent('filechooser'), page.click('#startvy [data-kommando="importera"]')])
+    await val.setFiles(fil)
+    await page.waitForURL('**/' + app + '?id=*')
+    await page.reload()
+    await page.waitForSelector('#duk:has-text("Åland")')
+    e2e.kolla(format + ' via mobilens filval finns kvar efter omladdning', page.url() !== url)
+    await page.setViewportSize({ width: 1280, height: 800 })
+  }
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-drive-')
   const filDir = await mkdtemp(join(tmpdir(), 'ting-e2e-drive-filer-'))
@@ -860,6 +893,7 @@ async function main() {
     await page.click('#dela-stang')
 
     await granskning(browser, server, { text })
+    await provaOpenDocument(page, server.bas)
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))

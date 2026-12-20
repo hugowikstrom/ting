@@ -85,7 +85,6 @@ import {
   aviseraProjektSparat,
   skrivProjektHeartbeat,
 } from './projekt.mjs'
-import { lasPptx } from './pptx/las.mjs'
 import { skrivPptx } from './pptx/skriv.mjs'
 import { AI_MÅL, tolkaOchSkapa, transkribera } from './ai.mjs'
 import { hanteraKontor } from './kontor.mjs'
@@ -697,49 +696,13 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return svara(res, 201, presentation)
       }
 
-      if (stig === '/api/presentationer/import' && req.method === 'POST') {
+      if (['/api/presentationer/import', '/api/ritningar/import'].includes(stig) && req.method === 'POST') {
         const buffer = await lasRakropp(req, MAX_KROPP_DOCX)
-        if (buffer.length === 0) return svara(res, 400, { fel: 'Tom fil' })
-        const namn = url.searchParams.get('namn') ?? ''
-
-        let importerad
-        try {
-          importerad = lasPptx(buffer, { titel: namn })
-        } catch (fel) {
-          return svara(res, 400, { fel: `Kunde inte läsa filen: ${fel.message}` })
-        }
-
-        await driv.init()
-        const karta = new Map()
-        for (const bild of importerad.bilder) {
-          try {
-            const post = await driv.laddaUpp({
-              namn: bild.namn,
-              foralder: null,
-              data: bild.data,
-            })
-            karta.set(bild.id, post.id)
-          } catch (felBild) {
-            console.error('pptx: kunde inte spara bilden:', felBild.message)
-          }
-        }
-
-        for (const slide of importerad.slides) {
-          for (const element of slide.element ?? []) {
-            if (element.typ === 'bild' && karta.has(element.fil)) {
-              element.fil = karta.get(element.fil)
-            }
-          }
-        }
-
-        const presentation = await skapaPresentation(data, {
-          titel: importerad.titel,
-          storlek: importerad.storlek,
-          tema: importerad.tema,
-          slides: importerad.slides,
-        }, { författare: aktuell.namn })
+        if (!buffer.length) return svara(res, 400, { fel: 'Tom fil' })
+        const typ = stig === '/api/ritningar/import' ? 'ritning' : 'presentation'
+        const fil = await driv.importeraGrafik(buffer, url.searchParams.get('namn') ?? '', typ, { författare: aktuell.namn })
         await synkaDrive()
-        return svara(res, 201, presentation)
+        return svara(res, 201, fil)
       }
 
       const presStrömTräff = stig.match(/^\/api\/presentationer\/([^/]+)\/strom$/)
