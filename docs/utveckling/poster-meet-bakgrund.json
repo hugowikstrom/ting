@@ -1,0 +1,37 @@
+[
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Bakgrunden skiljer nu ut dig från rummet",
+    "text": "Tidigare klippte Meet ut en fast oval mitt i bilden och lät resten vara bakgrund. Satt du vid sidan, lutade dig fram eller rörde armarna blev det fel. Nu lär sig ting hur ditt rum ser ut under de första sekunderna och klipper ut dig där du faktiskt är, med en mjuk kant som följer axlar, hår och armar. Mätt mot provsekvenser träffar masken rätt på 97 procent av bilden när du sitter still, mot 58 procent med den gamla ovalen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Tre bakgrunder att byta till, och tre styrkor på oskärpan",
+    "text": "Knappen Bakgrund i mötet erbjuder Ingen, Oskarp, Kontor, Himmel och Skog. Väljer du Oskarp kan du ställa styrkan på Lätt, Mellan eller Kraftig. De tre bilderna är ritade för ting och ligger på vår egen server. Valet gäller direkt och syns för de andra i mötet."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Välj bakgrund innan du går med, och slipp välja om",
+    "text": "Förhandsvisningen i lobbyn har samma bakgrundsval som mötet. Du ser hur du kommer att se ut innan någon annan gör det, och valet följer med in i rummet. Ting kommer ihåg vad du valde till nästa möte."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Läs in rummet när kanten behöver bli riktigt skarp",
+    "text": "I bakgrundsvalet finns Läs in rummet. Du får tre sekunders nedräkning, kliver ur bild, och ting sparar hur rummet ser ut tomt. Då blir kanten betydligt renare: i provsekvenserna stiger träffsäkerheten från 65 till 91 procent. Det hjälper särskilt om du sitter alldeles stilla eller har kläder i samma ton som väggen bakom. Det tar tre sekunder och behöver bara göras en gång per plats."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "meet",
+    "rubrik": "Bakgrunden hittar dig inte om du sitter alldeles stilla",
+    "text": "Urskiljningen bygger på att jämföra bilden med rummet, och rummet lär sig ting av att du rör dig. Den som sitter helt orörlig från första sekunden hittas inte: då visas kamerabilden orörd och gränssnittet ber dig röra dig lite. Samma sak gäller kläder i exakt väggens ton. Läs in rummet löser båda fallen. En inlärd modell skulle klara dem utan inläsning, men den skulle behöva en modellfil som ting inte har i dag."
+  }
+]
