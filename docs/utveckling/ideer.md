@@ -51,11 +51,19 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P3 Egen idé. Visa om en bifogad Drive-fil ändrats sedan brevet påbörjades och låt skribenten välja version.
 
 ## Meet
-- [ ] P1 Följ upp sporadisk timeout på första fjärrbilden vid parallella Chrome-tester. Båda separata omproven gick igenom.
-- [ ] P2 Kontrollera tangentbordsstyrning och genvägar för mikrofon och kamera.
+- [x] P1 Håll isär anslutningar vid återanslutning och avsluta sena kameraflöden. Rensa chatten vid rumsbyte och visa reaktioner på mobil.
+- [x] P2 Välj mikrofon och kamera före anslutning. Använd Ctrl/Cmd+D respektive Ctrl/Cmd+E i mötet som i [Google Meet](https://support.google.com/meet/answer/9298571?hl=en).
+- [ ] P1 Följ upp sporadisk timeout på första fjärrbilden under belastning. Ingen timeout i slutkörningen. Prova väntrum med två olika konton, riktiga enheter, skärmdelning och nätbortfall under chatt med bilaga.
+- [ ] P2 Lägg till tillfällig mikrofon medan en tangent hålls nere som i [Teams](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams) och en genväg för handuppräckning som i [Nextcloud Talk](https://docs.nextcloud.com/server/stable/user_manual/en/talk/call.html).
+- [ ] P3 Egen idé. Visa före anslutning vilka egna dokument som har osparade ändringar och kan behöva sparas före skärmdelning.
 
 ## Kalender
-- [ ] P1 Prova återkommande händelser vid sommartidsbyte.
+- [x] P1 Bevara seriestart, svar och mötesrum. Prova veckobyte vid sommartid, kort februari, skottår och tider över midnatt. Räkna även poster efter importgränsen.
+- [x] P2 Duplicera ett tillfälle och välj eget intervall. Jämför [ONLYOFFICEs återkommande händelser](https://helpcenter.onlyoffice.com/workspace/userguides/calendar-module/events/calendar-add-recurring-event).
+- [ ] P1 Varna före omladdning med osparade ändringar. Prova borttagning vid nätfel, pekdragning och tur och retur med ICS. Import förenklar serier till ett tillfälle.
+- [ ] P2 Redigera eller avboka bara en förekomst, hela serien eller alla följande som i [Google Kalender](https://support.google.com/calendar/answer/37115?hl=en-UG).
+- [ ] P2 Låt användaren granska dubbletter före import och hoppa över dem som i [Outlook](https://support.microsoft.com/en-us/outlook/delete-duplicate-calendar-items).
+- [ ] P3 Egen idé. Förhandsvisa kommande tillfällen på helgdagar, vid korta månader och tidsomställningar innan serien sparas.
 
 ## Uppgifter
 - [ ] P2 Utvärdera samlad flytt av markerade uppgifter.
@@ -69,4 +77,7 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 ## Startsidan, skalet och inloggningen
 - [x] P1 Behåll färgprovens färger i Svartvit.
 - [ ] P1 Kartlägg hur inloggade konton delar filer och vilka behörigheter som är avsedda. Skilj på intern åtkomst och publika delningslänkar.
-- [ ] P2 Prova fokusordning och tangentbordsval i appväxlaren på liten skärm.
+- [x] P1 Isolera fel per fillista, fånga skapandefel och hindra dubbla anrop. Förtydliga fel och fokus vid inloggning.
+- [x] P2 Sök på filnamn i startsidans tre listor. Styr appväxlaren med tangentbord även på liten skärm och lokalt.
+- [ ] P2 Visa senast öppnade filer med miniatyrer och mallar som i [LibreOffice Start Center](https://help.libreoffice.org/latest/en-US/text/shared/guide/startcenter.html). Ta med ritningar och ge möjlighet att fästa filer.
+- [ ] P3 Egen idé. En samlad vy inför nästa möte med inbjudan, senast ändrade underlag och ett tydligt besked om vad som finns tillgängligt utan nät.

@@ -2,6 +2,54 @@
 
 Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, Kalender, Uppgifter, Projekt, Kontakter, startsidan/skalet/inloggningen. Ta tre per varv och börja om efter skalet. Uppdatera även [idélistan](ideer.md).
 
+## 2026-12-20 · Varv 3 · Meet, Kalender och startsidan/skalet/inloggningen
+
+**Nästa varv börjar med Drive, Skrivaren och Kalkylark** om parallellvarvet för Uppgifter, Projekt och Kontakter är infört. Kontrollera sammanslagningen först, även posterna för /nytt. Börja sedan med blandade ZIP-urval, nätavbrott vid sparning och stor XLSX-import.
+
+### Meet
+
+- Mikrofon och kamera kan väljas i lobbyn och växlas med Ctrl/Cmd+D respektive Ctrl/Cmd+E i samtalet. Förhandsvisningen följer valen. Ett sent svar på en kameraförfrågan efter att man lämnat mötet stoppas. Vid insläpp skickas medieläget på nytt.
+- Utkast rensas vid rumsbyte. Långa namn och reaktioner ryms på mobil. En gammal anslutning kan inte längre koppla bort sin ersättare. Servern kontrollerar att en aktiv anslutning tillhör rätt konto även vid mötesåtgärder.
+- Fjärrvideo gav bild i sluttestet. Den tidigare sporadiska fördröjningen kunde inte återskapas och är inte avskriven. Chrome använde syntetisk kamera och mikrofon. Insläpp simulerades i webbläsartestet. Prova framöver hela väntrummet med två konton, fysisk skärmdelning och stora chattbilagor.
+
+### Kalender
+
+- Duplicera skapar en fristående händelse av det valda tillfället med deltagare men utan svar eller upprepning. En eventuell möteslänk får ett eget rum. Duplicering spärras medan sparning pågår. Intervall kan anges från 1 till 365 dagar, veckor, månader eller år.
+- Redigering av en serie bevarar första datumet, befintligt rum och deltagarnas svar. Svar sparas separat och uppdaterar versionen utan att flytta förekomsten. Händelser över veckogräns syns även när veckan börjar mitt i tillfället. En timme från 23.30 slutar nästa dag.
+- För korta månader används närmast möjliga dag i just den månaden. Mars återgår till den 31:a efter februari och skottår får tillbaka den 29:e. ICS-import redovisar även tolkade poster efter gränsen 200 och räknar bara lyckade förenklingar. Ett prov med 201 poster visade först fel totalsumma. En fil på 3 MiB avvisades med felbesked.
+- Kalendern använder lokala datum och tider. Vid omladdning försvinner osparade utkast. En ändring i en serie gäller hela serien. Prova även pekdragning och avbrott vid borttagning.
+
+### Startsida, skal och inloggning
+
+- Filnamnssökning filtrerar dokument, kalkylark och presentationer direkt på sidan. Övriga listor och applänkar finns kvar om en lista inte kan läsas. Dubbelklick gav två skapandeanrop före rättning. Nu spärras knappen under anropet och blir tillgänglig igen vid fel.
+- Appar och Mer flyttar fokus till första appen. Piltangenter, Home, End, Enter och mellanslag fungerar. Escape återför fokus till rätt knapp. Skalcachen höjdes till v13.
+- Inloggningen fick tydligare etiketter, större knappar, egen lokallänk, fältnära fel och fokus på beskedet om mejllänk. En lång adress ryms på mobil. Inga ändringar av autentiseringsreglerna. Riktig lösenordsinloggning och utloggning provades, mejlbegäran simulerades utan utskick.
+- Serverns befintliga modell är en delad arbetsyta för inloggade. Startsidan hämtar gemensamma listor trots rubriken Mina filer. Ingen ändring av delningsmodellen. Fullständig genomgång av publika länkar återstår.
+
+### Verifiering och gränser
+
+Chrome på demot på 8297 vid 390 och 1280 px i ljust och mörkt läge, samtliga tio teman för de nya funktionerna. Bland övriga prov i urval ingick tom sökning, långa namn, åäö och emoji, dubbelklick, ångra/gör om i textfält, tangentbord, bakåt, omladdning och två flikar med versionskonflikt. Alla funktioner och kantfall provades inte i alla kombinationer. Oberoende granskning ledde till extra kontroller för sena mediesvar, duplicering under sparning, månadsslut och mellanslag. Demot stoppades. Testobjekt kan finnas kvar i demokopian.
+
+Samtliga 18 webbläsarskript i package.json gröna med egna testservrar. Meet 18/18, Kalender 21/21, inloggning 14/14, teman 439/439 inklusive ofiltrerade färgprov i Svartvit. Wasm provade även filsökning och appväxlare fristående och under /lokalt/ vid 1440 och 390 px, omstart utan nät och återställning. Sist npm test 300/300 utan överhopp. Båda gamla Drive-testerna är gröna. I varv 1 togs SVG bort ur listan för direktvisning, MIME-identifieringen var korrekt. Inga nya Drive-ändringar behövdes.
+
+Lokala testloggar i var/design-kontroll/varv3/slut/. Ordinarie Git-index är skrivskyddat även för git reset. Kontrollera med GIT_INDEX_FILE="$PWD/var/design-kontroll/varv3/index" git status. Ordinarie status kan visa dubbla ändringar och redan incheckade nya filer som oregistrerade tills indexet återställts. Ingen push eller driftsättning.
+
+### Poster till Nytt i ting
+
+| Datum | Rubrik | Typ | App | Text |
+| --- | --- | --- | --- | --- |
+| 2026-12-20 | Välj ljud och bild före mötet | ny funktion | Meet | Ställ in mikrofon och kamera redan i förhandsvisningen. I mötet växlar du mikrofon med Ctrl+D och kamera med Ctrl+E. På Mac använder du Cmd. |
+| 2026-12-20 | Byt möte utan gamla utkast | rättning | Meet | Osända chattmeddelanden följer inte längre med till nästa rum. På mobilen går det lättare att nå reaktionerna. |
+| 2026-12-20 | Kopiera ett tillfälle | ny funktion | Kalender | Öppna händelsen och välj Duplicera. Du kan kopiera en enda träff ur en serie och välja en ny tid utan att ändra originalet. |
+| 2026-12-20 | Möte var tredje vecka | ny funktion | Kalender | Välj hur många dagar, veckor, månader eller år det ska vara mellan träffarna. |
+| 2026-12-20 | Rätt datum efter februari | rättning | Kalender | Ett månadsmöte den 31 januari hamnar på februaris sista dag och återgår till den 31 mars. Ändringar i serien behåller också möteslänken och deltagarnas svar. |
+| 2026-12-20 | Sök bland dina filer | ny funktion | Startsidan | Skriv en del av filnamnet under Mina filer för att söka i dokument, kalkylark och presentationer samtidigt. |
+| 2026-12-20 | Byt app med piltangenter | ny funktion | Skalet | Öppna Appar eller Mer, flytta med piltangenterna och välj med Enter. Escape tar dig tillbaka till knappen. Det fungerar även i ting lokalt. |
+| 2026-12-20 | Appar finns kvar vid läsfel | rättning | Startsidan | Om en fillista inte kan hämtas ser du ett besked vid listan och kan fortfarande öppna de andra apparna. |
+| 2026-12-20 | Tydligare hjälp när du loggar in | rättning | Inloggningen | Fel visas intill fältet du behöver ändra och försvinner när du skriver. Långa mejladresser ryms även på mobilen. |
+| 2026-12-20 | Kontrollera antalet efter import | iakttagelse | Kalender | Kalendern behandlar de första 200 händelserna den kan läsa ur en fil. Nu visar den också hur många den hittade totalt. Återkommande möten importeras som enstaka tillfällen. |
+| 2026-12-20 | Vad sparar tid i vardagen? | jämförelse | Meet, Kalender och startsidan | Google Meet har genvägar för ljud och bild som du nu också kan använda i ting. Två möjligheter vi saknar är att ändra bara en träff i en serie som i Google Kalender och att känna igen nyligen öppnade filer på miniatyrer som i LibreOffice. |
+
 ## 2026-12-20 · Varv 2 · Presentationer, Rita och Mail
 
 **Nästa varv börjar med Meet och Kalender.** Tredje platsen är Uppgifter enligt turordningen. Kontrollera först om parallellvarvet för Uppgifter, Projekt och Kontakter har införts och hoppa i så fall vidare till startsidan/skalet/inloggningen. Börja med fjärrvideo i Meet och återkommande kalenderhändelser över sommartidsbytet.
