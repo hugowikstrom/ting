@@ -694,8 +694,9 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   cellramar bevaras. Flytande tabeller och anpassade tabellstilar gör det
   inte. Tabellceller redigeras som en enda textruta i taget, men rader och
   kolumner kan infogas och tas bort från Tabell-menyn.
-- Sidhuvud och sidfot importeras som text; bilder i dem följer inte med och
-  de upprepas inte på varje utskriven sida.
+- Sidhuvud och sidfot importeras med justering, teckensnitt, styckeskuggning
+  (Words färgade band) och sidnummerfält, och upprepas på varje utskriven
+  sida. Bilder i dem följer inte med.
 - Skrivbordet är en startplats: dokument öppnas i skrivaren. Den gamla
   snabbeditorn finns inte kvar, eftersom den inte kunde bevara blockmodellen.
 - Exakt radbrytning och delning av ett stycke över en sidgräns kräver en
@@ -705,7 +706,17 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   utskrift får stycken och listor delas, men skärmvyn paginerar fortfarande
   per block.
 - Anpassade Word-stilar mappas till Normal eller närmaste rubriknivå.
-  Teckensnitt som inte finns på maskinen ersätts av webbläsaren.
+  Teckensnitt som inte finns på maskinen får en ersättningskedja i
+  `web/dokument/typsnitt.js`: Calibri→Carlito, Cambria→Caladea,
+  Arial→Liberation Sans, Times New Roman→Liberation Serif, Tahoma→DejaVu
+  Sans Condensed. Kedjan börjar alltid med det begärda snittet, så den
+  som har det installerat får det.
+- Flytande, ankrade objekt (Words textrutor och bilder med textomflöde)
+  läses som vanliga block i textflödet. Texten finns kvar men ligger i
+  flödet i stället för att svepas av brödtexten, så ett försättsblad eller
+  ett porträtt mitt i en spalt hamnar något annorlunda.
+- Fotnoter placeras längst ned på den sida där noten står, med avskiljande
+  linje och dokumentets egen notstil.
 - Jämförelsen bortser från 1×1-dekorationsbilder och räknar varje unik
   bildrelation en gång.
 
