@@ -130,3 +130,25 @@ test('avgruppering bevarar objektens rotation och roterar deras mittpunkter', as
   assert.equal(form.x, 25)
   assert.equal(form.y, -25)
 })
+
+test('bildbeskärning behåller andelar under en tiondel', () => {
+  const bild = {
+    typ: 'bild',
+    fil: UUID,
+    x: 0,
+    y: 0,
+    bredd: 1280,
+    hojd: 720,
+    beskarning: { vanster: 0, topp: 0.01614, hoger: 0.42317, botten: 0 },
+  }
+  const ren = saneraPresentation({ slides: [{ element: [bild] }] })
+  assert.deepEqual(ren.slides[0].element[0].beskarning, {
+    vanster: 0,
+    topp: 0.01614,
+    hoger: 0.42317,
+    botten: 0,
+  })
+  // Sanering ska vara idempotent: en sparad presentation får inte krympa
+  // beskärningen ytterligare varje gång den läses om.
+  assert.deepEqual(saneraPresentation(ren).slides, ren.slides)
+})

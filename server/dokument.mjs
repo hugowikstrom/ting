@@ -227,6 +227,14 @@ function saneraRun(run) {
   }
   const teckensnitt = saneraTeckensnitt(run.teckensnitt)
   if (teckensnitt) ut.teckensnitt = teckensnitt
+  // Utökat teckenavstånd i punkter (PPTX <a:rPr spc>), det som ger de små
+  // versala etiketterna i en presentation deras luft.
+  if (run.teckenavstand !== undefined) {
+    const avstånd = Number(run.teckenavstand)
+    if (Number.isFinite(avstånd) && avstånd !== 0) {
+      ut.teckenavstand = Math.round(tal(avstånd, -20, 100, 0) * 100) / 100
+    }
+  }
   const länk = saneraLänk(run.lank)
   if (länk) ut.lank = länk
   return ut
@@ -244,6 +252,7 @@ function runNyckel(run) {
     run.markering ?? '',
     run.storlek ?? '',
     run.teckensnitt ?? '',
+    run.teckenavstand ?? '',
     run.lank?.href ?? '',
   ])
 }

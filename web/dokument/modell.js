@@ -12,6 +12,7 @@ const FORMAT_NYCKLAR = [
   'markering',
   'storlek',
   'teckensnitt',
+  'teckenavstand',
 ]
 
 // Ord per minut vid tyst läsning av löpande text på svenska.

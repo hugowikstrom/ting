@@ -93,14 +93,57 @@ function saneraFyllning(varde) {
   return saneraFärg(varde) ?? '#e8f0fe'
 }
 
+// Linjens ändpunkter som andel av formens ruta (0–1). En importerad
+// kopplingslinje går mellan två hörn; en linje som ritats i ting saknar
+// punkterna och ritas vågrätt som förr.
+function saneraPunkt(punkt) {
+  if (!punkt || typeof punkt !== 'object') return null
+  return { x: tal(punkt.x, 0, 1, 0, 1e6), y: tal(punkt.y, 0, 1, 0, 1e6) }
+}
+
 function saneraLinje(linje) {
+  const fran = saneraPunkt(linje?.fran)
+  const till = saneraPunkt(linje?.till)
   return {
     farg: saneraFärg(linje?.farg) ?? '#1a73e8',
     bredd: tal(linje?.bredd, 0, 40, 2),
     stil: LINJESTILAR.has(linje?.stil) ? linje.stil : 'heldragen',
     ...(linje?.pilStart ? { pilStart: true } : {}),
     ...(linje?.pilSlut ? { pilSlut: true } : {}),
+    ...(fran && till ? { fran, till } : {}),
   }
+}
+
+// Textrutans inre marginal (PPTX <a:bodyPr lIns/tIns/rIns/bIns>) i bildpunkter.
+function saneraInsats(insats) {
+  if (!insats || typeof insats !== 'object') return null
+  const ut = {
+    vanster: tal(insats.vanster, 0, 400, 0, 100),
+    topp: tal(insats.topp, 0, 400, 0, 100),
+    hoger: tal(insats.hoger, 0, 400, 0, 100),
+    botten: tal(insats.botten, 0, 400, 0, 100),
+  }
+  return Object.values(ut).some((varde) => varde > 0) ? ut : null
+}
+
+const MAX_STYCKEN = 400
+
+// Stil per stycke: egen justering och indrag (PPTX <a:pPr algn/marL/indent>).
+// Ett negativt indent är ett hängande indrag — numret står kvar i
+// vänsterkolumnen medan resten av raderna löper i linje med texten.
+function saneraStycken(stycken) {
+  if (!Array.isArray(stycken)) return null
+  const ut = stycken.slice(0, MAX_STYCKEN).map((stil) => {
+    const ren = {
+      marL: tal(stil?.marL, 0, 4000, 0, 100),
+      indent: tal(stil?.indent, -4000, 4000, 0, 100),
+    }
+    if (['vanster', 'center', 'hoger', 'justera'].includes(stil?.justering)) {
+      ren.justering = stil.justering
+    }
+    return ren
+  })
+  return ut.some((stil) => stil.marL || stil.indent || stil.justering) ? ut : null
 }
 
 function saneraElement(element, budget, djup = 0) {
@@ -119,12 +162,20 @@ function saneraElement(element, budget, djup = 0) {
     rotation: tal(element.rotation, -360, 360, 0),
   }
 
+  const insats = saneraInsats(element.insats)
+  const stycken = saneraStycken(element.stycken)
+  const textStil = {
+    ...(insats ? { insats } : {}),
+    ...(stycken ? { stycken } : {}),
+  }
+
   if (element.typ === 'text') {
     return {
       ...grund,
       justering: saneraJustering(element.justering),
       lodratt: saneraLodratt(element.lodratt),
       runs: saneraRuns(element.runs),
+      ...textStil,
     }
   }
 
@@ -138,6 +189,7 @@ function saneraElement(element, budget, djup = 0) {
       justering: saneraJustering(element.justering),
       lodratt: saneraLodratt(element.lodratt),
       runs: saneraRuns(element.runs),
+      ...textStil,
     }
   }
 
@@ -183,12 +235,17 @@ function saneraElement(element, budget, djup = 0) {
 
   if (typeof element.fil !== 'string' || !UUID.test(element.fil)) return null
   const b = element.beskarning
+  // Beskärningen är en andel av bilden (0–0,99), inte en pixel. Med
+  // grundprecisionen (en decimal) avrundades varje beskärning till närmaste
+  // tiondel: 1,6 % blev 0 och 42,3 % blev 40 %. PPTX anger srcRect i
+  // hundratusendelar, så andelarna behöver samma upplösning som grupp-
+  // barnens xPct/yPct.
   const beskarning = b && typeof b === 'object'
     ? {
-      vanster: tal(b.vanster, 0, 0.99, 0),
-      topp: tal(b.topp, 0, 0.99, 0),
-      hoger: tal(b.hoger, 0, 0.99, 0),
-      botten: tal(b.botten, 0, 0.99, 0),
+      vanster: tal(b.vanster, 0, 0.99, 0, 1e6),
+      topp: tal(b.topp, 0, 0.99, 0, 1e6),
+      hoger: tal(b.hoger, 0, 0.99, 0, 1e6),
+      botten: tal(b.botten, 0, 0.99, 0, 1e6),
     }
     : null
   return {
