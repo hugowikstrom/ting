@@ -1,5 +1,5 @@
 import '../film.js'
-import { redigerbar, ritaLager, ritaKopplingar } from './lager.js'
+import { redigerbar, ritaKopplingar } from './lager.js'
 import { kopplaMarkering } from './markering.js'
 import { ritningTillSvg } from './svg.js'
 import { api, jsonKropp } from '../kontor/api.js'
@@ -327,7 +327,6 @@ function ritaAllt({ endastVal = false } = {}) {
   const valda = new Set(duk.valda())
   if (sida.element.some(el => valda.has(el.id) && !redigerbar(sida, el))) duk.avmarkera()
   duk.rita(index)
-  ritaLager(dukEl, sida)
   uppdateraKopplingsknapp()
   dukEl.style.zoom = String(skalaFörDuk())
   if (bildstatusEl) {
@@ -367,7 +366,6 @@ function ritaSlidlista() {
     thumb.style.height = `${data.storlek.hojd * skala}px`
     const stage = document.createElement('div')
     ritaSlide(stage, sida, data.storlek, null, { miniatyr: true })
-    ritaLager(stage, sida)
     stage.style.transform = `scale(${skala})`
     thumb.append(stage)
 
@@ -432,7 +430,6 @@ async function öppna(id) {
 
   sorterare = skapaSorterare({
     rot: sorterareEl,
-    efterRitning: ritaLager,
     påVäljBild: (i) => {
       index = i
       duk.avmarkera()
@@ -793,12 +790,14 @@ function visaMått() {
   for (const fält of måttfält) {
     fält.value = Math.round((element[fält.name] ?? 0) * 10) / 10
   }
+  mått.querySelector('#fastpunkt').value = element.fastpunkt ?? ''
   mått.showModal()
 }
 
 document.querySelector('#matt-avbryt').addEventListener('click', () => mått.close())
 mått.addEventListener('submit', () => {
   const nya = Object.fromEntries([...måttfält].map(fält => [fält.name, fält.valueAsNumber]))
+  nya.fastpunkt = mått.querySelector('#fastpunkt').value
   modell.uppdateraElement(index, duk.valtId(), nya)
   påÄndring('struktur')
 })
@@ -910,7 +909,6 @@ async function laddaNerPng() {
   // En fristående SVG ärver inte sidans CSS. Rita i originalstorlek utan
   // urval och handtag och bädda in dukens stilar och eventuella bilder.
   const stage = ritaSlide(document.createElement('div'), data.slides[index], data.storlek, data.tema)
-  ritaLager(stage, data.slides[index])
   const stil = document.createElement('style')
   const mall = document.querySelector('link[href$="/presentation/presentation.css"]').sheet
   stil.textContent = [...mall.cssRules]
@@ -963,6 +961,22 @@ async function laddaNerPng() {
   a.remove()
 }
 
+async function laddaNerOdg() {
+  await autosparning.vänta()
+  if (autosparning.harVäntande() || autosparning.ärKonflikt()) return besked.visa('Spara ritningen före export.')
+  try {
+    const svar = await fetch('/api/ritningar/' + ritning.id + '/odg')
+    if (!svar.ok) throw new Error()
+    const länk = document.createElement('a')
+    länk.href = URL.createObjectURL(await svar.blob())
+    länk.download = (titelFalt.value.trim() || 'ritning') + '.odg'
+    länk.click()
+    setTimeout(() => URL.revokeObjectURL(länk.href), 10000)
+  } catch {
+    besked.visa('Kunde inte exportera ODG. Kontrollera anslutningen och ritningens bilder.')
+  }
+}
+
 async function laddaNerSvg() {
   if (!modell) return
   const data = modell.data()
@@ -985,22 +999,6 @@ async function laddaNerSvg() {
 // --- Händelser ------------------------------------------------------
 
 kopplaMeny(document)
-
-// En grupp har ett eget id. Förhindra att kopplingar till gamla id:n
-// försvinner utan att användaren märker det.
-verktygsrad.addEventListener('click', e => {
-  const knapp = e.target.closest('[data-kommando="gruppera"], [data-kommando="avgruppera"]')
-  if (!knapp || !modell) return
-  const sida = modell.slide(index)
-  const valda = new Set(duk.valda())
-  if (sida.kopplingar?.some(par => par.some(id => valda.has(id)))) {
-    e.stopImmediatePropagation()
-    besked.visa('Ta bort kopplingarna före gruppering eller avgruppering.')
-  } else if (new Set(sida.element.filter(el => valda.has(el.id)).map(el => Boolean(el.underlag))).size > 1) {
-    e.stopImmediatePropagation()
-    besked.visa('Flytta objekten till samma lager före gruppering.')
-  }
-}, true)
 
 const filvaljare = document.querySelector('#filvaljare')
 filvaljare.addEventListener('change', async () => {
@@ -1184,6 +1182,7 @@ document.addEventListener('click', (händelse) => {
     stängSorterare()
     markeraAlla()
   } else if (kommando === 'ladda-ner') laddaNerPng()
+  else if (kommando === 'ladda-ner-odg') laddaNerOdg()
   else if (kommando === 'ladda-ner-svg') laddaNerSvg()
   else if (kommando === 'ta-bort') taBortRitning()
   else if (kommando === 'stang') window.location.href = '/'

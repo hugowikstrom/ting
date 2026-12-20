@@ -1,3 +1,4 @@
+import { skrivOdg, ODG_MIME } from './rita-odg.mjs'
 import { skapaSökindex } from './sok.mjs'
 import { kontrolleraOrigin } from './origin.mjs'
 import { createServer } from 'node:http'
@@ -880,6 +881,23 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         res.on('close', påStäng)
         anslutRitningStrom(id, { klientId, anvandare: aktuell, svar: res })
         return
+      }
+
+      const odg = stig.match(/^\/api\/ritningar\/([^/]+)\/odg$/)
+      if (odg && req.method === 'GET') {
+        const ritning = giltigtId(odg[1]) && await lasRitning(data, odg[1])
+        if (!ritning) return svara(res, 404, { fel:'Ritningen finns inte' })
+        let bytes
+        try {
+          bytes = await skrivOdg(ritning, id => driv.läsInnehåll(id))
+        } catch {
+          return svara(res, 422, { fel:'Kunde inte skapa ODG. Kontrollera ritningens bilder och storlek.' })
+        }
+        res.writeHead(200, {
+          ...SÄKERHETS_HUVUDEN, 'Content-Type':ODG_MIME, 'Cache-Control':'no-store',
+          'Content-Disposition':dispositionHuvud('attachment', (ritning.titel || 'ritning')+'.odg'),
+        })
+        return res.end(bytes)
       }
 
       const ritTraff = stig.match(/^\/api\/ritningar\/([^/]+)$/)

@@ -9,6 +9,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
+import { läsRitningSvg } from './rita-format.mjs'
 import { lasRitning, skapaRitning } from './rita.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { crc32, listaZipNamn, ZIP_GRANSER_KONTOR } from './ooxml/zip.mjs'
@@ -1060,7 +1061,9 @@ export function skapaDrive({
 
   async function importeraGrafik(data, namn, typ, alternativ) {
     await säkerställ()
-    const fil = tolkaImport(() => typ === 'ritning' || /[.]odp$/i.test(namn)
+    const fil = tolkaImport(() => typ === 'ritning' && /[.]svg$/i.test(namn)
+      ? läsRitningSvg(data, utanÄndelse(namn))
+      : typ === 'ritning' || /[.]odp$/i.test(namn)
       ? läsOdf(data, utanÄndelse(namn))
       : lasPptx(data, { titel: namn }))
     if (typ === 'ritning' ? !fil.sidor : !fil.slides) throw fel(400, 'Fel filtyp för den här appen.')

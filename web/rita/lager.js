@@ -1,6 +1,16 @@
-// Kopplingarna ligger bakom objekten och följer deras mittpunkter.
+// Kopplingarna ligger bakom objekten och följer deras fästpunkter.
 // Samma geometri används för miniatyrer, redigering och PNG.
 const SVG = 'http://www.w3.org/2000/svg'
+
+export function fästpunkt(el) {
+  const dx = (el.fastpunkt === 'hoger' ? 1 : el.fastpunkt === 'vanster' ? -1 : 0) * el.bredd / 2
+  const dy = (el.fastpunkt === 'botten' ? 1 : el.fastpunkt === 'topp' ? -1 : 0) * el.hojd / 2
+  const v = (el.rotation ?? 0) * Math.PI / 180
+  return {
+    x: el.x + el.bredd / 2 + dx * Math.cos(v) - dy * Math.sin(v),
+    y: el.y + el.hojd / 2 + dx * Math.sin(v) + dy * Math.cos(v),
+  }
+}
 
 export function redigerbar(sida, el) {
   return !el.underlag || !sida.underlag
@@ -40,10 +50,10 @@ export function ritaKopplingar(yta, sida) {
     const slut = objekt.get(b)
     if (!start || !slut || (sida.underlag === 'dolt' && (start.underlag || slut.underlag))) continue
     const linje = document.createElementNS(SVG, 'line')
-    linje.setAttribute('x1', start.x + start.bredd / 2)
-    linje.setAttribute('y1', start.y + start.hojd / 2)
-    linje.setAttribute('x2', slut.x + slut.bredd / 2)
-    linje.setAttribute('y2', slut.y + slut.hojd / 2)
+    linje.setAttribute('x1', fästpunkt(start).x)
+    linje.setAttribute('y1', fästpunkt(start).y)
+    linje.setAttribute('x2', fästpunkt(slut).x)
+    linje.setAttribute('y2', fästpunkt(slut).y)
     svg.append(linje)
   }
   yta.prepend(svg)

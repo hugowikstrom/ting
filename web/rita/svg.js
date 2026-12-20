@@ -8,6 +8,8 @@
 // filen på en maskin utan samma typsnitt kan raderna därför bli olika
 // långa, men brytpunkterna ligger kvar.
 
+import { fästpunkt } from './lager.js'
+import { POLYGONER } from './polygoner.js'
 import { ritaSlide } from '../presentation/duk.js'
 
 function fly(text) {
@@ -20,20 +22,6 @@ function fly(text) {
 
 function tal(värde) {
   return Math.round((Number(värde) || 0) * 100) / 100
-}
-
-// Polygonformerna är samma hörn som clip-path i presentation.css, i
-// procent av objektets ruta.
-const POLYGONER = {
-  triangel: [[50, 0], [100, 100], [0, 100]],
-  stjärna: [[50, 0], [61, 35], [98, 35], [68, 57], [79, 91], [50, 70], [21, 91], [32, 57], [2, 35], [39, 35]],
-  pil: [[0, 30], [60, 30], [60, 0], [100, 50], [60, 100], [60, 70], [0, 70]],
-  romb: [[50, 0], [100, 50], [50, 100], [0, 50]],
-  hexagon: [[25, 0], [75, 0], [100, 50], [75, 100], [25, 100], [0, 50]],
-  parallellogram: [[22, 0], [100, 0], [78, 100], [0, 100]],
-  chevron: [[0, 0], [78, 0], [100, 50], [78, 100], [0, 100], [22, 50]],
-  plus: [[35, 0], [65, 0], [65, 35], [100, 35], [100, 65], [65, 65], [65, 100], [35, 100], [35, 65], [0, 65], [0, 35], [35, 35]],
-  dubbelpil: [[0, 50], [22, 0], [22, 30], [78, 30], [78, 0], [100, 50], [78, 100], [78, 70], [22, 70], [22, 100]],
 }
 
 function streck(stil, bredd) {
@@ -207,7 +195,7 @@ function elementSvg(element, gradienter, bilder, elementNod, scenRuta) {
         bredd: Math.max(1, (barn.breddPct ?? 1) * element.bredd),
         hojd: Math.max(1, (barn.hojdPct ?? 1) * element.hojd),
       }
-      const barnNod = elementNod?.querySelectorAll('.p-grupp-barn')[i] ?? null
+      const barnNod = elementNod?.querySelectorAll(':scope > .p-grupp > .p-grupp-barn')[i] ?? null
       delar.push(elementSvg(absolut, gradienter, bilder, barnNod, scenRuta))
     }
     const vrid = rotation(element, element.x, element.y, element.bredd, element.hojd)
@@ -217,7 +205,7 @@ function elementSvg(element, gradienter, bilder, elementNod, scenRuta) {
   if (element.typ === 'bild') {
     const data = bilder.get(element.fil)
     if (!data) return ''
-    return `<image href="${fly(data)}" x="${tal(element.x)}" y="${tal(element.y)}"` +
+    return `<image href="${fly(data)}" data-bild="${fly(element.fil)}" x="${tal(element.x)}" y="${tal(element.y)}"` +
       ` width="${tal(element.bredd)}" height="${tal(element.hojd)}"` +
       ` preserveAspectRatio="none"${rotation(element, element.x, element.y, element.bredd, element.hojd)}/>`
   }
@@ -243,29 +231,32 @@ function gradientDefs(gradienter) {
 // Bilder bäddas in som data-URL:er så att filen står för sig själv.
 async function läsBilder(sida) {
   const bilder = new Map()
-  for (const element of sida.element ?? []) {
-    const alla = element.typ === 'grupp' ? element.barn ?? [] : [element]
-    for (const del of alla) {
-      if (del.typ !== 'bild' || !del.fil || bilder.has(del.fil)) continue
-      try {
-        const svar = await fetch(`/api/drive/objekt/${encodeURIComponent(del.fil)}/innehall`)
-        if (!svar.ok) continue
-        const blob = await svar.blob()
-        bilder.set(del.fil, await new Promise((klar, fel) => {
-          const läsare = new FileReader()
-          läsare.onload = () => klar(läsare.result)
-          läsare.onerror = fel
-          läsare.readAsDataURL(blob)
-        }))
-      } catch {
-        // Hoppa över bilden; resten av ritningen exporteras ändå.
-      }
+  async function läs(element) {
+    if (element.typ === 'grupp') {
+      for (const barn of element.barn) await läs(barn)
     }
+    if (element.typ !== 'bild' || bilder.has(element.fil)) return
+    const svar = await fetch(`/api/drive/objekt/${encodeURIComponent(element.fil)}/innehall`)
+    if (!svar.ok) throw new Error('Kunde inte läsa bilden')
+    const blob = await svar.blob()
+    bilder.set(element.fil, await new Promise((klar, fel) => {
+      const läsare = new FileReader()
+      läsare.onload = () => klar(läsare.result)
+      läsare.onerror = fel
+      läsare.readAsDataURL(blob)
+    }))
   }
+  for (const element of sida.element ?? []) await läs(element)
   return bilder
 }
 
 export async function ritningTillSvg(sida, storlek, tema = null) {
+  // Dolda objekt ska inte ens finnas i filens redigeringsdata.
+  const synliga = (sida.element ?? []).filter(el => !(el.underlag && sida.underlag === 'dolt'))
+  const idn = new Set(synliga.map(el => el.id))
+  sida = { id:sida.id, bakgrund:sida.bakgrund, underlag:sida.underlag,
+    element:synliga.sort((a,b) => Number(!!b.underlag) - Number(!!a.underlag)),
+    kopplingar:sida.kopplingar?.filter(par => par.every(id => idn.has(id))) }
   // Rita en kopia utanför synfältet för att mäta radbrytningen. Den måste
   // ligga i dokumentet och ha layout; display:none duger inte.
   const kopia = document.createElement('div')
@@ -292,8 +283,8 @@ export async function ritningTillSvg(sida, storlek, tema = null) {
       const start = objekt.get(a)
       const slut = objekt.get(b)
       if (!start || !slut || (dolda && (start.underlag || slut.underlag))) return ''
-      return `<line x1="${tal(start.x + start.bredd / 2)}" y1="${tal(start.y + start.hojd / 2)}"` +
-        ` x2="${tal(slut.x + slut.bredd / 2)}" y2="${tal(slut.y + slut.hojd / 2)}"` +
+      return `<line x1="${tal(fästpunkt(start).x)}" y1="${tal(fästpunkt(start).y)}"` +
+        ` x2="${tal(fästpunkt(slut).x)}" y2="${tal(fästpunkt(slut).y)}"` +
         ' stroke="#576975" stroke-width="3"/>'
     }).join('')
 
@@ -308,6 +299,12 @@ export async function ritningTillSvg(sida, storlek, tema = null) {
       '</svg>\n'
   } finally {
     kopia.remove()
+  }
+  if (crypto.subtle) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(svg))
+    const summa = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+    const data = fly(JSON.stringify({ storlek, sidor:[sida], summa }))
+    svg = svg.replace('</svg>', () => `<metadata id="ting-rita">${data}</metadata></svg>`)
   }
   return svg
 }

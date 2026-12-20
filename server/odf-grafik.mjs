@@ -1,5 +1,7 @@
 // ODP och ODG delar sid-, figur- och textmodellen i OpenDocument.
 // Mått i filen är fysiska. Rita och Presentationer använder CSS-pixlar.
+import { randomUUID } from 'node:crypto'
+import { kontrollsumma, återställRitning } from './rita-format.mjs'
 import { attribut as a, avkodaXml, barn, forsta, lokal, tolkaXml } from './ooxml/xml.mjs'
 
 const enheter = new Map([['cm',96/2.54], ['mm',96/25.4], ['in',96], ['pt',96/72], ['pc',16], ['px',1]])
@@ -275,6 +277,15 @@ function figur(nod, ctx, djup = 0) {
 
 export function läsGrafik(filer, rot, grafik, titel) {
   const ritning = lokal(grafik.namn) === 'drawing'
+  if (ritning && filer.has('Rita.json') && filer.has('styles.xml')) {
+    const data = JSON.parse(filer.get('Rita.json'))
+    if (data.summa === kontrollsumma(filer.get('content.xml'), filer.get('styles.xml'))) {
+      return återställRitning(data, titel, id => {
+        const namn = data.bilder[id]
+        if (namn?.startsWith('Pictures/'+id+'.') && /^Pictures\/[a-f0-9-]+\.(png|jpeg|webp|gif)$/i.test(namn)) return { namn:namn.slice(9), data:filer.get(namn) }
+      })
+    }
+  }
   const rötter = [forsta(rot,'document-content')]
   if (filer.has('styles.xml')) {
     const stilar = forsta(tolkaXml(avkodaXml(filer.get('styles.xml')), { textnoder:true }), 'document-styles')
@@ -301,13 +312,33 @@ export function läsGrafik(filer, rot, grafik, titel) {
         if (objekt) element.push({ ...objekt, underlag:true })
       }
     }
+    // Draw kan skriva kopplingen före båda formerna. Lös id:n sist.
+    const former = new Map()
+    const linjer = []
+    const kopplingar = []
     for (const del of sida.barn) {
       const objekt = figur(del,ctx)
-      if (objekt) element.push(objekt)
+      if (!objekt) continue
+      if (ritning) {
+        const id = a(del,'id')
+        if (id) former.set(id, objekt.id = randomUUID())
+        if (a(del,'layer') === 'Underlag') objekt.underlag = true
+        if (lokal(del.namn) === 'connector' && a(del,'type') === 'line') {
+          linjer.push({ del, objekt })
+          continue
+        }
+      }
+      element.push(objekt)
+    }
+    for (const { del, objekt } of linjer) {
+      const start = former.get(a(del,'start-shape'))
+      const slut = former.get(a(del,'end-shape'))
+      if (start && slut && start !== slut) kopplingar.push([start,slut])
+      else element.push(objekt)
     }
     const anteckningar = barn(forsta(sida,'notes'),'frame').filter(f => a(f,'class') === 'notes')
       .map(f => textfält(forsta(f,'text-box') ?? f,{},ctx).runs.map(r=>r.text).join('')).join('\n')
-    return { element, bakgrund, bakgrundAnpassad:!!bakgrund, anteckningar }
+    return { element, ...(kopplingar.length ? { kopplingar } : {}), bakgrund, bakgrundAnpassad:!!bakgrund, anteckningar }
   })
   const grund = { titel, storlek, bilder:[...ctx.bilder.values()] }
   return ritning ? { ...grund, typ:'ritning', sidor } : { ...grund, typ:'presentation', slides:sidor }

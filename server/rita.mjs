@@ -111,6 +111,7 @@ function saneraElement(element, räknare, djup = 0) {
   const grund = {
     id: idEllerNy(element.id),
     typ: element.typ,
+    ...(['topp','botten','vanster','hoger'].includes(element.fastpunkt) ? { fastpunkt:element.fastpunkt } : {}),
     ...(element.underlag === true ? { underlag: true } : {}),
     x: tal(element.x, -10000, 10000, 0),
     y: tal(element.y, -10000, 10000, 0),

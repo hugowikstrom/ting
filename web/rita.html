@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/kontor/mobil.css" />
   </head>
   <body class="kontor-app rita-app">
-    <input id="filvaljare" type="file" accept=".odg" hidden />
+    <input id="filvaljare" type="file" accept=".odg,.svg" hidden />
     <header class="topprad">
       <a class="logga" href="/" title="Till skrivbordet" aria-label="ting">t<span class="logga-i">i</span>ng</a>
 
@@ -33,8 +33,9 @@
           <summary>Arkiv</summary>
           <div class="meny-lista">
             <button type="button" data-kommando="ny">Ny ritning</button>
-            <button type="button" data-kommando="importera">Importera .odg…</button>
+            <button type="button" data-kommando="importera">Importera ODG eller SVG…</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner PNG</button>
+            <button type="button" data-kommando="ladda-ner-odg">Ladda ner ODG med alla lager</button>
             <button type="button" data-kommando="ladda-ner-svg">Ladda ner SVG</button>
             <button type="button" data-kommando="ta-bort">Ta bort ritningen</button>
             <button type="button" data-kommando="stang">Till skrivbordet</button>
@@ -223,7 +224,7 @@
         <h1>Ritningar</h1>
         <p>Rita på fri hand eller kombinera former och pilar. Dra en ram från en tom yta för att markera flera objekt.</p>
         <button id="ny-presentation" class="knapp" type="button">Ny ritning</button>
-        <button type="button" class="knapp" data-kommando="importera">Importera ODG…</button>
+        <button type="button" class="knapp" data-kommando="importera">Importera ODG eller SVG…</button>
         <div id="presentationslista" class="presentationslista" aria-label="Ritningar"></div>
       </section>
 
@@ -295,6 +296,15 @@
           <label class="dialog-falt">Höjd (px)<input name="hojd" type="number" step="0.1" min="1" max="20000" required></label>
           <label class="dialog-falt">Vinkel (°)<input name="rotation" type="number" step="0.1" min="-360" max="360" required></label>
         </div>
+        <label class="dialog-falt">Fästpunkt för kopplingar
+          <select id="fastpunkt">
+            <option value="">Mitten</option>
+            <option value="topp">Överkant</option>
+            <option value="botten">Underkant</option>
+            <option value="vanster">Vänster kant</option>
+            <option value="hoger">Höger kant</option>
+          </select>
+        </label>
         <div class="dialog-knappar">
           <button type="button" id="matt-avbryt">Avbryt</button>
           <button type="submit" class="knapp">Använd</button>

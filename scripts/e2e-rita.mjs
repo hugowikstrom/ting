@@ -126,9 +126,13 @@ async function kontrolleraMått(page) {
   await page.fill('#matt [name=x]', '420')
   await page.fill('#matt [name=bredd]', '160')
   await page.fill('#matt [name=rotation]', '12')
+  await page.selectOption('#fastpunkt', 'hoger')
   await page.click('#matt button[type=submit]')
   e2e.kolla('exakt position, bredd och rotation', await page.locator('#duk .vald').evaluate(el =>
     el.style.left === '420px' && el.style.width === '160px' && el.style.transform === 'rotate(12deg)'))
+  await meny(page, 'matt')
+  e2e.kolla('formens fästpunkt bevaras', await page.inputValue('#fastpunkt') === 'hoger')
+  await page.click('#matt-avbryt')
   await page.keyboard.press('Control+z')
 }
 
@@ -290,6 +294,22 @@ async function provaLager(page) {
   await meny(page, 'markera-alla')
   await meny(page, 'koppla')
   e2e.kolla('ta bort kopplingen mellan två objekt', await linje.count() === 0)
+  await meny(page, 'markera-alla')
+  await meny(page, 'gruppera')
+  await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent))
+  for (const format of ['svg', 'odg']) {
+    const väntar = page.waitForEvent('download')
+    await meny(page, 'ladda-ner-' + format)
+    const fil = await väntar
+    const bytes = await readFile(await fil.path())
+    if (format === 'svg') e2e.kolla('SVG tar med bilder även i undergrupper', bytes.includes('<image href="data:image/png'))
+    const svar = await page.request.post(new URL('/api/ritningar/import?namn=ny.' + format, page.url()).href, { data:bytes })
+    const ritning = await svar.json()
+    const sida = ritning.sidor?.at(format === 'svg' ? 0 : 1)
+    const barn = sida?.element[0]?.barn?.find(el => el.typ === 'grupp')?.barn
+    e2e.kolla(format + ' behåller grupper i två nivåer och bild', barn?.length === 4 && barn.some(el => el.typ === 'bild'), ritning.fel)
+    if (format === 'odg') e2e.kolla('ODG behåller alla sidor och kopplingen', ritning.sidor?.length === 3 && ritning.sidor[0].kopplingar?.length === 1)
+  }
 }
 
 async function main() {
