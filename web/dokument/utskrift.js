@@ -140,6 +140,14 @@ function styckedel(el, start, slut) {
   return del
 }
 
+// En ensam hänvisning sist i stycket hör alltid till den sista delen.
+// Övriga notankare behöver mätas var för sig innan stycket kan delas.
+function kanDelaStycke(el) {
+  if (el.querySelector('br')) return false
+  const ankare = el.querySelectorAll('[data-fotnot]')
+  return !ankare.length || (ankare.length === 1 && el.lastChild === ankare[0])
+}
+
 export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }) {
   // Noterna hämtas hem ur föregående omgångs spacers innan de tas bort.
   notMått.clear()
@@ -234,7 +242,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
         // Mät enskilda rader först när hela stycket inte får plats.
         const hel = höjdMedMarginal(sista, z)
         if (kursor + höjd + hel + reserv > tillgänglig && sista.matches('.dok-stycke') &&
-            !sista.dataset.hallIhop && !sista.querySelector('br, [data-fotnot]') && flytSlut <= kursor) {
+            !sista.dataset.hallIhop && kanDelaStycke(sista) && flytSlut <= kursor) {
           const rader = mätRader(sista, z)
           const min = sista.dataset.ensamRad ? 1 : 2
           höjd += rader.length >= 2 * min ? rader[min].höjd : hel
@@ -246,15 +254,17 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     // Mät och dela text med bibehållna format. En tidigare fotnot
     // tar bara plats på den första sidan av ett delat stycke.
     if (barn.matches('.dok-stycke') && kursor + blockHöjd + reserv > tillgänglig &&
-        !egnaNoter.length && flytSlut <= kursor && !barn.querySelector('br')) {
+        flytSlut <= kursor && kanDelaStycke(barn)) {
       const rader = mätRader(barn, z)
       const min = barn.dataset.ensamRad ? 1 : 2
       let start = 0
       let efter = barn
-      const utrymme = () => tillgänglig - (sidnoter.length ? reserv : 0)
+      const tidigare = sidnoter.length ? notHöjd(noter.global, sidnoter, z) : 0
+      const sista = egnaNoter.length ? notHöjd(noter.global, egnaNoter, z) : 0
+      const utrymme = () => tillgänglig - (sidnoter.length ? reserv : sista)
       while (rader.length - start >= 2 * min && kursor + blockHöjd - rader[start].höjd > utrymme()) {
         let slut = start + min
-        const ryms = i => kursor + rader[i].höjd - rader[start].höjd <= utrymme() + 0.1
+        const ryms = i => kursor + rader[i].höjd - rader[start].höjd <= tillgänglig - (sidnoter.length ? tidigare : 0) + 0.1
         if (!ryms(slut)) {
           if (!kursor) break
           lägg(barn)
@@ -269,7 +279,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
         // så att den inte täcker de sista redigerbara raderna.
         if (sidnoter.length) {
           markör.style.top = '0'
-          markör.style.height = reserv + 'px'
+          markör.style.height = tidigare + 'px'
           läggNoter(markör)
         }
         efter.after(markör)
@@ -279,6 +289,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
         flytSlut = 0
       }
       if (start) {
+        sidnoter.push(...egnaNoter)
         kursor = blockHöjd - rader[start].höjd
         continue
       }

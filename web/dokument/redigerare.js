@@ -708,13 +708,19 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
         if (stil.farg) el.style.color = stil.farg
       }
 
-      // Word räknar proportionellt radavstånd från typsnittets enkla
-      // rad, CSS från graden. 1,13 em uppskattar Arial/Liberation Sans.
-      // Låt blandade grader och tomrader behålla sina egna mått.
-      if (data.sida?.docxLayout && block.typ === 'stycke' && block.radavstand > 1 &&
-          stil?.teckensnitt === 'Arial' && block.runs?.some(run => run.text?.trim()) &&
-          block.runs.every(run => !run.teckensnitt && !run.storlek)) {
-        el.style.lineHeight = String(block.radavstand * 1.13)
+      // Word utgår från en enkel rad i typsnittet, CSS från graden.
+      // Vid 11 pt och 115 % motsvarar Tahoma ungefär 15,25 pt per rad.
+      // Arial ligger nära 14,5 pt. Även direktformaterad text kan dela snitt och grad.
+      if (data.sida?.docxLayout && block.typ === 'stycke' && block.radavstand > 1) {
+        const text = block.runs?.filter(run => run.text?.trim() && !run.upphöjd && !run.nedsänkt)
+        const snitt = text?.[0]?.teckensnitt || stil?.teckensnitt
+        const faktor = snitt === 'Tahoma' ? 1.206 : snitt === 'Arial' ? 1.145 : 0
+        if (faktor && text?.length && text.every(run =>
+          (run.teckensnitt || stil?.teckensnitt) === snitt && !run.storlek)) {
+          el.style.lineHeight = String(block.radavstand * faktor)
+          // Den lokala ersättaren för Tahoma är något bredare.
+          if (snitt === 'Tahoma') el.style.letterSpacing = '-0.01em'
+        }
       }
       if (block.stycketeckenGrad) {
         el.classList.add('dok-egen-grad')
@@ -728,6 +734,12 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
         el.append(nummer)
       }
       läggRuns(el, block.runs)
+      if (data.sida?.docxLayout) {
+        // Exponenter flyttas inom raden utan att öka radavståndet.
+        for (const tecken of el.querySelectorAll('[data-upphöjd], [data-nedsänkt]')) {
+          tecken.style.lineHeight = '0'
+        }
+      }
       registrera(el, index, null)
       return el
     }
@@ -737,6 +749,10 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       wrapper.className = block.checklista ? 'dok-lista-block dok-checklista' : 'dok-lista-block'
       wrapper.dataset.block = String(index)
       if (block.indrag) wrapper.style.marginLeft = `${block.indrag}px`
+      if (data.sida?.docxLayout) {
+        wrapper.style.marginBlock = '0'
+        if (data.stilar?.Normal?.storlek) wrapper.style.fontSize = `${data.stilar.Normal.storlek}pt`
+      }
       sättLuft(wrapper, block)
       const lista = document.createElement(block.ordnad ? 'ol' : 'ul')
       for (const [punktIndex, punkt] of block.punkter.entries()) {

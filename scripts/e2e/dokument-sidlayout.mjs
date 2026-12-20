@@ -21,6 +21,20 @@ export async function testaSidlayout(page, e2e) {
     skapaRedigerare({ rot, modell: { data: () => provdata } }).rita()
     const höjd = rot.firstChild.getBoundingClientRect().height
     const radmått = höjd > 37 && höjd < 40
+    provdata.block = [{ ...brödtext, runs: [
+      { text: 'Första raden\n', teckensnitt: 'Tahoma' },
+      { text: 'Andra raden', teckensnitt: 'Tahoma', fet: true },
+    ] }]
+    skapaRedigerare({ rot, modell: { data: () => provdata } }).rita()
+    const tahoma = rot.firstChild.getBoundingClientRect().height
+    provdata.block = [
+      { ...brödtext, runs: [{ text: 'm' }, { text: '2', upphöjd: true }] },
+      { typ: 'lista', punkter: [{ runs: [{ text: 'En punkt' }] }] },
+    ]
+    skapaRedigerare({ rot, modell: { data: () => provdata } }).rita()
+    const exponent = Math.abs(rot.firstChild.getBoundingClientRect().height - höjd / 2) < 0.1
+    const lista = getComputedStyle(rot.lastChild).marginTop === '0px' &&
+      getComputedStyle(rot.querySelector('li')).fontSize === getComputedStyle(rot.firstChild).fontSize
     const ankare = { id: 'a', sida: 'vanster', bredd: 120, hojd: 80, avstand: 10 }
     const block = [
       { ...p('Ett'), ankare }, { ...p('Två'), ankare }, p('Åäö 📝'),
@@ -70,6 +84,17 @@ export async function testaSidlayout(page, e2e) {
     rot.lastChild.style.cssText = 'height:20px;margin:0;padding:0;border:0'
     paginera({ rot, sida })
     const deladNot = rot.querySelector('.dok-sidspacer[data-radstart="4"] li')?.textContent === 'Första'
+    const avslut = [p('Före'), kedja[1], { typ: 'stycke', runs: [
+      { text: 'A\nB\nC\nD' }, { text: '*', fotnot: 'Sist' },
+    ] }]
+    skapaRedigerare({ rot, modell: { data: () => ({ block: avslut }) } }).rita()
+    rot.firstChild.style.height = '90px'
+    rot.children[1].style.height = '20px'
+    rot.children[2].style.cssText = 'font:16px/20px sans-serif'
+    paginera({ rot, sida })
+    paginera({ rot, sida })
+    const slutnot = rot.querySelector('.dok-sidspacer')?.dataset.radstart === '4' &&
+      rot.querySelector(':scope > .dok-noter li')?.textContent === 'Sist'
     rot.replaceChildren(titel)
     titel.style.cssText = 'font:16px/20px sans-serif'
     titel.textContent = Array(9).fill('Rad').join('\n')
@@ -103,8 +128,12 @@ export async function testaSidlayout(page, e2e) {
     }
     const utskrift = rader.join('') === titel.textContent && rader[0].trim().split('\n').length === 7 &&
       rader[1].trim().split('\n').length === 2
-    return { bildluft, radmått, deladNot, notordning, cellbild, cellgrad, sistaSidan, enSida, tabb, flyt, ihop, delad, utskrift, zoom }
+    return { slutnot, exponent, lista, tahoma, bildluft, radmått, deladNot, notordning, cellbild, cellgrad, sistaSidan, enSida, tabb, flyt, ihop, delad, utskrift, zoom }
   })
+  e2e.kolla('stycke med fotnot sist delas efter rubriken och noten följer sista raden', resultat.slutnot)
+  e2e.kolla('upphöjd siffra gör inte den importerade raden högre', resultat.exponent)
+  e2e.kolla('importerad lista får normalgrad utan extra marginal', resultat.lista)
+  e2e.kolla('två rader Tahoma 11 pt med 115 % radavstånd mäter cirka 30,5 pt', resultat.tahoma > 40 && resultat.tahoma < 41.5)
   e2e.kolla('luft före och efter bild i cell bevaras', resultat.bildluft)
   e2e.kolla('proportionellt radavstånd i importerad Arial räknar med radens luft', resultat.radmått)
   e2e.kolla('rubrik med två rader ryms efter en fotnot', resultat.deladNot)
