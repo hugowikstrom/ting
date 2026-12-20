@@ -1,7 +1,16 @@
 // Bygger en narrerad introduktionsfilm (MP4) från en lista "scener":
-// varje scen är en skärmbild + en text som läses upp med lokal TTS
-// (piper, OpenAI-kompatibelt API på aiserver-tts.service, port 8082).
-// Inget ljud eller videomaterial lämnar maskinen — allt körs lokalt.
+// varje scen är en skärmbild + en text som läses upp med TTS över ett
+// OpenAI-kompatibelt API. Utan inställningar används lokal piper
+// (aiserver-tts.service, port 8082) och inget lämnar maskinen. Med
+// TING_TTS_URL=https://api.openai.com och TING_TTS_NYCKEL skickas
+// berättartexten till OpenAI och läses med deras röster.
+//
+//   TING_TTS_URL      bas-URL (standard http://127.0.0.1:8082)
+//   TING_TTS_NYCKEL   API-nyckel, skickas som Bearer (ingen för lokal piper)
+//   TING_TTS_MODELL   modell (standard: samma som rösten, så fungerar piper)
+//   TING_TTS_ROST     röst
+//   TING_TTS_STIL     anvisning om tonfall (bara modeller som stöder det)
+//   TING_FILM_BREDD / TING_FILM_HOJD   bildstorlek (standard 1280 x 720)
 //
 //   node scripts/skapa-introfilm.mjs <scener.json> <output.mp4>
 //
@@ -19,12 +28,17 @@ const kör = promisify(execFile)
 
 const TTS_BAS = process.env.TING_TTS_URL || 'http://127.0.0.1:8082'
 const RÖST = process.env.TING_TTS_ROST || 'sv_SE-alma-medium'
+const MODELL = process.env.TING_TTS_MODELL || RÖST
+const NYCKEL = process.env.TING_TTS_NYCKEL || ''
+const STIL = process.env.TING_TTS_STIL || ''
+const BREDD = Number(process.env.TING_FILM_BREDD) || 1280
+const HÖJD = Number(process.env.TING_FILM_HOJD) || 720
 
 async function läsUpp(text, ut) {
   const r = await fetch(`${TTS_BAS}/v1/audio/speech`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: RÖST, voice: RÖST, input: text }),
+    headers: { 'content-type': 'application/json', ...(NYCKEL ? { authorization: `Bearer ${NYCKEL}` } : {}) },
+    body: JSON.stringify({ model: MODELL, voice: RÖST, input: text, ...(STIL ? { instructions: STIL } : {}) }),
     signal: AbortSignal.timeout(120_000),
   })
   if (!r.ok) throw new Error(`TTS ${r.status}: ${(await r.text()).slice(0, 300)}`)
@@ -65,7 +79,7 @@ async function main() {
         '-loop', '1', '-i', resolve(scen.bild),
         '-i', ljud,
         '-filter_complex',
-        `[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v]`,
+        `[0:v]scale=${BREDD}:${HÖJD}:force_original_aspect_ratio=decrease,pad=${BREDD}:${HÖJD}:(ow-iw)/2:(oh-ih)/2,setsar=1[v]`,
         '-map', '[v]', '-map', '1:a',
         '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
         '-c:a', 'aac', '-b:a', '160k',

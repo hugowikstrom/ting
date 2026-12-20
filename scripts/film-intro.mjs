@@ -17,6 +17,10 @@ import { ROT, skapaDataKatalog, skapaWebbläsare, startaServer } from './e2e/hja
 
 const kör = promisify(execFile)
 const UT = join(ROT, 'web/filmer')
+// TING_FILM_FORMAT=mobil ger stående filmer (720 x 1280) tagna i mobilbredd,
+// sparade som intro-<app>-mobil.mp4.
+const MOBIL = process.env.TING_FILM_FORMAT === 'mobil'
+const ÄNDELSE = MOBIL ? '-mobil' : ''
 const PAUS = 500
 
 async function laddaUpp(bas, stig, fil, namn) {
@@ -491,7 +495,9 @@ async function main() {
 
   try {
     for (const namn of namnlista) {
-      const kontext = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+      const kontext = await browser.newContext(MOBIL
+        ? { viewport: { width: 405, height: 720 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1280, height: 720 } })
       const page = await kontext.newPage()
       page.setDefaultTimeout(8000)
       const bild = async (del) => {
@@ -503,9 +509,11 @@ async function main() {
         const scener = await APPAR[namn](page, server.bas, bild)
         const scenfil = join(arbete, `${namn}.json`)
         await writeFile(scenfil, JSON.stringify(scener, null, 2))
-        const utfil = join(UT, `intro-${namn}.mp4`)
-        await kör(process.execPath, [join(ROT, 'scripts/skapa-introfilm.mjs'), scenfil, utfil])
-        await kör('ffmpeg', ['-y', '-i', utfil, '-vframes', '1', '-q:v', '4', join(UT, `intro-${namn}.jpg`)])
+        const utfil = join(UT, `intro-${namn}${ÄNDELSE}.mp4`)
+        await kör(process.execPath, [join(ROT, 'scripts/skapa-introfilm.mjs'), scenfil, utfil], {
+          env: { ...process.env, ...(MOBIL ? { TING_FILM_BREDD: '720', TING_FILM_HOJD: '1280' } : {}) },
+        })
+        await kör('ffmpeg', ['-y', '-i', utfil, '-vframes', '1', '-q:v', '4', join(UT, `intro-${namn}${ÄNDELSE}.jpg`)])
         console.log(`✔ ${namn}: ${scener.length} scener → ${utfil}`)
       } catch (fel) {
         misslyckade.push(namn)
