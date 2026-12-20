@@ -1041,3 +1041,32 @@
 .p-form-stjärna {
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
+
+#sokdialog {
+  width: 32rem;
+}
+
+.soktraffar {
+  display: grid;
+  max-height: 45dvh;
+  overflow: auto;
+  gap: 0.35rem;
+}
+
+.soktraffar button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  padding: 0.6rem;
+  font: inherit;
+  color: var(--bleck);
+  background: var(--papper);
+  border: 1px solid var(--linje);
+  border-radius: var(--knappradie);
+}
+
+.soktraffar button:is(:hover, :focus-visible) {
+  background: var(--accent-mjuk);
+  border-color: var(--accent);
+}

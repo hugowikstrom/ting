@@ -301,16 +301,24 @@ export function skapaModell(presentation) {
       const lista = d.slides[index]?.element
       const grupp = lista?.find((e) => e.id === id && e.typ === 'grupp')
       if (!grupp) return []
+      const vinkel = (grupp.rotation ?? 0) * Math.PI / 180
+      const cos = Math.cos(vinkel)
+      const sin = Math.sin(vinkel)
       const nya = (grupp.barn ?? []).map((barn) => {
         const { xPct, yPct, breddPct, hojdPct, ...rest } = barn
+        // Rotera barnets mittpunkt kring gruppens centrum.
+        const bredd = Math.max(1, breddPct * grupp.bredd)
+        const hojd = Math.max(1, hojdPct * grupp.hojd)
+        const dx = (xPct - 0.5) * grupp.bredd + bredd / 2
+        const dy = (yPct - 0.5) * grupp.hojd + hojd / 2
         return {
           ...rest,
           id: nyttId(),
-          x: Math.round(grupp.x + xPct * grupp.bredd),
-          y: Math.round(grupp.y + yPct * grupp.hojd),
-          bredd: Math.round(breddPct * grupp.bredd),
-          hojd: Math.round(hojdPct * grupp.hojd),
-          rotation: 0,
+          x: grupp.x + (grupp.bredd - bredd) / 2 + dx * cos - dy * sin,
+          y: grupp.y + (grupp.hojd - hojd) / 2 + dx * sin + dy * cos,
+          bredd,
+          hojd,
+          rotation: ((grupp.rotation ?? 0) + (barn.rotation ?? 0)) % 360,
         }
       })
       d.slides[index].element = [...lista.filter((e) => e.id !== id), ...nya]

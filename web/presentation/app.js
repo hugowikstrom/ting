@@ -9,6 +9,7 @@ import { skapaDuk, ritaSlide } from './duk.js'
 import { kopplaInteraktion } from './interaktion.js'
 import { kopplaVerktyg } from './verktygsrad.js'
 import { startaVisning } from './visning.js'
+import { sökBilder } from './sok.js'
 import { skapaSorterare } from './sorterare.js'
 import { öppnaPresentatörsvy } from './presentator.js'
 import { initieraKommentarer } from '../kontor/kommentarer.js'
@@ -360,6 +361,11 @@ function layoutEtikett(layout) {
 function ritaAllt({ endastVal = false } = {}) {
   if (!modell) return
   const data = modell.data()
+  if (!data.slides[index]) {
+    index = data.slides.length - 1
+    duk.avmarkera()
+  }
+  titelFalt.value = data.titel ?? ''
   duk.rita(index)
   dukEl.style.zoom = String(skalaFörDuk())
   if (bildstatusEl) {
@@ -507,18 +513,20 @@ async function öppna(id) {
   })
 
   autosparning = skapaAutosparning({
+    varnaVidOmladdning: true,
     data: () => {
       const json = modell.tillJson()
       json.titel = titelFalt.value.trim()
       return json
     },
-    spara: (json) => api(`/api/presentationer/${presentation.id}`, jsonKropp(json)),
+    spara: (json) => api(`/api/presentationer/${presentation.id}`, jsonKropp({ ...json, version: presentation.version })),
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         setStatus('Sparar…')
       } else if (status.typ === 'sparat') {
         modell.sättVersion(status.data.version)
         presentation.version = status.data.version
+        if (autosparning.harVäntande()) return
         setStatus(`Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {
         konflikt.hidden = false
@@ -590,11 +598,8 @@ function ansultLiveStrom(id) {
       return
     }
     if (!Number.isInteger(payload.version)) return
-    // Servern skickar händelsen till alla - även den flik som själv just
-    // sparade. Ge det lokala sparsvaret en liten försprång att hinna
-    // uppdatera `presentation.version` innan vi avgör om det här är en
-    // annan flik eller ett eko av vår egen sparning.
-    setTimeout(() => hanteraFjärrSparat(payload), 250)
+    // Även den egna sparningen aviseras, ibland långt före HTTP-svaret.
+    autosparning.inväntaKö().then(() => hanteraFjärrSparat(payload))
   })
 }
 
@@ -837,7 +842,6 @@ handoutSkrivUt?.addEventListener('click', () => window.print())
 
 function ångra() {
   if (modell?.ångra()) {
-    if (!modell.data().slides[index]) index = Math.max(0, modell.data().slides.length - 1)
     duk.avmarkera()
     ritaAllt()
     autosparning?.schemalägg()
@@ -846,7 +850,6 @@ function ångra() {
 
 function görOm() {
   if (modell?.görOm()) {
-    if (!modell.data().slides[index]) index = Math.max(0, modell.data().slides.length - 1)
     duk.avmarkera()
     ritaAllt()
     autosparning?.schemalägg()
@@ -884,6 +887,10 @@ async function laddaNer() {
     return
   }
   await autosparning?.vänta()
+  if (autosparning?.ärKonflikt() || autosparning?.harVäntande()) {
+    besked.visa('Spara klart ändringarna innan du laddar ner presentationen.')
+    return
+  }
   const a = document.createElement('a')
   a.href = `/api/presentationer/${presentation.id}/pptx`
   a.download = `${titelFalt.value.trim() || 'presentation'}.pptx`
@@ -994,9 +1001,26 @@ bildsok.addEventListener('input', () => {
   bildsokTimer = setTimeout(() => fyllBilder(bildsok.value.trim()), 250)
 })
 
+function öppnaSökning() {
+  sökBilder(modell.data().slides, (bild, id) => {
+    stängSorterare()
+    index = bild
+    duk.avmarkera()
+    ritaAllt({ endastVal: true })
+    if (id) duk.välj(id)
+    slidlista.querySelector('.aktiv')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    dukEl.focus({ preventScroll: true })
+  })
+}
+
 document.addEventListener('keydown', (händelse) => {
-  if (!modell) return
+  if (!modell || händelse.defaultPrevented || document.querySelector('dialog[open], .presentation-visning')) return
   const ctrl = händelse.ctrlKey || händelse.metaKey
+  if (ctrl && !händelse.shiftKey && händelse.key.toLowerCase() === 'f') {
+    händelse.preventDefault()
+    öppnaSökning()
+    return
+  }
   const iFält = Boolean(
     händelse.target.closest?.('input, textarea, select, [contenteditable="true"]'),
   )
@@ -1114,6 +1138,7 @@ document.addEventListener('click', (händelse) => {
     const panel = document.querySelector('.anteckningspanel')
     if (panel) panel.hidden = !panel.hidden
   }
+  else if (kommando === 'sok') öppnaSökning()
   else if (kommando === 'sorterare') växlaSorterare()
   else if (kommando === 'handout') öppnaHandout()
   else if (kommando === 'presentatorsvy') växlaPresentatörsvy()
