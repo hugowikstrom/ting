@@ -1960,6 +1960,13 @@ export function skapaModell(indata, {
     sammanstallningsval,
     sammanstall,
     sattVarde,
+    taEmotBlad(blad) {
+      // Äldre ångrasteg kan återställa hela blad och radera andras arbete.
+      historik.length = framtid.length = 0
+      data.blad = blad
+      omrakna()
+      meddela('urval')
+    },
     antalAngringssteg: () => historik.length,
     fyll,
     taBort,

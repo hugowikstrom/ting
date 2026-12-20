@@ -598,10 +598,30 @@ async function main() {
     await page2.goto(`${bas}/ark?id=${id}`)
     await page2.waitForSelector('.cell')
 
+    await skriv(page2, 4, 1, 'utkast', { enter: false })
+    await skriv(page, 4, 2, '42')
+    await sparat(page)
+    await vanta(1400)
+    await page2.keyboard.press('Escape')
+    await page2.locator('.cell[data-rad="4"][data-kol="2"]').filter({ hasText: /^42$/ }).waitFor({ timeout: 8000 })
+    kolla('avbrutet utkast följs av uppdatering från den andra fliken', await text(page2, 4, 2) === '42')
+    await skriv(page2, 3, 2, '=A3+5', { enter: false })
+    await skriv(page, 3, 1, '12')
+    await sparat(page)
+    await page2.keyboard.press('Enter')
+    await sparat(page2)
+    const ihop = JSON.parse(await readFile(join(dataDir, 'ark', `${id}.json`), 'utf8'))
+    kolla('samtidiga ändringar i olika celler bevaras och räknas om',
+      ihop.blad[0].celler.A3?.v === 12 && ihop.blad[0].celler.B3?.v === 17)
+    for (const sida of [page, page2]) {
+      await sida.reload()
+      await sida.waitForSelector('.cell')
+    }
+    await skriv(page2, 2, 2, '99', { enter: false })
     await skriv(page, 2, 2, '11')
-    await vanta(1200)
-    await skriv(page2, 2, 2, '99')
-    await vanta(1300)
+    await sparat(page)
+    await page2.keyboard.press('Enter')
+    await page2.waitForSelector('#konflikt', { timeout: 8000 })
 
     kolla('första fliken sparade', !(await page.locator('#konflikt').isVisible()))
     kolla('andra fliken får konflikt', await page2.locator('#konflikt').isVisible())

@@ -1,3 +1,4 @@
+import { sammanfogaCeller } from './sammanfoga.js'
 import { kopplaMeny } from '../kontor/meny.js'
 import { skapaAutosparning } from '../kontor/autosparning.js'
 import { api, jsonKropp } from '../kontor/api.js'
@@ -326,20 +327,29 @@ function visaKonflikt(namn) {
 }
 
 const autosparning = skapaAutosparning({
-  data: () => modell.tillJson(),
-  spara: async (data, slutspara) => {
+  data: () => ({ lokal: modell.tillJson(), nummer: andringsnummer }),
+  spara: async ({ lokal, nummer }, slutspara) => {
     if (harKonflikt) return { svar: { status: 409 } }
-    data.version = bok.version
-    return api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
-      ...jsonKropp(data), slutspara,
+    const skicka = data => api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
+      ...jsonKropp({ ...data, version: bok.version }), slutspara,
     })
+    const resultat = await skicka(lokal)
+    const annan = resultat.data?.aktuell
+    if (resultat.svar.status !== 409 || !annan || slutspara ||
+        nummer !== andringsnummer || interaktion.harUtkast()) return resultat
+    const blad = sammanfogaCeller(bok, lokal, annan)
+    if (!blad) return resultat
+    bok = annan
+    modell.taEmotBlad(blad)
+    interaktion.efterUrval({ scroll: false })
+    visaBesked('Ändringar från en annan flik har fogats in. Ångrahistoriken börjar om.')
+    return skicka(modell.tillJson())
   },
   påKonflikt: () => visaKonflikt(),
   påStatus({ typ, data, fel }) {
     if (harKonflikt) return
     if (typ === 'sparat') {
-      bok.version = data.version
-      bok.andrad = data.andrad
+      bok = data
       if (autosparning.harVäntande()) return
       ospard = false
       sparatFalt.textContent = `Sparat ${klockslag(data.andrad)}`
@@ -393,10 +403,11 @@ function ritaVisare(lista) {
   }
 }
 
-function schemaläggTystOmladdning() {
+function schemaläggTystOmladdning(version) {
   clearTimeout(tystOmladdningTimer)
   tystOmladdningTimer = setTimeout(() => {
-    if (ospard || harKonflikt || interaktion?.harUtkast()) return
+    if (ospard || harKonflikt || version <= bok.version) return
+    if (interaktion?.harUtkast()) return schemaläggTystOmladdning(version)
     window.location.reload()
   }, 1200)
 }
@@ -416,11 +427,8 @@ function öppnaStröm() {
   es.addEventListener('sparat', (händelse) => {
     const data = JSON.parse(händelse.data)
     if (!bok || data.version <= bok.version) return
-    if (ospard || interaktion?.harUtkast()) {
-      if (!harKonflikt) visaKonflikt(data.ändratAv)
-      return
-    }
-    schemaläggTystOmladdning()
+    // Sparsvaret innehåller hela den andra versionen vid konflikt.
+    schemaläggTystOmladdning(data.version)
   })
 }
 
