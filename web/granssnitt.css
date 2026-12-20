@@ -471,3 +471,11 @@ body :is(.topprad, .topp, .verktygsrad, .menyrad, .mail-nav, .kalender-sidopanel
 body :is(.topprad, .topp, .verktygsrad) :is(.knapp, .knapp-liten, .filmknapp) {
   border-radius: var(--knappradie);
 }
+
+@media screen and (max-width: 640px) {
+  body :is(input, select, textarea) { font-size: 16px !important; }
+  body :is(button, summary, a[href], select, textarea, input:not([type=hidden]), [role=button]) {
+    min-block-size: 44px !important;
+    min-inline-size: 44px !important;
+  }
+}

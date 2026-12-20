@@ -1,0 +1,203 @@
+.mobilrad, #mobil-bak { display: none; }
+
+@media screen and (max-width: 640px) {
+  :root {
+    --botten: calc(64px + env(safe-area-inset-bottom));
+    --topp: calc(56px + env(safe-area-inset-top));
+  }
+
+  body:has(#ting-skal) {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--botten) env(safe-area-inset-left);
+    height: 100dvh;
+  }
+
+  body .topprad, body.start .topp {
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 6px 10px;
+  }
+  .topprad a.logga { display: flex; align-items: center; }
+  #ting-skal { margin-inline-start: auto; }
+  .skal .skal-appar { display: none; }
+  .skal .skal-panel {
+    inset: auto 8px calc(var(--botten) + 6px) auto;
+    max-height: calc(100dvh - var(--topp) - var(--botten));
+    overflow: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(360px, 96vw);
+  }
+  .skal :is(.skal-teman, .skal-konto) {
+    top: var(--topp);
+    max-height: calc(100dvh - var(--topp) - var(--botten));
+    overflow: auto;
+  }
+  .skal .skal-app-namn { overflow-wrap: anywhere; }
+  .mobilrad {
+    position: fixed;
+    inset: auto 0 0;
+    height: var(--botten);
+    padding: 3px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--ark);
+    border-top: 1px solid var(--linje);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    z-index: 90;
+  }
+  .mobilrad .skal-app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    gap: 4px;
+    background: transparent;
+    border: 0;
+    font: 500 11px var(--granssnitt);
+    color: var(--bleck);
+  }
+  .mobilrad .skal-app-ikon { background: transparent; height: 26px; width: 46px; }
+  .mobilrad [aria-current] .skal-app-ikon { background: var(--accent-mjuk); }
+  body .ai-orb { bottom: calc(var(--botten) + 10px); }
+
+  body:has(#startvy[hidden], #brot .brot-skilj + .brot-knapp, .katalog-rad.vald, .mail-lasare.öppen) {
+    & .topprad .logga { display: none; }
+    & #mobil-bak {
+      display: block;
+      font-size: 24px;
+      color: var(--accent);
+      background: var(--accent-mjuk);
+      border: none;
+      border-radius: var(--knappradie);
+    }
+  }
+
+  body :is(.topprad .menyrad, .verktygsrad, .kalender-verktyg, .statusrad, .rum-kontroller, .drive-verktyg) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex-shrink: 0;
+    max-width: 100%;
+    height: auto;
+    justify-content: start;
+  }
+  :is(.menyrad, .verktygsrad, .kalender-verktyg, .rum-kontroller, .drive-verktyg) > * { flex-shrink: 0; }
+  .topprad .meny summary { display: grid; place-items: center; }
+  .topprad .meny-lista { top: calc(var(--topp) + 44px); z-index: 110; }
+  body:has(#startvy:not([hidden])) :is(.titel-falt, .topprad-hoger, #sparat, .verktygsrad, .formelrad, .statusrad) { display: none; }
+  body .formelrad { height: auto; }
+  body .startvy { padding: 22px; }
+  body .startvy-knappar { flex-wrap: wrap; }
+  body .topprad .sparat { max-width: 70px; overflow-wrap: anywhere; }
+  body .topprad .sokfalt { flex-basis: 100%; max-width: none; }
+  .kontakter-app .topprad #exportera-alla { display: grid; place-items: center; margin-left: 0; }
+  .kontakter-app .topprad .knapp-liten { padding-inline: 3px; width: 100%; }
+  .kontakter-app .kontakter-ram { grid-template: auto minmax(0,1fr) / minmax(0,1fr); }
+  .kontakter-ram:not(:has(.katalog-rad.vald)) .katalog-detalj,
+  .kontakter-ram:has(.katalog-rad.vald) > :not(.katalog-detalj),
+  .kontakter-app:has(.katalog-rad.vald) .topprad > :is(.knapp-liten, #sok),
+  .mail-app:has(.mail-lasare.öppen) :is(.mail-sok, .ai-orb, .lasare-stang) { display: none !important; }
+  .kontakter-ram .katalog-detalj { grid-row: 1 / -1; overflow-wrap: anywhere; }
+  .kontakter-ram .katalog-lista-wrap { min-height: 0; }
+  body :is(.mail-lasare, .uppgift-detalj) { width: 100%; top: var(--topp); bottom: var(--botten); }
+  body .mail-nav, .mail-nav #mappar, .mail-nav .etiketter {
+    flex-flow: row nowrap;
+    align-items: center;
+    width: auto;
+  }
+  body .mail-nav { overflow: auto; padding: 6px; }
+  .mail-nav :is(button, div, nav, p, span) { flex-shrink: 0; white-space: nowrap; }
+  body .kalender-verktyg { width: 100%; }
+  .kalender-verktyg #vyval { order: -1; }
+  .agenda-rad { grid-template-columns: 90px minmax(0, 1fr); gap: 4px; }
+  .agenda-meta { grid-column: 2; }
+  .agenda-titel { white-space: normal; overflow-wrap: anywhere; }
+  .kalender-verktyg #ny-handelse { order: -1; }
+  body .kontroll-popover { position: fixed; bottom: calc(var(--botten) + 70px); left: 8px; }
+  body dialog[open]:modal {
+    box-sizing: border-box;
+    margin: 0;
+    width: 100% !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    max-height: none !important;
+    border: 0;
+    border-radius: 0;
+    overflow: auto;
+    padding-block: calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-bottom));
+  }
+  dialog :is(input, select, textarea, form) { max-width: 100%; }
+
+  body.start .topp { padding-right: 64px; }
+  body.start .ai-orb { top: calc(6px + env(safe-area-inset-top)); bottom: auto; }
+  body:is(.meet-app, .mail-app, .kalender-app, .uppgifter-app, .kontakter-app) {
+    & #ting-skal { margin-right: 52px; }
+    & .ai-orb { top: calc(6px + env(safe-area-inset-top)); bottom: auto; right: 10px; width: 44px; height: 44px; }
+  }
+  body:has(.skal-panel:not([hidden])) .ai-orb { visibility: hidden; }
+  .drive-nav > * { flex: none; }
+  .mail-nav .etiketter:not([hidden]) { display: flex; margin: 0; }
+  .mail-nav .skriv-knapp { align-self: center; }
+  body:has(#rum:not([hidden])) .ai-orb { display: none; }
+  body :is(.presentation-redigerare, .presentation-redigerare.utan-slidpanel) { grid-template-columns: minmax(0,1fr); }
+  body .uppgiftslista-rot { min-width: 0; overflow: auto; }
+  body :is(.presentation-ram, .projekt-ram) { overflow: auto; }
+  .kontakter-app .topprad > .knapp-liten { white-space: normal; }
+  .kontakter-app .topprad #mobil-bak { flex: none; order: 0; }
+  .kontakter-app .az-skena { width: 48px; }
+  .kontakter-app .kontakter-nav { flex-wrap: nowrap; overflow-x: auto; }
+  .kontakter-nav > * { flex: none; }
+  .lasare-topp { flex-direction: column; }
+  .lasare-amne { overflow-wrap: anywhere; max-width: 100%; }
+  .lasare-atgarder { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; justify-content: start; }
+  .lasare-atgarder > * { flex: none; }
+  .projekt-ram :is(.uppgiftslista, .uppgiftslista-huvud) { min-width: 560px; }
+  .projekt-ram .uppgiftsrad { height: 44px; }
+  .projekt-ram .faltrad-sida, dialog .faltrad-sida { grid-template-columns: minmax(0,1fr); }
+  body .presentation-redigerare {
+    grid-template-rows: 100px minmax(240px, 1fr) 120px;
+    gap: 6px;
+    padding: 6px;
+  }
+  body .presentation-redigerare:not(:has(.anteckningspanel)) {
+    grid-template-rows: 130px minmax(240px, 1fr);
+  }
+  body .slidlista { grid-auto-columns: 96px; }
+  body .pres-status { flex-wrap: wrap; gap: 6px; }
+  body :is(.statusrad, .pres-status) { padding-right: 74px; }
+  body .ai-panel { max-height: calc(100dvh - var(--botten) - var(--topp)); overflow: auto; }
+  .kontakter-app .topprad:not(:has(~ .kontakter-ram .vald)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kontakter-app .topprad #ting-skal { grid-column: 2 / -1; }
+  .kontakter-app .topprad #sok { grid-column: 1 / -1; }
+  .kontakter-app .topprad .sidtitel { display: none; }
+  body .rum-kontroller #kontroll-lamna { order: -1; }
+  body .mobilrad .skal-rutnät { margin-block: 4px; }
+
+  /* Behåll en stor klickyta runt en liten kryssruta. */
+  body input[type=checkbox] {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  body input[type=checkbox]::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--damp);
+    border-radius: 4px;
+    text-align: center;
+    font: bold 16px/18px var(--granssnitt);
+  }
+  body input[type=checkbox]:checked::before {
+    content: "✓";
+    color: var(--ark);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+}
