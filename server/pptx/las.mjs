@@ -155,6 +155,21 @@ function läsRPr(rPr, tema) {
   if (strike && strike !== 'noStrike') ut.genomstruken = true
   const sz = attribut(rPr, 'sz')
   if (sz) ut.storlek = Math.round(tal(sz) / 100 * 10) / 10
+  // spc är utökat (eller minskat) teckenavstånd i hundradels punkter. Det är
+  // det som ger de små versala etiketterna i en pitch deras breda spärrning.
+  const spc = attribut(rPr, 'spc')
+  if (spc !== undefined) {
+    const avstånd = Math.round(tal(spc) / 100 * 100) / 100
+    if (avstånd) ut.teckenavstand = avstånd
+  }
+  // baseline flyttar texten upp eller ner; negativa värden är nedsänkt
+  // (CO₂), positiva upphöjt (m²).
+  const baseline = attribut(rPr, 'baseline')
+  if (baseline !== undefined) {
+    const värde = tal(baseline)
+    if (värde > 0) ut.upphöjd = true
+    else if (värde < 0) ut.nedsänkt = true
+  }
   const färg = färgFrånNod(forsta(rPr, 'solidFill'), tema)
   if (färg) ut.farg = färg
   const latin = forsta(rPr, 'latin')
@@ -164,8 +179,25 @@ function läsRPr(rPr, tema) {
   return ut
 }
 
+// OOXML:s standardmarginaler i en textruta när <a:bodyPr> saknar attributet:
+// 0,1 tum i sidled och 0,05 tum upptill och nedtill.
+const INSATS_STANDARD = Object.freeze({ l: 91440, t: 45720, r: 91440, b: 45720 })
+
+function pxExakt(emu) {
+  return Math.round((tal(emu) / EMU_PER_PX) * 100) / 100
+}
+
+function justeringAv(algn) {
+  if (algn === 'ctr') return 'center'
+  if (algn === 'r') return 'hoger'
+  if (algn === 'just') return 'justera'
+  if (algn === 'l') return 'vanster'
+  return null
+}
+
 function läsaTextBody(txBody, tema) {
   const runs = []
+  const styckestilar = []
   let justering = 'vanster'
   let justeringSatt = false
   let lodratt = 'topp'
@@ -175,19 +207,37 @@ function läsaTextBody(txBody, tema) {
   if (anchor === 'ctr') lodratt = 'mitten'
   else if (anchor === 'b') lodratt = 'botten'
 
+  const insats = {
+    vanster: pxExakt(attribut(bodyPr, 'lIns') ?? INSATS_STANDARD.l),
+    topp: pxExakt(attribut(bodyPr, 'tIns') ?? INSATS_STANDARD.t),
+    hoger: pxExakt(attribut(bodyPr, 'rIns') ?? INSATS_STANDARD.r),
+    botten: pxExakt(attribut(bodyPr, 'bIns') ?? INSATS_STANDARD.b),
+  }
+
   // Modellen har en justering per form. Den första styckenivåns algn vinner,
-  // i stället för att det sista stycket tyst skriver över de andra.
+  // i stället för att det sista stycket tyst skriver över de andra. Varje
+  // stycke får dessutom sin egen stil i styckestilar, med ett värde per rad
+  // (ett <a:br> ärver sitt styckes stil) så att index följer runs-listans
+  // radbrytningar.
   const stycken = barn(txBody, 'p')
   for (const [index, p] of stycken.entries()) {
     if (index) runs.push({ text: '\n' })
     const pPr = forsta(p, 'pPr')
-    const algn = attribut(pPr, 'algn')
+    const algn = justeringAv(attribut(pPr, 'algn'))
     if (!justeringSatt && algn) {
-      if (algn === 'ctr') justering = 'center'
-      else if (algn === 'r') justering = 'hoger'
-      else if (algn === 'just') justering = 'justera'
+      justering = algn
       justeringSatt = true
     }
+    const nivå = Math.max(0, Math.min(8, Math.round(tal(attribut(pPr, 'lvl')))))
+    const stil = {
+      ...(algn ? { justering: algn } : {}),
+      // Varje nivå utan eget marL dras in en halv tum, som i PowerPoint.
+      marL: pPr && attribut(pPr, 'marL') !== undefined
+        ? pxExakt(attribut(pPr, 'marL'))
+        : Math.round(nivå * 48 * 100) / 100,
+      indent: pxExakt(attribut(pPr, 'indent') ?? 0),
+    }
+    styckestilar.push(stil)
 
     // Läs barnen i dokumentordning så att a:br och a:fld hamnar på rätt
     // plats i texten. Tidigare lades fält efter alla runs.
@@ -195,6 +245,9 @@ function läsaTextBody(txBody, tema) {
       const namn = lokal(del.namn)
       if (namn === 'br') {
         runs.push({ text: '\n' })
+        // Raden efter en mjuk radbrytning hör till samma stycke och ska
+        // ritas med samma indrag.
+        styckestilar.push({ ...stil, indent: 0 })
         continue
       }
       if (namn === 'r') {
@@ -210,7 +263,21 @@ function läsaTextBody(txBody, tema) {
     }
   }
 
-  return { runs, justering, lodratt }
+  // En justering som är densamma som formens säger inget extra; bara
+  // stycken som avviker behöver en egen stil.
+  for (const stil of styckestilar) {
+    if (stil.justering === justering) delete stil.justering
+  }
+  const harStyckestil = styckestilar.some((stil) =>
+    stil.justering !== undefined || stil.marL || stil.indent)
+
+  return {
+    runs,
+    justering,
+    lodratt,
+    insats,
+    ...(harStyckestil ? { stycken: styckestilar } : {}),
+  }
 }
 
 function läsTema(zip) {
@@ -236,7 +303,10 @@ function läsTema(zip) {
   farger.bakgrund = farger.lt1 ?? standard.farger.bakgrund
   farger.text = farger.dk1 ?? standard.farger.text
   farger.accent = farger.accent1 ?? standard.farger.accent
-  const font = hitta(rot, 'minor')
+  // Elementet heter <a:minorFont>, inte <a:minor>; med det gamla namnet
+  // hittades brödtextens typsnitt aldrig och varje presentation fick tings
+  // standardsnitt i stället för filens eget.
+  const font = hitta(rot, 'minorFont') ?? hitta(rot, 'majorFont')
   return {
     typsnitt: attribut(forsta(font, 'latin'), 'typeface') || standard.typsnitt,
     farger,
@@ -362,18 +432,35 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
   const pilStart = harPil(forsta(ln, 'headEnd'))
   const pilSlut = harPil(forsta(ln, 'tailEnd'))
 
-  const { runs, justering, lodratt } = läsaTextBody(forsta(sp, 'txBody'), tema)
+  const txBody = forsta(sp, 'txBody')
+  const { runs, justering, lodratt, insats, stycken } = läsaTextBody(txBody, tema)
   const harText = runs.length > 0
+  const textStil = harText ? { insats, ...(stycken ? { stycken } : {}) } : {}
 
   let form = 'rektangel'
   if (geom === 'roundRect') form = 'rundad-rektangel'
   else if (geom === 'ellipse') form = 'ellips'
-  else if (geom === 'line' || geom === 'straightConnector1') form = 'linje'
+  // Alla kopplingsformer (straightConnector1, bentConnector2–5,
+  // curvedConnector2–5) ritas som en rak linje mellan ändpunkterna. Tidigare
+  // föll allt utom straightConnector1 ner på "rektangel" och ritades som en
+  // ruta med kant tvärs över bilden.
+  else if (geom === 'line' || /Connector\d*$/.test(geom)) form = 'linje'
   else if (geom === 'rightArrow' || geom === 'leftArrow') form = 'pil'
   else if (geom === 'triangle') form = 'triangel'
   else if (geom === 'star5' || geom === 'star4' || geom === 'star6') form = 'stjärna'
 
   const ärLinje = form === 'linje'
+  // En linje i OOXML går mellan två hörn i sin ruta; flipH/flipV säger
+  // vilka. Utan dem ritades varje linje vågrätt mitt i rutan, så en pil som
+  // pekar snett ner mot en annan form hamnade helt fel.
+  const vändH = ['1', 'true'].includes(attribut(xfrm, 'flipH'))
+  const vändV = ['1', 'true'].includes(attribut(xfrm, 'flipV'))
+  const ändpunkter = ärLinje
+    ? {
+      fran: { x: vändH ? 1 : 0, y: vändV ? 1 : 0 },
+      till: { x: vändH ? 0 : 1, y: vändV ? 0 : 1 },
+    }
+    : null
   const harForm = Boolean(fyllning) || (linjeFarg && linjeBredd > 0) || ärLinje || geom !== 'rect'
 
   if (harForm || !harText) {
@@ -391,10 +478,12 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
         bredd: Math.max(ärLinje ? 2 : 0, linjeBredd || 0),
         ...(ärLinje && pilStart ? { pilStart: true } : {}),
         ...(ärLinje && pilSlut ? { pilSlut: true } : {}),
+        ...(ändpunkter ?? {}),
       },
       justering,
       lodratt,
       runs,
+      ...textStil,
     }, transform)
   }
 
@@ -408,6 +497,7 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
     justering,
     lodratt,
     runs,
+    ...textStil,
   }, transform)
 }
 

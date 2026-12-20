@@ -1,0 +1,235 @@
+// Trohet mot förlagan vid pptx-import: styckeindrag, textrutans marginaler,
+// teckenavstånd, nedsänkt text, temats brödtextsnitt och pilar på sneda
+// kopplingslinjer. Filerna byggs här i koden, inte ur någon riktig
+// presentation.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { skrivZip } from '../../server/ooxml/zip-skriv.mjs'
+import { lasPptx } from '../../server/pptx/las.mjs'
+import { skrivPptx } from '../../server/pptx/skriv.mjs'
+
+const NS = [
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"',
+  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',
+  'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"',
+].join(' ')
+
+function tema(brodtext = 'Urbanist') {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Prov">
+ <a:themeElements>
+  <a:clrScheme name="Prov">
+   <a:dk1><a:srgbClr val="202020"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+   <a:dk2><a:srgbClr val="203020"/></a:dk2><a:lt2><a:srgbClr val="F0F0F0"/></a:lt2>
+   <a:accent1><a:srgbClr val="206050"/></a:accent1><a:accent2><a:srgbClr val="E0C0A0"/></a:accent2>
+   <a:accent3><a:srgbClr val="808080"/></a:accent3><a:accent4><a:srgbClr val="404040"/></a:accent4>
+   <a:accent5><a:srgbClr val="C0C0C0"/></a:accent5><a:accent6><a:srgbClr val="101010"/></a:accent6>
+   <a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink>
+  </a:clrScheme>
+  <a:fontScheme name="Prov">
+   <a:majorFont><a:latin typeface="Rubrikssnitt"/></a:majorFont>
+   <a:minorFont><a:latin typeface="${brodtext}"/></a:minorFont>
+  </a:fontScheme>
+ </a:themeElements>
+</a:theme>`
+}
+
+function byggPptx(spTree, { brodtext = 'Urbanist' } = {}) {
+  const poster = [
+    {
+      namn: 'ppt/presentation.xml',
+      data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<p:presentation ${NS}>
+ <p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst>
+ <p:sldSz cx="12192000" cy="6858000"/>
+</p:presentation>`),
+    },
+    {
+      namn: 'ppt/_rels/presentation.xml.rels',
+      data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+ <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
+ <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+</Relationships>`),
+    },
+    { namn: 'ppt/theme/theme1.xml', data: Buffer.from(tema(brodtext)) },
+    {
+      namn: 'ppt/slides/slide1.xml',
+      data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<p:sld ${NS}><p:cSld><p:spTree>
+ <p:nvGrpSpPr><p:cNvPr id="1" name="Shape 1"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+ <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+ ${spTree}
+</p:spTree></p:cSld></p:sld>`),
+    },
+    {
+      namn: 'ppt/slides/_rels/slide1.xml.rels',
+      data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`),
+    },
+  ]
+  return skrivZip(poster)
+}
+
+function bild(presentation) {
+  return presentation.slides[0]
+}
+
+test('blandade runs i samma stycke behåller sin ordning och sina egenskaper', () => {
+  const p = lasPptx(byggPptx(`
+ <p:sp><p:nvSpPr><p:cNvPr id="2" name="Rubrik"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="6096000" cy="914400"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/>
+   <a:p>
+    <a:r><a:rPr lang="en-US" sz="2800"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>Vi bygger, </a:t></a:r>
+    <a:r><a:rPr lang="en-US" sz="2800"><a:solidFill><a:srgbClr val="E8CBA8"/></a:solidFill></a:rPr><a:t>tillsammans</a:t></a:r>
+   </a:p>
+  </p:txBody></p:sp>`), { titel: 'prov' })
+
+  const text = bild(p).element.find((el) => el.typ === 'text')
+  assert.deepEqual(text.runs.map((run) => [run.text, run.farg]), [
+    ['Vi bygger, ', '#ffffff'],
+    ['tillsammans', '#e8cba8'],
+  ])
+  // Runs i samma <a:p> får ingen radbrytning mellan sig.
+  assert.ok(!text.runs.some((run) => run.text.includes('\n')))
+})
+
+test('textrutans marginaler läses, med OOXML:s standardvärden när de saknas', () => {
+  const p = lasPptx(byggPptx(`
+ <p:sp><p:nvSpPr><p:cNvPr id="2" name="Egen"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="3000000" cy="400000"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr lIns="91425" tIns="91425" rIns="91425" bIns="91425"/><a:lstStyle/>
+   <a:p><a:r><a:rPr lang="en-US" sz="1100"/><a:t>Egen marginal</a:t></a:r></a:p>
+  </p:txBody></p:sp>
+ <p:sp><p:nvSpPr><p:cNvPr id="3" name="Standard"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="0" y="600000"/><a:ext cx="3000000" cy="400000"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/>
+   <a:p><a:r><a:rPr lang="en-US" sz="1100"/><a:t>Standardmarginal</a:t></a:r></a:p>
+  </p:txBody></p:sp>`), { titel: 'prov' })
+
+  const [egen, standard] = bild(p).element
+  assert.deepEqual(egen.insats, { vanster: 9.6, topp: 9.6, hoger: 9.6, botten: 9.6 })
+  assert.deepEqual(standard.insats, { vanster: 9.6, topp: 4.8, hoger: 9.6, botten: 4.8 })
+
+  // Marginalerna följer med ut igen.
+  const igen = lasPptx(skrivPptx(p, new Map()), { titel: 'igen' })
+  assert.deepEqual(igen.slides[0].element[0].insats, egen.insats)
+})
+
+test('hängande indrag och egen justering per stycke bevaras tur och retur', () => {
+  const p = lasPptx(byggPptx(`
+ <p:sp><p:nvSpPr><p:cNvPr id="2" name="Lista"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="2000000"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/>
+   <a:p><a:pPr marL="457200" indent="-457200" algn="l"/><a:r><a:rPr lang="sv-SE"/><a:t>01 Första punkten</a:t></a:r></a:p>
+   <a:p><a:pPr marL="457200" indent="-457200" algn="l"/><a:r><a:rPr lang="sv-SE"/><a:t>02 Andra punkten</a:t></a:r></a:p>
+   <a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="sv-SE"/><a:t>Mitten</a:t></a:r></a:p>
+  </p:txBody></p:sp>`), { titel: 'prov' })
+
+  const text = bild(p).element[0]
+  assert.equal(text.justering, 'vanster')
+  assert.equal(text.stycken.length, 3)
+  assert.equal(text.stycken[0].marL, 48)
+  assert.equal(text.stycken[0].indent, -48)
+  assert.equal(text.stycken[0].justering, undefined)
+  assert.equal(text.stycken[2].justering, 'center')
+
+  const igen = lasPptx(skrivPptx(p, new Map()), { titel: 'igen' })
+  const text2 = igen.slides[0].element[0]
+  assert.equal(text2.stycken[1].marL, 48)
+  assert.equal(text2.stycken[1].indent, -48)
+  assert.equal(text2.stycken[2].justering, 'center')
+})
+
+test('en mjuk radbrytning ärver sitt styckes indrag', () => {
+  const p = lasPptx(byggPptx(`
+ <p:sp><p:nvSpPr><p:cNvPr id="2" name="Lista"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="2000000"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/>
+   <a:p><a:pPr marL="457200" indent="-457200"/><a:r><a:rPr lang="sv-SE"/><a:t>Rad ett</a:t></a:r><a:br/><a:r><a:rPr lang="sv-SE"/><a:t>Rad två</a:t></a:r></a:p>
+  </p:txBody></p:sp>`), { titel: 'prov' })
+
+  const text = bild(p).element[0]
+  assert.equal(text.stycken.length, 2)
+  assert.equal(text.stycken[0].indent, -48)
+  // Raden efter brytningen hör till samma stycke: samma vänstermarginal,
+  // men inget hängande indrag en gång till.
+  assert.equal(text.stycken[1].marL, 48)
+  assert.equal(text.stycken[1].indent, 0)
+})
+
+test('teckenavstånd och nedsänkt text läses och skrivs', () => {
+  const p = lasPptx(byggPptx(`
+ <p:sp><p:nvSpPr><p:cNvPr id="2" name="Etikett"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="400000"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/>
+   <a:p>
+    <a:r><a:rPr lang="en-US" sz="1000" spc="300"/><a:t>THE WHY</a:t></a:r>
+    <a:r><a:rPr lang="en-US" sz="1000"/><a:t> CO</a:t></a:r>
+    <a:r><a:rPr lang="en-US" sz="1000" baseline="-25000"/><a:t>2</a:t></a:r>
+   </a:p>
+  </p:txBody></p:sp>`), { titel: 'prov' })
+
+  const runs = bild(p).element[0].runs
+  assert.equal(runs[0].teckenavstand, 3)
+  assert.equal(runs[1].teckenavstand, undefined)
+  assert.equal(runs[2].nedsänkt, true)
+
+  const igen = lasPptx(skrivPptx(p, new Map()), { titel: 'igen' })
+  const runs2 = igen.slides[0].element[0].runs
+  assert.equal(runs2[0].teckenavstand, 3)
+  assert.equal(runs2[2].nedsänkt, true)
+})
+
+test('temats brödtextsnitt läses ur minorFont', () => {
+  const p = lasPptx(byggPptx(`
+ <p:sp><p:nvSpPr><p:cNvPr id="2" name="Text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+  <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="400000"/></a:xfrm>
+   <a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+  <p:txBody><a:bodyPr/><a:lstStyle/>
+   <a:p><a:r><a:rPr lang="sv-SE"/><a:t>Utan eget snitt</a:t></a:r></a:p>
+  </p:txBody></p:sp>`, { brodtext: 'Urbanist' }), { titel: 'prov' })
+
+  assert.equal(p.tema.typsnitt, 'Urbanist')
+  assert.equal(bild(p).element[0].runs[0].teckensnitt, 'Urbanist')
+})
+
+test('sneda kopplingslinjer med pilspets får rätt riktning och överlever export', () => {
+  const p = lasPptx(byggPptx(`
+ <p:cxnSp><p:nvCxnSpPr><p:cNvPr id="2" name="Pil"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+  <p:spPr><a:xfrm flipV="1"><a:off x="1000000" y="1000000"/><a:ext cx="2000000" cy="1200000"/></a:xfrm>
+   <a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>
+   <a:ln w="19050"><a:solidFill><a:srgbClr val="206050"/></a:solidFill><a:tailEnd type="triangle"/></a:ln>
+  </p:spPr></p:cxnSp>
+ <p:cxnSp><p:nvCxnSpPr><p:cNvPr id="3" name="Böjd"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+  <p:spPr><a:xfrm><a:off x="4000000" y="1000000"/><a:ext cx="1500000" cy="900000"/></a:xfrm>
+   <a:prstGeom prst="bentConnector3"><a:avLst/></a:prstGeom>
+   <a:ln w="12700"><a:solidFill><a:srgbClr val="206050"/></a:solidFill><a:headEnd type="arrow"/></a:ln>
+  </p:spPr></p:cxnSp>`), { titel: 'prov' })
+
+  const [sned, böjd] = bild(p).element
+  assert.equal(sned.form, 'linje')
+  assert.equal(sned.linje.pilSlut, true)
+  // flipV="1": linjen går från nedre vänstra hörnet upp till högra.
+  assert.deepEqual(sned.linje.fran, { x: 0, y: 1 })
+  assert.deepEqual(sned.linje.till, { x: 1, y: 0 })
+
+  // En böjd kopplingslinje ritades förut som en rektangel med kant.
+  assert.equal(böjd.form, 'linje')
+  assert.equal(böjd.linje.pilStart, true)
+  assert.deepEqual(böjd.linje.fran, { x: 0, y: 0 })
+
+  const igen = lasPptx(skrivPptx(p, new Map()), { titel: 'igen' })
+  const [sned2, böjd2] = igen.slides[0].element
+  assert.equal(sned2.linje.pilSlut, true)
+  assert.deepEqual(sned2.linje.fran, { x: 0, y: 1 })
+  assert.equal(böjd2.linje.pilStart, true)
+})

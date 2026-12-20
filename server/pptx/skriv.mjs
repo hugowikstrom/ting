@@ -66,8 +66,20 @@ function anchor(lodratt) {
   return 't'
 }
 
+// En linje som går från höger till vänster eller nerifrån och upp skrivs i
+// OOXML som en vanlig ruta med flipH/flipV.
+function vändning(elementData) {
+  const fran = elementData?.linje?.fran
+  const till = elementData?.linje?.till
+  if (!fran || !till) return {}
+  return {
+    ...(Number(fran.x) > Number(till.x) ? { flipH: '1' } : {}),
+    ...(Number(fran.y) > Number(till.y) ? { flipV: '1' } : {}),
+  }
+}
+
 function xfrmBlock(elementData, { förTavla = false } = {}) {
-  const xfrm = element('a:xfrm', { rot: rotVärde(elementData.rotation) },
+  const xfrm = element('a:xfrm', { rot: rotVärde(elementData.rotation), ...vändning(elementData) },
     sjalvstangande('a:off', { x: emu(elementData.x), y: emu(elementData.y) }) +
     sjalvstangande('a:ext', {
       cx: emu(elementData.bredd),
@@ -90,6 +102,9 @@ function skrivRPr(run, tema) {
   if (run.kursiv) attr.i = '1'
   if (run.understruken) attr.u = 'sng'
   if (run.genomstruken) attr.strike = 'sngStrike'
+  if (run.teckenavstand) attr.spc = String(Math.round(Number(run.teckenavstand) * 100))
+  if (run.upphöjd) attr.baseline = '30000'
+  else if (run.nedsänkt) attr.baseline = '-25000'
 
   const barn = []
   const färg = run.farg ?? tema?.farger?.text
@@ -102,16 +117,30 @@ function skrivRPr(run, tema) {
   return element('a:rPr', attr, barn.join(''))
 }
 
-function skrivRuns(runs, tema, justering = 'vanster') {
+function skrivRuns(runs, tema, justering = 'vanster', styckestilar = null) {
   const stycken = []
-  const pPrXml = justering && justering !== 'vanster'
-    ? element('a:pPr', { algn: algn(justering) })
-    : ''
   let aktuell = []
+
+  // Varje stycke kan ha egen justering och eget indrag; saknas en egen stil
+  // gäller formens justering.
+  const pPr = (index) => {
+    const stil = styckestilar?.[index] ?? null
+    const egen = stil?.justering ?? justering
+    // Justeringen skrivs ut för varje stycke, även vänsterställd. Utan den
+    // på det första stycket kan en inläsare ta ett senare styckes
+    // justering för hela formens.
+    const attr = { algn: algn(egen) }
+    if (stil?.marL) attr.marL = emu(stil.marL)
+    if (stil?.indent) attr.indent = emu(stil.indent)
+    return Object.keys(attr).length ? element('a:pPr', attr) : ''
+  }
 
   const avsluta = () => {
     const innehåll = aktuell.join('')
-    stycken.push(element('a:p', null, pPrXml + (innehåll || sjalvstangande('a:endParaRPr', { lang: 'sv-SE' }))))
+    stycken.push(element('a:p', null,
+      pPr(stycken.length) +
+      (innehåll || sjalvstangande('a:endParaRPr', { lang: 'sv-SE' })),
+    ))
     aktuell = []
   }
 
@@ -134,11 +163,21 @@ function skrivRuns(runs, tema, justering = 'vanster') {
 
 function skrivTxBody(elementData, tema, { text = false } = {}) {
   const runs = elementData.runs ?? []
-  const stycken = skrivRuns(runs, tema, elementData.justering)
+  const stycken = skrivRuns(runs, tema, elementData.justering, elementData.stycken)
+  const insats = elementData.insats
   const body = element('a:bodyPr', {
     wrap: 'square',
     anchor: anchor(elementData.lodratt),
-    ...(text ? { lIns: '45720', tIns: '27432', rIns: '45720', bIns: '27432' } : {}),
+    // En importerad textruta bär med sig sina egna marginaler; en ruta som
+    // ritats i ting får tings egna.
+    ...(insats
+      ? {
+        lIns: emu(insats.vanster ?? 0),
+        tIns: emu(insats.topp ?? 0),
+        rIns: emu(insats.hoger ?? 0),
+        bIns: emu(insats.botten ?? 0),
+      }
+      : text ? { lIns: '45720', tIns: '27432', rIns: '45720', bIns: '27432' } : {}),
   })
   return element('p:txBody', null, body + sjalvstangande('a:lstStyle') + stycken.join(''))
 }
@@ -176,13 +215,17 @@ function skrivSp(elementData, ctx, id) {
   const ln = element('a:ln', {
     w: String(Math.round((elementData.linje?.bredd ?? 1) * 9525)),
   },
-    elementData.linje?.bredd
+    (elementData.linje?.bredd
       ? element('a:solidFill', null,
         sjalvstangande('a:srgbClr', {
           val: (elementData.linje.farg ?? '#8c8c8c').slice(1),
         }),
       )
-      : element('a:noFill', null, ''),
+      : element('a:noFill', null, '')) +
+    // Pilspetsarna skrevs tidigare inte alls; en inläst pil försvann vid
+    // nästa export.
+    (elementData.linje?.pilStart ? sjalvstangande('a:headEnd', { type: 'triangle' }) : '') +
+    (elementData.linje?.pilSlut ? sjalvstangande('a:tailEnd', { type: 'triangle' }) : ''),
   )
 
   const spPr = element('p:spPr', null, xfrmBlock(elementData) + prstGeom + fyllning + ln)
