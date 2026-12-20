@@ -117,3 +117,23 @@ test('tom text och AI-fel ger tydliga svar', async () => {
     await s.stäng()
   }
 })
+
+test('AI visar lokala valideringsfel men inte interna detaljer', async t => {
+  const s = await starta({
+    tolkaOchSkapa: async (_, text) => {
+      if (text === 'kontakt') throw Object.assign(new Error('E-post saknas'), { status: 400 })
+      throw new Error('Internt testvärde')
+    },
+  })
+  t.after(s.stäng)
+  const skicka = body => fetch(s.bas + '/api/ai/text', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  })
+  const validering = await skicka({ text: 'kontakt' })
+  assert.equal(validering.status, 400)
+  assert.equal((await validering.json()).fel, 'E-post saknas')
+  const svar = await skicka({ text: 'test' })
+  assert.equal(svar.status, 502)
+  assert.doesNotMatch((await svar.json()).fel, /Internt testvärde/)
+  assert.equal((await skicka(null)).status, 400)
+})

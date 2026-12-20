@@ -125,9 +125,11 @@ export async function chatta({ meddelanden, tak = 6000, format = null, tid = 120
   })
   if (!r.ok) {
     const text = await r.text().catch(() => '')
-    const fel = new Error(`LLMGW ${r.status}: ${text.slice(0, 300)}`)
-    fel.status = r.status
-    throw fel
+    // Tjänstens svar kan innehålla delar av användarens text.
+    throw Object.assign(new Error(`Språkmodellens svarskod var ${r.status}`), {
+      status: 502,
+      provaUtanFormat: r.status === 400 || /response_format|json_object|json_schema|not support|unavailable/i.test(text),
+    })
   }
   const data = await r.json()
   return {
@@ -152,9 +154,7 @@ export async function transkribera(buffer, { mime = 'audio/webm', namn = 'tal.we
   })
   const text = await r.text().catch(() => '')
   if (!r.ok) {
-    const fel = new Error(`STT ${r.status}: ${text.slice(0, 300)}`)
-    fel.status = r.status
-    throw fel
+    throw Object.assign(new Error(`Taligenkänningens svarskod var ${r.status}`), { status: 502 })
   }
   let data = null
   try {
@@ -541,7 +541,7 @@ export async function tolkaOchSkapa(dataDir, text, { app = 'dokument', användar
   } catch (fel) {
     // Vissa leverantörer avvisar response_format. Schemat finns i
     // systemprompten, så ett försök utan räcker.
-    if (!/response_format|json_object|json_schema|not support|unavailable|400/i.test(fel.message)) {
+    if (!fel.provaUtanFormat) {
       throw fel
     }
     svar = await chatta({ meddelanden })

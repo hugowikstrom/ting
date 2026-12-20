@@ -123,7 +123,7 @@ function svaraAiFel(res, fel) {
   if (Number.isInteger(fel?.status) && fel.status >= 400 && fel.status < 500) {
     return svara(res, fel.status, { fel: fel.message })
   }
-  return svara(res, 502, { fel: `AI-tjänsten svarade inte: ${fel.message}` })
+  return svara(res, 502, { fel: 'AI-tjänsten svarade inte som väntat. Försök igen senare.' })
 }
 
 export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null }) {
@@ -605,8 +605,8 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
       // AI: tala eller klistra in, få ett nytt ting-objekt i rätt app.
       if (stig === '/api/ai/text' && req.method === 'POST') {
         const kropp = tolkaJson(await lasKropp(req))
-        const text = typeof kropp.text === 'string' ? kropp.text.trim() : ''
-        const app = AI_APPAR.includes(kropp.app) ? kropp.app : 'dokument'
+        const text = typeof kropp?.text === 'string' ? kropp.text.trim() : ''
+        const app = AI_APPAR.includes(kropp?.app) ? kropp.app : 'dokument'
         if (!text) return svara(res, 400, { fel: 'Ingen text att tolka' })
         if (text.length > 50_000) return svara(res, 413, { fel: 'Texten är för lång (högst 50 000 tecken)' })
         try {
@@ -614,7 +614,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           await synkaDrive()
           return svara(res, 201, resultat)
         } catch (fel) {
-          console.error('ai:', fel)
+          console.error('ai:', fel.code ?? fel.status ?? fel.name)
           return svaraAiFel(res, fel)
         }
       }
@@ -635,7 +635,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           await synkaDrive()
           return svara(res, 201, resultat)
         } catch (fel) {
-          console.error('ai:', fel)
+          console.error('ai:', fel.code ?? fel.status ?? fel.name)
           return svaraAiFel(res, fel)
         }
       }

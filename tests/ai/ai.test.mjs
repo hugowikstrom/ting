@@ -259,3 +259,13 @@ test('AI-data blir en presentation', async () => {
     await rm(dataDir, { recursive: true, force: true })
   }
 })
+
+test('transkribering lämnar inte ut svarets innehåll vid tjänstefel', async t => {
+  const { transkribera } = await import('../../server/ai.mjs')
+  t.mock.method(globalThis, 'fetch', async () => new Response('Privat transkript', { status: 403 }))
+  await assert.rejects(transkribera(Buffer.from('test')), fel => {
+    assert.doesNotMatch(fel.message, /Privat transkript/)
+    assert.equal(fel.status, 502)
+    return true
+  })
+})
