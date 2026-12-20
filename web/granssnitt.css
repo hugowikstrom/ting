@@ -399,3 +399,12 @@ body .skriv-knapp:hover {
   .topprad .titel { min-width: 0; width: 100%; }
   body .startvy { margin: 16px auto; }
 }
+
+@media screen and (max-width: 900px) {
+  body.kontor-app .verktygsrad {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .verktygsrad > * { flex-shrink: 0; }
+}

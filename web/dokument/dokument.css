@@ -181,7 +181,12 @@
   }
 }
 
+/* Behåll dokumentets tidigare tryck- och skärmfärger oberoende av ramen. */
 .dok-sida {
+  --ark: light-dark(#fff, #292a2d);
+  --bleck: light-dark(#202124, #e8eaed);
+  --damp: light-dark(#5f6368, #9aa0a6);
+  --linje: light-dark(#dadce0, #3c4043);
   position: relative;
   display: block;
   width: 794px;
@@ -481,24 +486,6 @@
   object-fit: cover;
   border-radius: 5px;
   background: var(--papper);
-}
-
-.startvy {
-  max-width: 44rem;
-  margin: 5vh auto 0;
-}
-
-.startvy h1 {
-  margin: 0 0 0.5rem;
-  font-family: var(--tecken);
-  font-size: 1.8rem;
-  color: var(--accent);
-}
-
-.startvy p {
-  margin: 0 0 1rem;
-  color: var(--damp);
-  line-height: 1.55;
 }
 
 .dokumentlista {
