@@ -4,11 +4,48 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
-Varv 10. Får nästa varv ändra `web/mail` för att koppla in sidvis hämtning i klienten? Filgränsen gjorde att detta varv stannade vid API-stöd och mätning. Delning, registreringspolicy och TURN ligger kvar hos ägaren.
+Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos ägaren.
 
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 11 · Drive, Mail och Kalkylark
+
+**Nästa varv** enligt ordinarie tur efter Kalkylark är Presentationer, Rita och Mail. Stäm av det parallella arbetet med Presentationer och Rita först. Följ upp sena avbrott, en stabil sidmarkör för Mail och tomma listsvar i Skrivaren. Frågan om Mail-klienten från varv 10 är besvarad med ja. Inga nya ägarbeslut krävs.
+
+### Avgränsning och underlag
+
+Målet var att snabbare kunna öppna stora mappar och inkorgar, kunna fortsätta efter ett skrivfel och få samma besked om kritiska uppgifter i Projekt. Inloggning, delning, registrering, TURN och produktionsdata lämnades orörda. Backlog-profilen gäller huvudträdet. Uppföljningen ligger här och i [idélistan](ideer.md). Parallellvarvets logg och idéer för Uppgifter, Projekt, Kontakter och skrivbordet är infogade sist i respektive fil. De beskriver läget då. Nytt i ting har tio nya poster och skalcachen är v37.
+
+### Första raden i Chrome
+
+Kör `node scripts/prestanda-listor.mjs` i isolerad testserver, 1280 × 800. Tid från navigering till bildrutan efter att en rad hade mått. Första körningen före och första efter. Byte avser okomprimerat svar för listan, inte all trafik. Samma maskin med varierande parallell last.
+
+| Vy | Antal | Tid före → efter (ms) | Byte före → efter | Rader före → efter |
+| --- | ---: | ---: | ---: | ---: |
+| Drive lista | 5 000 | 2 231 → 662 | 2 014 508 → 2 014 522 | 5 000 → 100 |
+| Mail | 2 000 | 1 080 → 339 | 1 496 905 → 37 491 | 2 000 → 50 |
+
+Rullningens 95:e percentil gick från 16,8 till 16,7 ms i Drive och låg kvar på 16,7 ms i Mail över 60 bildintervall med olika lång rullsträcka. Två ytterligare nystartade prov gav 665 och 906 ms för Drive och 366 och 434 ms för Mail. Rutnätet efter listan tog 207, 207 och 261 ms, då hade servern redan läst in mappen. En andra listöppning med varm server tog 222 ms. Ingen separat mätning av rutnät före ändringen.
+
+### Genomgång och återställning
+
+- **Drive.** Välj intervall om 100 objekt i lista och rutnät. Piltangenter korsar sidgränsen. Markera alla gäller hela mängden. En svensk namnjämförare återanvänds. Servern skickar fortfarande hela resultatet. Tidigare kunde ett misslyckat namnbyte synas som genomfört i minnet och samtidiga skrivningar krocka. Nu köas ändringar och namn publiceras efter lyckad skrivning. Enter bekräftar dialogen. Prov med skrivvägran, nytt försök, samtidig stjärna och namnbyte, oläsbar metadata vid start och synlig varning. Skadade objekt kräver återställning av administratör.
+- **Mail.** Visa fler eller J läser nästa sida. Sökning görs i hela mappen. Arkiv samlar arkiverade trådar och kan återföra dem. Prov med 2 000 trådar omfattade J/K över sidgränsen, Enter, läst, stjärna, oläst och sökning. Separat prov av ny leverans under omläsning över 200 trådar, flerval och avdubblering. Trasig utkastfil och avbrott lämnar brevet öppet för nytt försök. Hela brevlådan läses fortfarande på servern för varje sida. En borttagning mellan två sidfrågor kan ge en lucka fram till omläsning.
+- **Kalkylark.** Ett tomt svar kunde kvittera en sparning. En skadad fil fick samma besked som en saknad. Nu finns återförsök vid öppning, listning och sparning. Listprovet räknade rader innan svaret kom. Det provar nu även tomt svar och väntar på riktig rad efter nytt försök. Vid sparfel går det att hämta en .tingark-kopia och importera som nytt ark. En första höjning för alla nya ark bröt ett befintligt 413-test. Vanligt skapande behåller 8 MiB. Endast import med format=tingark tillåter samma 64 MiB som sparning. Prov med trasig fil, bevarat innehåll och återimport av drygt 9 MB inklusive formel, åäö, emoji och sista långa cellen. Kopian måste hämtas före stängning.
+- **Omstart.** `node scripts/prova-omstart.mjs` avslutar i varje fall en egen serverprocess vid filbytet efter temporär skrivning. Chrome utan tjänstearbetare visar felet med inmatningen kvar. Samma port och testkatalog, nytt försök i samma flik och omladdning bekräftade cellvärde, utkastämne och mappnamn. Kördes två gånger. Avser de tre beställda apparna och dessa skrivvägar. Det täcker inte varje skrivväg i hela sviten, verkligt strömavbrott, avbrott efter filbytet före svar, skador i giltig JSON med fel fält eller stängning av fliken under avbrottet. Flerstegsskrivningar i Drive behöver egna prov.
+- **Projekt.** Dubbel ram betyder noll dagars marginal till planens sista kalenderdag. Den gamla summan av arbetslängder kunde välja en lång tidig gren trots väntetid. Filtret, listan och schemat delar nu samma marginaler. En uppgift ärver minsta marginalen hos efterföljarna med respektive lediga dagar tillagda. Milstolpar på slutdagen räknas också. En slinga, även ett självberoende, ger okänd marginal och inga kritiska markeringar. Uppdaterade milstolpsprovet och schemaprovet och lade till en längre tidig gren mot en kort senare. Inga lagrade datum ändras. Ingen automatisk omplanering eller arbetskalender.
+
+### Kontroller
+
+Chrome mot demokopian på 8297 med inloggning. 390 och 1280 px, ljust och mörkt, alla tio teman för sidbyten i Drive, Arkiv i Mail och visning av Kalkylarks räddningsknapp. Nedladdning i Svartvit i alla fyra kombinationer. Vid upprepad hämtning i samma flik uteblev den elfte nedladdningen i två försök. Orsaken är inte fastställd. Övriga flöden provades i urval. Bland annat 102 undermappar med långa namn, sökning och bakåt, ångra/gör om, två flikar, avbruten omladdning i cell och dubbelklick vid sparning av ett långt utkast. Demoprocessen stoppad, provdata finns kvar i demokopian.
+
+Samtliga 20 webbläsarskript i package.json gick igenom, inklusive start och Wasm. Drive 90/90, Mail 95/95, Kalkylark 83/83, Projekt 114/114, Nytt 74/74 och teman 564/564. Mailprovet behöver hämta fler sidor för äldre brev och rulla fram Arkiv i mobilens mapprad. Efter rättningen av storleksgränsen kördes arkets API-prov och hela Kalkylarks webbläsarprov om. Sist npm test 562/562 utan överhopp. Lokala körloggar finns i var/design-kontroll/v11, slutlig enhetskörning i test2.
+
+De två äldre Drive-proven gäller SVG. De kände igen filinnehållet men direktvisning tilläts felaktigt före varv 1. Servern skickar numera SVG som bilaga. Ingen ändring av dessa prov eller MIME-koden. Svartvit behåller färgprovens färger även i mörkt läge.
+
+Git använder separat index i `var/design-kontroll/v11/index` eftersom ordinarie index för arbetsträdet är skrivskyddat. Vanligt `git reset --mixed HEAD` kunde inte skriva index.lock. När indexet blir skrivbart, kontrollera först om andra ändringar tillkommit. Nya genererade e2e-bilder ignoreras. Tidigare bilder är bevarade. Ingen push eller driftsättning.
 
 ## 2026-12-20 · Varv 10 · Startsidan, skalet, AI-panelen och kommentarerna
 
@@ -916,3 +953,216 @@ Samtliga 18 e2e-skript i package.json kördes inklusive Projekt, Rita och WASM. 
 Alla menyval och filformat har inte provats i varje kombination. Kodgranskningen fokuserade på redigering, sparning, vybyten, delning och serveranrop. Fullständig behörighetsgranskning och stor XLSX-import återstår. Inloggningsbeteendet och lagringsformaten är oförändrade.
 
 Git-registret för arbetsträdet var skrivskyddat. Incheckningarna ligger på design-lyft. Vid kvarvarande skrivskydd kan ett gammalt ordinarie index visa dubbla ändringar. Kontrollera git diff HEAD och oregistrerade filer före nästa varv. Separat index för detta varv finns i var/design-kontroll/varv1/index. Ingen push eller driftsättning.
+
+## Varv claude-4: korsgranskning och nya funktioner i Uppgifter, Projekt, Kontakter och skrivbordet
+
+Gren: `varv-claude` i arbetsträdet `/home/hugo/ting-claude`. Arbetet gjordes
+mot en egen demokopia på port 8295 med egen datakatalog; den skarpa tjänsten
+på port 8195 rördes inte.
+
+Uppdraget var att korsgranska Codex arbete i Uppgifter, Projekt, Kontakter och
+på startsidan, leta fel med verklig data, jämföra med etablerade program och
+sedan bygga två till tre nya funktioner per app.
+
+### Så granskades det
+
+En demokopia seedades med data som liknar skarp användning:
+
+- ett projekt med 300 uppgifter i tio beroendekedjor om trettio steg, åtta
+  faser och en milstolpe sist i varje kedja,
+- 2 000 importerade kontakter med å, ä, ö, emoji och avsiktliga dubbletter,
+  samt kontakter med och utan födelsedag,
+- återkommande uppgifter över månadsskifte, skottår och sommartidsskifte,
+- en post med ett unikt sökord i var och en av de elva apparna, för att pröva
+  den globala sökningen.
+
+Proven kördes i Chrome mot demokopian, på 1280 px och 390 px, i ljust och
+mörkt läge och i minst tre teman med Svartvit som ett av dem.
+
+### Fel som hittades och rättades
+
+Varje fel fick först en kontroll som visade felet, sedan en rättning, sedan en
+grön kontroll.
+
+#### 1. Månads- och årsserier drev bakåt för gott (Uppgifter)
+
+En uppgift som upprepades den 31:e varje månad gav kedjan
+`2026-01-31 → 2026-02-28 → 2026-03-28 → 2026-04-28 → …`: när februari klämde
+datumet till den 28:e räknades alla följande förekomster från det nya datumet.
+Samma sak för en årlig uppgift den 29 februari, som efter ett skottår aldrig
+kom tillbaka till den 29:e.
+
+Orsaken satt i `nastaUpprepning` i `web/kontor/tid.js`, som räknade från förra
+förekomsten. Rättningen ger serien ett ankare — ursprungsdagen — som ligger
+kvar så länge serien och förfallodagen är oförändrade, och som flyttas med om
+användaren byter datum eller intervall. Ankaret saneras i `server/lagring.mjs`
+och sätts i `server/uppgifter.mjs`. Kalenderns `upprepningsinstanser` skickar
+aldrig något ankare och påverkas därför inte.
+
+Kontroller: tre nya tester i `tests/uppgifter-api/upprepning.test.mjs`.
+
+#### 2. Utskrift kraschade i vyn Födelsedagar (Kontakter)
+
+Varken ett kort eller hela listan gick att skriva ut från Födelsedagar; sidan
+gav `Invalid time value` och utskriften avbröts. `skrivUt` skickade hela
+personen till `födelsedagsrad` i stället för personens `födelsedag`-objekt, så
+datumet blev `undefined`. Rättat, och `födelsedagsrad` tål nu skräp i stället
+för att kasta.
+
+Samtidigt hämtar utskriften av hela listan 200 poster per sida i stället för
+50: med 2 022 kontakter tog utskriften tidigare 41 anrop och 5,5 sekunder.
+
+Kontroller: två nya i `scripts/e2e-kontakter.mjs`.
+
+#### 3. Klardatum sattes aldrig, och fältet öppnades tomt (Projekt)
+
+En uppgift som markerades som klar fick inget klardatum, och en redan klar
+uppgift öppnades med tomt datumfält eftersom `visaKlardatum()` anropades före
+värdet sattes. Servern stämplar nu dagens datum vid övergången till klar
+(`server/projekt.mjs`), men hittar inte på ett datum åt en uppgift som redan
+var klar utan ett. Ett rensat datum förblir rensat.
+
+Kontroller: ett nytt test i `tests/projekt-api/api.test.mjs` och två nya i
+`scripts/e2e-projekt.mjs`.
+
+#### 4. Den lokala servern läste bara ett värde per parameter (WASM-läget)
+
+Upptäckt när `npm run e2e:wasm` kördes efter att urvalsexporten byggts.
+`wasm/karna.js` lade frågesträngens parametrar i en `Map`. En `Map` saknar
+`getAll` och kan bara hålla ett värde per namn, så `?id=a&id=b` gav ett
+undantag i stället för en fil, och `#exportera-alla` i Kontakter slutade
+fungera lokalt. Parametrarna hanteras nu av en egen klass som behåller alla
+värden och stöder `get`, `getAll`, `has` och iterering.
+
+Kontroll: `scripts/e2e/wasm-office.mjs` exporterar nu också ett urval med två
+`id` i frågesträngen och räknar korten i svaret.
+
+### Vad som prövades och visade sig vara i ordning
+
+Det här hittades inga fel i, och det är värt att skriva ned så att nästa varv
+inte gör om samma arbete:
+
+- **Kapplöpningar.** Två konton som samtidigt ändrar samma uppgift, bockar av
+  samma återkommande uppgift, ändrar samma projekt eller slår ihop samma
+  kontakter ger 200 och 409 — aldrig två svar som båda lyckas. Den avbockade
+  återkommande uppgiften gav exakt två förekomster, inte tre.
+- **Papperskorgen läcker inte.** En borttagen kontakt med unika värden i namn,
+  anteckning, telefon och grupp syns inte i personsökningen, grupplistan,
+  födelsedagarna, kontaktlistan, vCard-exporten eller vid direktläsning.
+- **Sammanslagning tappar inga fält.** Avvikande värden hamnar i anteckningen,
+  ett tredje telefonnummer listas, etiketter slås ihop.
+- **Global sökning.** Med en post per app hittades exakt elva träffar fördelade
+  över alla elva apparna, i både `ting`/1280 px och `svartvit`/390 px.
+- **Beläggningsräkningen** i uppföljningen räknar överlapp rätt, inklusive
+  gemensam slut- och startdag.
+- **Prestanda.** Projektet med 300 uppgifter laddar på 252 ms och ritar 290
+  staplar, 290 pilar och 300 listrader utan sidspill. Katalogen med 2 022
+  kontakter svarar på 122–170 ms.
+
+Uppföljning i varv 11. Beräkningen har nu ändrats enligt beskrivningen överst i loggen.
+
+En iakttagelse som inte rättades i parallellvarvet: `beräknaKritiskLinje` mäter varaktighet, inte
+planens datum, och ser därför inte luckorna i tidsplanen. Semantiken lämnades
+orörd eftersom befintliga tester bygger på den. I stället byggdes marginalen,
+som räknar på datumen och svarar på samma fråga ärligare. Båda visas nu.
+
+En andra iakttagelse: Uppgifter har inga underuppgifter i flera nivåer, bara
+ett platt `delmoment`-fält. Beskrivningen av tidigare varv stämmer inte på den
+punkten.
+
+### Nya funktioner
+
+#### Uppgifter
+
+- **Etiketter.** Fria ord på en uppgift, högst tio, sanerade och utan
+  dubbletter. Filterraden visar alla etiketter i arbetsytan; flera valda
+  etiketter smalnar av urvalet. Etiketter ingår i serverns `q`-sökning och
+  har en egen `etikett`-parameter. Nytt API: `GET /api/uppgifter/etiketter`.
+- **Klockslag på förfallodagen.** `forfallerTid` i formatet `TT:MM`, bara när
+  det finns ett förfallodatum. Styr sorteringen inom en dag och när en
+  påminnelse samma dag blir aktuell. Snabbtillägget tolkar "kl 14",
+  "klockan 9.30" och "kl. 07:05"; ett tal utan `kl` tolkas inte som en tid.
+- **Egna vyer.** Ett urval av vy, etiketter, prioritet, fritext och sortering
+  sparas i webbläsaren per konto, med namn, och går att ta bort.
+
+#### Projekt
+
+- **Marginal.** `beräknaMarginal` i `web/projekt/kritisklinje.js` räknar, per
+  uppgift, hur många dagar den kan dra över innan projektets sista dag
+  flyttar sig: glappet fram till närmaste efterföljare plus efterföljarens
+  egen marginal, eller avståndet till projektets sista dag för den som saknar
+  efterföljare. Vid en cykel ges en tom karta, som den kritiska linjen.
+  Visas som egen kolumn och förklaras i uppgiftsdialogen.
+- **Filter.** Fritext, fas, läge, egna uppgifter och "utan marginal". Lista
+  och schema följer samma urval; tomma faser faller bort ur ett urval.
+- **Tavla.** Tre kolumner efter läge, med dra-och-släpp på mus och en meny på
+  varje kort för pekskärm och tangentbord. Kolumnerna ligger under varandra
+  på telefon. Bara den synliga vyn ritas, så tavlan är snabb också i ett
+  projekt med 300 uppgifter (159 ms).
+
+#### Kontakter
+
+- **Företagsvy.** `GET /api/personer/foretag` ger företagen med antal, störst
+  först; stavningsvarianter räknas som ett företag och den vanligaste
+  stavningen vinner, med versal som skiljedomare vid lika. `GET /api/personer`
+  tar en `foretag`-parameter.
+- **Markera flera.** Kryssrutor på raderna, med export av urvalet som vCard
+  (`GET /api/personer/vcard?id=…`), gruppsättning och borttagning i ett svep.
+  Ändringarna körs en i taget eftersom servern är versionsstyrd, och det som
+  misslyckas räknas och redovisas.
+- **Tidslinje.** `GET /api/personer/:id/aktivitet` ger nu också de tjugo
+  senaste breven och mötena mellan den inloggade och personen. Riktningen
+  skrivs i ord: Skickat, Mottaget, Möte.
+
+#### Skrivbordet
+
+- **Veckoöversikt.** Möten, uppgifter som förfaller och födelsedagar de
+  närmaste sju dagarna, dag för dag med I dag och I morgon överst. Varje
+  källa läses för sig, så att resten visas om en faller bort. Visas inte alls
+  när det inte finns något att visa.
+- **Genvägar som går att rensa.** Ett kryss per rad och en knapp som rensar
+  hela listan över senast öppnade.
+
+### Teman och mobil
+
+Ingen av de nya delarna bär betydelse i färg ensam:
+
+- vald etikett har tjockare ram och fetare text, inte bara en fylld yta,
+- "ingen marginal" skrivs i ord, med fet stil och understrykning,
+- tavlans kort skriver "Försenad" och "Ingen marginal" i ord,
+- veckoöversiktens slag står i ord och skiljs dessutom åt av ramens form
+  (heldragen, streckad, dubbel bredd),
+- markerad kontaktrad har både fylld yta och en kant till vänster.
+
+Varje ny del har en kontroll som mäter det här i Svartvit, och en som mäter
+att 390 px inte spränger sidan.
+
+### Kontroller
+
+| Kontroll | Före | Efter |
+| --- | --- | --- |
+| `node --test 'tests/**/*.test.mjs'` | 508 gröna | 526 gröna |
+| `npm run e2e:uppgifter` | 100 | 111 |
+| `npm run e2e:projekt` | 93 | 114 |
+| `npm run e2e:kontakter` | 33 av 36 | 48 |
+| `npm run e2e:start` | fanns inte | 14 |
+| `npm run e2e:funktioner` | 13 | 13 |
+| `npm run e2e:responsiv` | 117 | 117 |
+| `npm run e2e:teman` | 564 | 564 |
+| `npm run e2e:auth` | 14 | 14 |
+| `npm run e2e:nytt` | 74 | 74 |
+| `npm run e2e:wasm` | grönt | grönt |
+
+`e2e:uppgifter`, `e2e:projekt` och `e2e:kontakter` kördes tre gånger var med
+samma resultat varje gång.
+
+Nya testfiler: `tests/uppgifter-api/etiketter.test.mjs`,
+`tests/projekt/marginal.test.mjs`, `tests/personer-api/foretag.test.mjs`.
+Nytt skript: `scripts/e2e-start.mjs`, inlagt i `npm run kontroll`.
+
+### Kvar att göra
+
+Se `ideer.md`. De tre tyngsta: arbetskalender med arbetsdagar i
+Projekt, underuppgifter i flera nivåer i Uppgifter och CardDAV i Kontakter.
+Kontakt utan e-postadress är blockerad i det här varvet eftersom den berör
+Mail och Kalender, som arbetades på parallellt.
