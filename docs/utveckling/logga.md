@@ -117,6 +117,14 @@ tvåvånings-g. Inga typsnittsfiler har lagts till: inget av de fria snitt som
 är metrikkompatibla med Georgia (Gelasio) finns i repot, och ett nytt
 typsnitt är ett eget beslut om licens och vikt som hör hemma hos Hugo.
 
+## Bilder
+
+Skärmbilder av toppraden före och efter ligger i
+`var/design-skarmbilder/logga/` (utanför git): startsidan, Drive, Kalkylark,
+Mail, Kalendern, en delad fil och inloggningen i temana ting, 8-bit och
+Flower Power, plus mobilbredd för varje sida och en bild på ett öppet
+dokument på telefon, där bakåtknappen står bredvid loggan.
+
 ## Testet
 
 `npm run e2e:logga` (`scripts/e2e-logga.mjs`) går igenom alla sidor i alla tio
