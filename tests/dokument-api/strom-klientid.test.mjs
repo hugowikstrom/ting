@@ -67,6 +67,30 @@ test('en annan användare kan inte ta över ett klient-id och koppla bort ström
   hugosStröm.stoppa()
 })
 
+// Kalkylark har en egen strömkod med samma klient-id ur deltagarhändelsen.
+test('ett upptaget klient-id nekas också i Kalkylark', async (t) => {
+  const s = await startaAuth()
+  t.after(s.stäng)
+  const hugo = await s.loggaIn()
+  const anna = await s.loggaIn('test-anna@example.org')
+
+  const skapad = await s.json('/api/ark', {
+    ...jsonInit({ titel: 'Delad bok' }, 'POST'),
+    headers: { 'content-type': 'application/json', cookie: hugo.cookie },
+  })
+  assert.equal(skapad.svar.status, 201)
+  const stig = `/api/ark/${skapad.data.id}/strom?klient=samma-klient`
+
+  const hugosStröm = öppna(s.bas, stig, hugo.cookie)
+  await vänta(150)
+  const annasStröm = öppna(s.bas, stig, anna.cookie)
+  await annasStröm.klar
+  assert.match(annasStröm.händelser.join(''), /upptaget/)
+  await vänta(150)
+  assert.equal(hugosStröm.ärStängd(), false, 'Hugos ström ska fortfarande vara öppen')
+  hugosStröm.stoppa()
+})
+
 test('samma användare får återansluta med samma klient-id', async (t) => {
   const s = await startaAuth()
   t.after(s.stäng)
