@@ -199,7 +199,7 @@ function uppdateraVy() {
   vyTitel.textContent = vyNamn()
 }
 
-function ritaTomt(text = 'Inga uppgifter här.') {
+function ritaTomt(text = 'Skriv en uppgift i fältet ovan och välj Lägg till.') {
   visaTomt(listaEl, 'Inga uppgifter', text)
   antalEl.textContent = ''
 }
