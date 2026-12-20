@@ -791,10 +791,19 @@ export function lasPptx(buffer, { titel = '' } = {}) {
   }
 
   const slides = []
+  // läsSlide tolkar om bildens XML plus layout och mall varje gång den
+  // anropas. Utan tak och utan att hoppa över dubbletter kan en liten
+  // presentation.xml peka tusentals sldId på samma stora bilddel och låta
+  // servern tolka den om och om igen. En giltig fil har en del per bild.
+  const lästa = new Set()
   for (const sldId of hittaAlla(rot, 'sldId')) {
+    if (slides.length >= 500) break
     const rel = rels.get(attribut(sldId, 'r:id') ?? attribut(sldId, 'id'))
     if (!rel || rel.extern) continue
-    const slide = läsSlide(zip, normaliseraMål('ppt', rel.target), ctx)
+    const mål = normaliseraMål('ppt', rel.target)
+    if (lästa.has(mål)) continue
+    lästa.add(mål)
+    const slide = läsSlide(zip, mål, ctx)
     if (slide) slides.push(slide)
   }
 

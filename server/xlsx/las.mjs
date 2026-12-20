@@ -775,8 +775,15 @@ function lasBlad(data, delade, format, raknare = { antal: 0, tak: Infinity }) {
   const doldaKolumner = []
   const doldaBredder = {}
   const cols = forsta(ark, 'cols')
+  // Varje <col> täcker ett intervall, och intervallen får överlappa. Utan
+  // tak blir arbetet antal noder × 16 384 kolumner, och doldaKolumner växer
+  // obegränsat (jämför radernas tak på 100 000 längre upp). Taket ligger
+  // långt över vad verkliga filer behöver: 16 384 kolumner är ett helt ark.
+  const MAX_KOLUMNVARV = 1_000_000
+  let kolumnvarv = 0
   if (cols) {
     for (const nod of barn(cols, 'col')) {
+      if (kolumnvarv >= MAX_KOLUMNVARV) break
       const min = Number(attribut(nod, 'min'))
       const max = Number(attribut(nod, 'max'))
       if (!Number.isInteger(min) || min < 1) continue
@@ -789,12 +796,13 @@ function lasBlad(data, delade, format, raknare = { antal: 0, tak: Infinity }) {
       else if (verklig !== null) pixlar = verklig
       else continue
 
-      for (let k = min; k <= slut; k++) {
+      for (let k = min; k <= slut && kolumnvarv < MAX_KOLUMNVARV; k++) {
+        kolumnvarv += 1
         kolumnbredder[nummerTillKolumn(k)] = pixlar
         // En dold kolumn är dold, inte smal: den verkliga bredden följer
         // med vid sidan om, så att kolumnen får den tillbaka när den visas.
         if (dold) {
-          doldaKolumner.push(k)
+          if (doldaKolumner.length < 16_384) doldaKolumner.push(k)
           if (verklig !== null && sant(attribut(nod, 'customWidth'))) {
             doldaBredder[nummerTillKolumn(k)] = verklig
           }

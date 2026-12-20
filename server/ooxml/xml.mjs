@@ -109,6 +109,15 @@ function lasAttribut(text, nod) {
   }
 }
 
+// Varje element blir ett objekt med en egen attributkarta och barnlista, så
+// en XML-del full av tomma taggar växer till långt mer minne än filen är
+// stor (`<w:p/>` är sex byte och blir ett par hundra). Nedströms finns tak
+// på block, celler och objekt, men de prövas först när hela trädet är byggt
+// — därför behövs taket redan här, annars tar en liten fil slut på minnet.
+// Taket ligger med god marginal över verkliga filer: ett kalkylark med
+// importgränsens 200 000 celler ger i storleksordningen en miljon element.
+const MAX_ELEMENT = 2_000_000
+
 export function tolkaXml(text, { textnoder = false } = {}) {
   if (typeof text !== 'string') {
     throw new Error('XML-tolken väntar sig en sträng')
@@ -118,6 +127,7 @@ export function tolkaXml(text, { textnoder = false } = {}) {
   const stack = [rot]
   const n = text.length
   let i = 0
+  let element = 0
 
   const laggTillText = (bit, rå = false) => {
     if (!bit) return
@@ -217,6 +227,9 @@ export function tolkaXml(text, { textnoder = false } = {}) {
       continue
     }
     const namn = namnMatch[0]
+    if (++element > MAX_ELEMENT) {
+      throw new Error('XML-filen har för många element')
+    }
     const nod = nyNod(namn)
     lasAttribut(inre.slice(namn.length), nod)
 

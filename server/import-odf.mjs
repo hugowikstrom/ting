@@ -11,12 +11,25 @@ function antal(nod, namn, max) {
   return n
 }
 
-function text(nod) {
+// Samma budgetmönster som celltext längre ner: taket per nod räcker inte,
+// för många korta text:s-noder bygger tillsammans en godtyckligt lång text
+// ur en liten fil. Budgeten delas av hela dokumentet.
+function text(nod, budget = { kvar: Infinity }) {
+  const dra = (antalTecken) => {
+    budget.kvar -= antalTecken
+    if (budget.kvar < 0) throw new Error('Dokumentets text är för lång')
+  }
   switch (lokal(nod.namn)) {
-    case 's': return ' '.repeat(antal(nod, 'c', 256))
+    case 's': {
+      const blanksteg = antal(nod, 'c', 256)
+      dra(blanksteg)
+      return ' '.repeat(blanksteg)
+    }
     case 'tab': return '\t'
     case 'line-break': return '\n'
-    default: return nod.text + nod.barn.map(text).join('')
+    default:
+      dra(nod.text.length)
+      return nod.text + nod.barn.map((del) => text(del, budget)).join('')
   }
 }
 
@@ -106,9 +119,14 @@ export function läsOdf(data, titel, { kalkylark = false, maxCeller = 200000 } =
   const kropp = forsta(forsta(rot, 'document-content'), 'body')
   if (kalkylark && !forsta(kropp, 'spreadsheet')) throw new Error('Filen är inget kalkylark')
   if (!kalkylark && forsta(kropp, 'text')) {
-    const block = Array.from(stycken(kropp), p => ({
-      typ: lokal(p.namn) === 'h' ? 'rubrik' : 'stycke', runs: [{ text: text(p) }],
-    }))
+    // Samma tak som Skrivaren själv har (MAX_BLOCK och MAX_TEXT i
+    // dokument.mjs). De prövas annars först när allt redan är byggt.
+    const budget = { kvar: 10_000_000 }
+    const block = []
+    for (const p of stycken(kropp)) {
+      if (block.length >= 100_000) throw new Error('Dokumentet har för många stycken')
+      block.push({ typ: lokal(p.namn) === 'h' ? 'rubrik' : 'stycke', runs: [{ text: text(p, budget) }] })
+    }
     return { typ: 'dokument', titel, block }
   }
   if (forsta(kropp, 'spreadsheet')) {

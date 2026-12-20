@@ -51,6 +51,12 @@ function tal(varde, standard = 0) {
   return Number.isFinite(n) ? n : standard
 }
 
+// OOXML tillåter numreringsnivå 0–8. Nivån styr loopar i
+// beräknaRubriknummer, så ett påhittat w:ilvl="1e15" skulle låsa servern.
+function läsNivå(varde) {
+  return Math.min(8, Math.max(0, Math.round(tal(varde, 0))))
+}
+
 function normaliseraMål(bas, target) {
   if (/^[a-z]+:/i.test(target)) return target
   const delar = `${bas}/${target}`.split('/')
@@ -318,7 +324,7 @@ function läsStilar(zip, tema = {}) {
       // Numreringens nivå (0-baserad) är inte rubrikens nivå (1–6). Håll isär
       // dem: annars blir en numrerad Rubrik 2 en Rubrik 1.
       numNiva: stilNumId && stilNumId !== '0'
-        ? Math.round(tal(attribut(forsta(stilNumPr, 'ilvl'), 'val'), 0))
+        ? läsNivå(attribut(forsta(stilNumPr, 'ilvl'), 'val'))
         : null,
     })
   }
@@ -642,7 +648,7 @@ function läsParagraph(p, ctx) {
   const stilInfo = stilId ? ctx.stilar.karta.get(stilId) : null
   const numPr = forsta(pPr, 'numPr')
   let numId = attribut(forsta(numPr, 'numId'), 'val')
-  let niva = Math.round(tal(attribut(forsta(numPr, 'ilvl'), 'val'), 0))
+  let niva = läsNivå(attribut(forsta(numPr, 'ilvl'), 'val'))
   if (!numId && stilInfo?.numId) {
     numId = stilInfo.numId
     niva = stilInfo.numNiva ?? 0
