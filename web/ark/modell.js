@@ -1,3 +1,4 @@
+import { uppdateraBlad } from './sammanfoga.js'
 import { byggPivot } from './pivot.js'
 import { skapaBok } from './motor/bok.js'
 import {
@@ -206,8 +207,8 @@ export function skapaModell(indata, {
     return blad(data.aktivaBlad)
   }
 
-  function meddela(handelse = 'andring') {
-    for (const fn of lyssnare) fn(handelse, api)
+  function meddela(handelse = 'andring', punkt) {
+    for (const fn of lyssnare) fn(handelse, api, punkt, senasteOmrakning.andrade)
   }
 
   // En enskild inmatning ändrar bara en källcell. Följdcellerna får
@@ -260,8 +261,9 @@ export function skapaModell(indata, {
   function slut() {
     iTransaktion -= 1
     if (iTransaktion > 0) return
-    raknaEfterAndring(historik.at(-1).punkt)
-    meddela('andring')
+    const { punkt } = historik.at(-1)
+    raknaEfterAndring(punkt)
+    meddela('andring', punkt)
   }
 
   function transaktion(fn, punkt) {
@@ -927,16 +929,18 @@ export function skapaModell(indata, {
   function angra() {
     if (!historik.length) return false
     framtid.push(taOgonblicksbild(historik.at(-1).punkt))
-    aterstall(historik.pop())
-    meddela('andring')
+    const bild = historik.pop()
+    aterstall(bild)
+    meddela('andring', bild.punkt)
     return true
   }
 
   function gorOm() {
     if (!framtid.length) return false
     historik.push(taOgonblicksbild(framtid.at(-1).punkt))
-    aterstall(framtid.pop())
-    meddela('andring')
+    const bild = framtid.pop()
+    aterstall(bild)
+    meddela('andring', bild.punkt)
     return true
   }
 
@@ -2045,12 +2049,45 @@ export function skapaModell(indata, {
     pivot,
     sammanstall,
     sattVarde,
-    taEmotBlad(blad) {
-      // Äldre ångrasteg kan återställa hela blad och radera andras arbete.
+    taEmotCeller(byten) {
+      if (!byten.length) return
+      // Skydda andras värden även när en äldre inklistring ångras.
+      // Gå aldrig bakåt över ett steg som flyttade koordinaterna.
+      const adresser = new Set(byten.map(b => b.blad + '!' + b.ref))
+      for (const steg of [historik, framtid]) {
+        for (let i = steg.length - 1; i >= 0; i--) {
+          const bild = steg[i]
+          if (bild.punkt) {
+            if (adresser.has(bild.punkt.blad + '!' + a1(bild.punkt))) steg.splice(i, 1)
+          } else if (bild.blad.length !== data.blad.length || bild.blad.some((b, n) =>
+              b.namn !== data.blad[n].namn || b.rader !== data.blad[n].rader || b.kolumner !== data.blad[n].kolumner)) {
+            steg.splice(0, i + 1)
+            break
+          } else {
+            uppdateraBlad(bild.blad, byten)
+            for (const { cell } of byten) {
+              if (cell?.stil && Object.hasOwn(data.format, cell.stil)) {
+                bild.format[cell.stil] = kopia(data.format[cell.stil])
+              }
+            }
+          }
+        }
+      }
+      uppdateraBlad(data.blad, byten)
+      const första = byten[0]
+      const punkt = byten.length === 1 && tolkaReferens(första.ref)
+      raknaEfterAndring(punkt ? { ...punkt, blad: första.blad } : null)
+      meddela('fjarr')
+    },
+    taEmotBok(ny) {
       historik.length = framtid.length = 0
-      data.blad = blad
+      const aktivt = data.aktivaBlad
+      Object.assign(data, kopia(ny))
+      data.kommentarer ??= []
+      if (blad(aktivt)) data.aktivaBlad = aktivt
+      val.ankare.blad = val.fokus.blad = data.aktivaBlad
       omrakna()
-      meddela('urval')
+      meddela('fjarr')
     },
     antalAngringssteg: () => historik.length,
     fyll,

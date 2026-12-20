@@ -1084,3 +1084,39 @@ select {
 @media screen and (max-width: 640px) {
   .flikar { flex-shrink: 0; overflow-x: visible; }
 }
+
+.ark-narvaro {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: clip;
+}
+.ark-markering {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid;
+}
+.ark-markering span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  max-width: 150px;
+  height: 20px;
+  padding: 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 12px/20px var(--granssnitt);
+  color: var(--bleck);
+  background: var(--ark);
+  border-left: 6px solid;
+  box-shadow: 0 0 0 1px var(--linje-stark);
+}
+
+@media screen and (max-width: 700px) {
+  .ark-app .topprad-hoger { gap: 3px; }
+  .ark-app .sparat { white-space: normal; flex: 0 1 62px; min-width: 0; }
+  #ark-visare { flex: 0 0 auto; max-width: 42px; overflow-x: auto; }
+  #ark-visare .visare-avatar { flex-shrink: 0; }
+}

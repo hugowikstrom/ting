@@ -1,3 +1,4 @@
+import { testaSamredigering } from './e2e/ark-samtidigt.mjs'
 import { testaOds } from './e2e-ods.mjs'
 import { testaArkMeny, testaUtskrift } from './e2e/ark-meny.mjs'
 // E2E mot en riktig ting-server. Skapar ett tillfälligt datakatalog, startar
@@ -579,6 +580,7 @@ async function main() {
 
   try {
     await testaOds(browser, bas)
+    await testaSamredigering(browser, bas)
     await provaAnalys(browser, bas)
     await provaSparfel(browser, bas, dataDir)
     const kontext = await browser.newContext({ viewport: { width: 1280, height: 800 } })

@@ -1,3 +1,4 @@
+import { tolkaReferens } from '../web/ark/motor/referens.js'
 import { filÄndrad } from './soksignal.mjs'
 import { readFile, writeFile, readdir, mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -477,6 +478,12 @@ export async function lasArk(dataDir, id) {
   }
 }
 
+// Välkomstversionen får inte passera en pågående skrivning. Efter
+// läsningen registreras strömmen synkront innan nästa filbyte kan bli klart.
+export function läsFörArkström(dataDir, id) {
+  return serialisera(id, () => lasArk(dataDir, id))
+}
+
 export async function listaArk(dataDir) {
   let filer = []
   try {
@@ -519,6 +526,27 @@ export async function skapaArk(dataDir, indata = {}, { författare = null } = {}
   return bok
 }
 
+// Kör under samma versionslås som helsparningar. Sänd bara sanerade
+// celler tillbaka till flikarna, aldrig rådata från begäran.
+function bytCeller(bok, byten) {
+  const ogiltigt = () => { throw Object.assign(new Error('Ogiltig celländring'), { status: 400 }) }
+  if (!Array.isArray(byten) || byten.length > MAX_CELLER_ARK) ogiltigt()
+  const blad = new Map(bok.blad.map(b => [b.namn, b.celler]))
+  let antal = bok.blad.reduce((n, b) => n + Object.keys(b.celler).length, 0)
+  return byten.map(byte => {
+    const { blad: namn, ref, cell } = byte ?? {}
+    const celler = blad.get(namn)
+    if (!celler || typeof ref !== 'string' || !REF.test(ref) || !tolkaReferens(ref)) ogiltigt()
+    const ny = cell === null ? null : rensaCell(cell)
+    if (cell !== null && (!ny || (cell.f && !ny.f))) ogiltigt()
+    antal += Number(!!ny) - Number(Object.hasOwn(celler, ref))
+    if (antal > MAX_CELLER_ARK) throw Object.assign(new Error('För många celler'), { status: 413 })
+    if (ny) celler[ref] = ny
+    else delete celler[ref]
+    return { blad: namn, ref, cell: ny }
+  })
+}
+
 // Sparar en ny version. Klientens version måste matcha den på disk;
 // annars returneras { konflikt: true, aktuell } så anroparen kan svara 409.
 export async function sparaArk(dataDir, id, indata = {}, { författare = null } = {}) {
@@ -534,6 +562,13 @@ export async function sparaArk(dataDir, id, indata = {}, { författare = null } 
     }
 
     const nu = new Date().toISOString()
+    if (Object.hasOwn(indata, 'cellbyten')) {
+      const cellbyten = bytCeller(befintlig, indata.cellbyten)
+      befintlig.version++
+      befintlig.andrad = nu
+      await skrivArk(dataDir, befintlig)
+      return { bok: befintlig, cellbyten }
+    }
     const bok = saneraArbetsbok(indata, {
       id: befintlig.id,
       version: befintlig.version + 1,
@@ -547,7 +582,11 @@ export async function sparaArk(dataDir, id, indata = {}, { författare = null } 
   })
 }
 
-export async function taBortArk(dataDir, id) {
+export function taBortArk(dataDir, id) {
+  return serialisera(id, () => raderaArk(dataDir, id))
+}
+
+async function raderaArk(dataDir, id) {
   try {
     await rm(arkVag(dataDir, id))
     filÄndrad(arkVag(dataDir, id))
@@ -617,6 +656,7 @@ function visarLista(ark) {
     namn: post.namn,
     initialer: post.initialer,
     farg: post.farg,
+    markering: post.markering,
   }))
 }
 
@@ -638,7 +678,7 @@ function broadcastaArk(id, händelse, data, { utom = null } = {}) {
   }
 }
 
-export function anslutArkStrom(id, { klientId, anvandare, svar }) {
+export function anslutArkStrom(id, { klientId, anvandare, svar, version }) {
   const ark = arkRuntime(id)
   const befintlig = ark.get(klientId)
   if (befintlig) {
@@ -650,27 +690,39 @@ export function anslutArkStrom(id, { klientId, anvandare, svar }) {
   }
   const post = {
     klientId,
+    person: anvandare?.id,
     namn: anvandare?.namn ?? 'Gäst',
     initialer: anvandare?.initialer ?? '?',
     farg: anvandare?.farg ?? '#1a73e8',
     svar,
   }
   ark.set(klientId, post)
-  sseSkriv(svar, 'valkommen', { klientId, visare: visarLista(ark) })
+  sseSkriv(svar, 'valkommen', { klientId, version, visare: visarLista(ark) })
   broadcastaArk(id, 'visare', { visare: visarLista(ark) }, { utom: klientId })
   return post
 }
 
-export function kopplaBortArkStrom(id, klientId) {
+export function markeraArk(id, klientId, person, markering) {
+  const post = strömmar.get(id)?.get(klientId)
+  const giltig = p => arHeltal(p?.rad, 1, 1048576) && arHeltal(p?.kol, 1, 16384)
+  const { blad, start, slut } = markering ?? {}
+  if (!post || post.person !== person || !arText(blad, MAX_BLAD) || !giltig(start) || !giltig(slut)) return false
+  const punkt = ({ rad, kol }) => ({ rad, kol })
+  post.markering = { blad, start: punkt(start), slut: punkt(slut) }
+  broadcastaArk(id, 'markering', { klientId, markering: post.markering }, { utom: klientId })
+  return true
+}
+
+export function kopplaBortArkStrom(id, klientId, svar) {
   const ark = strömmar.get(id)
-  if (!ark) return
+  if (!ark || (svar && ark.get(klientId)?.svar !== svar)) return
   ark.delete(klientId)
   broadcastaArk(id, 'visare', { visare: visarLista(ark) })
   if (!ark.size) strömmar.delete(id)
 }
 
-export function aviseraArkSparat(id, { version, ändratAv }, { utom = null } = {}) {
-  broadcastaArk(id, 'sparat', { version, ändratAv }, { utom })
+export function aviseraArkSparat(id, { version, ändratAv, andrad, cellbyten }, { utom = null } = {}) {
+  broadcastaArk(id, 'sparat', { version, ändratAv, andrad, cellbyten }, { utom })
 }
 
 export function skrivArkHeartbeat(res) {

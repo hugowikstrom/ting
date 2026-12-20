@@ -252,7 +252,7 @@ export function skapaInteraktion({
     const pågående = redigering
     const värde = pågående.källa === 'formel' ? formelfalt.value : inmatning.value
 
-    if (commit) {
+    if (commit && värde !== pågående.ursprunglig) {
       try {
         modell.skriv(pågående.punkt, värde)
       } catch (fel) {
@@ -819,6 +819,13 @@ export function skapaInteraktion({
     startaRedigering,
     avslutaRedigering,
     avbrytRedigering,
+    redigerar(byten) {
+      if (!redigering) return false
+      if (!byten) return true
+      const { blad, rad, kol } = redigering.punkt
+      const ref = talTillKol(kol) + rad
+      return byten.some(b => b.blad === blad && b.ref === ref)
+    },
     harUtkast: () => Boolean(redigering &&
       (redigering.källa === 'formel' ? formelfalt.value : inmatning.value) !== redigering.ursprunglig),
     besked,

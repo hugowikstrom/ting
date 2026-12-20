@@ -1,10 +1,11 @@
-import { sammanfogaCeller } from './sammanfoga.js'
+import { skapaNärvaro } from './narvaro.js'
+import { cellskillnader, jämförCeller, uppdateraBlad } from './sammanfoga.js'
 import { kopplaMeny } from '../kontor/meny.js'
 import { skapaAutosparning } from '../kontor/autosparning.js'
 import { api, jsonKropp, kvitteraKopia } from '../kontor/api.js'
 import '../film.js'
 import { initieraAI } from '../kontor/ai.js'
-import { skapaModell } from './modell.js'
+import { skapaModell, referensTillText } from './modell.js'
 import { skapaRutnat } from './rutnat.js'
 import { skapaInteraktion } from './interaktion.js'
 import { kopplaVerktyg } from './verktygsrad.js'
@@ -75,7 +76,9 @@ let ospard = false
 let andringsnummer = 0
 let kommentarer = null
 let es = null
-let tystOmladdningTimer = null
+let senasteVersion = 0
+let synktimer
+let närvaro
 
 kommentarer = initieraKommentarer({
   svar: true,
@@ -324,11 +327,11 @@ window.addEventListener('pagehide', () => {
   if (interaktion?.harUtkast()) interaktion.avslutaRedigering()
 })
 
-function visaKonflikt(namn) {
+function visaKonflikt(orsak) {
   harKonflikt = true
   ospard = true
   konflikt.hidden = false
-  konfliktText.textContent = `Kalkylarket har ändrats${namn ? ' av ' + namn : ''} i en annan flik. Laddar du om försvinner dina ändringar.`
+  konfliktText.textContent = `${orsak || 'Kalkylarket har ändrats i en annan flik.'} Spara en kopia för att behålla dina ändringar. Omladdning kastar dem.`
   sparatFalt.textContent = 'Konflikt'
   sparatFalt.classList.add('fel')
 }
@@ -355,38 +358,54 @@ document.querySelector('#radda-ark').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(länk.href), 30000)
 })
 
+// Vanlig inmatning behöver bara läsa källcellen och de formler som
+// faktiskt räknats om. Behåll adresserna tills hela sparkön kvitterats.
+let berörda = new Map()
+function noteraCell(blad, ref) {
+  berörda.set(blad + '!' + ref, { blad, ref })
+}
+
 const autosparning = skapaAutosparning({
-  data: () => ({ lokal: modell.tillJson(), nummer: andringsnummer }),
-  spara: async ({ lokal, nummer }, slutspara) => {
+  fördröjning: 350,
+  // Läs modellen vid sändning. En föregående köplats kan ha fogat
+  // in andras celler. JSON-kroppen fryser innehållet före första await.
+  data: () => null,
+  spara: async (_, slutspara) => {
     if (harKonflikt) return { svar: { status: 409 } }
-    const skicka = async data => {
-      const resultat = await api(`/api/ark/${bok.id}?klient=${encodeURIComponent(KLIENT)}`, {
-        ...jsonKropp({ ...data, version: bok.version }), slutspara,
+    for (let försök = 0; ; försök++) {
+      // Lokala läskopior och överlämning vid sidbyte kräver en hel arbetsbok.
+      const hela = slutspara || window.lokalBas || bok.version < 0 ||
+        document.documentElement.hasAttribute('data-lokalt') || localStorage.getItem('ting-utan-nat')
+      const lokal = modell.data
+      const cellbyten = hela ? null : cellskillnader(bok, lokal, försök ? null : berörda)
+      const kropp = cellbyten?.length && cellbyten.length <= 10000 ? { cellbyten } : lokal
+      const resultat = await api('/api/ark/' + bok.id + '?klient=' + encodeURIComponent(KLIENT), {
+        ...jsonKropp({ ...kropp, version: bok.version }), slutspara,
       })
-      if (resultat.svar.ok && (resultat.data?.id !== bok.id || !Number.isInteger(resultat.data.version))) {
+      const { svar, data } = resultat
+      if (svar.ok && (data?.id !== bok.id || !Number.isInteger(data.version))) {
         throw new Error('Saknar bekräftelse från servern.')
       }
-      return resultat
+      const annan = data?.aktuell
+      if (svar.status !== 409 || !annan || slutspara || annan.version < 0 || bok.version < 0) return resultat
+      const { konflikt, ändringar } = jämförCeller(bok, modell.data, cellskillnader(bok, annan))
+      if (konflikt || försök >= 5 || interaktion.redigerar(ändringar)) {
+        resultat.orsak = konflikt || 'Det kom fler ändringar under tiden du skrev.'
+        return resultat
+      }
+      modell.taEmotCeller(ändringar)
+      sättBas(annan)
+      berörda = null
     }
-    const resultat = await skicka(lokal)
-    const annan = resultat.data?.aktuell
-    if (resultat.svar.status !== 409 || !annan || slutspara ||
-        nummer !== andringsnummer || interaktion.harUtkast()) return resultat
-    const blad = sammanfogaCeller(bok, lokal, annan)
-    if (!blad) return resultat
-    bok = annan
-    modell.taEmotBlad(blad)
-    interaktion.efterUrval({ scroll: false })
-    visaBesked('Ändringar från en annan flik har fogats in. Ångrahistoriken börjar om.')
-    return skicka(modell.tillJson())
   },
-  påKonflikt: () => visaKonflikt(),
+  påKonflikt: resultat => visaKonflikt(resultat.orsak),
   påStatus({ typ, data, fel }) {
     if (harKonflikt) return
     sparfel.hidden = typ !== 'fel'
     if (typ === 'sparat') {
-      bok = data
+      sättBas(data)
       if (autosparning.harVäntande()) return
+      berörda = new Map()
       ospard = false
       sparatFalt.textContent = data.version < 0 ? 'Sparat lokalt' : `Sparat ${klockslag(data.andrad)}`
     } else if (typ === 'sparar') {
@@ -441,34 +460,78 @@ function ritaVisare(lista) {
   }
 }
 
-function schemaläggTystOmladdning(version) {
-  clearTimeout(tystOmladdningTimer)
-  tystOmladdningTimer = setTimeout(() => {
-    if (ospard || harKonflikt || version <= bok.version) return
-    if (interaktion?.harUtkast()) return schemaläggTystOmladdning(version)
-    window.location.reload()
-  }, 1200)
+function sättBas(data) {
+  if (data.cellbyten) {
+    uppdateraBlad(bok.blad, data.cellbyten)
+    bok.version = data.version
+    bok.andrad = data.andrad
+  } else bok = data
+  modell.data.version = bok.version
+  modell.data.andrad = bok.andrad
+}
+
+function upptagen(byten) {
+  return ospard || harKonflikt || bok.version < 0 || interaktion.redigerar(byten)
+}
+
+// Vid ett versionshopp, nätavbrott eller paus under egen redigering behövs
+// en ny bas. Kontrollera tillståndet även efter att hämtningen har svarat.
+function synka(data) {
+  senasteVersion = Math.max(senasteVersion, data.version ?? 0)
+  if (harKonflikt || bok.version < 0 || senasteVersion <= bok.version) return
+  clearTimeout(synktimer)
+  if (!upptagen(data.cellbyten) && data.version === bok.version + 1 && data.cellbyten) {
+    const { ändringar } = jämförCeller(bok, modell.data, data.cellbyten)
+    if (ändringar) {
+      modell.taEmotCeller(ändringar)
+      sättBas(data)
+      if (senasteVersion <= bok.version) return
+    }
+  }
+  synktimer = setTimeout(async () => {
+    if (harKonflikt || bok.version < 0 || senasteVersion <= bok.version) return
+    if (!upptagen()) {
+      try {
+        const { svar, data: ny } = await api('/api/ark/' + bok.id)
+        if (svar.ok && !upptagen() && ny.version > bok.version) {
+          const { ändringar } = jämförCeller(bok, modell.data, cellskillnader(bok, ny))
+          if (ändringar) modell.taEmotCeller(ändringar)
+          else {
+            modell.taEmotBok(ny)
+            titelFalt.value = ny.titel
+            rutnat.ritaOm()
+            ritaFlikar()
+            fyllPanel()
+            kommentarer?.rita()
+            visaBesked('Arbetsboken har uppdaterats. Ångrahistoriken börjar om.')
+          }
+          sättBas(ny)
+        }
+      } catch { /* Försök igen när anslutningen återvänder. */ }
+    }
+    synka({})
+  }, navigator.onLine ? 400 : 3000)
 }
 
 function öppnaStröm() {
-  if (!bok) return
+  if (!bok || window.lokalBas) return
   es?.close()
-  es = new EventSource(`/api/ark/${bok.id}/strom?klient=${KLIENT}`)
-  es.addEventListener('valkommen', (händelse) => {
-    const data = JSON.parse(händelse.data)
-    ritaVisare(data.visare ?? [])
+  närvaro ??= skapaNärvaro(modell, rutnat, '/api/ark/' + bok.id + '/markering?klient=' + KLIENT, KLIENT, ritaVisare)
+  es = new EventSource('/api/ark/' + bok.id + '/strom?klient=' + KLIENT)
+  es.addEventListener('valkommen', e => {
+    const data = JSON.parse(e.data)
+    närvaro.lista(data.visare, true)
+    synka(data)
   })
-  es.addEventListener('visare', (händelse) => {
-    const data = JSON.parse(händelse.data)
-    ritaVisare(data.visare ?? [])
-  })
-  es.addEventListener('sparat', (händelse) => {
-    const data = JSON.parse(händelse.data)
-    if (!bok || data.version <= bok.version) return
-    // Sparsvaret innehåller hela den andra versionen vid konflikt.
-    schemaläggTystOmladdning(data.version)
-  })
+  es.addEventListener('visare', e => närvaro.lista(JSON.parse(e.data).visare))
+  es.addEventListener('markering', e => närvaro.markera(JSON.parse(e.data)))
+  es.addEventListener('sparat', e => synka(JSON.parse(e.data)))
+  es.addEventListener('error', () => närvaro.kopplaFrån())
 }
+
+window.addEventListener('online', öppnaStröm)
+window.addEventListener('pageshow', e => { if (e.persisted) öppnaStröm() })
+window.addEventListener('pagehide', () => es?.close())
 
 async function skapaTomt() {
   const { svar, data } = await api('/api/ark', {
@@ -1156,8 +1219,17 @@ function kopplaDialoger() {
 }
 
 function kopplaModell() {
-  modell.paAndring((handelse) => {
-    if (handelse === 'andring') {
+  modell.paAndring((handelse, _, punkt, följder) => {
+    if (handelse === 'fjarr') {
+      interaktion.efterUrval({ scroll: false })
+      verktyg.uppdatera()
+      uppdateraStatus()
+    } else if (handelse === 'andring') {
+      if (!punkt) berörda = null
+      else if (berörda) {
+        noteraCell(punkt.blad, referensTillText(punkt))
+        for (const följd of följder) noteraCell(följd.namn, följd.a1)
+      }
       rutnat.sättOmMått()
       rutnat.rita()
       verktyg.uppdatera()
@@ -1667,6 +1739,7 @@ initieraAI({ app: 'ark' })
 
 document.addEventListener('lokalt-sparad', ({ detail }) => {
   if (bok?.id !== detail.serverId || bok.version !== detail.lokalVersion) return
-  bok.version = detail.version
+  bok.version = modell.data.version = detail.version
+  synka({})
   if (!autosparning.harVäntande()) sparatFalt.textContent = 'Synkat'
 })

@@ -27,6 +27,8 @@ import {
   taBortArk,
   importeraArk,
   anslutArkStrom,
+  markeraArk,
+  läsFörArkström,
   kopplaBortArkStrom,
   aviseraArkSparat,
   skrivArkHeartbeat,
@@ -544,6 +546,13 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return res.end(req.method === 'HEAD' ? undefined : buffer)
       }
 
+      const arkMarkering = stig.match(/^\/api\/ark\/([^/]+)\/markering$/)
+      if (arkMarkering && req.method === 'POST') {
+        const ok = markeraArk(arkMarkering[1], url.searchParams.get('klient'), aktuell.id,
+          tolkaJson(await lasKropp(req, 2048)))
+        return ok ? svara(res, 204, '') : svara(res, 400, { fel: 'Markeringen kunde inte visas' })
+      }
+
       const arkStrömTräff = stig.match(/^\/api\/ark\/([^/]+)\/strom$/)
       if (arkStrömTräff) {
         const id = arkStrömTräff[1]
@@ -553,7 +562,8 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         if (!giltigtId(id)) {
           return svara(res, 404, { fel: 'Kalkylarket finns inte' })
         }
-        const bok = await lasArk(data, id)
+        const bok = await läsFörArkström(data, id)
+        if (res.destroyed) return
         if (!bok) return svara(res, 404, { fel: 'Kalkylarket finns inte' })
 
         const klientId = url.searchParams.get('klient') || randomUUID()
@@ -572,11 +582,11 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
           if (stängd) return
           stängd = true
           clearInterval(heartbeat)
-          kopplaBortArkStrom(id, klientId)
+          kopplaBortArkStrom(id, klientId, res)
         }
         req.on('close', påStäng)
         res.on('close', påStäng)
-        anslutArkStrom(id, { klientId, anvandare: aktuell, svar: res })
+        anslutArkStrom(id, { version: bok.version, klientId, anvandare: aktuell, svar: res })
         return
       }
 
@@ -608,12 +618,15 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
               aktuell: resultat.aktuell,
             })
           }
+          const { version, andrad } = resultat.bok
+          const { cellbyten } = resultat
           aviseraArkSparat(
             id,
-            { version: resultat.bok.version, ändratAv: aktuell.namn },
+            { version, andrad, ändratAv: aktuell.namn,
+              cellbyten: cellbyten && JSON.stringify(cellbyten).length <= 128000 ? cellbyten : undefined },
             { utom: url.searchParams.get('klient') },
           )
-          return svara(res, 200, resultat.bok)
+          return svara(res, 200, cellbyten ? { id, version, andrad, cellbyten } : resultat.bok)
         }
 
         if (req.method === 'DELETE') {
