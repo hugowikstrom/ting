@@ -271,6 +271,26 @@ async function main() {
       await page.locator('.forhands-bild').evaluate(bild => bild.naturalWidth === 12))
     await page.keyboard.press('Escape')
 
+    await radMeny(page, 'vik.svg', 'dela')
+    await page.check('#dela-lank-aktiv')
+    await page.waitForFunction(() => document.querySelector('#dela-lank-falt').value)
+    const länk = await page.inputValue('#dela-lank-falt')
+    await page.click('#dela-stang')
+    await radMeny(page, 'vik.svg', 'dela')
+    e2e.kolla('delningslänken visas när dialogen öppnas igen',
+      await page.isChecked('#dela-lank-aktiv') && await page.inputValue('#dela-lank-falt') === länk)
+    await page.route('**/dela/lank', route =>
+      route.fulfill({ status: 409, json: { fel: 'Ändringen avvisades' } }), { times: 1 })
+    await Promise.all([
+      page.waitForResponse('**/dela/lank'),
+      page.click('#dela-lank-aktiv'),
+    ])
+    await page.waitForSelector('#dela-fel:not([hidden])')
+    e2e.kolla('nekad återkallning behåller länken och visar fel',
+      await page.isChecked('#dela-lank-aktiv') && await page.inputValue('#dela-lank-falt') === länk &&
+      (await page.textContent('#deladialog')).includes('Ändringen avvisades'))
+    await page.click('#dela-stang')
+
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {
