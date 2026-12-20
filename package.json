@@ -42,7 +42,7 @@
     "paritet": "node scripts/paritet/kor.mjs",
     "paritet:smoke": "node scripts/paritet/kor.mjs --smoke",
     "paritet:krav": "node scripts/paritet/kor.mjs --krav",
-    "kontroll": "npm test && npm run e2e && npm run e2e:drive && npm run e2e:dokument && npm run e2e:presentation && npm run e2e:funktioner && npm run e2e:mus && npm run e2e:ai && npm run e2e:auth && npm run e2e:kontakter && npm run e2e:uppgifter && npm run e2e:kalender && npm run e2e:mail && npm run e2e:meet && npm run e2e:nytt && npm run e2e:responsiv && npm run e2e:teman",
+    "kontroll": "npm test && npm run e2e && npm run e2e:drive && npm run e2e:dokument && npm run e2e:presentation && npm run e2e:funktioner && npm run e2e:mus && npm run e2e:ai && npm run e2e:auth && npm run e2e:kontakter && npm run e2e:uppgifter && npm run e2e:projekt && npm run e2e:kalender && npm run e2e:mail && npm run e2e:meet && npm run e2e:nytt && npm run e2e:responsiv && npm run e2e:teman",
     "kontroll:full": "npm run kontroll && npm run jamfor:drive && npm run jamfor:dokument && npm run jamfor:docx-libreoffice && npm run jamfor:presentation && npm run jamfor:pptx-libreoffice && npm run jamfor:dokument-visuell && npm run jamfor:presentation-visuell && npm run prestanda:dokument && npm run prestanda:presentation && npm run film:kontroll",
     "e2e:uppgifter": "node scripts/e2e-uppgifter.mjs",
     "e2e:kalender": "node scripts/e2e-kalender.mjs",
