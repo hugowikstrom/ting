@@ -269,3 +269,11 @@
   .inloggning-topp svg { margin: -24px -20px 16px; height: 92px; width: calc(100% + 40px); }
   .inloggningsform input { font-size: 16px; }
 }
+
+.inloggningskort .offline-lank {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  color: var(--ark);
+  background: var(--accent);
+}

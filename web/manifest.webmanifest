@@ -1,14 +1,15 @@
 {
+  "id": "/",
   "name": "ting – kontoret",
   "short_name": "ting",
-  "description": "Ett europeiskt kontor: Drive, skrivare, kalkylark, presentationer, mail, kalender, Meet, uppgifter och kontakter.",
+  "description": "Ett europeiskt kontor: Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, Kalender, Uppgifter, Projekt och Kontakter.",
   "lang": "sv",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f5f3ed",
-  "theme_color": "#06605b",
+  "theme_color": "#fffefa",
   "icons": [
     { "src": "/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
