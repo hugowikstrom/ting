@@ -404,9 +404,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
             : svara(res, 404, { fel: 'Dokumentet finns inte' })
         }
 
-        // POST sparar på samma sätt som PUT. Webbläsarens sendBeacon, som
-        // används när sidan lämnas mitt i en ändring, kan bara skicka POST.
-        if (req.method === 'PUT' || req.method === 'POST') {
+        if (req.method === 'PUT') {
           const resultat = await sparaDokument(
             data,
             id,

@@ -466,36 +466,9 @@ function öppnaDokumentStröm(id) {
   })
 }
 
-// När sidan lämnas avbryter webbläsaren vanliga anrop, och med
-// tjänstearbetaren aktiv även fetch med keepalive. sendBeacon lämnas däremot
-// över till webbläsaren och går fram ändå. Den kan bara skicka POST och ger
-// inget svar, så sparningen antas ha gått bra; kommer sidan tillbaka ur
-// webbläsarens minne läses dokumentet om (se pageshow). Lyssnaren
-// registreras före autosparningens, som sparar vid samma händelse.
-const BEACON_TAK = 60_000
-let lämnarSidan = false
-window.addEventListener('pagehide', () => {
-  lämnarSidan = true
-})
 window.addEventListener('pageshow', (händelse) => {
-  lämnarSidan = false
   if (händelse.persisted && dok) window.location.reload()
 })
-
-function skickaSparning(json) {
-  const adress = `/api/dokument/${dok.id}?klient=${encodeURIComponent(KLIENT)}`
-  const kropp = jsonKropp(json)
-  if (lämnarSidan && kropp.body.length < BEACON_TAK && navigator.sendBeacon?.(
-    adress,
-    new Blob([kropp.body], { type: 'application/json' }),
-  )) {
-    return Promise.resolve({
-      svar: { ok: true, status: 200 },
-      data: { version: json.version + 1, andrad: new Date().toISOString() },
-    })
-  }
-  return api(adress, kropp)
-}
 
 window.addEventListener('pagehide', () => dokStröm?.close())
 

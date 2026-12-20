@@ -169,14 +169,15 @@ test('versionshistoriken över HTTP: lista, läsa, spara och återställa', asyn
   }
 })
 
-test('POST sparar som PUT, så att en sparning när sidan lämnas går fram', async () => {
+test('Endast PUT sparar dokument och kontrollerar versionen', async () => {
   const s = await starta()
   try {
     const { data: dok } = await s.json('/api/dokument', 'POST', { titel: 'Beacon', block: [stycke('a')] })
-    const sparad = await s.json(`/api/dokument/${dok.id}`, 'POST', { version: 1, block: [stycke('b')] })
+    assert.equal((await s.json(`/api/dokument/${dok.id}`, 'POST', { version: 1 })).status, 405)
+    const sparad = await s.json(`/api/dokument/${dok.id}`, 'PUT', { version: 1, block: [stycke('b')] })
     assert.equal(sparad.status, 200)
     assert.equal(sparad.data.version, 2)
-    const konflikt = await s.json(`/api/dokument/${dok.id}`, 'POST', { version: 1, block: [stycke('c')] })
+    const konflikt = await s.json(`/api/dokument/${dok.id}`, 'PUT', { version: 1, block: [stycke('c')] })
     assert.equal(konflikt.status, 409)
     assert.equal(textAv((await s.json(`/api/dokument/${dok.id}`)).data), 'b')
   } finally {
