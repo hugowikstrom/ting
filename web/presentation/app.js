@@ -1,4 +1,5 @@
 import '../film.js'
+import { mallar, skapaFrånMall } from './mallar.js'
 import { api, jsonKropp } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
 import { kopplaMeny } from '../kontor/meny.js'
@@ -203,24 +204,42 @@ function ritaPresentationer(lista) {
   }
 }
 
+const mallval = document.querySelector('#presentation-mall')
+const mallInnehåll = document.querySelector('#mall-innehall')
+for (const mall of mallar) mallval.add(new Option(mall.namn, mall.namn))
+function valdMall() {
+  return mallar.find(mall => mall.namn === mallval.value)
+}
+mallval.addEventListener('change', () => {
+  const mall = valdMall()
+  mallInnehåll.hidden = !mall
+  mallInnehåll.textContent = mall ? mall.bilder.map(([rubrik]) => rubrik).join(' · ') : ''
+})
+
 const storleksdialog = document.querySelector('#storleksdialog')
 const storlekFormatVal = document.querySelector('#storlek-format')
 const storlekAnpassadRad = document.querySelector('#storlek-anpassad-rad')
 const storlekBredd = document.querySelector('#storlek-bredd')
 const storlekHojd = document.querySelector('#storlek-hojd')
 
-storlekFormatVal?.addEventListener('change', () => {
-  storlekAnpassadRad.hidden = storlekFormatVal.value !== 'anpassad'
-})
+function uppdateraSpecialmått() {
+  const standard = storlekFormatVal.value !== 'anpassad'
+  storlekAnpassadRad.hidden = standard
+  storlekBredd.disabled = standard
+  storlekHojd.disabled = standard
+}
+storlekFormatVal.addEventListener('change', uppdateraSpecialmått)
 
-async function nyPresentation() {
-  if (!storleksdialog) return skapaPresentationMedStorlek(null)
+function nyPresentation() {
+  mallval.value = ''
+  mallInnehåll.hidden = true
+  storleksdialog.returnValue = ''
   storlekFormatVal.value = '960x540'
-  storlekAnpassadRad.hidden = true
+  uppdateraSpecialmått()
   storleksdialog.showModal()
 }
 
-storleksdialog?.addEventListener('close', () => {
+storleksdialog.addEventListener('close', () => {
   if (storleksdialog.returnValue !== 'ok') return
   let storlek = null
   if (storlekFormatVal.value === 'anpassad') {
@@ -233,7 +252,9 @@ storleksdialog?.addEventListener('close', () => {
 })
 
 async function skapaPresentationMedStorlek(storlek) {
-  const { svar, data } = await api('/api/presentationer', jsonKropp({ titel: '', ...(storlek ? { storlek } : {}) }, 'POST'))
+  const mall = valdMall()
+  const utkast = mall ? skapaFrånMall(mall, storlek) : { titel: '' }
+  const { svar, data } = await api('/api/presentationer', jsonKropp({ ...utkast, storlek }, 'POST'))
   if (!svar.ok) {
     besked.visa(data?.fel ?? 'Kunde inte skapa presentationen.')
     return

@@ -55,7 +55,44 @@ async function main() {
     })
     e2e.kolla('testbilden laddas upp', bildupp.status === 201)
 
+    const långTitel = 'Åäö🌿'.repeat(35)
+    await fetch(server.bas + '/api/presentationer', {
+      method: 'POST', body: JSON.stringify({ titel: långTitel }),
+    })
     await page.goto(`${server.bas}/presentation`)
+    await page.waitForSelector('.presentationsrad')
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      e2e.kolla(`långa namn och radknappar ryms vid ${width} px`, await page.evaluate(() =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector('.presentationsrad .farlig').getBoundingClientRect().right <= innerWidth &&
+        document.querySelector('.presentationsrad-namn').clientWidth > 35))
+    }
+    await page.click('#ny-presentation')
+    await page.selectOption('#storlek-format', 'anpassad')
+    await page.fill('#storlek-bredd', '12')
+    e2e.kolla('ogiltigt specialmått stoppar skapandet', !await page.locator('#storlek-form').evaluate(form => form.checkValidity()))
+    await page.selectOption('#storlek-format', '960x540')
+    e2e.kolla('dolt specialmått blockerar inte standardformat', await page.locator('#storlek-form').evaluate(form => form.checkValidity()))
+    await page.keyboard.press('Escape')
+    for (const [mall, rubrik] of [['Lägesrapport', 'Lägesrapport'], ['Beslutsmöte', 'Beslutsmöte'], ['Lektion', 'Dagens ämne']]) {
+      await page.click('#ny-presentation')
+      await page.selectOption('#presentation-mall', mall)
+      await page.selectOption('#storlek-format', '540x960')
+      e2e.kolla(`mobil förhandsvisar ${mall}`, (await page.innerText('#mall-innehall')).includes(rubrik) &&
+        await page.locator('#storleksdialog').evaluate(el => el.scrollWidth <= el.clientWidth))
+      await page.click('#storlek-form button[value="ok"]')
+      await page.waitForURL(/presentation\?id=/)
+      await page.waitForSelector('#duk .p-text')
+      const skapad = await hämta(page, server.bas, new URL(page.url()).searchParams.get('id'))
+      e2e.kolla(`${mall} ger fyra stående bilder med text och anteckningar`,
+        skapad.storlek.bredd === 540 && skapad.slides.length === 4 &&
+        skapad.slides.every(bild => bild.anteckningar && bild.element.length === 2) &&
+        await page.locator('#duk .p-text').first().textContent() === rubrik)
+      await page.goBack()
+      await page.waitForSelector('#ny-presentation')
+    }
+    await page.setViewportSize({ width: 1280, height: 900 })
     await page.waitForSelector('#ny-presentation')
     e2e.kolla('startvyn visas', (await page.textContent('#startvy h1')).trim() === 'Presentationer')
 

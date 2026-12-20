@@ -626,6 +626,7 @@
 /* Startvy och listor */
 
 .presentationslista {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 0.15rem;
   margin-top: 1.2rem;
@@ -652,6 +653,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .presentationsrad {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem;
+  }
+
+  .presentationsrad-meta {
+    grid-column: 1;
+    white-space: normal;
+  }
+
+  .presentationsrad .farlig {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
 }
 
 .presentationsrad-namn:hover {
