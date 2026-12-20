@@ -262,6 +262,20 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       }
     }
 
+    // Ett dokument kan sluta med en tabell och flera tomma stycken.
+    // Om bara tomraderna skulle hamna på en ny sida, flytta med tabellen
+    // när hela avslutningen ryms där. Behåll alla redigerbara rader.
+    if (barn.matches('.dok-tabell-block') && kursor > 0 && kursor + blockHöjd <= tillgänglig &&
+        !barn.previousElementSibling?.dataset.hallIhop && !reserv && !flytSlut) {
+      let slut = blockHöjd
+      let nästa = barn.nextElementSibling
+      while (nästa?.matches('.dok-stycke:empty') && slut <= tillgänglig) {
+        slut += höjdMedMarginal(nästa, z)
+        nästa = nästa.nextElementSibling
+      }
+      if ((!nästa || nästa === noter?.global) && slut <= tillgänglig && kursor + slut > tillgänglig) lägg(barn)
+    }
+
     // Långa innehållsförteckningar och tabeller delas rad för rad, som i
     // Word. Utan det flyttas hela blocket till nästa sida och lämnar en
     // halvtom sida efter sig — eller rinner ut under sidan om det är längre
