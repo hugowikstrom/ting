@@ -14,5 +14,5 @@ var/design-kontroll/
 var/design.git/
 var/design-lyft.bundle
 
-/dist/wasm/
+/dist/
 /var/wasm/

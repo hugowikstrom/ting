@@ -1,8 +1,8 @@
 import { deflateSync, inflateSync } from 'fflate'
 
 // Endast den del av Nodes gränssnitt som används av de lokala apparna.
-// Filer lagras som base64 så att även binära Drive-filer kan följa med
-// i samma ögonblicksbild. Mappar härleds ur filnamnen.
+// Mappar härleds ur filnamnen. Själva kodningen görs i webbläsaren,
+// så stora binärfiler slipper gå via JSON in och ut ur QuickJS.
 export const filer = Object.create(null)
 export const sep = '/'
 export function join(...delar) {
@@ -29,30 +29,37 @@ export async function readdir(mapp) {
 }
 
 export async function readFile(stig, kodning) {
-  const data = Buffer.from(innehåll(stig), 'base64')
+  const data = Buffer.from(avkoda(innehåll(stig)))
   return kodning ? data.toString(kodning) : data
 }
 
 export async function writeFile(stig, data) {
-  filer[stig] = Buffer.from(data).toString('base64')
+  const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data)
+  filer[stig] = koda(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  globalThis.ändrat = true
 }
 
 export async function rename(från, till) {
   filer[till] = innehåll(från)
+  globalThis.ändrat = true
   if (från !== till) delete filer[från]
 }
 
 export async function rm(stig, val) {
   if (!val?.force) innehåll(stig)
   delete filer[stig]
+  globalThis.ändrat = true
 }
 
 export async function stat(stig) {
-  return { isFile: () => true, size: Buffer.byteLength(innehåll(stig), 'base64') }
+  // Buffer-polyfillen avkodar annars hela filen för att få längden.
+  const text = innehåll(stig)
+  const utfyllnad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0
+  return { isFile: () => true, size: text.length / 4 * 3 - utfyllnad }
 }
 
 export function createReadStream(stig, { start = 0, end } = {}) {
-  const data = Buffer.from(innehåll(stig), 'base64')
+  const data = Buffer.from(avkoda(innehåll(stig)))
   return {
     on() {},
     pipe(res) {
@@ -67,10 +74,10 @@ export async function kör(hantera, { url, method, headers = {}, body }) {
   const req = {
     url, method, headers,
     async *[Symbol.asyncIterator]() {
-      if (body) yield Buffer.from(body, 'base64')
+      if (body.byteLength) yield Buffer.from(body)
     },
   }
-  const svar = { status: 200, headers: {}, body: '' }
+  const svar = { status: 200, headers: {} }
   await hantera(req, {
     writeHead(status, huvuden) {
       this.headersSent = true
@@ -78,7 +85,9 @@ export async function kör(hantera, { url, method, headers = {}, body }) {
       svar.headers = huvuden
     },
     end(data) {
-      if (data != null) svar.body = Buffer.from(data).toString('base64')
+      if (data == null) return
+      const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data)
+      skickaSvar(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     },
   })
   return svar

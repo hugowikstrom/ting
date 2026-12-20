@@ -1,0 +1,9 @@
+.lokala-data { display: flex; flex-wrap: wrap; gap: 8px; }
+.webbvariant {
+  max-width: min(25rem, 85vw);
+  background: var(--ark);
+  color: var(--bleck);
+  border: 1px solid var(--linje);
+  border-radius: var(--radie);
+}
+.webbvariant a { color: var(--accent); margin-right: 1em; }
