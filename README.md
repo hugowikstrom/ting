@@ -13,6 +13,14 @@ samma mail, kalender, uppgifter och kontakter.
 
 ## Kom igång
 
+Kör servern med Node 24 med inbyggda SQLite och FTS5. Mail bygger ett
+sökindex i `mail/.index/` i den valda datakatalogen. Det innehåller brevtext
+och ska ha samma åtkomstskydd som breven. Första gången läses gamla brev in.
+Vid omstart jämförs filernas metadata. Originalen är fortfarande JSON.
+Säkerhetskopiera dem som tidigare. Vid återställning eller ett skadat index,
+stoppa tjänsten, flytta undan indexmappen och starta igen för att bygga om den.
+Vid återgång till äldre kod kan indexet lämnas utanför återställningen.
+
 ```bash
 npm test          # enhetstester, inga beroenden
 npm run demo      # seedad demokopia på http://127.0.0.1:8198

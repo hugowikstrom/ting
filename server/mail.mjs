@@ -2,7 +2,9 @@
 // "skickat" är bara en mapp. Meddelandena lagras som JSON-filer och trådar
 // räknas fram ur trad-fältet.
 
-import { hämtaIndex, registrera, iOmgångar } from './mail-index.mjs'
+import { htmlTillText } from './mail-text.mjs'
+export { htmlTillText }
+import { hämtaIndex, registrera, iOmgångar, sökvillkor } from './mail-index.mjs'
 import { join } from 'node:path'
 import {
   giltigtId,
@@ -47,22 +49,6 @@ export function textTillHtml(text) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-}
-
-const HTML_KODER = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
-
-// Texten så som läsaren ser den: utan taggar och med HTML-koderna avkodade.
-// Används för utdrag, sökning och det som lämnar ting som ren text.
-export function htmlTillText(html) {
-  return String(html ?? '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (hel, kod) => {
-      if (kod[0] !== '#') return HTML_KODER[kod.toLowerCase()] ?? hel
-      const punkt = kod[1].toLowerCase() === 'x' ? parseInt(kod.slice(2), 16) : parseInt(kod.slice(1), 10)
-      return punkt > 0 && punkt <= 0x10ffff && !(punkt >= 0xd800 && punkt <= 0xdfff)
-        ? String.fromCodePoint(punkt)
-        : hel
-    })
 }
 
 export function mailMapp(dataDir) {
@@ -357,7 +343,7 @@ function förfallen(post, nu) {
 // tiden har gått. Postlådan är lokal, så ingen märker skillnaden mot en
 // klocka på servern, och inget kan gå i väg medan servern står still.
 export async function listaMeddelanden(dataDir, { nu = () => new Date() } = {}) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     await aktuelltIndex(dataDir, nu())
     return läsAlla(dataDir)
   })
@@ -365,7 +351,8 @@ export async function listaMeddelanden(dataDir, { nu = () => new Date() } = {}) 
 
 async function aktuelltIndex(dataDir, tid = new Date()) {
   const index = await hämtaIndex(mailMapp(dataDir))
-  for (const huvud of index.planerade.values()) {
+  for (const rad of index.prepare('SELECT huvud FROM brev WHERE planerat=1').all()) {
+    const huvud = JSON.parse(rad.huvud)
     if (!förfallen(huvud, tid)) continue
     const post = await lasMeddelande(dataDir, huvud.id)
     if (!post || !förfallen(post, tid)) continue
@@ -391,13 +378,15 @@ export async function lasMeddelande(dataDir, id) {
 
 // En trådåtgärd kan skriva om vilket brev som helst i tråden. Lås samma
 // postlåda från läsning till skrivning även vid ändring av enstaka brev.
-function ändraPostlåda(dataDir, åtgärd) {
-  return serialisera(`mail:${dataDir}`, åtgärd)
+function ändraPostlåda(åtgärd) {
+  // Ett aktivt index per process. Även vid byte av datakatalog måste
+  // föregående anrop få läsa färdigt innan databasen stängs.
+  return serialisera('mail:index', åtgärd)
 }
 
 async function skrivMeddelande(dataDir, meddelande) {
   await skrivJson(join(mailMapp(dataDir), `${meddelande.id}.json`), meddelande)
-  registrera(mailMapp(dataDir), meddelande.id, meddelande)
+  await registrera(mailMapp(dataDir), meddelande.id, meddelande)
 }
 
 export async function skapaMeddelande(dataDir, indata, { anvandare = null } = {}) {
@@ -411,7 +400,7 @@ export async function skapaMeddelande(dataDir, indata, { anvandare = null } = {}
   }
   const till = await lösMottagare(dataDir, indata?.till)
   const kopia = await lösMottagare(dataDir, indata?.kopia)
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const nu = nuIso()
     const id = skapaId()
     const trad = typ === 'svar' && parent ? parent.trad : id
@@ -445,7 +434,7 @@ const MÄRKNINGSFÄLT = ['las', 'stjarna', 'etiketter', 'arkiverad']
 const UTKASTFÄLT = [...MÄRKNINGSFÄLT, 'amne', 'text', 'bilagor']
 
 export async function sparaMeddelande(dataDir, id, indata, { anvandare = null } = {}) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     if (!Number.isInteger(indata?.version) || indata.version !== befintlig.version) {
@@ -500,7 +489,7 @@ export async function skickaMeddelande(dataDir, id, {
     if (om <= 0) fel(400, 'Välj en tid som ligger framåt')
     if (om > MAX_SCHEMA_MS) fel(400, 'Välj en tid inom ett år')
   }
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     if (!Number.isInteger(version) || version !== befintlig.version) {
@@ -542,7 +531,7 @@ export async function skickaMeddelande(dataDir, id, {
 // Tar tillbaka ett nyss skickat brev till utkast, eller avbryter ett schema.
 // Postlådan är lokal, så ett återtaget brev är verkligen borta ur Skickat.
 export async function ångraSändning(dataDir, id, { version, anvandare = null, nu = () => new Date() } = {}) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     const schemalagt = befintlig.mapp === 'utkast' && befintlig.skickas
@@ -569,7 +558,7 @@ export async function ångraSändning(dataDir, id, { version, anvandare = null, 
 // Stjärnan i listan gäller tråden: på märker det senaste brevet, av tar bort
 // märkningen från alla brev i tråden.
 export async function stjärnaTråd(dataDir, trad, på) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = await lasTrådILås(dataDir, trad)
     const nu = nuIso()
     const senaste = meddelanden[meddelanden.length - 1]
@@ -625,19 +614,18 @@ function sammanfattaTråd(sorterade, text) {
   }
 }
 
-// Alla sökord ska finnas i samma brev, i valfri ordning. Texten jämförs så
-// som den visas, så taggar och HTML-koder ger inga träffar.
-function matcharSök(post, ord) {
-  if (!ord.length) return true
-  const underlag = [
-    post.amne,
-    htmlTillText(post.text),
-    post.fran?.namn,
-    post.fran?.epost,
-    ...(post.till ?? []).flatMap((person) => [person.namn, person.epost]),
-    ...(post.kopia ?? []).flatMap((person) => [person.namn, person.epost]),
-  ].join(' ').toLowerCase()
-  return ord.every((del) => underlag.includes(del))
+export async function sökBrev(dataDir, stammar, sedan, gräns) {
+  return ändraPostlåda(async () => {
+    const db = await aktuelltIndex(dataDir)
+    const parametrar = []
+    const villkor = sökvillkor(stammar, parametrar)
+    return db.prepare(`
+      SELECT json_extract(huvud,'$.amne') AS titel, sok.text, trad, id
+      FROM sok JOIN brev ON brev.rowid=sok.rowid
+      WHERE ${villkor} AND mapp NOT IN ('skrap','skam') AND datum >= ?
+      ORDER BY datum DESC, id DESC LIMIT ?
+    `).all(...parametrar, sedan, gräns)
+  })
 }
 
 // Tolkar sökoperatorer (från:/ämne:/är:oläst/har:stjärna/har:bilaga/etikett:) ur en
@@ -661,23 +649,10 @@ function tolkaSökfråga(rå) {
 }
 
 export async function listaTrådar(dataDir, val = {}) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const index = await aktuelltIndex(dataDir, val.nu?.())
     const { limit, offset = 0, efter, nu, ...filter } = val
-    const nyckel = JSON.stringify(filter)
-    if (index.urval?.nyckel !== nyckel) {
-      const rader = await väljTrådar(dataDir, index.brev.values(), filter)
-      index.urval = { nyckel, rader }
-    }
-    const { rader } = index.urval
-    // Datum och tråd-id tillsammans är entydiga även när föregående
-    // sida har ändrats eller dess sista tråd har tagits bort.
-    let början = offset
-    if (efter) {
-      början = rader.findIndex(rad => rad.markör < efter)
-      if (början < 0) början = rader.length
-    }
-    const sida = rader.slice(början, limit ? början + limit : undefined)
+    const { sida, totalt, början } = väljTrådar(index, filter, limit, offset, efter)
     const sammanfattningar = new Map()
     await iOmgångar(sida, async rad => {
       const senaste = await lasMeddelande(dataDir, rad.senaste.id)
@@ -686,12 +661,12 @@ export async function listaTrådar(dataDir, val = {}) {
     })
     const resultat = sida.map(rad => sammanfattningar.get(rad))
     if (!limit) return resultat
-    const harFler = början + sida.length < rader.length
-    return { tradar: resultat, totalt: rader.length, harFler, efter: harFler ? sida.at(-1).markör : null }
+    const harFler = början + sida.length < totalt
+    return { tradar: resultat, totalt, harFler, efter: harFler ? sida.at(-1).markör : null }
   })
 }
 
-async function väljTrådar(dataDir, meddelanden, {
+function väljTrådar(db, {
   mapp = 'inkorg',
   q = '',
   etikett = '',
@@ -699,7 +674,7 @@ async function väljTrådar(dataDir, meddelanden, {
   fil = '',
   start = '',
   slut = '',
-}) {
+}, limit, offset, efter) {
   const filnamn = saneraEnkelText(fil, 200).toLowerCase()
   if ((start && !Number.isFinite(Date.parse(start))) || (slut && !Number.isFinite(Date.parse(slut)))) {
     fel(400, 'Ogiltigt datum')
@@ -707,71 +682,69 @@ async function väljTrådar(dataDir, meddelanden, {
   const från = start ? new Date(start).toISOString() : ''
   const till = slut ? new Date(slut).toISOString() : ''
   if (från && till && från >= till) fel(400, 'Kontrollera datumintervallet')
-  const sökfråga = tolkaSökfråga(saneraEnkelText(q, 200).toLowerCase())
+  const sökfråga = tolkaSökfråga(saneraEnkelText(q, 200).normalize().toLowerCase())
   const fritext = sökfråga.fritext
-  const grupper = new Map()
-  for (const post of meddelanden) {
-    if (!grupper.has(post.trad)) grupper.set(post.trad, [])
-    grupper.get(post.trad).push(post)
+  // Filtren prövas mot hela tråden. Bara mappens brev ska sedan
+  // räknas upp i sammanfattningen, även när ett svar gav träffen.
+  const parametrar = []
+  const filter = []
+  function tråd(villkor, ...värden) {
+    filter.push('trad IN (SELECT trad FROM brev WHERE ' + villkor + ')')
+    parametrar.push(...värden)
   }
+  if (fritext.length) tråd('rowid IN (SELECT rowid FROM sok WHERE ' + sökvillkor(fritext, parametrar) + ')')
+  if (filnamn || från || till) {
+    tråd(`datum >= ? AND datum < ? AND (? = '' OR EXISTS (
+      SELECT 1 FROM json_each(huvud,'$.bilagor') WHERE instr(gemen(json_extract(value,'$.namn')), ?) > 0
+    ))`, från, till || 'z', filnamn, filnamn)
+  }
+  if (kanal) tråd('kanal=?', kanal)
+  if (sökfråga.från) tråd(`instr(gemen(json_extract(huvud,'$.fran.epost')), ?) > 0 OR
+    instr(gemen(json_extract(huvud,'$.fran.namn')), ?) > 0`, sökfråga.från, sökfråga.från)
+  if (sökfråga.ämne) tråd("instr(gemen(json_extract(huvud,'$.amne')), ?) > 0", sökfråga.ämne)
+  if (sökfråga.bilaga) tråd("json_array_length(huvud,'$.bilagor') > 0")
+  if (sökfråga.oläst) tråd('olast=1')
+  if (sökfråga.stjärna) tråd('stjarna=1')
+  const behövdEtikett = etikett || sökfråga.etikett
+  if (behövdEtikett) tråd('EXISTS (SELECT 1 FROM json_each(etiketter) WHERE gemen(value)=?)', behövdEtikett.toLowerCase())
 
-  const trådar = []
-  for (const [trad, alla] of grupper) {
-    let valda
-    if (mapp === 'stjarna') {
-      valda = alla.filter((post) => post.stjarna && !['skrap', 'skam'].includes(post.mapp))
-    } else if (mapp === 'inkorg') {
-      valda = alla.filter((post) => post.mapp === 'inkorg' && !post.arkiverad)
-    } else if (mapp === 'arkiv') {
-      // Samma senaste brev som avgör om arkiveraTråd tar ut tråden.
-      if (!sorteraTråd(alla, trad).at(-1).arkiverad) continue
-      valda = alla.filter(post => !['skrap', 'skam'].includes(post.mapp))
-    } else if (mapp === 'planerat') {
-      valda = alla.filter((post) => post.mapp === 'utkast' && post.skickas)
-    } else if (mapp === 'utkast') {
-      valda = alla.filter((post) => post.mapp === 'utkast' && !post.skickas)
-    } else if (MAPPAR.includes(mapp)) {
-      valda = alla.filter((post) => post.mapp === mapp)
-    } else {
-      valda = alla.filter((post) => !['skrap', 'skam'].includes(post.mapp))
-    }
-    if (!valda.length) continue
-    // Bilaga och datum ska höra till samma brev i tråden.
-    if ((filnamn || från || till) && !alla.some(post =>
-      (!från || post.datum >= från) && (!till || post.datum < till) &&
-      (!filnamn || post.bilagor?.some(fil => fil.namn.toLowerCase().includes(filnamn))))) continue
-    if (kanal && !alla.some((post) => (post.kanal ?? 'epost') === kanal)) continue
-    if (sökfråga.från && !alla.some((post) =>
-      (post.fran?.epost ?? '').toLowerCase().includes(sökfråga.från) ||
-      (post.fran?.namn ?? '').toLowerCase().includes(sökfråga.från))) continue
-    if (sökfråga.ämne && !alla.some((post) => (post.amne ?? '').toLowerCase().includes(sökfråga.ämne))) continue
-    if (sökfråga.bilaga && !alla.some((post) => post.bilagor?.length)) continue
-    if (sökfråga.oläst && !alla.some((post) => !post.las)) continue
-    if (sökfråga.stjärna && !alla.some((post) => post.stjarna)) continue
-    const behövdEtikett = etikett || sökfråga.etikett
-    if (behövdEtikett && !alla.some((post) =>
-      (post.etiketter ?? []).some((namn) => namn.toLowerCase() === behövdEtikett.toLowerCase()))) continue
-    valda.sort(jämförBrev)
-    const senaste = valda.at(-1)
-    trådar.push({ valda, senaste, markör: senaste.datum + '/' + trad })
-  }
-  // Läs brödtext först om inte brevhuvudet räckte för fritextsökning.
-  if (fritext.length) {
-    await iOmgångar(trådar, async rad => {
-      const alla = grupper.get(rad.senaste.trad)
-      rad.träff = alla.some(post => matcharSök(post, fritext))
-      if (rad.träff) return
-      for (const huvud of alla) {
-        const post = await lasMeddelande(dataDir, huvud.id)
-        if (post && matcharSök(post, fritext)) {
-          rad.träff = true
-          break
-        }
-      }
-    })
-  }
-  return trådar.filter(rad => !fritext.length || rad.träff)
-    .sort((a, b) => a.markör < b.markör ? 1 : a.markör > b.markör ? -1 : 0)
+  const vanliga = "mapp NOT IN ('skrap','skam')"
+  let vy = vanliga
+  if (mapp === 'stjarna') vy = vanliga + ' AND stjarna=1'
+  else if (mapp === 'inkorg') vy = "mapp='inkorg' AND arkiv=0"
+  else if (mapp === 'arkiv') {
+    // Samma senaste brev som avgör om arkiveraTråd tar ut tråden.
+    filter.push(`trad IN (SELECT trad FROM (
+      SELECT trad, arkiv, row_number() OVER (PARTITION BY trad ORDER BY datum DESC, id DESC) AS plats FROM brev
+    ) WHERE plats=1 AND arkiv=1)`)
+  } else if (mapp === 'planerat') vy = 'planerat=1'
+  else if (mapp === 'utkast') vy = "mapp='utkast' AND planerat=0"
+  else if (mapp === 'skickat') vy = "mapp='skickat'"
+  else if (mapp === 'skam') vy = "mapp='skam'"
+  else if (mapp === 'skrap') vy = "mapp='skrap'"
+
+  // Sortering och sidgräns sker i indexet. Hämta endast de valda
+  // trådarnas huvuden och läs originaltext för ett brev per rad.
+  const villkor = [vy, ...filter].join(' AND ')
+  const rader = db.prepare(`
+    WITH grupper AS MATERIALIZED (
+      SELECT trad, max(datum) || '/' || trad AS markor FROM brev WHERE ${villkor} GROUP BY trad
+    ), antal AS (
+      SELECT count(*) AS totalt, count(*) FILTER (WHERE markor >= ?) AS före FROM grupper
+    ), valda AS (
+      SELECT * FROM grupper WHERE markor < ? ORDER BY markor DESC LIMIT ? OFFSET ?
+    )
+    SELECT * FROM antal LEFT JOIN valda ON true ORDER BY markor DESC
+  `).all(...parametrar, efter || null, efter || 'z', limit ?? -1, efter ? 0 : offset)
+  const { totalt, före } = rader[0]
+  const början = efter ? före : offset
+  if (!rader[0].trad) return { sida: [], totalt, början }
+  const läs = db.prepare('SELECT huvud FROM brev WHERE trad=? AND ' + vy)
+  const sida = rader.map(rad => {
+    const valda = läs.all(rad.trad).map(brev => JSON.parse(brev.huvud)).sort(jämförBrev)
+    return { valda, senaste: valda.at(-1), markör: rad.markor }
+  })
+  return { sida, totalt, början }
 }
 
 function jämförBrev(a, b) {
@@ -785,7 +758,7 @@ function sorteraTråd(alla, trad) {
 }
 
 export async function lasTråd(dataDir, trad) {
-  return ändraPostlåda(dataDir, async () => läsGrupp(dataDir, await aktuelltIndex(dataDir), trad))
+  return ändraPostlåda(async () => läsGrupp(dataDir, await aktuelltIndex(dataDir), trad))
 }
 
 // Inne i låset: utan att skicka schemalagda brev (det tar samma lås).
@@ -795,17 +768,15 @@ async function lasTrådILås(dataDir, trad) {
 
 async function läsGrupp(dataDir, index, trad) {
   const brev = []
-  for (const huvud of index.brev.values()) {
-    if (huvud.trad === trad) {
-      const post = await lasMeddelande(dataDir, huvud.id)
-      if (post) brev.push(post)
-    }
+  for (const { id } of index.prepare('SELECT id FROM brev WHERE trad=?').all(trad)) {
+    const post = await lasMeddelande(dataDir, id)
+    if (post) brev.push(post)
   }
   return sorteraTråd(brev, trad)
 }
 
 export async function markeraTrådLäst(dataDir, trad) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = await lasTrådILås(dataDir, trad)
     const nu = nuIso()
     const ut = []
@@ -825,7 +796,7 @@ export async function markeraTrådLäst(dataDir, trad) {
 // Markerar bara det senaste meddelandet oläst (likt Gmail) - hela tråden ska
 // inte bli oläst igen bara för att man vill komma tillbaka till den senare.
 export async function markeraTrådOläst(dataDir, trad) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = await lasTrådILås(dataDir, trad)
     const senaste = meddelanden[meddelanden.length - 1]
     if (!senaste || !senaste.las) return meddelanden
@@ -838,7 +809,7 @@ export async function markeraTrådOläst(dataDir, trad) {
 // Växlar arkiverad-status för hela tråden (Gmails arkivbeteende: döljs från
 // Inkorg men finns kvar i "Alla mail", till skillnad från papperskorgen).
 export async function arkiveraTråd(dataDir, trad) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = await lasTrådILås(dataDir, trad)
     const senaste = meddelanden[meddelanden.length - 1]
     const nyttVärde = !senaste?.arkiverad
@@ -858,7 +829,7 @@ export async function arkiveraTråd(dataDir, trad) {
 }
 
 export async function stjärnaMeddelande(dataDir, id) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) fel(404, 'Meddelandet finns inte')
     const uppdaterad = {
@@ -874,7 +845,7 @@ export async function stjärnaMeddelande(dataDir, id) {
 
 export async function flyttaTråd(dataDir, trad, mapp) {
   if (!MAPPAR.includes(mapp)) fel(400, 'Ogiltig mapp')
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = await lasTrådILås(dataDir, trad)
     const nu = nuIso()
     const ut = []
@@ -899,7 +870,7 @@ export async function flyttaTråd(dataDir, trad, mapp) {
 }
 
 export async function återställTråd(dataDir, trad) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = await lasTrådILås(dataDir, trad)
     const nu = nuIso()
     const ut = []
@@ -923,31 +894,27 @@ export async function återställTråd(dataDir, trad) {
 }
 
 export async function mailÖversikt(dataDir) {
-  const meddelanden = await ändraPostlåda(dataDir, async () => [...(await aktuelltIndex(dataDir)).brev.values()])
-  const etiketter = [...new Set(meddelanden.flatMap((post) => post.etiketter ?? []))]
-    .sort((a, b) => a.localeCompare(b, 'sv'))
-  const kanaler = {}
-  for (const post of meddelanden) {
-    if (post.mapp !== 'inkorg' || post.arkiverad) continue
-    const namn = post.kanal ?? 'epost'
-    kanaler[namn] ??= { totalt: 0, olast: 0 }
-    kanaler[namn].totalt += 1
-    if (!post.las) kanaler[namn].olast += 1
-  }
-  return {
-    kanaler,
-    etikettFarger: await etikettFärger(dataDir),
-    antal: {
-      inkorg: meddelanden.filter((post) => post.mapp === 'inkorg' && !post.arkiverad && !post.las).length,
-      utkast: meddelanden.filter((post) => post.mapp === 'utkast' && !post.skickas).length,
-      planerat: meddelanden.filter((post) => post.mapp === 'utkast' && post.skickas).length,
-      stjarna: meddelanden.filter((post) => post.stjarna && !['skrap', 'skam'].includes(post.mapp)).length,
-      skickat: meddelanden.filter((post) => post.mapp === 'skickat').length,
-      skrap: meddelanden.filter((post) => post.mapp === 'skrap').length,
-      skam: meddelanden.filter((post) => post.mapp === 'skam').length,
-    },
-    etiketter,
-  }
+  return ändraPostlåda(async () => {
+    const db = await aktuelltIndex(dataDir)
+    const etiketter = db.prepare('SELECT DISTINCT value FROM brev, json_each(etiketter)')
+      .all().map(rad => rad.value).sort((a, b) => a.localeCompare(b, 'sv'))
+    const kanaler = {}
+    for (const { kanal, totalt, olast } of db.prepare(`
+      SELECT kanal, count(*) AS totalt, sum(olast) AS olast FROM brev
+      WHERE mapp='inkorg' AND arkiv=0 GROUP BY kanal
+    `).all()) kanaler[kanal] = { totalt, olast }
+    const antal = db.prepare(`
+      SELECT count(*) FILTER (WHERE mapp='inkorg' AND arkiv=0 AND olast=1) AS inkorg,
+             count(*) FILTER (WHERE mapp='utkast' AND planerat=0) AS utkast,
+             count(*) FILTER (WHERE planerat=1) AS planerat,
+             count(*) FILTER (WHERE stjarna=1 AND mapp NOT IN ('skrap','skam')) AS stjarna,
+             count(*) FILTER (WHERE mapp='skickat') AS skickat,
+             count(*) FILTER (WHERE mapp='skrap') AS skrap,
+             count(*) FILTER (WHERE mapp='skam') AS skam
+      FROM brev
+    `).get()
+    return { kanaler, etikettFarger: await etikettFärger(dataDir), antal: { ...antal }, etiketter }
+  })
 }
 
 // Tar emot ett meddelande utifrån (chatt, sociala medier, sms, e-post via en
@@ -961,23 +928,27 @@ export async function taEmotMeddelande(dataDir, indata) {
   if (!text) fel(400, 'Meddelandet saknar text')
   const externTrad = saneraEnkelText(indata?.externTrad, 200)
   const externId = saneraEnkelText(indata?.externId, 200)
-  return ändraPostlåda(dataDir, async () => {
-    const alla = [...(await hämtaIndex(mailMapp(dataDir))).brev.values()]
+  return ändraPostlåda(async () => {
+    const db = await hämtaIndex(mailMapp(dataDir))
     // Webhookar skickar ofta om samma händelse — då ska inget dubbleras.
     if (externId) {
-      const dubblett = alla.find((post) => post.externId === externId && (post.kanal ?? 'epost') === kanal)
+      const dubblett = db.prepare("SELECT id FROM brev WHERE kanal=? AND json_extract(huvud,'$.externId')=? LIMIT 1").get(kanal, externId)
       if (dubblett) return { meddelande: await lasMeddelande(dataDir, dubblett.id), dubblett: true }
     }
-    const sammaKanal = alla
-      .filter((post) => (post.kanal ?? 'epost') === kanal && !['skrap', 'skam'].includes(post.mapp))
-      .sort((a, b) => b.datum.localeCompare(a.datum))
     const nyckel = (person) => person?.handtag || person?.epost || ''
     let föregående = null
-    if (externTrad) föregående = sammaKanal.find((post) => post.externTrad === externTrad) ?? null
-    else if (kanal !== 'epost' && nyckel(fran)) {
-      föregående = sammaKanal.find((post) =>
-        nyckel(post.fran) === nyckel(fran) ||
-        (post.till ?? []).some((person) => nyckel(person) === nyckel(fran))) ?? null
+    if (externTrad || (kanal !== 'epost' && nyckel(fran))) {
+      const sammaKanal = db.prepare(`
+        SELECT huvud FROM brev WHERE kanal=? AND mapp NOT IN ('skrap','skam') ORDER BY datum DESC
+      `)
+      for (const { huvud } of sammaKanal.iterate(kanal)) {
+        const post = JSON.parse(huvud)
+        if (externTrad ? post.externTrad === externTrad :
+          nyckel(post.fran) === nyckel(fran) || (post.till ?? []).some(person => nyckel(person) === nyckel(fran))) {
+          föregående = post
+          break
+        }
+      }
     }
     const nu = nuIso()
     const id = skapaId()
@@ -1010,7 +981,7 @@ export async function taEmotMeddelande(dataDir, indata) {
 export async function svaraPåTråd(dataDir, trad, { text, anvandare = null, autosvar = false } = {}) {
   const sanerad = textTillHtml(saneraText(text, 100_000).trim())
   if (!sanerad) fel(400, 'Svaret saknar text')
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const meddelanden = (await lasTrådILås(dataDir, trad))
       .filter((post) => !['utkast', 'skrap', 'skam'].includes(post.mapp))
     if (!meddelanden.length) fel(404, 'Tråden finns inte')
@@ -1048,7 +1019,7 @@ export async function svaraPåTråd(dataDir, trad, { text, anvandare = null, aut
 }
 
 export async function sättLeverans(dataDir, id, leverans) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig || !LEVERANSER.includes(leverans)) return befintlig
     const uppdaterad = { ...befintlig, leverans, version: befintlig.version + 1, andrad: nuIso() }
@@ -1058,13 +1029,13 @@ export async function sättLeverans(dataDir, id, leverans) {
 }
 
 export async function taBortMeddelande(dataDir, id, version) {
-  return ändraPostlåda(dataDir, async () => {
+  return ändraPostlåda(async () => {
     const befintlig = await lasMeddelande(dataDir, id)
     if (!befintlig) return false
     if (version !== befintlig.version) fel(409, 'Meddelandet har ändrats')
     const { rm } = await import('node:fs/promises')
     await rm(join(mailMapp(dataDir), `${id}.json`), { force: true })
-    registrera(mailMapp(dataDir), id, null)
+    await registrera(mailMapp(dataDir), id, null)
     return true
   })
 }
