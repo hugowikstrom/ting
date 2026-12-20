@@ -154,3 +154,114 @@
 .kommentar { overflow-wrap: anywhere; }
 .kommentarspanel-form [role=alert] { color: var(--fel); font-size: 13px; }
 .kommentarspanel-form [role=alert]:empty { display: none; }
+
+/* Röstknappen sitter fast i nedre högra hörnet och låg över panelens
+   skicka-knapp. Panelen har företräde medan den är öppen. */
+body:has(.kommentarspanel:not([hidden])) .ai-orb { display: none; }
+
+/* Svar i tråd */
+.kommentar-svar {
+  margin-left: 12px;
+  border-left: 3px solid var(--linje-stark);
+  border-radius: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  padding: 4px 0 4px 8px;
+  background: transparent;
+}
+
+.kommentar-svarsform {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.kommentar-svarsform textarea {
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--kontrollradie, 6px);
+  background: var(--papper);
+  color: var(--bleck);
+  font: inherit;
+  font-size: 13px;
+}
+
+.kommentar-svarsform button {
+  justify-self: end;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--ark);
+  cursor: pointer;
+}
+
+/* Omnämnanden bärs av understrykning och form, inte bara av färg, så att
+   de syns även i Svartvit. */
+.kommentar-omnamnande {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--accent);
+}
+
+.kommentar-omnamnande.mig {
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+/* Lista över personer medan man skriver @ */
+.kommentar-personer {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  max-height: 10rem;
+  overflow: auto;
+  border: 1px solid var(--linje-stark);
+  border-radius: var(--kontrollradie, 6px);
+  background: var(--ark);
+}
+
+.kommentar-personer[hidden] { display: none; }
+
+.kommentar-personer button {
+  justify-self: stretch;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--bleck);
+  cursor: pointer;
+}
+
+.kommentar-personer button:is(:hover, :focus-visible) {
+  background: var(--accent-mjuk, var(--papper));
+}
+
+/* Märke på kommentarknappen: antal öppna kommentarer som nämner mig. */
+.kommentar-marke {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.kommentar-marke[hidden] { display: none; }

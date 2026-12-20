@@ -1,11 +1,17 @@
 // Presentatörsvy: ett andra, synkat fönster (via BroadcastChannel) som
-// visar aktuell + nästa bild, talaranteckningar och en förfluten-tid-timer.
+// visar aktuell + nästa bild, talaranteckningar och en klocka med paus,
+// nollställning och måltid.
+//
 // Slides renderas med ritaSlide() i HUVUDdokumentet (samma modul som
-// redigeraren/bildsorteraren redan använder) och kopieras sedan in i
-// popup-fönstret som HTML — en nod skapad i ett dokument kan inte infogas
-// direkt i ett annat dokuments träd, men innerHTML-strängen kan.
+// redigeraren och bildsorteraren använder) och förs sedan över med
+// importNode. Vägen via en HTML-sträng duger inte: sidans
+// Content-Security-Policy har style-src 'self', och då blockeras varje
+// style-attribut som kommer in via inklistrad markup. Objekten tappade
+// då läge, storlek och färg i presentatörsvyn. importNode flyttar
+// attributen som attribut och träffas inte av spärren.
 
 import { ritaSlide } from './duk.js'
+import { formateraTid, skapaTidtagning } from './tidtagning.js'
 
 export function öppnaPresentatörsvy({ modell, index, visaBesked }) {
   const data = modell.data()
@@ -18,28 +24,32 @@ export function öppnaPresentatörsvy({ modell, index, visaBesked }) {
   const kanal = new BroadcastChannel(`ting-presentator-${data.id}`)
 
   fönster.document.title = `Presentatörsvy — ${data.titel || 'Namnlös'}`
+  // Samma tema som huvudfönstret, och samma språk för skärmläsaren.
+  fönster.document.documentElement.lang = 'sv'
+  const tema = document.documentElement.dataset.tema
+  if (tema) fönster.document.documentElement.dataset.tema = tema
   fönster.document.head.insertAdjacentHTML('beforeend', `
     <meta charset="utf-8">
-    <link rel="stylesheet" href="/stil.css">
-    <link rel="stylesheet" href="/granssnitt.css">
-    <link rel="stylesheet" href="/presentation/presentation.css">
-    <style>
-      body { margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--ark, #f8f9fa); }
-      .pres-topprad { display: flex; justify-content: space-between; align-items: baseline; }
-      .pres-tid { font-variant-numeric: tabular-nums; font-size: 1.4rem; font-weight: 600; }
-      .pres-rad { display: flex; gap: 16px; align-items: flex-start; }
-      .pres-ram-nu, .pres-ram-nasta { border: 1px solid var(--linje, #dadce0); border-radius: 8px; overflow: hidden; background: #fff; position: relative; flex: none; }
-      .pres-ram-nu { width: 560px; height: 315px; }
-      .pres-ram-nasta { width: 200px; height: 112px; }
-      .pres-ram-nasta.pres-tom { display: flex; align-items: center; justify-content: center; color: var(--damp, #5f6368); font-size: 0.8rem; }
-      .pres-etikett { margin: 0 0 4px; font-size: 0.8rem; color: var(--damp, #5f6368); text-transform: uppercase; letter-spacing: 0.03em; }
-      .pres-anteckningar { white-space: pre-wrap; font-size: 1.1rem; line-height: 1.6; min-height: 4rem; }
-    </style>
+    <link rel="stylesheet" href="${location.origin}/teman.css">
+    <link rel="stylesheet" href="${location.origin}/stil.css">
+    <link rel="stylesheet" href="${location.origin}/granssnitt.css">
+    <link rel="stylesheet" href="${location.origin}/presentation/presentation.css">
+    <link rel="stylesheet" href="${location.origin}/presentation/presentator.css">
   `)
   fönster.document.body.innerHTML = `
     <div class="pres-topprad">
       <strong id="pres-rubrik"></strong>
-      <span class="pres-tid" id="pres-tid">00:00</span>
+      <div class="pres-klocka">
+        <span class="pres-smatid" id="pres-bildtid">På bilden 00:00</span>
+        <span class="pres-smatid" id="pres-kvar" hidden></span>
+        <span class="pres-tid" id="pres-tid">00:00</span>
+        <button type="button" id="pres-paus" aria-pressed="false">Pausa</button>
+        <button type="button" id="pres-nollstall">Nollställ</button>
+        <label class="pres-smatid">Måltid
+          <input type="number" id="pres-mal" min="1" max="600" step="1" placeholder="min"
+            aria-label="Måltid i minuter">
+        </label>
+      </div>
     </div>
     <div class="pres-rad">
       <div>
@@ -58,21 +68,53 @@ export function öppnaPresentatörsvy({ modell, index, visaBesked }) {
   `
 
   let aktuellIndex = index
-  const start = Date.now()
   const tidEl = fönster.document.querySelector('#pres-tid')
-  const timer = fönster.setInterval(() => {
-    const s = Math.floor((Date.now() - start) / 1000)
-    tidEl.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-  }, 1000)
+  const bildtidEl = fönster.document.querySelector('#pres-bildtid')
+  const kvarEl = fönster.document.querySelector('#pres-kvar')
+  const pausKnapp = fönster.document.querySelector('#pres-paus')
+  const nollställKnapp = fönster.document.querySelector('#pres-nollstall')
+  const målFält = fönster.document.querySelector('#pres-mal')
+  const tidtagning = skapaTidtagning()
+
+  function ritaTid() {
+    const läge = tidtagning.läs()
+    tidEl.textContent = formateraTid(läge.gång)
+    tidEl.classList.toggle('pres-pausad', läge.pausad)
+    tidEl.classList.toggle('pres-over', läge.över)
+    bildtidEl.textContent = `På bilden ${formateraTid(läge.bild)}`
+    kvarEl.hidden = läge.mål === null
+    if (läge.mål !== null) {
+      kvarEl.textContent = läge.över
+        ? `Över tiden ${formateraTid(-läge.kvar)}`
+        : `Kvar ${formateraTid(läge.kvar)}`
+    }
+    pausKnapp.textContent = läge.pausad ? 'Fortsätt' : 'Pausa'
+    pausKnapp.setAttribute('aria-pressed', läge.pausad ? 'true' : 'false')
+  }
+
+  pausKnapp.addEventListener('click', () => {
+    tidtagning.växla()
+    ritaTid()
+  })
+  nollställKnapp.addEventListener('click', () => {
+    tidtagning.nollställ()
+    ritaTid()
+  })
+  målFält.addEventListener('input', () => {
+    tidtagning.sättMål(målFält.value)
+    ritaTid()
+  })
+
+  const timer = fönster.setInterval(ritaTid, 1000)
+  ritaTid()
 
   function renderaI(mål, slide, bredd) {
     mål.replaceChildren()
     if (!slide) return
     const temp = document.createElement('div')
     ritaSlide(temp, slide, data.storlek, data.tema, { miniatyr: true })
-    const klon = fönster.document.createElement('div')
-    klon.innerHTML = temp.outerHTML
-    const scen = klon.firstElementChild
+    const klon = fönster.document.importNode(temp, true)
+    const scen = klon.classList.contains('presentation-stage') ? klon : klon.firstElementChild
     if (scen) {
       const skala = bredd / data.storlek.bredd
       scen.style.transformOrigin = 'top left'
@@ -105,7 +147,9 @@ export function öppnaPresentatörsvy({ modell, index, visaBesked }) {
   kanal.onmessage = (händelse) => {
     if (händelse.data?.typ === 'bild' && typeof händelse.data.index === 'number') {
       aktuellIndex = händelse.data.index
+      tidtagning.nyBild()
       rita()
+      ritaTid()
     }
   }
 
@@ -120,7 +164,9 @@ export function öppnaPresentatörsvy({ modell, index, visaBesked }) {
     byt(nyIndex) {
       if (fönster.closed) return
       aktuellIndex = nyIndex
+      tidtagning.nyBild()
       rita()
+      ritaTid()
       kanal.postMessage({ typ: 'bild', index: nyIndex })
     },
     stäng() {

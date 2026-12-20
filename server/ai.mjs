@@ -165,20 +165,30 @@ export async function transkribera(buffer, { mime = 'audio/webm', namn = 'tal.we
   return String(data?.text ?? '').trim()
 }
 
+// Svaret måste vara ett vanligt objekt. En lista, en siffra eller null är
+// giltig JSON men saknar fälten vi läser, och gav tidigare ett råt
+// TypeError i stället för ett begripligt besked.
+function ärObjekt(värde) {
+  return Boolean(värde) && typeof värde === 'object' && !Array.isArray(värde)
+}
+
 function extraheraJson(text) {
   let kandidat = String(text ?? '').trim()
   kandidat = kandidat.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
   try {
-    return JSON.parse(kandidat)
+    const tolkat = JSON.parse(kandidat)
+    if (ärObjekt(tolkat)) return tolkat
   } catch {
-    const start = kandidat.indexOf('{')
-    const slut = kandidat.lastIndexOf('}')
-    if (start >= 0 && slut > start) {
-      try {
-        return JSON.parse(kandidat.slice(start, slut + 1))
-      } catch {
-        // Fortsätt till fel.
-      }
+    // Prova att plocka ut det första objektet ur svaret i stället.
+  }
+  const start = kandidat.indexOf('{')
+  const slut = kandidat.lastIndexOf('}')
+  if (start >= 0 && slut > start) {
+    try {
+      const tolkat = JSON.parse(kandidat.slice(start, slut + 1))
+      if (ärObjekt(tolkat)) return tolkat
+    } catch {
+      // Fortsätt till fel.
     }
   }
   throw new Error('Modellen svarade inte med giltig JSON')
@@ -523,12 +533,30 @@ export async function skapaFranData(dataDir, data, transkript = '', { användare
   return { app: 'dokument', id: dok.id, titel: dok.titel, transkript }
 }
 
-export async function tolkaOchSkapa(dataDir, text, { app = 'dokument', användare = null } = {}) {
+// Användaren kan låsa målet i AI-panelen i stället för att låta modellen
+// gissa. Värdena är samma som normaliseraMål ger tillbaka.
+export const AI_MÅL = Object.freeze([
+  'dokument', 'ark', 'presentation', 'ritning',
+  'kalender', 'uppgifter', 'mail', 'kontakt', 'projekt',
+])
+
+export async function tolkaOchSkapa(dataDir, text, {
+  app = 'dokument',
+  användare = null,
+  mål = null,
+} = {}) {
   const transkript = String(text ?? '').trim()
   if (!transkript) throw new Error('Ingen text att tolka')
 
+  const valtMål = AI_MÅL.includes(mål) ? mål : null
   const meddelanden = [
-    { role: 'system', content: `${systemprompt(dagensDatumKontext())}\nNuvarande app: ${app}.` },
+    {
+      role: 'system',
+      content: `${systemprompt(dagensDatumKontext())}\nNuvarande app: ${app}.` +
+        (valtMål
+          ? `\nAnvändaren har själv valt målet "${valtMål}". Använd exakt det målet och svara med fälten för det, även om texten verkar passa något annat.`
+          : ''),
+    },
     { role: 'user', content: transkript },
   ]
 
@@ -549,6 +577,7 @@ export async function tolkaOchSkapa(dataDir, text, { app = 'dokument', användar
 
   const data = extraheraJson(svar.text)
   data.__appHint = app
+  if (valtMål) data.mål = valtMål
   const resultat = await skapaFranData(dataDir, data, transkript, { användare })
   return { ...resultat, modell: svar.modell }
 }

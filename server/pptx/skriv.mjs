@@ -50,6 +50,12 @@ function prst(form) {
   if (form === 'pil') return 'rightArrow'
   if (form === 'triangel') return 'triangle'
   if (form === 'stjärna') return 'star5'
+  if (form === 'romb') return 'diamond'
+  if (form === 'hexagon') return 'hexagon'
+  if (form === 'parallellogram') return 'parallelogram'
+  if (form === 'chevron') return 'chevron'
+  if (form === 'plus') return 'mathPlus'
+  if (form === 'dubbelpil') return 'leftRightArrow'
   return 'rect'
 }
 
@@ -340,6 +346,21 @@ function spTreeBoilerplate() {
   )
 }
 
+// Bildövergångar. Impress och PowerPoint läser <p:transition> direkt under
+// <p:sld>, efter clrMapOvr. tings tre övergångar motsvarar de tre enklaste
+// standardeffekterna; "ingen" skriver inget element alls.
+const ÖVERGÅNG_XML = {
+  toning: () => sjalvstangande('p:fade'),
+  glid: () => sjalvstangande('p:push', { dir: 'l' }),
+  zoom: () => sjalvstangande('p:zoom', { dir: 'in' }),
+}
+
+function skrivÖvergång(övergång) {
+  const inre = ÖVERGÅNG_XML[övergång]
+  if (!inre) return ''
+  return element('p:transition', { spd: 'med' }, inre())
+}
+
 function skrivSlide(slide, slideIndex, storlek, ctx) {
   const barn = spTreeBarn(ctx, slide, slideIndex)
   const bg = element('p:bg', null,
@@ -354,7 +375,8 @@ function skrivSlide(slide, slideIndex, storlek, ctx) {
   const innehåll = element('p:cSld', null,
     bg +
     element('p:spTree', null, spTreeBoilerplate() + barn.xml),
-  ) + element('p:clrMapOvr', null, sjalvstangande('a:masterClrMapping'))
+  ) + element('p:clrMapOvr', null, sjalvstangande('a:masterClrMapping')) +
+    skrivÖvergång(slide.övergång)
 
   return xmlDokument(element('p:sld', {
     'xmlns:p': NS.p,

@@ -214,3 +214,39 @@ function harVerktyg() {
   const python = spawnSync(PYTHON, ['-c', 'import pptx'], { encoding: 'utf8' })
   return soffice.status === 0 && python.status === 0
 }
+
+test('bildövergångar följer med ut och in i pptx', async () => {
+  const källa = await läs('text.pptx')
+  källa.slides[0].övergång = 'toning'
+  källa.slides[1].övergång = 'glid'
+  const buffer = skrivPptx(källa, new Map())
+  const poster = lasZip(buffer)
+  const slide1 = new TextDecoder().decode(poster.get('ppt/slides/slide1.xml'))
+  assert.match(slide1, /<p:transition[^>]*>\s*<p:fade\s*\/>\s*<\/p:transition>/)
+
+  const igen = lasPptx(buffer, { titel: 'text.pptx' })
+  assert.equal(igen.slides[0].övergång, 'toning')
+  assert.equal(igen.slides[1].övergång, 'glid')
+})
+
+test('en bild utan övergång får ingen transition i filen', async () => {
+  const källa = await läs('text.pptx')
+  const poster = lasZip(skrivPptx(källa, new Map()))
+  const slide1 = new TextDecoder().decode(poster.get('ppt/slides/slide1.xml'))
+  assert.doesNotMatch(slide1, /p:transition/)
+  assert.equal(lasPptx(skrivPptx(källa, new Map())).slides[0].övergång, 'ingen')
+})
+
+test('formbibliotekets former skrivs som riktiga pptx-former och läses tillbaka', async () => {
+  const källa = await läs('former.pptx')
+  const nya = ['romb', 'hexagon', 'parallellogram', 'chevron', 'plus', 'dubbelpil']
+  källa.slides[0].element = nya.map((form, i) => ({
+    typ: 'form', form, x: 20 + i * 40, y: 20, bredd: 30, hojd: 30,
+    fyllning: '#e8f0fe', linje: { farg: '#1a73e8', bredd: 2, stil: 'heldragen' }, runs: [],
+  }))
+  const buffer = skrivPptx(källa, new Map())
+  const slide1 = new TextDecoder().decode(lasZip(buffer).get('ppt/slides/slide1.xml'))
+  assert.doesNotMatch(slide1, /prst="rect"/, 'ingen form faller tillbaka på rektangel')
+  const igen = lasPptx(buffer, { titel: 'former.pptx' })
+  assert.deepEqual(igen.slides[0].element.map((el) => el.form), nya)
+})

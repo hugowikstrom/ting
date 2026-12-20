@@ -37,7 +37,11 @@ export const STANDARD_TEMA = Object.freeze({
   farger: { bakgrund: '#ffffff', text: '#202124', accent: '#1a73e8' },
 })
 
-const FORMER = new Set(['rektangel', 'rundad-rektangel', 'ellips', 'linje', 'pil', 'triangel', 'stjärna'])
+const FORMER = new Set([
+  'rektangel', 'rundad-rektangel', 'ellips', 'linje', 'pil', 'triangel', 'stjärna',
+  // Formbiblioteket: flödesschemats vanligaste figurer.
+  'romb', 'hexagon', 'parallellogram', 'chevron', 'plus', 'dubbelpil',
+])
 const LAYOUTER = new Set(['tom', 'titel', 'titel-innehall', 'enbart-titel', 'tva-innehall', 'rubrik-bild'])
 
 function fel(status, meddelande) {

@@ -84,7 +84,7 @@ import {
 } from './projekt.mjs'
 import { lasPptx } from './pptx/las.mjs'
 import { skrivPptx } from './pptx/skriv.mjs'
-import { tolkaOchSkapa, transkribera } from './ai.mjs'
+import { AI_MÅL, tolkaOchSkapa, transkribera } from './ai.mjs'
 import { hanteraKontor } from './kontor.mjs'
 import { nyckelStämmer, taEmot } from './inkorg.mjs'
 
@@ -631,10 +631,11 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         const kropp = tolkaJson(await lasKropp(req))
         const text = typeof kropp?.text === 'string' ? kropp.text.trim() : ''
         const app = AI_APPAR.includes(kropp?.app) ? kropp.app : 'dokument'
+        const mål = AI_MÅL.includes(kropp?.mal) ? kropp.mal : null
         if (!text) return svara(res, 400, { fel: 'Ingen text att tolka' })
         if (text.length > 50_000) return svara(res, 413, { fel: 'Texten är för lång (högst 50 000 tecken)' })
         try {
-          const resultat = await aiTolka(data, text, { app, användare: aktuell })
+          const resultat = await aiTolka(data, text, { app, användare: aktuell, mål })
           await synkaDrive()
           return svara(res, 201, resultat)
         } catch (fel) {
@@ -647,6 +648,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         const app = AI_APPAR.includes(url.searchParams.get('app'))
           ? url.searchParams.get('app')
           : 'dokument'
+        const mål = AI_MÅL.includes(url.searchParams.get('mal'))
+          ? url.searchParams.get('mal')
+          : null
         const ljud = await lasRakropp(req, MAX_KROPP_DOCX)
         if (ljud.length === 0) return svara(res, 400, { fel: 'Tomt ljud' })
         try {
@@ -655,7 +659,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
             namn: 'tal.webm',
           })
           if (!text) return svara(res, 422, { fel: 'Inget tal uppfattades' })
-          const resultat = await aiTolka(data, text, { app, användare: aktuell })
+          const resultat = await aiTolka(data, text, { app, användare: aktuell, mål })
           await synkaDrive()
           return svara(res, 201, resultat)
         } catch (fel) {

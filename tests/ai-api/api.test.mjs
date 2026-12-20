@@ -137,3 +137,32 @@ test('AI visar lokala valideringsfel men inte interna detaljer', async t => {
   assert.doesNotMatch((await svar.json()).fel, /Internt testvärde/)
   assert.equal((await skicka(null)).status, 400)
 })
+
+test('ett valt mål skickas vidare och ogiltiga mål ignoreras', async t => {
+  const sedda = []
+  const s = await starta({
+    tolkaOchSkapa: async (dataDir, text, val) => {
+      sedda.push(val.mål)
+      return låtsasTolka(dataDir, text)
+    },
+    transkribera: async () => 'Boka ett möte',
+  })
+  t.after(s.stäng)
+  const skicka = (kropp) => fetch(`${s.bas}/api/ai/text`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: 'Boka ett möte', ...kropp }),
+  })
+  assert.equal((await skicka({ mal: 'kalender' })).status, 201)
+  assert.equal((await skicka({ mal: 'rubrik-bild' })).status, 201)
+  assert.equal((await skicka({})).status, 201)
+  assert.deepEqual(sedda, ['kalender', null, null])
+
+  const ljud = await fetch(`${s.bas}/api/ai/skapa?app=mail&mal=uppgifter`, {
+    method: 'POST',
+    headers: { 'content-type': 'audio/webm' },
+    body: Buffer.from('ljud'),
+  })
+  assert.equal(ljud.status, 201)
+  assert.equal(sedda.at(-1), 'uppgifter')
+})

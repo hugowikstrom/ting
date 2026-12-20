@@ -35,7 +35,7 @@
             <button type="button" data-kommando="importera">Importera .pptx…</button>
             <button type="button" data-kommando="ladda-ner">Ladda ner .pptx</button>
             <button type="button" data-kommando="presentera">Presentera</button>
-            <button type="button" data-kommando="handout">Skriv ut handout…</button>
+            <button type="button" data-kommando="handout">Skriv ut eller PDF…</button>
             <button type="button" data-kommando="ta-bort">Ta bort presentationen</button>
             <button type="button" data-film="presentation">Se jämförelsefilmen</button>
             <button type="button" data-kommando="stang">Till skrivbordet</button>
@@ -345,9 +345,24 @@
 
     <dialog id="handoutdialog" class="dialog">
       <div class="dialog-innehall">
-        <h2>Handout</h2>
-        <p class="dialog-underrubrik">Förhandsgranska och skriv ut sex bilder per sida.</p>
-        <div id="handoutrutnat" class="handoutrutnat"></div>
+        <h2>Skriv ut</h2>
+        <p class="dialog-underrubrik">Välj hur många bilder som ska rymmas per sida. Spara som PDF i utskriftsrutan.</p>
+        <div class="handout-val">
+          <label class="falt-liten">Bilder per sida
+            <select id="handout-layout" aria-label="Bilder per sida">
+              <option value="1">1 — en bild per sida</option>
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="6" selected>6 — handout</option>
+            </select>
+          </label>
+          <label class="falt-liten kryssrad">
+            <input type="checkbox" id="handout-anteckningar" />
+            Ta med talaranteckningar
+          </label>
+        </div>
+        <p id="handout-status" class="dialog-underrubrik" role="status"></p>
+        <div id="handoutrutnat" class="handoutrutnat" data-per-sida="6"></div>
         <div class="dialog-knappar">
           <button id="handout-skriv-ut" type="button" class="knapp-liten">Skriv ut</button>
           <form method="dialog"><button type="submit">Stäng</button></form>

@@ -297,7 +297,9 @@
   }
 }
 
-.ai-mall {
+.ai-mall,
+.ai-mal,
+.ai-historik {
   width: 100%;
   margin-bottom: 0.5rem;
   padding: 0.4rem;
@@ -306,6 +308,10 @@
   background: var(--ark);
   border: 1px solid var(--linje-stark);
   border-radius: var(--kontrollradie, 6px);
+}
+
+.ai-historik[hidden] {
+  display: none;
 }
 
 .ai-panel {

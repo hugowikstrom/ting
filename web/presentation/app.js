@@ -81,6 +81,25 @@ const medialista = document.querySelector('#medialista')
 const handoutdialog = document.querySelector('#handoutdialog')
 const handoutrutnat = document.querySelector('#handoutrutnat')
 const handoutSkrivUt = document.querySelector('#handout-skriv-ut')
+const handoutLayout = document.querySelector('#handout-layout')
+const handoutAnteckningar = document.querySelector('#handout-anteckningar')
+const handoutStatus = document.querySelector('#handout-status')
+// Pappersformatet måste sättas via @page, som varken går att styra med en
+// klass eller med ett style-attribut. Sidans CSP (style-src 'self')
+// blockerar dessutom en egen <style>-tagg, så regeln skrivs med
+// insertRule i det redan inlästa arket — CSSOM träffas inte av spärren.
+let handoutRegel = -1
+
+function sättUtskriftsformat(css) {
+  const ark = document.querySelector('link[href$="/presentation/presentation.css"]')?.sheet
+  if (!ark) return
+  try {
+    if (handoutRegel >= 0 && handoutRegel < ark.cssRules.length) ark.deleteRule(handoutRegel)
+    handoutRegel = ark.insertRule(css, ark.cssRules.length)
+  } catch {
+    // Går inte regeln att skriva får utskriften webbläsarens standardformat.
+  }
+}
 
 const tabelldialog = document.querySelector('#tabelldialog')
 const tabellRader = document.querySelector('#tabell-rader')
@@ -115,13 +134,15 @@ function datum(iso) {
 }
 
 kommentarer = initieraKommentarer({
+  svar: true,
   hämta: () => modell?.data().kommentarer ?? [],
-  läggTill: (text) => {
+  läggTill: (text, extra = {}) => {
     const slide = modell?.data().slides[index]
-    const mal = slide
-      ? { slideId: slide.id, ...(duk?.valtId() ? { elementId: duk.valtId() } : {}) }
-      : null
-    if (modell?.läggTillKommentar(text, mal)) påÄndring('struktur')
+    // Ett svar hör till sin tråd, inte till den bild man råkar stå på.
+    const mal = extra.svarPa || !slide
+      ? null
+      : { slideId: slide.id, ...(duk?.valtId() ? { elementId: duk.valtId() } : {}) }
+    if (modell?.läggTillKommentar(text, { ...extra, mal })) påÄndring('struktur')
   },
   lös: (id, lost) => {
     modell?.sättKommentarLöst(id, lost)
@@ -502,6 +523,7 @@ async function öppna(id) {
     duk,
     index: () => index,
     påÄndra: (typ) => påÄndring(typ),
+    påBesked: (text) => besked.visa(text),
     påBytBild: (nytt) => {
       index = nytt
       duk.avmarkera()
@@ -652,7 +674,13 @@ function hanteraFjärrSparat(payload) {
 
 // --- Bilder från Drive ----------------------------------------------
 
+// Varje sökning får ett eget nummer. Ett svar som kommer efter en nyare
+// sökning kastas, annars kan ett långsamt svar måla över ett nyare.
+let bildsökning = 0
+let mediasökning = 0
+
 async function fyllBilder(text = '') {
+  const omgång = ++bildsökning
   bildlista.replaceChildren(Object.assign(document.createElement('p'), {
     className: 'tom-lista',
     textContent: 'Läser bilder…',
@@ -661,6 +689,7 @@ async function fyllBilder(text = '') {
   const { svar, data } = await api(
     text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
   )
+  if (omgång !== bildsökning) return
   if (!svar.ok) {
     bildlista.replaceChildren(Object.assign(document.createElement('p'), {
       className: 'tom-lista',
@@ -771,6 +800,7 @@ async function infogaBild(post) {
 // --- Video/ljud från Drive -------------------------------------------
 
 async function fyllMedia(text = '') {
+  const omgång = ++mediasökning
   medialista.replaceChildren(Object.assign(document.createElement('p'), {
     className: 'tom-lista',
     textContent: 'Läser filer…',
@@ -779,6 +809,7 @@ async function fyllMedia(text = '') {
   const { svar, data } = await api(
     text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
   )
+  if (omgång !== mediasökning) return
   if (!svar.ok) {
     medialista.replaceChildren(Object.assign(document.createElement('p'), {
       className: 'tom-lista',
@@ -838,18 +869,46 @@ function infogaMedia(post) {
 }
 
 mediasok?.addEventListener('input', () => {
+  mediasökning++
   clearTimeout(mediasokTimer)
   mediasokTimer = setTimeout(() => fyllMedia(mediasok.value.trim()), 250)
 })
 
 // --- Handout (utskriftsvy) --------------------------------------------
 
-function öppnaHandout() {
+// Hur många spalter förhandsvisningen läggs i. 1 bild per sida får en
+// egen, liggande pappersstorlek; de andra läggs i rutnät på stående.
+const HANDOUTSPALTER = { 1: 1, 2: 1, 4: 2, 6: 2 }
+
+let handoutOmgång = 0
+
+async function ritaHandout() {
   if (!modell) return
   const data = modell.data()
+  const perSida = Number(handoutLayout?.value) || 6
+  const medAnteckningar = Boolean(handoutAnteckningar?.checked)
+  const omgång = ++handoutOmgång
+  handoutrutnat.dataset.perSida = String(perSida)
   handoutrutnat.replaceChildren()
-  const skala = 0.3
-  for (const slide of data.slides) {
+  // Miniatyren ska fylla sin spalt men aldrig spränga dialogen: räkna
+  // skalan ur den plats rutnätet faktiskt har.
+  // På smal skärm läggs förhandsvisningen i en spalt (se presentation.css).
+  const smal = window.matchMedia('(max-width: 560px)').matches
+  const spalter = smal ? 1 : HANDOUTSPALTER[perSida] ?? 2
+  const mellanrum = 12 * (spalter - 1)
+  // Rutnätets egen vaddering, mellanrummet mellan spalterna och ramens
+  // vaddering och kant måste bort, annars sticker miniatyren ut.
+  const plats = Math.max(110, (handoutrutnat.clientWidth - 16 - mellanrum) / spalter - 22)
+  const skala = Math.min(0.7, plats / data.storlek.bredd)
+  sättUtskriftsformat(perSida === 1
+    ? '@page { size: landscape; margin: 8mm; }'
+    : '@page { size: portrait; margin: 10mm; }')
+
+  // Med många bilder tar renderingen flera sekunder. Rita i omgångar och
+  // berätta hur långt det gått i stället för att låsa gränssnittet tyst.
+  const klumpar = 8
+  for (const [i, slide] of data.slides.entries()) {
+    if (omgång !== handoutOmgång) return
     const ram = document.createElement('div')
     ram.className = 'handout-ram'
     const thumb = document.createElement('div')
@@ -860,12 +919,37 @@ function öppnaHandout() {
     ritaSlide(stage, slide, data.storlek, data.tema, { miniatyr: true })
     stage.style.transform = `scale(${skala})`
     thumb.append(stage)
-    ram.append(thumb)
+    const nummer = document.createElement('p')
+    nummer.className = 'handout-nummer'
+    nummer.textContent = `${i + 1}`
+    ram.append(thumb, nummer)
+    if (medAnteckningar) {
+      const anteckning = document.createElement('p')
+      anteckning.className = 'handout-anteckning'
+      anteckning.textContent = slide.anteckningar?.trim() || '—'
+      ram.append(anteckning)
+    }
     handoutrutnat.append(ram)
+    if (data.slides.length > klumpar && (i + 1) % klumpar === 0) {
+      handoutStatus.textContent = `Förbereder bild ${i + 1} av ${data.slides.length}…`
+      await new Promise((klar) => setTimeout(klar, 0))
+    }
   }
-  if (!handoutdialog.open) handoutdialog.showModal()
+  if (omgång !== handoutOmgång) return
+  const sidor = Math.ceil(data.slides.length / perSida)
+  handoutStatus.textContent =
+    `${data.slides.length} ${data.slides.length === 1 ? 'bild' : 'bilder'} på ${sidor} ${sidor === 1 ? 'sida' : 'sidor'}.`
 }
 
+function öppnaHandout() {
+  if (!modell) return
+  if (!handoutdialog.open) handoutdialog.showModal()
+  handoutStatus.textContent = 'Förbereder…'
+  ritaHandout()
+}
+
+handoutLayout?.addEventListener('change', ritaHandout)
+handoutAnteckningar?.addEventListener('change', ritaHandout)
 handoutSkrivUt?.addEventListener('click', () => window.print())
 
 // --- Ångra, tangentbord och status ----------------------------------
@@ -1023,6 +1107,7 @@ function växlaSorterare() {
 sorterareKnapp?.addEventListener('click', växlaSorterare)
 
 bildsok.addEventListener('input', () => {
+  bildsökning++
   clearTimeout(bildsokTimer)
   bildsokTimer = setTimeout(() => fyllBilder(bildsok.value.trim()), 250)
 })

@@ -372,6 +372,12 @@ function läsShape(sp, ctx, rels, tema, transform = IDENTITET, platshållare = n
   else if (geom === 'rightArrow' || geom === 'leftArrow') form = 'pil'
   else if (geom === 'triangle') form = 'triangel'
   else if (geom === 'star5' || geom === 'star4' || geom === 'star6') form = 'stjärna'
+  else if (geom === 'diamond' || geom === 'flowChartDecision') form = 'romb'
+  else if (geom === 'hexagon' || geom === 'flowChartPreparation') form = 'hexagon'
+  else if (geom === 'parallelogram' || geom === 'flowChartInputOutput') form = 'parallellogram'
+  else if (geom === 'chevron' || geom === 'homePlate') form = 'chevron'
+  else if (geom === 'mathPlus' || geom === 'plus') form = 'plus'
+  else if (geom === 'leftRightArrow') form = 'dubbelpil'
 
   const ärLinje = form === 'linje'
   const harForm = Boolean(fyllning) || (linjeFarg && linjeBredd > 0) || ärLinje || geom !== 'rect'
@@ -578,9 +584,29 @@ function läsSlide(zip, stig, ctx) {
     id: randomUUID(),
     bakgrund: bgFärg ?? ctx.tema.farger.bakgrund,
     bakgrundAnpassad: bgFärg != null,
+    övergång: läsÖvergång(rot),
     anteckningar,
     element,
   }
+}
+
+// <p:transition> har ett barn per effekt. ting har tre övergångar, så
+// besläktade effekter samlas till närmaste motsvarighet i stället för att
+// tappas: allt som skjuter in bilden blir glid, allt som skalar blir zoom.
+const ÖVERGÅNG_FRÅN_OOXML = new Map([
+  ['fade', 'toning'], ['dissolve', 'toning'], ['fadeThroughBlack', 'toning'],
+  ['push', 'glid'], ['pull', 'glid'], ['cover', 'glid'], ['wipe', 'glid'],
+  ['strips', 'glid'], ['comb', 'glid'],
+  ['zoom', 'zoom'], ['newsflash', 'zoom'], ['warp', 'zoom'],
+])
+
+function läsÖvergång(rot) {
+  const transition = hitta(rot, 'transition')
+  for (const nod of transition?.barn ?? []) {
+    const träff = ÖVERGÅNG_FRÅN_OOXML.get(lokal(nod.namn))
+    if (träff) return träff
+  }
+  return 'ingen'
 }
 
 export function lasPptx(buffer, { titel = '' } = {}) {

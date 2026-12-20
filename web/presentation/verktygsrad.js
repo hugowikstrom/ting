@@ -14,6 +14,7 @@ export function kopplaVerktyg({
   påBild = () => {},
   påTabell = () => {},
   påMedia = () => {},
+  påBesked = () => {},
 }) {
   const knappar = [...rot.querySelectorAll('[data-kommando]')]
   const bakgrund = rot.querySelector('#bakgrund')
@@ -39,6 +40,25 @@ export function kopplaVerktyg({
     const id = duk.valtId()
     if (!id) return null
     return modell.data().slides[index()]?.element.find((element) => element.id === id) ?? null
+  }
+
+  // Knapparna arbetar på hela markeringen. Utan markering men med ett
+  // primärt objekt (t.ex. efter ett vanligt klick) gäller det objektet.
+  function valdaIder() {
+    const valda = duk.valda?.() ?? []
+    if (valda.length) return valda
+    const id = duk.valtId()
+    return id ? [id] : []
+  }
+
+  // Flera objekt ska behålla sin inbördes ordning när de flyttas i djupled.
+  // Listan är bakifrån och fram: stigande ordning för fram och ner,
+  // fallande för bak och upp, annars kan två markerade byta plats.
+  function iZOrdning(i, stigande) {
+    const lista = modell.data().slides[i]?.element ?? []
+    const valda = new Set(valdaIder())
+    const ider = lista.filter((el) => valda.has(el.id)).map((el) => el.id)
+    return stigande ? ider : ider.reverse()
   }
 
   function formateraText(ändra) {
@@ -178,36 +198,26 @@ export function kopplaVerktyg({
       påBild()
     } else if (namn === 'tabell') {
       påTabell()
-    } else if (namn === 'fram') {
-      if (duk.valtId()) {
-        modell.zOrdning(i, duk.valtId(), 'fram')
-        påÄndra('struktur')
-      }
-    } else if (namn === 'bak') {
-      if (duk.valtId()) {
-        modell.zOrdning(i, duk.valtId(), 'bak')
-        påÄndra('struktur')
-      }
-    } else if (namn === 'element-upp') {
-      if (duk.valtId()) {
-        modell.zOrdning(i, duk.valtId(), 'upp')
-        påÄndra('struktur')
-      }
-    } else if (namn === 'element-ner') {
-      if (duk.valtId()) {
-        modell.zOrdning(i, duk.valtId(), 'ner')
-        påÄndra('struktur')
-      }
+    } else if (['fram', 'bak', 'element-upp', 'element-ner'].includes(namn)) {
+      const riktning = { fram: 'fram', bak: 'bak', 'element-upp': 'upp', 'element-ner': 'ner' }[namn]
+      const ider = iZOrdning(i, riktning === 'fram' || riktning === 'ner')
+      for (const id of ider) modell.zOrdning(i, id, riktning)
+      if (ider.length) påÄndra('struktur')
     } else if (namn === 'ta-bort-element') {
-      if (duk.valtId()) {
-        modell.taBortElement(i, duk.valtId())
+      const ids = valdaIder()
+      if (ids.length) {
+        for (const id of ids) modell.taBortElement(i, id)
         duk.avmarkera()
         påÄndra('struktur')
       }
     } else if (namn === 'duplicera-element') {
-      if (duk.valtId()) {
-        const nytt = modell.dupliceraElement(i, duk.valtId())
-        if (nytt) duk.välj(nytt)
+      const nya = []
+      for (const id of valdaIder()) {
+        const nytt = modell.dupliceraElement(i, id)
+        if (nytt) nya.push(nytt)
+      }
+      if (nya.length) {
+        duk.väljFlera ? duk.väljFlera(nya) : duk.välj(nya[0])
         påÄndra('struktur')
       }
     } else if (namn === 'gruppera') {
@@ -248,7 +258,7 @@ export function kopplaVerktyg({
       else if (['flytta-ner'].includes(namn)) av = i >= data.slides.length - 1
       else if ([
         'fram', 'bak', 'element-upp', 'element-ner', 'ta-bort-element', 'duplicera-element',
-      ].includes(namn)) av = !valt
+      ].includes(namn)) av = valdaIder().length === 0
       else if (namn === 'gruppera') av = (duk.valda?.() ?? []).length < 2
       else if (namn === 'avgruppera') av = valtElement()?.typ !== 'grupp'
       knapp.disabled = av
@@ -444,7 +454,10 @@ export function kopplaVerktyg({
     const valda = ids
       .map((id) => modell.data().slides[i]?.element.find((el) => el.id === id))
       .filter(Boolean)
-    if (valda.length < 3) return
+    if (valda.length < 3) {
+      påBesked('Markera minst tre objekt för att fördela dem jämnt.')
+      return false
+    }
     const storleksnyckel = led === 'h' ? 'bredd' : 'hojd'
     const positionsnyckel = led === 'h' ? 'x' : 'y'
     const sorterade = [...valda].sort((a, b) => a[positionsnyckel] - b[positionsnyckel])
@@ -461,6 +474,7 @@ export function kopplaVerktyg({
         markör += el[storleksnyckel] + mellanrum
       }
     })
+    return true
   }
 
   justeraVal?.addEventListener('change', () => {
@@ -469,7 +483,7 @@ export function kopplaVerktyg({
     if (!läge) return
     const ids = duk.valda?.() ?? []
     if (läge === 'distribuera-h' || läge === 'distribuera-v') {
-      fördelaJämnt(läge === 'distribuera-h' ? 'h' : 'v', ids)
+      if (!fördelaJämnt(läge === 'distribuera-h' ? 'h' : 'v', ids)) return
       påÄndra('struktur')
       uppdatera()
       return
@@ -477,7 +491,10 @@ export function kopplaVerktyg({
     const valda = ids
       .map((id) => modell.data().slides[index()]?.element.find((el) => el.id === id))
       .filter(Boolean)
-    if (!valda.length) return
+    if (!valda.length) {
+      påBesked('Markera ett eller flera objekt för att justera dem.')
+      return
+    }
     const storlek = modell.data().storlek
     const minX = Math.min(...valda.map((el) => el.x))
     const maxX = Math.max(...valda.map((el) => el.x + el.bredd))

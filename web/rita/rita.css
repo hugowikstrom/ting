@@ -49,3 +49,62 @@
   outline: 2px dashed var(--accent);
   box-shadow: 0 0 0 2px white;
 }
+
+/* Formbiblioteket. Varje ruta visar formen med samma klasser som duken
+   ritar den med, så paletten och ritningen alltid stämmer. */
+#formdialog {
+  width: min(30rem, 88vw);
+}
+
+.formlista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 10px;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.formlista button {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--bleck);
+  background: var(--papper);
+  border: 1px solid var(--linje);
+  border-radius: var(--kontrollradie, 8px);
+  cursor: pointer;
+}
+
+.formlista button:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+
+.formlista .formprov {
+  /* Fylld figur: clip-path klipper bort en ram, så formen måste läsas
+     på sin egen yta. */
+  width: 3rem;
+  height: 2rem;
+  background: var(--accent);
+  border: 0;
+}
+
+.formlista .formprov.p-form-linje {
+  height: 3px;
+  margin: 1rem 0;
+}
+
+/* Rutnätet ritas bakom innehållet och ska aldrig fånga klick. */
+#duk.rita-rutnat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, currentColor 14%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, currentColor 14%, transparent) 1px, transparent 1px);
+  background-size: var(--rutnat, 20px) var(--rutnat, 20px);
+}

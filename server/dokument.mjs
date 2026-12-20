@@ -179,8 +179,27 @@ export function saneraKommentarer(lista, {
         : new Date().toISOString(),
       forfattare: saneraText(namn, 80).trim() || 'ting',
       lost: post.lost === true,
+      ...(typeof post.svarPa === 'string' && UUID.test(post.svarPa) && post.svarPa !== id
+        ? { svarPa: post.svarPa }
+        : {}),
       ...(mal && Object.keys(mal).length ? { mal } : {}),
     })
+  }
+
+  // Trådar är en nivå djupa: ett svar pekar alltid på trådens rot, och ett
+  // svar på något som inte finns kvar blir en vanlig kommentar igen.
+  const rotFrånId = new Map()
+  for (const post of ut) if (!post.svarPa) rotFrånId.set(post.id, post.id)
+  for (const post of ut) {
+    if (!post.svarPa) continue
+    if (rotFrånId.has(post.svarPa)) {
+      post.svarPa = rotFrånId.get(post.svarPa)
+      rotFrånId.set(post.id, post.svarPa)
+      continue
+    }
+    const svarPåSvar = ut.find((annan) => annan.id === post.svarPa)
+    if (svarPåSvar?.svarPa && rotFrånId.has(svarPåSvar.svarPa)) post.svarPa = svarPåSvar.svarPa
+    else delete post.svarPa
   }
   return ut
 }

@@ -41,6 +41,105 @@ async function hämta(page, bas, id) {
   return (await fetch(`${bas}/api/presentationer/${id}`)).json()
 }
 
+async function meny(page, kommando) {
+  const knapp = page.locator(`.menyrad [data-kommando="${kommando}"]`)
+  await knapp.locator('xpath=ancestor::details/summary').click()
+  await knapp.click()
+}
+
+// Utskriftsvyn: layoutval, talaranteckningar och besked om antal sidor.
+async function kontrolleraUtskrift(page) {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.evaluate(() => window.valjTema('ting'))
+  await meny(page, 'handout')
+  await page.waitForSelector('#handoutdialog[open] .handout-ram')
+  const antalBilder = await page.locator('.slid').count()
+  e2e.kolla('utskriftsvyn visar alla bilder',
+    (await page.locator('#handoutrutnat .handout-ram').count()) === antalBilder)
+  e2e.kolla('varje ram har ett bildnummer',
+    (await page.locator('.handout-nummer').allTextContents()).join(',') ===
+      [...Array(antalBilder)].map((_, i) => i + 1).join(','))
+  e2e.kolla('beskedet räknar sidorna',
+    /på \d+ sid/.test(await page.textContent('#handout-status')),
+    await page.textContent('#handout-status'))
+
+  await page.selectOption('#handout-layout', '1')
+  await page.waitForFunction(() => document.querySelector('#handoutrutnat').dataset.perSida === '1')
+  e2e.kolla('en bild per sida ger lika många sidor som bilder',
+    (await page.textContent('#handout-status')).includes(`${antalBilder} sidor`),
+    await page.textContent('#handout-status'))
+  const bredd = await page.locator('.handout-thumb').first().evaluate((el) => el.offsetWidth)
+  await page.selectOption('#handout-layout', '6')
+  await page.waitForFunction(() => document.querySelector('#handoutrutnat').dataset.perSida === '6')
+  const smalare = await page.locator('.handout-thumb').first().evaluate((el) => el.offsetWidth)
+  e2e.kolla('sex per sida ger mindre miniatyrer än en per sida', smalare < bredd, `${smalare} < ${bredd}`)
+
+  e2e.kolla('anteckningar är av från början', (await page.locator('.handout-anteckning').count()) === 0)
+  await page.check('#handout-anteckningar')
+  await page.waitForSelector('.handout-anteckning')
+  e2e.kolla('anteckningar följer med varje bild',
+    (await page.locator('.handout-anteckning').count()) === antalBilder)
+  await page.uncheck('#handout-anteckningar')
+  await page.waitForFunction(() => document.querySelectorAll('.handout-anteckning').length === 0)
+  e2e.kolla('anteckningar går att stänga av igen', true)
+  await page.evaluate(() => document.querySelector('#handoutdialog').close())
+}
+
+// Presentatörsvyn: klockan ska gå att pausa, nollställa och få en måltid.
+async function kontrolleraPresentatorsvy(page) {
+  // Bilden behöver något att visa: lägg till en textruta först.
+  await page.click('#verktygsrad [data-kommando="text"]')
+  await page.waitForSelector('#duk .p-element', { state: 'attached' })
+  const [vy] = await Promise.all([
+    page.waitForEvent('popup'),
+    meny(page, 'presentatorsvy'),
+  ])
+  await vy.waitForSelector('#pres-tid')
+  e2e.kolla('presentatörsvyn visar aktuell och nästa bild',
+    (await vy.locator('#pres-nu .presentation-stage').count()) === 1)
+  // Sidans CSP tillåter inga style-attribut i inklistrad HTML. Kopieras
+  // bilden in som text tappar varje objekt sitt läge och sin storlek.
+  const lägen = await vy.locator('#pres-nu .p-element').evaluateAll(
+    (lista) => lista.map((el) => [el.style.left, el.style.width]))
+  e2e.kolla('objekten behåller läge och storlek i presentatörsvyn',
+    lägen.length > 0 && lägen.every(([x, b]) => x && b), JSON.stringify(lägen))
+  e2e.kolla('bilden skalas ner till ramen',
+    await vy.locator('#pres-nu .presentation-stage').evaluate(
+      (el) => el.style.transform.startsWith('scale(')))
+  // Ett <style>-block som skrivs in som markup blockeras av sidans CSP:
+  // utan egen stilfil står hela presentatörsvyn ostilad.
+  const stil = await vy.locator('.pres-topprad').evaluate((el) => ({
+    topprad: getComputedStyle(el).display,
+    ram: getComputedStyle(document.querySelector('.pres-ram-nu')).width,
+    tema: document.documentElement.dataset.tema ?? '',
+  }))
+  e2e.kolla('presentatörsvyns stilar laddas', stil.topprad === 'flex' && stil.ram === '560px',
+    JSON.stringify(stil))
+  e2e.kolla('presentatörsvyn ärver temat', stil.tema === await page.evaluate(() => document.documentElement.dataset.tema ?? ''), stil.tema)
+  e2e.kolla('klockan börjar på noll', (await vy.textContent('#pres-tid')) === '00:00')
+  e2e.kolla('bildklockan syns', (await vy.textContent('#pres-bildtid')).startsWith('På bilden'))
+  e2e.kolla('ingen måltid visas utan mål', await vy.locator('#pres-kvar').isHidden())
+
+  await vy.click('#pres-paus')
+  e2e.kolla('pausknappen byter text och läge',
+    (await vy.textContent('#pres-paus')) === 'Fortsätt' &&
+      (await vy.getAttribute('#pres-paus', 'aria-pressed')) === 'true')
+  e2e.kolla('pausen märks ut utan att bara byta färg',
+    await vy.locator('#pres-tid.pres-pausad').count() === 1)
+  await vy.click('#pres-paus')
+  e2e.kolla('fortsätt tar tillbaka pausknappen', (await vy.textContent('#pres-paus')) === 'Pausa')
+
+  await vy.fill('#pres-mal', '1')
+  e2e.kolla('måltiden visar tid kvar',
+    /^Kvar 0[01]:\d\d$/.test(await vy.textContent('#pres-kvar')),
+    await vy.textContent('#pres-kvar'))
+  await vy.click('#pres-nollstall')
+  e2e.kolla('nollställ sätter klockan till noll', (await vy.textContent('#pres-tid')) === '00:00')
+  await vy.fill('#pres-mal', '')
+  e2e.kolla('utan mål försvinner tid kvar igen', await vy.locator('#pres-kvar').isHidden())
+  await vy.close()
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-presentation-')
   const browser = await skapaWebbläsare()
@@ -155,6 +254,63 @@ async function main() {
     await page.click('#bildlista button')
     await page.waitForSelector('#duk .p-bild')
     e2e.kolla('bild från Drive infogas', true)
+
+    // Två sökningar efter varandra: den första görs långsam så att svaren
+    // kommer i fel ordning. Listan ska visa den sista sökningens träffar.
+    await fetch(`${server.bas}/api/drive/filer?namn=sen-bild.png`, { method: 'POST', body: bild })
+    let fördröjda = 0
+    await page.route('**/api/drive/sok*', async (route) => {
+      fördröjda += 1
+      if (fördröjda === 1) await new Promise((klar) => setTimeout(klar, 1500))
+      await route.continue()
+    })
+    await page.click('#verktygsrad [data-kommando="bild"]')
+    await page.waitForSelector('#bildlista button')
+    await page.fill('#bildsok', 'bild')
+    await page.waitForTimeout(400)
+    await page.fill('#bildsok', 'sen-bild')
+    await page.waitForTimeout(2500)
+    const träffnamn = (await page.locator('#bildlista button span').allTextContents()).join(',')
+    e2e.kolla('ett sent söksvar målar inte över ett nyare', träffnamn === 'sen-bild.png', träffnamn)
+    await page.unroute('**/api/drive/sok*')
+    await page.evaluate(() => document.querySelector('#bilddialog').close())
+    await page.waitForTimeout(100)
+
+    // Kommentarer: författare, omnämnande, tråd och filter.
+    await page.keyboard.press('Control+Alt+m')
+    await page.fill('.kommentarspanel-form textarea', 'Kan vi flytta rubriken? @anna')
+    await page.waitForSelector('.kommentar-personer:not([hidden]) button')
+    await page.click('.kommentar-personer button:text-is("Test Anna")')
+    const medOmnämnande = await page.inputValue('.kommentarspanel-form textarea')
+    e2e.kolla('@ fyller i ett helt namn', medOmnämnande === 'Kan vi flytta rubriken? @Test Anna ', medOmnämnande)
+    await page.click('.kommentarspanel-form button[type=submit]')
+    await page.waitForSelector('.kommentarspanel-lista .kommentar')
+    e2e.kolla(
+      'den egna kommentaren visar rätt författare direkt',
+      (await page.textContent('.kommentarspanel-lista .kommentar strong')) === 'Test Hugo',
+      await page.textContent('.kommentarspanel-lista .kommentar strong'),
+    )
+    e2e.kolla('omnämnandet märks ut i texten',
+      (await page.textContent('.kommentar-omnamnande')) === '@Test Anna')
+
+    await page.click('.kommentar-åtgärder button:text-is("Svara")')
+    await page.fill('.kommentar-svarsform textarea', 'Ja, flytta den uppåt.')
+    await page.click('.kommentar-svarsform button')
+    await page.waitForSelector('.kommentar-svar')
+    e2e.kolla('svaret hamnar i tråden', await page.locator('.kommentarspanel-lista > .kommentar').count() === 1 &&
+      await page.locator('.kommentar-svar').count() === 1)
+
+    await page.selectOption('.kommentarfilter select', 'mig')
+    e2e.kolla('filtret "nämner mig" döljer trådar utan omnämnande av mig',
+      await page.locator('.kommentarspanel-lista > .kommentar').count() === 0)
+    await page.selectOption('.kommentarfilter select', '')
+    await page.fill('.kommentarfilter input', 'flytta den uppåt')
+    e2e.kolla('sökning hittar en tråd på svarets text',
+      await page.locator('.kommentarspanel-lista > .kommentar').count() === 1)
+    await page.fill('.kommentarfilter input', '')
+    e2e.kolla('röstknappen ligger inte över panelens skicka-knapp',
+      await page.locator('.ai-orb').isHidden())
+    await page.keyboard.press('Escape')
 
     await page.click('#verktygsrad [data-kommando="tabell"]')
     await page.waitForSelector('#tabelldialog[open]')
@@ -430,6 +586,9 @@ async function main() {
     e2e.kolla('flytt bevarar ordning och kopior får egna id',
       bilder.map(b => b.anteckningar.at(-1)).join() === '0,1,2,0,2' && new Set(bilder.map(b => b.id)).size === 5)
     e2e.kolla('övergångar sparas för alla markerade bilder', bilder.every(b => b.övergång === 'glid'))
+
+    await kontrolleraUtskrift(översikt)
+    await kontrolleraPresentatorsvy(översikt)
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
