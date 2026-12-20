@@ -1,3 +1,4 @@
+import { htmlTillText } from './mail-text.mjs'
 import { skrivZip } from './ooxml/zip-skriv.mjs'
 
 const xml = värde => String(värde ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
@@ -110,14 +111,25 @@ const adress = p => /^[^\s<>@]+@[^\s<>@]+$/.test(p?.epost) ? p.epost : 'okand@ti
 const person = p => koda(p?.namn) + ' <' + adress(p) + '>'
 const kodad = bytes => bytes.toString('base64').replace(/.{76}/g, '$&\r\n')
 
-export async function brev(b, driv) {
+// 4 tecken per tre byte, med CRLF efter varje full rad.
+function kodadLängd(byte) {
+  const tecken = Math.ceil(byte / 3) * 4
+  return tecken + Math.floor(tecken / 76) * 2
+}
+
+function brevtext(html) {
+  return htmlTillText(html.replace(/<br\b[^>]*>|<\/(?:div|p|li|blockquote|h[1-6])>/gi, '\n')
+    .replace(/<[^<>]*>/g, '')).trim().replace(/\r?\n/g, '\r\n')
+}
+
+export async function brev(b, driv, kvar = Infinity) {
   const datum = new Date(b.datum || b.skapad)
   const gräns = 'ting-' + b.id
   const huvud = [
     'From ' + adress(b.fran) + ' ' + datum.toUTCString().replace(/^(...), (..) (...) (....) (........) GMT$/, '$1 $3 $2 $5 $4'),
     'From: ' + person(b.fran),
-    'To: ' + b.till.map(person).join(',\r\n '),
-    'Cc: ' + b.kopia.map(person).join(',\r\n '),
+    ...(b.till.length ? ['To: ' + b.till.map(person).join(',\r\n ')] : []),
+    ...(b.kopia.length ? ['Cc: ' + b.kopia.map(person).join(',\r\n ')] : []),
     'Subject: ' + koda(b.amne),
     'Date: ' + datum.toUTCString().replace('GMT', '+0000'),
     'Message-ID: <' + b.id + '@ting.invalid>',
@@ -128,14 +140,41 @@ export async function brev(b, driv) {
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     '',
-    kodad(Buffer.from(b.text)),
   ]
-  for (const bilaga of b.bilagor ?? []) {
-    const fil = await driv.läsInnehåll(bilaga.id).catch(() => null)
-    if (!fil) continue
-    huvud.push('--' + gräns, 'Content-Type: application/octet-stream',
-      "Content-Disposition: attachment; filename*=UTF-8''" + encodeURIComponent(fil.post.namn).replaceAll("'", '%27'),
-      'Content-Transfer-Encoding: base64', '', kodad(fil.data))
+  const slut = '--' + gräns + '--\r\n\r\n'
+  const bilagor = []
+  const saknade = []
+  function reservera(n) {
+    kvar -= n
+    if (kvar < 0) throw Object.assign(new Error('Brevet ryms inte i arkivet.'), { status: 413 })
   }
-  return [...huvud, '--' + gräns + '--', '', ''].join('\r\n')
+  reservera(Buffer.byteLength(huvud.join('\r\n') + '\r\n' + slut))
+  for (const bilaga of b.bilagor ?? []) {
+    let post
+    try { post = driv.hämta(bilaga.id) }
+    catch (fel) {
+      if (fel.status !== 404) throw fel
+    }
+    if (post?.slag !== 'binar') {
+      saknade.push('Bilaga saknas: ' + bilaga.namn)
+      continue
+    }
+    const filnamn = encodeURIComponent(post.namn.toWellFormed()).replaceAll("'", '%27')
+    const rubrik = ['--' + gräns, 'Content-Type: application/octet-stream',
+      "Content-Disposition: attachment; filename*=UTF-8''" + filnamn,
+      'Content-Transfer-Encoding: base64', '', ''].join('\r\n')
+    reservera(Buffer.byteLength(rubrik) + kodadLängd(post.storlek) + 2)
+    bilagor.push({ id: bilaga.id, rubrik, storlek: post.storlek })
+  }
+  const text = Buffer.from([brevtext(b.text), ...saknade].join('\r\n\r\n'))
+  reservera(kodadLängd(text.length) + 2)
+  const delar = [huvud.join('\r\n'), '\r\n', kodad(text), '\r\n']
+  for (const bilaga of bilagor) {
+    const fil = await driv.läsInnehåll(bilaga.id)
+    if (fil.data.length !== bilaga.storlek) throw Object.assign(
+      new Error('En bilaga ändrades under exporten. Försök igen.'), { status: 409 })
+    delar.push(bilaga.rubrik, kodad(fil.data), '\r\n')
+  }
+  delar.push(slut)
+  return delar.join('')
 }
