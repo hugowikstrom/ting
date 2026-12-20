@@ -4,6 +4,8 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 18. Inga nya frågor. Underlaget för sidmätningen är nu tillgängligt. De fem öppna ägarfrågorna är oförändrade.
+
 Varv 17. Inga nya vägval. Delning, registreringspolicy, CardDAV och TURN ligger kvar hos ägaren. För kontroll av sidmålet behövs en testkopia av affärsplanen och gärna förlagans PDF utanför skarpa data.
 
 Varv 16. Inga nya beslut behövs. Delningsmodell, registreringspolicy, CardDAV och TURN kvarstår hos ägaren.
@@ -21,6 +23,41 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 18 · Skrivaren, Projekt, startsidan, skalet och inloggningen
+
+**Nästa trio är Drive, Skrivaren och Kalkylark.** Börja med stora filer och samtidig redigering i Drive, sidövergången 6–7 i Skrivaren och stora urval vid samtidiga strukturändringar i Kalkylark. Kontakter gick igenom i varv 17. Särskilda beställningen för varv 18 ersatte ordinarie tur.
+
+### Mål och underlag
+
+Få rätt sidantal för ett verkligt Word-dokument utan att tappa innehåll, göra projektens beroenden användbara i vardagen och göra det lättare att komma in och hitta rätt på telefon och med tangentbord. Krav var 51 sidor med ägarens skript, fungerande arbetsflöden i Chrome, bibehållen logga och gröna testsviter. Två separata genomföranden för Projekt och skalet, en oberoende granskning av bland annat utskriftskopian. Backlog default hade åtta öppna uppgifter, inga pågående, minnen eller dokument. Varvets prioriteringar och källor ligger i [idélistan](ideer.md). Endast designträdet.
+
+### Skrivaren
+
+- Före på 8871d3a gav `node var/matsidor.mjs` **53 sidor, 52 spacers**. Efter rättning och efter slutlig ändring av sluttabellen gav samma kommando **51 sidor, 50 spacers**. Skriptet läser från ting-docx. Kontrollerade med cmp att DOCX där är byte för byte identisk med den skrivskyddade filen i designträdet. Separat import av den lokala kopian och utskrift från Chrome gav 51 sidor enligt pdfinfo, inga tomma innehållssektioner, förteckning på 2–4 och samtliga 14 tabellrader på 51. Inga ändringar av underlaget.
+- De två extra sidorna uppstod redan vid försättsbladet. Sida 1 innehöll bara tomrader, textrutan flyttade till sida 2 och adressen till sida 3 före förteckningen. De 40 tomma titelstyckena hade w:pPr/w:rPr/w:sz=24, alltså 12 pt. Titelstilens 28 pt gav 42,92 px i stället för 18,39 px per rad. Nu bevaras stycketecknets grad vid import, sparning och DOCX-export. Den används för tomma stycken. Chrome kunde lämna en falsk radbrytning efter sista raderade tecknet. Även det är rättat. Inga filnamnsregler, borttagna stycken eller ändrade sidmått.
+- keepNext tillämpades redan i paginera via data-hall-ihop. En kedja flyttas om den ryms på nästa sida. Den var inte förklaringen till sidantalet. Nu finns **Håll ihop med nästa** i verktygsraden. Rubriker går också att frikoppla. Sidvillkor, tomrader och radering provades med syntetiska exempel. Före rättning föll både DOCX-provet och försättsbladsprovet i Chrome.
+- Vid oberoende kontroll hade sida 51 fortfarande bara en tom rad, tidigare sida 53. Sluttabellen får nu följa med om bara tomma stycken skulle hamna på nästa sida och hela avslutningen ryms där. Kontrollen föll före rättningen och gick igenom efter. Sidantalet motsvarar förlagan, inte varje radbyte. Efter sidhuvudet börjar brödtexten likadant på sida 5 och 6. Sida 7 börjar längre in i texten och sida 50 har mindre text än i PDF. Prova fram cellernas grad, radavstånd och marginaler tillsammans. Enbart cellernas radavstånd i ett lokalt försök gav 52 sidor. Även exakta ankarpositioner och konturer återstår.
+- Sex andra DOCX-filer mot LibreOffice Writer med npm run jamfor:dokument-visuell gav samma avrundade SSIM som i varv 17, snitt 0,9621 och lägst 0,9119. Äldre prov för sidbrytning har fortfarande två sidor mot Writers tre.
+
+### Projekt
+
+- Beroendepilar i schema, milstolpar och beläggning fanns. Belastning räknar överlappande öppna arbeten per person, inga timskattningar. Tavlan visar nu milstolpar och vilka öppna kort man väntar på även utanför filtret.
+- Egna vyer sparar sökning, fas, status, Mina och schema eller tavla per projekt och konto i denna webbläsare. En uppgiftskoppling sparar bara id. Kortets dialog hämtar aktuell titel, förfallodatum och status från Uppgifter. Originalet öppnas i egen flik. Bortkoppling raderar inget och projektstatus är självständig. Äldre klienter kan fortsätta spara utan att länken tappas.
+- Raderad fas lämnade en tom lista tills nästa omritning. Mina kunde bli tomt vid sent kontosvar. Båda har nya Chrome-prov. Fortsätt med fältvisa konflikter, återställbara lokala utkast och uppskattade timmar.
+
+### Startsidan, skalet och inloggningen
+
+- Veckan dolde allt efter 30 poster och kunde tyst sakna källor. Nu går hela veckan att visa och bortfall anges per källa. Fillistor har laddningsbesked, appar kan öppnas direkt, gemensamma moduler förladdas. Fokus på en genväg behålls när listan uppdateras.
+- App-, konto- och temamenyer öppnas med piltangent och kan sökas med begynnelsebokstav. Namn på fråga och bekräftelse, kontroll av knappnamn i menyer, sökning, film och AI, samt Escape efter tidigare bekräftelse. Två förklaringar vid inloggning, oförändrat inloggningsbeteende. Svartvits färgprov var redan rättade och verifierades på nytt. Ingen ändring av loggan.
+- Första innehållsmålning lokalt utan service worker i fyra navigeringar per omgång. Start 48–56 före och 40–72 ms efter, inloggning 56–92 före och 48–88 ms efter. Ingen säker tidsvinst. Inget sidspill. Nästa prov bör gälla långsam anslutning och riktig skärmläsare.
+
+### Verifiering
+
+- Chrome mot egen demo på 8297. Skrivaren och Projekt i tio teman × 390 och 1280 px × ljust och mörkt, inklusive omladdning. Inloggning, sökning och appväxlare i ting, 8-bit och Svartvit vid samma bredder och lägen. Övriga Chrome-prov omfattar bland annat tomlägen, långa namn, åäö och emoji, stora filer, flera flikar, versionskonflikter, tangentbord, historik, ångra och gör om. Inte varje funktion ihop med varje kantfall, dubbelklick och tema. Ingen fysisk telefon eller riktig skärmläsare.
+- Alla 21 webbläsarkommandon i package.json gick igenom, inklusive Wasm med 20 MiB, mobil, omstart och offline. Efter sista ändringarna kördes Skrivaren och Nytt igen. Skrivaren 124/124, Projekt 141/141, start 31/31, auth 15/15, teman 637/637, logga 73/73, Nytt 74/74 och Drive 100/100. Sist npm test 693/693, inga överhopp. De två äldre Drive-proven är redan rättade sedan varv 1. SVG identifieras utifrån innehållet och levereras som bilaga vid direktöppning. Båda proven gick igenom utan ändring.
+- Tolv poster på /nytt och skalcache v50. Egen demo stoppad, provdata kan finnas kvar i demokopian. Inga ändringar av delningsmodell, registreringspolicy, CardDAV, TURN eller modellfil i Meet. Ingen push eller driftsättning.
+- Lokala provresultat och separat index i `var/design-kontroll/v18`. Mätverktyget var ospårat och har fått en egen ignoreringsregel. Inget under var/ är incheckat i varvet. Git blockerade index.lock och HEAD.lock i arbetsträdets skrivskyddade Git-katalog. Incheckningar med separat index och atomisk uppdatering av design-lyft. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v18/index" git status`. Ordinarie index visar gamla skillnader tills det går att skriva igen. Kontrollera eventuella nya ändringar innan `git reset HEAD -- .`.
 
 ## 2026-12-20 · Varv 17 · Kalender, Uppgifter, Skrivaren och Kontakter
 

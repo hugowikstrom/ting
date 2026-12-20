@@ -24,3 +24,6 @@ var/design-lyft.bundle
 
 # Nya skärmbilder som webbläsartesterna genererar lokalt
 /var/skarmbilder/e2e-*.png
+
+# Lokalt mätverktyg för ägarens dokument
+/var/matsidor.mjs

@@ -3,6 +3,35 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 18 · Sidindelning, arbetsplanering och första besöket
+
+Underlaget är egna Chrome-prov, en jämförelse med Writer och offentliga handböcker. Nyare resultat här ersätter äldre öppna punkter.
+
+### Skrivaren
+
+- [x] P1 Mät med ägarens DOCX och jämför med PDF. Rätt grad på tomma stycken gav 53 → 51 sidor. Sluttabellen får följa med om bara tomrader annars hamnar på sista sidan.
+- [x] P2 Erbjud Håll ihop med nästa i redigeraren som i [Writer](https://help.libreoffice.org/latest/en-US/text/swriter/01/05030200.html) och [Google Dokument](https://support.google.com/docs/answer/1663349). Rubriker är normalt sammanhållna och ett lokalt nej bevaras.
+- [ ] P1 Jämför första och sista textraden på varje sida. Sidantalet stämmer men bland annat sidan 50 har mindre text än i PDF. Granska tabellcellernas grad, radavstånd och innermarginaler tillsammans. Kontrollera även att textrutans position och avstånd till adressen följer förlagan.
+- [ ] P2 Erbjud ett separat val för att hålla *raderna i ett stycke* tillsammans som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/document-editor/paragraph-formatting/page-breaks). Låt användaren styra skyddet för ensamma rader.
+- [ ] P3 Egen idé. Lägg två utskrifter bredvid varandra och markera första raden som har bytt sida efter en ändring.
+
+### Projekt
+
+- [x] P1 Rensa fasfiltret i rätt ordning och beräkna om Mina när kontot kommer sent.
+- [x] P2 Spara egna filter och valt visningsläge per projekt och konto i webbläsaren. Länka till originalet i Uppgifter via id och markera milstolpar samt väntande kort på tavlan.
+- [x] P2 Verifiera befintliga beroendepilar, milstolpar och personbeläggning. [Trello](https://support.atlassian.com/trello/docs/dashboard-view) ger överblick över fördelningen av kort. I ting syns även samtidiga öppna arbeten och datumet för högsta belastning.
+- [ ] P1 Visa skillnader per fält vid samtidig ändring av ett kort. Behåll lokala utkast över stängd flik.
+- [ ] P2 Öppna detaljer från pilen som i [Jiras tidslinje](https://support.atlassian.com/jira-software-cloud/docs/manage-dependencies-between-epics-on-the-timeline/). Visa vad en flytt påverkar före godkännande.
+- [ ] P2 Utgå från [Planner i Microsoft 365](https://support.microsoft.com/en-au/planner/compare-microsoft-planner-basic-vs-premium-plans) och gör det lätt att jämna ut arbetet per person. Lägg till beräknade timmar, arbetstid och frånvaro så att ett kort inte alltid väger lika tungt som ett annat.
+- [ ] P3 Egen idé. Föreslå minsta möjliga omfördelning som frigör en bestämd dag utan att försena nästa milstolpe.
+
+### Startsidan, skalet och inloggningen
+
+- [x] P1 Visa ofullständig veckohämtning, åtkomst till alla poster och status medan fillistorna läses. Kontrollera dialognamn, fokus, pilar, sökning med begynnelsebokstav och förklara båda inloggningssätten.
+- [ ] P1 Kör verklig skärmläsare och mobil med skärmtangentbord. Mät första användbara knapp vid kall cache och långsam anslutning.
+- [ ] P2 Öppna veckans uppgift direkt i detaljvyn. Låt användaren välja veckans innehåll och placering, jämför [Nextclouds startpanel](https://docs.nextcloud.com/server/stable/user_manual/en/webinterface.html).
+- [ ] P3 Egen idé. Visa en kort återblick på ändringar i de projekt som hör till dagens möten, med en genväg till varje berört kort.
+
 ## Varv 17 · Möten, förberedelser, kontaktkort och utskrift
 
 Prioriteringen bygger på offentliga manualer och egna Chrome-prov i ting. Inga externa kalenderprogram öppnades. Nyare resultat här ersätter äldre öppna punkter nedan.
@@ -32,7 +61,7 @@ Prioriteringen bygger på offentliga manualer och egna Chrome-prov i ting. Inga 
 ### Skrivaren
 
 - [x] P1 Läs och skriv ankrade textrutor, styckevillkor och förteckningens högerställda tabbstopp. Mät enkla stycken radvis och följ grupper som ryms. Jämför [Writers textflöde](https://help.libreoffice.org/latest/en-GB/text/swriter/01/05090300.html).
-- [ ] P1 Mät affärsplanen med exakt samma fil och teckensnitt som förlagan. Granska första avvikande rad per sida. Målet 51 sidor kvarstår.
+- [x] P1 Mät affärsplanen. Målet 51 sidor uppmätt i varv 18. Radjämförelsen följs upp separat ovan.
 - [ ] P2 Dela även listor och stycken med noter eller aktivt omflöde. Hantera fria koordinater, konturer och kollisioner mellan former.
 - [ ] P3 Egen idé. Klicka på en sidgräns för att se vilket styckevillkor, vilken marginal eller vilken form som flyttade texten.
 
@@ -89,7 +118,7 @@ Ordinarie trio plus Projekt. Ordningen nedan väger risken att förlora en ändr
 
 - [x] P1 Sammanför olika uppgifter och faser, visa vem som öppnat uppgiften och skydda äldre dialoger. Egna ångrasteg för planen. Kommentarstrådar även här.
 - [ ] P1 Jämför ändringar fältvis på samma uppgift. Slå ihop en ny ansvarig med en datumflytt när de är oberoende. Håll start och slut ihop. Gör det möjligt att gå tillbaka till en lokal plan efter stängd flik.
-- [ ] P2 Visa kortets händelser och koppla kort till filer och uppgifter. [Nextcloud Deck](https://apps.nextcloud.com/apps/deck) kombinerar lagets tavla med uppgiftstilldelning och andra Nextcloud-appar.
+- [ ] P2 Visa kortets händelser och koppla kort till filer. Kopplingen till Uppgifter finns sedan varv 18. [Nextcloud Deck](https://apps.nextcloud.com/apps/deck) kombinerar lagets tavla med uppgiftstilldelning och andra Nextcloud-appar.
 - [ ] P3 Visa när två pågående förflyttningar tillsammans skulle göra att samma person behöver vara på två platser samtidigt. Ge deltagarna var sitt förslag på närmaste lediga tid.
 
 ### Drive
