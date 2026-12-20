@@ -6,6 +6,25 @@ function klipp(värde, min, max) {
   return Math.min(max, Math.max(min, värde))
 }
 
+// Spara både objektets nya läge och den kant eller mittlinje som träffades.
+export function fästAxel(läge, längd, mål) {
+  let bäst = 6
+  let guide = null
+  let nytt = läge
+  for (const [start, storlek] of mål) {
+    for (const andel of [0, 0.5, 1]) {
+      const punkt = start + andel * storlek
+      const kandidat = punkt - andel * längd
+      const avstånd = Math.abs(kandidat - läge)
+      if (avstånd > bäst || (guide !== null && avstånd === bäst)) continue
+      bäst = avstånd
+      nytt = kandidat
+      guide = punkt
+    }
+  }
+  return { läge: Math.round(nytt), guide }
+}
+
 // rutnät() ger rutans storlek i dukens pixlar, eller 0 när inget rutnät är
 // på. Rita använder det; Presentationer skickar inget och fäster bara mot
 // bildens kanter, mitten och de andra objekten som förut.
@@ -27,8 +46,6 @@ export function kopplaInteraktion({ stage, modell, duk, index, påÄndra, rutnä
     return modell.data().slides[index()]?.element.find((element) => element.id === id) ?? null
   }
 
-  const SNAP = 6
-
   function guider() {
     let x = stage.querySelector('.p-guide-x')
     let y = stage.querySelector('.p-guide-y')
@@ -49,8 +66,8 @@ export function kopplaInteraktion({ stage, modell, duk, index, påÄndra, rutnä
     const data = modell.data()
     const W = data.storlek.bredd
     const H = data.storlek.hojd
-    const xs = [0, (W - bredd) / 2, W - bredd]
-    const ys = [0, (H - hojd) / 2, H - hojd]
+    const xs = [[0, W]]
+    const ys = [[0, H]]
     // Ett påslaget rutnät fäster alltid, inte bara inom SNAP: annars
     // hamnar objekten mellan rutorna och rutnätet blir meningslöst.
     // Stödlinjer och de andra objekten får fortfarande ta över när de
@@ -60,32 +77,18 @@ export function kopplaInteraktion({ stage, modell, duk, index, påÄndra, rutnä
       x = Math.round(x / steg) * steg
       y = Math.round(y / steg) * steg
     }
-    for (const element of data.slides[index()]?.element ?? []) {
-      if (egna.includes(element.id)) continue
-      xs.push(element.x, element.x + element.bredd / 2 - bredd / 2, element.x + element.bredd - bredd)
-      ys.push(element.y, element.y + element.hojd / 2 - hojd / 2, element.y + element.hojd - hojd)
+    const sida = data.slides[index()]
+    for (const element of sida?.element ?? []) {
+      if (egna.includes(element.id) || (element.underlag && sida.underlag === 'dolt')) continue
+      xs.push([element.x, element.bredd])
+      ys.push([element.y, element.hojd])
     }
-    const närmast = (värde, kandidater) => {
-      let bäst = null
-      for (const kandidat of kandidater) {
-        const avstånd = Math.abs(kandidat - värde)
-        if (avstånd <= SNAP && (!bäst || avstånd < bäst.avstånd)) {
-          bäst = { värde: kandidat, avstånd }
-        }
-      }
-      return bäst
-    }
-    const xTräff = närmast(x, xs)
-    const yTräff = närmast(y, ys)
+    const vågrätt = fästAxel(x, bredd, xs)
+    const lodrätt = fästAxel(y, hojd, ys)
     return {
-      x: Math.round(xTräff ? xTräff.värde : x),
-      y: Math.round(yTräff ? yTräff.värde : y),
-      guider: {
-        x: xTräff ? xTräff.värde + bredd / 2 : null,
-        y: yTräff ? yTräff.värde + hojd / 2 : null,
-        vy: yTräff ? yTräff.värde : null,
-        hx: xTräff ? xTräff.värde : null,
-      },
+      x: vågrätt.läge,
+      y: lodrätt.läge,
+      guider: { x: vågrätt.guide, y: lodrätt.guide },
     }
   }
 

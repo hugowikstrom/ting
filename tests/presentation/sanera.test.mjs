@@ -152,3 +152,15 @@ test('bildbeskärning behåller andelar under en tiondel', () => {
   // beskärningen ytterligare varje gång den läses om.
   assert.deepEqual(saneraPresentation(ren).slides, ren.slides)
 })
+
+test('lager och giltiga kopplingar bevaras, även med omvänd dubblett', () => {
+  const b = crypto.randomUUID()
+  const bild = saneraPresentation({ slides: [{
+    element: [{ typ: 'form', id: UUID, underlag: true }, { typ: 'form', id: b }],
+    underlag: 'last',
+    kopplingar: [[UUID, b], [UUID, UUID], [b, UUID], [b, 'saknas'], null],
+  }] }).slides[0]
+  assert.deepEqual(bild.kopplingar, [[UUID, b]])
+  assert.equal(bild.underlag, 'last')
+  assert.equal(bild.element[0].underlag, true)
+})

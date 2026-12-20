@@ -66,3 +66,23 @@ test('en kopierad bild tar inte med kopplingar till objekt som saknas', () => {
   assert.equal(kopia.kopplingar.length, 1)
   assert.ok(kopia.kopplingar[0].every((id) => idn.has(id)))
 })
+
+test('hjälplinjen visar kanten som fäste, inte objektets mitt', async () => {
+  const { fästAxel } = await import('../../web/presentation/interaktion.js')
+  assert.deepEqual(fästAxel(99, 60, [[100, 200]]), { läge: 100, guide: 100 })
+  assert.deepEqual(fästAxel(241, 60, [[100, 200]]), { läge: 240, guide: 300 })
+  assert.deepEqual(fästAxel(171, 60, [[100, 200]]), { läge: 170, guide: 200 })
+  assert.deepEqual(fästAxel(128, 60, [[100, 200]]), { läge: 128, guide: null })
+})
+
+test('borttaget objekt lämnar inte kvar kopplingar i bilden', () => {
+  const data = grund()
+  const a = tomtElement('form')
+  const b = tomtElement('form')
+  Object.assign(data.slides[0], { element: [a, b], kopplingar: [[a.id, b.id]] })
+  const modell = skapaModell(data)
+  modell.taBortElement(0, b.id)
+  assert.deepEqual(modell.slide(0).kopplingar, [])
+  modell.ångra()
+  assert.deepEqual(modell.slide(0).kopplingar, [[a.id, b.id]])
+})

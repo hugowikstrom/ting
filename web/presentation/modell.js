@@ -290,6 +290,8 @@ export function skapaModell(presentation) {
       if (!lista) return
       const position = lista.findIndex((del) => del.id === id)
       if (position >= 0) lista.splice(position, 1)
+      const sida = d.slides[index]
+      if (sida.kopplingar) sida.kopplingar = sida.kopplingar.filter(par => !par.includes(id))
     }, { grupp: 'element' })
   }
 

@@ -14,6 +14,7 @@ export function kopplaVerktyg({
   påBild = () => {},
   påTabell = () => {},
   påMedia = () => {},
+  påObjekt = () => {},
   påBesked = () => {},
 }) {
   const knappar = [...rot.querySelectorAll('[data-kommando]')]
@@ -85,6 +86,16 @@ export function kopplaVerktyg({
 
   function kommando(namn) {
     const i = index()
+    if (namn === 'objekt') return påObjekt()
+    if (namn === 'gruppera' || namn === 'avgruppera') {
+      const bild = modell.slide(i)
+      const val = new Set(valdaIder())
+      if (bild.kopplingar?.some(par => par.some(id => val.has(id)))) {
+        return påBesked('Ta bort kopplingarna före gruppering eller avgruppering.')
+      }
+      const lager = new Set(bild.element.filter(el => val.has(el.id)).map(el => Boolean(el.underlag)))
+      if (lager.size > 1) return påBesked('Lägg objekten på samma lager före gruppering.')
+    }
     if (namn === 'angra') {
       if (modell.ångra()) påÄndra('struktur')
     } else if (namn === 'gor-om') {

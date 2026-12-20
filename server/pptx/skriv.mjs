@@ -356,46 +356,56 @@ function skrivTabell(elementData, ctx, id) {
   )
 }
 
-// Grupper har ingen motsvarighet i vår förenklade export (och PPTX-importen
-// löser upp grupper till enskilda former, se las.mjs) — så vi plattar ut
-// gruppens barn till absolut positionerade element innan export, istället
-// för att (felaktigt) skriva gruppobjektet självt som en enda tom form.
-function plattaUtGrupper(elementLista) {
-  const ut = []
-  for (const elementData of elementLista ?? []) {
-    if (elementData.typ === 'grupp') {
-      for (const barn of elementData.barn ?? []) {
-        const { xPct, yPct, breddPct, hojdPct, ...rest } = barn
-        ut.push({
-          ...rest,
-          x: Math.round(elementData.x + xPct * elementData.bredd),
-          y: Math.round(elementData.y + yPct * elementData.hojd),
-          bredd: Math.round(breddPct * elementData.bredd),
-          hojd: Math.round(hojdPct * elementData.hojd),
-        })
-      }
-    } else {
-      ut.push(elementData)
-    }
-  }
-  return ut
-}
-
+// Grupper får ett eget lokalt koordinatsystem i PPTX. Det gör att även
+// roterade grupper i flera nivåer går att bearbeta vidare i Impress.
 function spTreeBarn(ctx, slide, slideIndex) {
-  const barn = []
-  let id = 2
-  for (const elementData of plattaUtGrupper(slide.element)) {
-    if (elementData.typ === 'bild') {
-      const rId = ctx.bildRel(slideIndex, elementData.fil)
-      if (rId) barn.push(skrivBild(elementData, ctx, id, rId))
-    } else if (elementData.typ === 'tabell') {
-      barn.push(skrivTabell(elementData, ctx, id))
-    } else {
-      barn.push(skrivSp(elementData, ctx, id))
+  let nästaId = 2
+  function skrivObjekt(objekt) {
+    const id = nästaId++
+    if (objekt.typ === 'bild') {
+      const rId = ctx.bildRel(slideIndex, objekt.fil)
+      return rId ? skrivBild(objekt, ctx, id, rId) : ''
     }
-    id += 1
+    if (objekt.typ === 'tabell') return skrivTabell(objekt, ctx, id)
+    if (objekt.typ !== 'grupp') return skrivSp(objekt, ctx, id)
+    const mått = { cx: emu(objekt.bredd), cy: emu(objekt.hojd) }
+    const barn = objekt.barn.map(del => skrivObjekt({
+      ...del,
+      x: del.xPct * objekt.bredd,
+      y: del.yPct * objekt.hojd,
+      bredd: del.breddPct * objekt.bredd,
+      hojd: del.hojdPct * objekt.hojd,
+    })).join('')
+    return element('p:grpSp', null,
+      element('p:nvGrpSpPr', null,
+        sjalvstangande('p:cNvPr', { id: String(id), name: `Grupp ${id}` }) +
+        sjalvstangande('p:cNvGrpSpPr') + sjalvstangande('p:nvPr')) +
+      element('p:grpSpPr', null,
+        element('a:xfrm', { rot: rotVärde(objekt.rotation) },
+          sjalvstangande('a:off', { x: emu(objekt.x), y: emu(objekt.y) }) +
+          sjalvstangande('a:ext', mått) +
+          sjalvstangande('a:chOff', { x: '0', y: '0' }) +
+          sjalvstangande('a:chExt', mått))) + barn)
   }
-  return { xml: barn.join(''), nästaId: id }
+
+  const synliga = (slide.element ?? []).filter(el => !el.underlag || slide.underlag !== 'dolt')
+  synliga.sort((a, b) => Number(Boolean(b.underlag)) - Number(Boolean(a.underlag)))
+  const objekt = new Map(synliga.map(el => [el.id, el]))
+  const mitt = el => ({ x: el.x + el.bredd / 2, y: el.y + el.hojd / 2 })
+  // Exportera kopplingarnas synliga linjer bakom objekten.
+  const linjer = []
+  for (const [a, b] of slide.kopplingar ?? []) {
+    if (!objekt.has(a) || !objekt.has(b)) continue
+    const fran = mitt(objekt.get(a))
+    const till = mitt(objekt.get(b))
+    linjer.push(skrivObjekt({
+      typ: 'form', form: 'linje', fyllning: 'transparent',
+      x: Math.min(fran.x, till.x), y: Math.min(fran.y, till.y),
+      bredd: Math.abs(fran.x - till.x), hojd: Math.abs(fran.y - till.y),
+      linje: { fran, till, bredd: 3, farg: '#576975' },
+    }))
+  }
+  return { xml: linjer.join('') + synliga.map(skrivObjekt).join(''), nästaId }
 }
 
 function spTreeBoilerplate() {

@@ -305,3 +305,21 @@ test('procent med procenttecken, nollmarginaler och mjuka brytningar i en numrer
     assert.equal(c.numrering, 'arabicPeriod')
   }
 })
+
+test('nästlade grupper, kopplingar och lager vid PPTX-export', () => {
+  const p = lasPptx(byggPptx(''))
+  const a = crypto.randomUUID()
+  const b = crypto.randomUUID()
+  const form = { typ: 'form', x: 400, y: 120, bredd: 40, hojd: 80 }
+  const ruta = { xPct: 0.25, yPct: 0, breddPct: 0.5, hojdPct: 1 }
+  const grupp = { typ: 'grupp', id: b, x: 0, y: 10, bredd: 160, hojd: 100, underlag: true,
+    barn: [{ typ: 'grupp', ...ruta, barn: [{ ...form, ...ruta, form: 'ellips' }] }] }
+  p.slides = [saneraSlide({ element: [{ ...form, id: a }, grupp], kopplingar: [[a, b]] })]
+  const läs = () => lasPptx(skrivPptx(p)).slides[0].element
+  const resultat = läs()
+  assert.deepEqual(resultat.map(el => el.form), ['linje', 'ellips', 'rektangel'])
+  assert.equal(resultat[1].x, 60)
+  assert.equal(resultat[1].bredd, 40)
+  p.slides[0].underlag = 'dolt'
+  assert.deepEqual(läs().map(el => el.form), ['rektangel'])
+})

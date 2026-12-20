@@ -64,6 +64,7 @@
             <button type="button" data-kommando="kursiv">Kursiv</button>
             <button type="button" data-kommando="understruken">Understruken</button>
             <button type="button" data-kommando="genomstruken">Genomstruken</button>
+            <button type="button" data-kommando="objekt">Objekt och lager…</button>
             <button type="button" data-kommando="gruppera">Gruppera</button>
             <button type="button" data-kommando="avgruppera">Avgruppera</button>
           </div>
@@ -197,6 +198,7 @@
       </div>
 
       <div class="verktygsgrupp">
+        <button type="button" data-kommando="objekt">Objekt och lager</button>
         <button type="button" data-kommando="fram">Längst fram</button>
         <button type="button" data-kommando="bak">Längst bak</button>
         <button type="button" data-kommando="element-upp">Upp</button>
@@ -309,6 +311,33 @@
         </footer>
       </section>
     </main>
+
+    <dialog id="objektdialog" class="dialog" aria-labelledby="objektrubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="objektrubrik">Objekt och lager</h2>
+        <p>Markera två objekt för att koppla ihop dem med en linje.</p>
+        <div id="objektlista"></div>
+        <label class="dialog-falt">Flytta markerade objekt
+          <select id="objektlager">
+            <option value="">Behåll lager</option>
+            <option value="underlag">Till underlaget</option>
+            <option value="forgrund">Till förgrunden</option>
+          </select>
+        </label>
+        <label class="dialog-falt">Underlag på bilden
+          <select id="bild-underlag">
+            <option value="">Redigerbart</option>
+            <option value="last">Låst</option>
+            <option value="dolt">Dolt</option>
+          </select>
+        </label>
+        <div class="dialog-knappar">
+          <button value="avbryt">Avbryt</button>
+          <button id="koppla-objekt">Koppla ihop</button>
+          <button value="ok">Klar</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="sokdialog" class="dialog" aria-labelledby="sokrubrik">
       <form method="dialog" class="dialog-innehall">

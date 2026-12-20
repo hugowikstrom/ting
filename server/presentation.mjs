@@ -187,6 +187,7 @@ function saneraElement(element, budget, djup = 0) {
   const grund = {
     id: idEllerNy(element.id),
     typ: element.typ,
+    ...(element.underlag === true ? { underlag: true } : {}),
     x: tal(element.x, -10000, 10000, 0),
     y: tal(element.y, -10000, 10000, 0),
     bredd: tal(element.bredd, 1, 20000, 320),
@@ -304,6 +305,22 @@ export function saneraSlide(slide) {
   if (element.length > MAX_ELEMENT) {
     throw fel(413, `Bilden har för många element (högst ${MAX_ELEMENT})`)
   }
+  const rena = element.map(el => saneraElement(el, budget)).filter(Boolean)
+  const idn = new Set(rena.map(el => el.id))
+  const kopplingar = []
+  const sedda = new Set()
+  if (Array.isArray(källa.kopplingar)) {
+    if (källa.kopplingar.length > MAX_ELEMENT) throw fel(413, 'Högst 1000 kopplingar per bild')
+    for (const par of källa.kopplingar) {
+      if (!Array.isArray(par) || par.length !== 2) continue
+      const [a, b] = par
+      if (!idn.has(a) || !idn.has(b) || a === b) continue
+      const nyckel = a < b ? a + b : b + a
+      if (sedda.has(nyckel)) continue
+      sedda.add(nyckel)
+      kopplingar.push([a, b])
+    }
+  }
   return {
     id: idEllerNy(källa.id),
     bakgrund: saneraFärg(källa.bakgrund) ?? '#ffffff',
@@ -311,7 +328,9 @@ export function saneraSlide(slide) {
     övergång: ['toning', 'glid', 'zoom'].includes(källa.övergång) ? källa.övergång : 'ingen',
     ...(LAYOUTER.has(källa.layout) ? { layout: källa.layout } : {}),
     anteckningar: saneraText(källa.anteckningar, 20_000),
-    element: element.map(el => saneraElement(el, budget)).filter(Boolean),
+    element: rena,
+    ...(kopplingar.length ? { kopplingar } : {}),
+    ...(['last', 'dolt'].includes(källa.underlag) ? { underlag: källa.underlag } : {}),
   }
 }
 

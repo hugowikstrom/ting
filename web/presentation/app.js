@@ -7,6 +7,8 @@ import { skapaBesked } from '../kontor/besked.js'
 import { skapaAutosparning } from '../kontor/autosparning.js'
 import { skapaModell, tomtElement } from './modell.js'
 import { skapaDuk, ritaSlide } from './duk.js'
+import { redigerbar, ritaKopplingar } from '../rita/lager.js'
+import { öppnaObjekt } from './objekt.js'
 import { kopplaInteraktion } from './interaktion.js'
 import { kopplaVerktyg } from './verktygsrad.js'
 import { startaVisning } from './visning.js'
@@ -297,6 +299,7 @@ function påÄndring(typ = 'struktur') {
     return
   }
   autosparning?.schemalägg()
+  if (typ === 'drag') ritaKopplingar(dukEl, modell.slide(index))
   if (typ === 'text' || typ === 'drag') {
     schemaläggThumbs()
     verktyg?.uppdatera()
@@ -406,6 +409,9 @@ function ritaAllt({ endastVal = false } = {}) {
     duk.avmarkera()
   }
   titelFalt.value = data.titel ?? ''
+  const bild = modell.slide(index)
+  const valda = new Set(duk.valda())
+  if (bild.element.some(el => valda.has(el.id) && !redigerbar(bild, el))) duk.avmarkera()
   duk.rita(index)
   dukEl.style.zoom = String(skalaFörDuk())
   if (bildstatusEl) {
@@ -535,6 +541,7 @@ async function öppna(id) {
     påBild: () => öppnaBildDialog(),
     påTabell: () => infogaTabell(),
     påMedia: () => öppnaMediaDialog(),
+    påObjekt: () => öppnaObjekt({ modell, index, duk, påÄndra: påÄndring }),
   })
 
   sorterare = skapaSorterare({

@@ -1,6 +1,7 @@
 // Duken: renderar en bild och kopplar redigering till modellen. Samma
 // renderare används av redigeraren, miniatyrerna och presentationsläget.
 
+import { ritaLager } from '../rita/lager.js'
 import { normaliseraRuns } from '../dokument/modell.js'
 import { stilaStycke } from './stycke.js'
 import { teckensnittStil } from './teckensnitt.js'
@@ -581,6 +582,7 @@ export function ritaSlide(
     }
   }
 
+  if (slide.kopplingar?.length || slide.element?.some(el => el.underlag)) ritaLager(stage, slide)
   return stage
 }
 
