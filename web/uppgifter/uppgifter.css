@@ -95,9 +95,25 @@
 
 .uppgift-topp {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
   margin-bottom: 18px;
+}
+
+.uppgift-topp h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lista-atgarder {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.lista-atgarder[hidden] {
+  display: none;
 }
 
 .uppgift-topp h1 {
@@ -198,6 +214,8 @@
 
 .uppgiftslista {
   display: grid;
+  /* Utan minmax(0, …) breddar ett långt ord hela listan förbi panelen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -634,4 +652,12 @@
   .uppgift-verktyg, .bulk { flex-wrap: wrap; }
   .uppgift-verktyg input[type="search"] { flex-basis: 100%; }
   .snabbtillagg input { min-width: 0; }
+}
+
+@media (max-width: 640px) {
+  .lista-atgarder { margin-left: 0; flex-basis: 100%; }
+  /* Många listor får en egen rad att svepa i, i stället för att skjuta ner uppgifterna. */
+  .uppgifter-nav #listor { flex-wrap: nowrap; overflow-x: auto; }
+  #listor .nav-val { flex: none; max-width: 70vw; }
+  .lista-atgarder .knapp-liten { min-height: 44px; min-width: 44px; }
 }

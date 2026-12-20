@@ -109,6 +109,9 @@ function saneraUppgift(indata, {
     delmoment: saneraDelmoment(indata?.delmoment),
     ordning: Number.isFinite(Number(indata?.ordning)) ? Number(indata.ordning) : 0,
     skapadAv: skapadAv ?? befintlig?.skapadAv ?? null,
+    // Servern äger kopplingen till nästa förekomst av en återkommande
+    // uppgift; den följer bara med från den sparade posten.
+    ...(giltigtId(befintlig?.nastaId) ? { nastaId: befintlig.nastaId } : {}),
     version,
     skapad,
     andrad,
@@ -185,10 +188,15 @@ export async function taBortLista(dataDir, id) {
   })
 }
 
-async function hydrera(dataDir, uppgift) {
-  const ansvarig = uppgift.ansvarigId
-    ? await lasAnvandare(dataDir, uppgift.ansvarigId)
-    : null
+async function hydrera(dataDir, uppgift, minne = null) {
+  let ansvarig = null
+  if (uppgift.ansvarigId) {
+    // En lista har ofta samma ansvarig på många rader: läs varje person en gång.
+    if (minne && !minne.has(uppgift.ansvarigId)) {
+      minne.set(uppgift.ansvarigId, lasAnvandare(dataDir, uppgift.ansvarigId))
+    }
+    ansvarig = await (minne?.get(uppgift.ansvarigId) ?? lasAnvandare(dataDir, uppgift.ansvarigId))
+  }
   return {
     ...uppgift,
     ansvarig: ansvarig ? publikAnvandare(ansvarig) : null,
@@ -237,7 +245,8 @@ export async function listaUppgifter(dataDir, {
     return (prio[a.prioritet] ?? 1) - (prio[b.prioritet] ?? 1) ||
       String(a.titel).localeCompare(String(b.titel), 'sv')
   })
-  return Promise.all(filtrerade.map((post) => hydrera(dataDir, post)))
+  const minne = new Map()
+  return Promise.all(filtrerade.map((post) => hydrera(dataDir, post, minne)))
 }
 
 export async function lasUppgift(dataDir, id) {
@@ -296,24 +305,38 @@ export async function sparaUppgift(dataDir, id, indata) {
         befintlig,
       },
     )
-    await skrivJson(join(uppgiftMapp(dataDir), `${id}.json`), uppgift)
-
     // Bockas en återkommande uppgift av skapas nästa förekomst automatiskt
-    // med nytt förfallodatum, istället för att serien bara tar slut.
+    // med nytt förfallodatum, istället för att serien bara tar slut. Öppnas
+    // uppgiften igen och bockas av på nytt (ett felklick) finns förekomsten
+    // redan; då skapas ingen dubblett.
     if (uppgift.klar && !befintlig.klar && uppgift.upprepning) {
+      const redan = uppgift.nastaId
+        ? await lasJson(join(uppgiftMapp(dataDir), `${uppgift.nastaId}.json`))
+        : null
       const nästaFörfaller = nastaUpprepning(
         uppgift.forfaller ?? nuIso().slice(0, 10),
         uppgift.upprepning,
       )
-      if (nästaFörfaller && (!uppgift.upprepning.slutDatum || nästaFörfaller <= uppgift.upprepning.slutDatum)) {
+      if (
+        redan?.typ !== 'uppgift' &&
+        nästaFörfaller &&
+        (!uppgift.upprepning.slutDatum || nästaFörfaller <= uppgift.upprepning.slutDatum)
+      ) {
         const nu = nuIso()
         const nästa = saneraUppgift(
-          { ...uppgift, forfaller: nästaFörfaller, klar: false, delmoment: [] },
+          {
+            ...uppgift,
+            forfaller: nästaFörfaller,
+            klar: false,
+            delmoment: uppgift.delmoment.map((del) => ({ text: del.text, klar: false })),
+          },
           { id: skapaId(), version: 1, skapad: nu, andrad: nu, skapadAv: uppgift.skapadAv },
         )
         await skrivJson(join(uppgiftMapp(dataDir), `${nästa.id}.json`), nästa)
+        uppgift.nastaId = nästa.id
       }
     }
+    await skrivJson(join(uppgiftMapp(dataDir), `${id}.json`), uppgift)
 
     return hydrera(dataDir, uppgift)
   })

@@ -33,6 +33,7 @@
       <aside class="uppgifter-nav" aria-label="Uppgiftsvyer">
         <button type="button" class="nav-val aktiv" data-vy="idag">I dag</button>
         <button type="button" class="nav-val" data-vy="kommande">Kommande</button>
+        <button type="button" class="nav-val" data-vy="mina">Tilldelade mig</button>
         <button type="button" class="nav-val" data-vy="alla">Alla</button>
 
         <div class="nav-sektion">
@@ -47,6 +48,11 @@
         <div class="uppgift-topp">
           <h1 id="vy-titel">I dag</h1>
           <span id="uppgift-antal" class="uppgift-antal"></span>
+          <span id="lista-atgarder" class="lista-atgarder" hidden>
+            <button id="lista-byt-namn" type="button" class="knapp-liten">Byt namn</button>
+            <button id="lista-arkivera" type="button" class="knapp-liten">Arkivera</button>
+            <button id="lista-ta-bort" type="button" class="knapp-liten">Ta bort listan</button>
+          </span>
         </div>
 
         <div class="uppgift-verktyg">
@@ -76,8 +82,8 @@
             id="ny-uppgift"
             type="text"
             maxlength="300"
-            placeholder="Lägg till en uppgift, t.ex. imorgon eller på fredag"
-            title="Skriv t.ex. &quot;imorgon&quot;, &quot;om 3 dagar&quot; eller &quot;på fredag&quot; för att sätta förfallodatum"
+            placeholder="Lägg till en uppgift, t.ex. i morgon eller på fredag"
+            title="Skriv t.ex. &quot;i morgon&quot;, &quot;om 2 veckor&quot;, &quot;på fredag&quot; eller &quot;24/12&quot; för att sätta förfallodatum"
             aria-label="Ny uppgift"
             autocomplete="off"
           />
@@ -112,7 +118,7 @@
             <label class="detalj-falt">
               <span>Påminn mig</span>
               <select id="uppgift-paminnelse">
-                <option value="">Ingen påminnelse</option>
+                <option value="">Ingen</option>
                 <option value="0">Samma dag</option>
                 <option value="1">1 dag innan</option>
                 <option value="2">2 dagar innan</option>
