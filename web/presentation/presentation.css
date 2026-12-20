@@ -472,6 +472,13 @@
   user-select: none;
 }
 
+/* Ett stycke är en egen rad i textrutan; runs inuti det flyter inline så att
+   färg- och stilbyten mitt i en mening inte bryter raden. */
+.p-stycke {
+  width: 100%;
+  min-width: 0;
+}
+
 .p-text[contenteditable="true"] {
   cursor: text;
   user-select: text;

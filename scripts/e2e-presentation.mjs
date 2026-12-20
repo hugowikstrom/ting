@@ -431,6 +431,86 @@ async function main() {
       bilder.map(b => b.anteckningar.at(-1)).join() === '0,1,2,0,2' && new Set(bilder.map(b => b.id)).size === 5)
     e2e.kolla('övergångar sparas för alla markerade bilder', bilder.every(b => b.övergång === 'glid'))
 
+    // Trohet mot en importerad pptx: runs i samma stycke ska flyta inline,
+    // textrutans marginal ska gälla, ett snitt som saknas ska bytas mot ett
+    // som finns med vikten ur namnet, hängande indrag ska synas och en sned
+    // kopplingslinje ska ritas med pilspets.
+    const { page: trohet } = await e2e.nySida(browser, { viewport: { width: 1440, height: 900 } })
+    const trohetSvar = await fetch(server.bas + '/api/presentationer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        titel: 'Trohet',
+        storlek: { bredd: 1280, hojd: 720 },
+        slides: [{
+          element: [
+            {
+              typ: 'text', x: 40, y: 40, bredd: 600, hojd: 80,
+              justering: 'vanster', lodratt: 'topp',
+              insats: { vanster: 9.6, topp: 4.8, hoger: 9.6, botten: 4.8 },
+              runs: [
+                { text: 'Vi bygger, ', storlek: 18, farg: '#206050', teckensnitt: 'Urbanist SemiBold' },
+                { text: 'tillsammans', storlek: 18, farg: '#b08050', teckensnitt: 'Urbanist' },
+              ],
+            },
+            {
+              typ: 'text', x: 40, y: 200, bredd: 600, hojd: 160,
+              justering: 'vanster', lodratt: 'topp',
+              stycken: [
+                { marL: 48, indent: -48 },
+                { marL: 48, indent: -48 },
+              ],
+              runs: [{ text: '01 Första punkten\n02 Andra punkten', storlek: 14 }],
+            },
+            {
+              typ: 'form', form: 'linje', x: 700, y: 200, bredd: 240, hojd: 160,
+              fyllning: 'transparent',
+              linje: {
+                farg: '#206050', bredd: 2, pilSlut: true,
+                fran: { x: 0, y: 1 }, till: { x: 1, y: 0 },
+              },
+              runs: [],
+            },
+          ],
+        }],
+      }),
+    })
+    const trohetId = (await trohetSvar.json()).id
+    await trohet.goto(`${server.bas}/presentation?id=${trohetId}`)
+    await trohet.waitForSelector('#duk .p-text')
+    const mätt = await trohet.evaluate(() => {
+      const texter = [...document.querySelectorAll('#duk .p-el-text')]
+      const första = texter[0].querySelector('.p-text')
+      const spans = [...första.querySelectorAll('span')]
+      const rutor = spans.map((s) => s.getBoundingClientRect())
+      const stil = getComputedStyle(spans[0])
+      const stycke = texter[1].querySelectorAll('.p-stycke')[1]
+      const styckeStil = getComputedStyle(stycke)
+      const linje = document.querySelector('#duk .p-form-linje svg line')
+      return {
+        antalStycken: första.querySelectorAll('.p-stycke').length,
+        sammaRad: Math.abs(rutor[0].top - rutor[1].top) < 1,
+        iFoljd: rutor[1].left > rutor[0].left,
+        vansterMarginal: getComputedStyle(första).paddingLeft,
+        snitt: stil.fontFamily,
+        vikt: stil.fontWeight,
+        original: spans[0].dataset.teckensnitt,
+        styckeIndrag: [styckeStil.paddingLeft, styckeStil.textIndent],
+        linjePunkter: linje && [linje.getAttribute('x1'), linje.getAttribute('y1'), linje.getAttribute('x2'), linje.getAttribute('y2')],
+        pilspets: Boolean(linje?.getAttribute('marker-end')),
+      }
+    })
+    e2e.kolla('runs i samma stycke ligger på samma rad',
+      mätt.antalStycken === 1 && mätt.sammaRad && mätt.iFoljd, JSON.stringify(mätt))
+    e2e.kolla('textrutans marginal används', mätt.vansterMarginal === '9.6px', mätt.vansterMarginal)
+    e2e.kolla('ett snitt som saknas byts mot ett som finns, med vikten ur namnet',
+      !/Urbanist/.test(mätt.snitt) && mätt.vikt === '600' && mätt.original === 'Urbanist SemiBold',
+      `${mätt.snitt} ${mätt.vikt} ${mätt.original}`)
+    e2e.kolla('hängande indrag ritas ut',
+      mätt.styckeIndrag[0] === '48px' && mätt.styckeIndrag[1] === '-48px', mätt.styckeIndrag.join(' '))
+    e2e.kolla('sned kopplingslinje ritas med pilspets',
+      mätt.pilspets && mätt.linjePunkter?.join() === '0,160,240,0', JSON.stringify(mätt.linjePunkter))
+
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {

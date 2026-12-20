@@ -2,6 +2,7 @@
 // renderare används av redigeraren, miniatyrerna och presentationsläget.
 
 import { normaliseraRuns } from '../dokument/modell.js'
+import { teckensnittStil } from './teckensnitt.js'
 
 function stila(el, run) {
   if (run.fet) {
@@ -29,17 +30,80 @@ function stila(el, run) {
     el.dataset.storlek = String(run.storlek)
   }
   if (run.teckensnitt) {
-    el.style.fontFamily = `${run.teckensnitt}, sans-serif`
+    // Namnet kan bära vikten ("Urbanist SemiBold") och snittet finns sällan
+    // på maskinen; teckensnittStil delar upp namnet och väljer ett snitt som
+    // faktiskt går att rita med.
+    const snitt = teckensnittStil(run.teckensnitt)
+    el.style.fontFamily = snitt.css
+    if (snitt.vikt && !run.fet) el.style.fontWeight = String(snitt.vikt)
+    if (snitt.kursiv && !run.kursiv) el.style.fontStyle = 'italic'
+    // data-teckensnitt bär alltid originalnamnet vidare till modellen, så
+    // att en export skriver samma snitt som filen kom med.
     el.dataset.teckensnitt = run.teckensnitt
+  }
+  if (run.teckenavstand) {
+    el.style.letterSpacing = `${run.teckenavstand}pt`
+    el.dataset.teckenavstand = String(run.teckenavstand)
+  }
+  if (run.upphöjd) {
+    el.style.verticalAlign = 'super'
+    el.style.fontSize = run.storlek ? `${Math.round(run.storlek * 0.62 * 10) / 10}pt` : '0.62em'
+    el.dataset.upphöjd = '1'
+  } else if (run.nedsänkt) {
+    el.style.verticalAlign = 'sub'
+    el.style.fontSize = run.storlek ? `${Math.round(run.storlek * 0.62 * 10) / 10}pt` : '0.62em'
+    el.dataset.nedsänkt = '1'
+  }
+  if (run.markering) {
+    el.style.background = run.markering
+    el.dataset.markering = run.markering
   }
 }
 
-function läggRuns(element, runs) {
+// Ett stycke i PPTX (<a:p>) är en egen rad, men alla <a:r> inuti det flyter
+// på samma rad. Tidigare lades varje run som ett eget barn i .p-text, som är
+// en flex-kolumn — då blev varje run en egen rad, så en mening som byter färg
+// mitt i ("… fish farms, co-located with process industry") bröts på fel
+// ställe. Nu samlas varje stycke i en egen .p-stycke-ruta och runs ligger
+// inline inuti den.
+function delaIStycken(runs) {
+  const stycken = [[]]
   for (const run of runs ?? []) {
-    const span = document.createElement('span')
-    span.textContent = run.text
-    stila(span, run)
-    element.append(span)
+    const delar = String(run.text ?? '').split('\n')
+    for (const [index, del] of delar.entries()) {
+      if (index) stycken.push([])
+      if (del) stycken[stycken.length - 1].push({ ...run, text: del })
+    }
+  }
+  return stycken
+}
+
+function stilaStycke(el, stil) {
+  if (!stil) return
+  if (stil.justering) el.style.textAlign = justeringCss(stil.justering)
+  const marL = Number(stil.marL) || 0
+  const indent = Number(stil.indent) || 0
+  // marL är styckets vänstermarginal, indent förskjutningen för första raden
+  // (negativ = hängande indrag, där numret står ensamt i vänsterkolumnen och
+  // resten av raderna löper i linje med texten).
+  if (marL) el.style.paddingLeft = `${marL}px`
+  if (indent) el.style.textIndent = `${indent}px`
+}
+
+function läggRuns(element, runs, stycken = null) {
+  for (const [index, styckeRuns] of delaIStycken(runs).entries()) {
+    const rad = document.createElement('div')
+    rad.className = 'p-stycke'
+    stilaStycke(rad, stycken?.[index])
+    for (const run of styckeRuns) {
+      const span = document.createElement('span')
+      span.textContent = run.text
+      stila(span, run)
+      rad.append(span)
+    }
+    // Ett tomt stycke har ingen höjd utan något att rada upp.
+    if (!styckeRuns.length) rad.append(document.createElement('br'))
+    element.append(rad)
   }
 }
 
@@ -72,11 +136,25 @@ export function läsRuns(element) {
     if (nod.dataset.storlek) format.storlek = Number(nod.dataset.storlek)
     if (nod.dataset.teckensnitt) format.teckensnitt = nod.dataset.teckensnitt
     if (nod.dataset.markering) format.markering = nod.dataset.markering
+    if (nod.dataset.teckenavstand) format.teckenavstand = Number(nod.dataset.teckenavstand)
+    if (nod.dataset.upphöjd === '1') format.upphöjd = true
+    if (nod.dataset.nedsänkt === '1') format.nedsänkt = true
 
     for (const barn of nod.childNodes) läsa(barn, format)
   }
 
-  for (const barn of element.childNodes) läsa(barn, {})
+  const stycken = element.querySelectorAll(':scope > .p-stycke')
+  if (stycken.length) {
+    for (const [index, stycke] of stycken.entries()) {
+      if (index) ut.push({ text: '\n' })
+      // Ett tomt stycke bär bara sin platshållar-<br>; den är inte en
+      // radbrytning i texten och ska inte läsas som en.
+      if (stycke.childNodes.length === 1 && stycke.firstChild.tagName === 'BR') continue
+      for (const barn of stycke.childNodes) läsa(barn, {})
+    }
+  } else {
+    for (const barn of element.childNodes) läsa(barn, {})
+  }
   return normaliseraRuns(ut)
 }
 
@@ -120,6 +198,86 @@ function ritaFrihand(el, element) {
   else if (element.linje?.stil === 'punktad') path.setAttribute('stroke-dasharray', '2 6')
   svg.append(path)
   el.append(svg)
+}
+
+// PPTX anger textrutans inre marginal i <a:bodyPr lIns/tIns/rIns/bIns>, med
+// 0,1 tum i sidled och 0,05 tum upptill som standard. Utan den hamnar texten
+// omkring tio bildpunkter för långt upp och till vänster, och radbrytningarna
+// faller på fel ord eftersom rutan ser bredare ut än den är.
+function sättInsats(el, insats) {
+  if (!insats) return
+  el.style.paddingLeft = `${Number(insats.vanster) || 0}px`
+  el.style.paddingTop = `${Number(insats.topp) || 0}px`
+  el.style.paddingRight = `${Number(insats.hoger) || 0}px`
+  el.style.paddingBottom = `${Number(insats.botten) || 0}px`
+}
+
+// En kopplingslinje med pilspets, ritad mellan två punkter i formens ruta.
+// Ett eget markerId per linje behövs för att pilspetsen ska kunna ärva
+// linjens färg; markörer delar annars dokumentets id-rymd.
+let markörRäknare = 0
+
+function ritaLutandeLinje(form, element) {
+  const ns = 'http://www.w3.org/2000/svg'
+  const bredd = Math.max(1, element.linje?.bredd ?? 2)
+  const farg = element.linje?.farg ?? '#1a73e8'
+  const fran = element.linje.fran
+  const till = element.linje.till
+  const rutaB = Math.max(1, element.bredd ?? 1)
+  const rutaH = Math.max(1, element.hojd ?? 1)
+
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('viewBox', `0 0 ${rutaB} ${rutaH}`)
+  svg.setAttribute('preserveAspectRatio', 'none')
+  svg.classList.add('p-linje-svg')
+  // Måtten sätts inline: duken används av både Presentationer och Rita, och
+  // ingen av dem ska behöva samma regel i sin egen stilmall.
+  svg.style.width = '100%'
+  svg.style.height = '100%'
+  svg.style.display = 'block'
+  svg.style.overflow = 'visible'
+
+  const spets = Math.max(4, bredd * 3)
+  const defs = document.createElementNS(ns, 'defs')
+  const märken = {}
+  for (const ände of ['start', 'slut']) {
+    if (!(ände === 'start' ? element.linje.pilStart : element.linje.pilSlut)) continue
+    markörRäknare += 1
+    const id = `p-pil-${markörRäknare}`
+    märken[ände] = id
+    const marker = document.createElementNS(ns, 'marker')
+    marker.setAttribute('id', id)
+    marker.setAttribute('orient', 'auto')
+    marker.setAttribute('markerUnits', 'userSpaceOnUse')
+    marker.setAttribute('markerWidth', String(spets))
+    marker.setAttribute('markerHeight', String(spets))
+    marker.setAttribute('refX', ände === 'start' ? String(spets) : '0')
+    marker.setAttribute('refY', String(spets / 2))
+    const väg = document.createElementNS(ns, 'path')
+    väg.setAttribute('fill', farg)
+    väg.setAttribute('d', ände === 'start'
+      ? `M${spets},0 L0,${spets / 2} L${spets},${spets} z`
+      : `M0,0 L${spets},${spets / 2} L0,${spets} z`)
+    marker.append(väg)
+    defs.append(marker)
+  }
+  if (defs.childNodes.length) svg.append(defs)
+
+  const linje = document.createElementNS(ns, 'line')
+  linje.setAttribute('x1', String(fran.x * rutaB))
+  linje.setAttribute('y1', String(fran.y * rutaH))
+  linje.setAttribute('x2', String(till.x * rutaB))
+  linje.setAttribute('y2', String(till.y * rutaH))
+  linje.setAttribute('stroke', farg)
+  linje.setAttribute('stroke-width', String(bredd))
+  linje.setAttribute('vector-effect', 'non-scaling-stroke')
+  const cssStil = linjeCssStil(element.linje?.stil)
+  if (cssStil === 'dashed') linje.setAttribute('stroke-dasharray', '12 8')
+  else if (cssStil === 'dotted') linje.setAttribute('stroke-dasharray', '2 6')
+  if (märken.start) linje.setAttribute('marker-start', `url(#${märken.start})`)
+  if (märken.slut) linje.setAttribute('marker-end', `url(#${märken.slut})`)
+  svg.append(linje)
+  form.append(svg)
 }
 
 function justeringCss(justering) {
@@ -167,7 +325,7 @@ export function ritaSlide(
   stage.style.width = `${storlek.bredd}px`
   stage.style.height = `${storlek.hojd}px`
   stage.style.background = slide.bakgrund ?? tema?.farger?.bakgrund ?? '#ffffff'
-  stage.style.fontFamily = `${tema?.typsnitt ?? 'Liberation Sans'}, sans-serif`
+  stage.style.fontFamily = teckensnittStil(tema?.typsnitt ?? 'Liberation Sans').css || 'sans-serif'
   stage.classList.add('presentation-stage')
 
   for (const element of slide.element ?? []) {
@@ -195,7 +353,8 @@ export function ritaSlide(
       text.style.justifyContent = lodrattCss(element.lodratt)
       text.style.textAlign = justeringCss(element.justering)
       text.style.color = tema?.farger?.text ?? '#202124'
-      läggRuns(text, element.runs)
+      sättInsats(text, element.insats)
+      läggRuns(text, element.runs, element.stycken)
       el.append(text)
 
       if (interaktiv) {
@@ -225,7 +384,18 @@ export function ritaSlide(
       form.style.border = `${element.linje?.bredd ?? 2}px ${linjeCssStil(element.linje?.stil)} ${element.linje?.farg ?? '#1a73e8'}`
       if (element.skugga) form.style.boxShadow = '0 4px 10px rgb(0 0 0 / 0.25)'
 
-      if (element.form === 'linje') {
+      if (element.form === 'linje' && element.linje?.fran && element.linje?.till) {
+        // En importerad kopplingslinje går mellan två hörn i rutan, ofta
+        // snett. Den ritas som SVG så att både lutningen och pilspetsens
+        // riktning blir rätt.
+        form.style.border = '0'
+        form.style.background = 'transparent'
+        form.style.display = 'block'
+        // Pilspetsen sitter i rutans hörn och skulle annars klippas av
+        // .p-form:s overflow: hidden.
+        form.style.overflow = 'visible'
+        ritaLutandeLinje(form, element)
+      } else if (element.form === 'linje') {
         const bredd = Math.max(1, element.linje?.bredd ?? 2)
         const cssStil = linjeCssStil(element.linje?.stil)
         const farg = element.linje?.farg ?? '#1a73e8'
@@ -271,7 +441,11 @@ export function ritaSlide(
       if ((element.runs ?? []).length) {
         const text = document.createElement('div')
         text.className = 'p-form-text'
-        läggRuns(text, element.runs)
+        if (element.insats) {
+          text.style.padding = '0'
+          sättInsats(text, element.insats)
+        }
+        läggRuns(text, element.runs, element.stycken)
         form.append(text)
       }
       el.append(form)
