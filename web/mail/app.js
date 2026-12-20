@@ -97,7 +97,7 @@ async function säkerställMinEpost() {
     // Ingen inloggad användare hittad — Svara alla faller tillbaka till alla deltagare.
   }
 }
-säkerställMinEpost()
+säkerställMinEpost().then(kopplaSparadeFilter)
 
 const AVATAR_FÄRGER = ['#1a73e8', '#188038', '#d93025', '#f29900', '#9334e6', '#007b83', '#e8710a', '#5f6368']
 
@@ -683,7 +683,7 @@ function läggTillFilOchDatum(fråga) {
   const fil = filFilter.value.trim()
   const från = frånFilter.value
   const till = tillFilter.value
-  filterRubrik.textContent = fil || från || till ? 'Filnamn och datum · aktivt' : 'Filnamn och datum'
+  filterRubrik.textContent = fil || från || till ? 'Filnamn, datum och sparade sökningar · aktivt' : 'Filnamn, datum och sparade sökningar'
   if (fil) fråga.set('fil', fil)
   if (från) fråga.set('start', new Date(från + 'T00:00').toISOString())
   if (till) {
@@ -1131,12 +1131,15 @@ function ritaBilagor() {
   }
 }
 
+let bilagSerie = 0
 async function fyllBilagor(text = '') {
+  const serie = ++bilagSerie
   bilagalistaEl.replaceChildren(el('p', 'tom-lista', 'Läser filer…'))
-  const { svar, data } = await api(
-    text ? `/api/drive/sok?q=${encodeURIComponent(text)}` : '/api/drive',
-  )
-  if (!svar.ok) {
+  const resultat = await api(text ? '/api/drive/sok?q=' + encodeURIComponent(text) : '/api/drive')
+    .catch(() => null)
+  if (serie !== bilagSerie || !bilagadialog.open) return
+  const { svar, data } = resultat ?? {}
+  if (!svar?.ok || !data) {
     bilagalistaEl.replaceChildren(el('p', 'tom-lista', 'Kunde inte läsa Drive.'))
     return
   }
@@ -1174,7 +1177,13 @@ skrivBifogaKnapp.addEventListener('click', () => {
   }
   fyllBilagor()
 })
+bilagadialog.addEventListener('close', () => {
+  clearTimeout(bilagasokTimer)
+  bilagSerie++
+})
 bilagasokFält.addEventListener('input', () => {
+  bilagSerie++
+  bilagalistaEl.replaceChildren(el('p', 'tom-lista', 'Läser filer…'))
   clearTimeout(bilagasokTimer)
   bilagasokTimer = setTimeout(() => fyllBilagor(bilagasokFält.value.trim()), 250)
 })
@@ -1581,6 +1590,65 @@ skrivSläng.addEventListener('click', () => avslutaSkriv('släng'))
 
 for (const fält of [skrivAmne, skrivText, skrivEtiketter]) {
   fält.addEventListener('input', schemaläggUtkast)
+}
+
+// Sökningen gäller den öppna mappen. Spara inga brev eller resultat.
+// Utan känd identitet håller vi filtren enbart i sidans minne.
+function kopplaSparadeFilter() {
+  const nyckel = minEpost && 'ting-mail-filter:' + minEpost
+  const val = document.querySelector('#mail-filterval')
+  const taBort = document.querySelector('#mail-ta-bort-filter')
+  const spara = document.querySelector('#mail-spara-filter')
+  let lokala = []
+  function läs() {
+    try {
+      if (!nyckel) return lokala
+      const lista = JSON.parse(localStorage.getItem(nyckel) || '[]')
+      return Array.isArray(lista) ? lista.filter(v => typeof v?.namn === 'string') : []
+    } catch { return [] }
+  }
+  function visa(lista, valt = '') {
+    val.replaceChildren(new Option('Välj sparad sökning', ''))
+    for (const filter of lista) val.add(new Option(filter.namn, filter.namn))
+    val.value = valt
+    taBort.disabled = !val.value
+  }
+  function skriv(lista, valt) {
+    try {
+      if (nyckel) localStorage.setItem(nyckel, JSON.stringify(lista))
+      else lokala = lista
+      visa(lista, valt)
+    } catch { besked.visa('Kunde inte spara sökningarna i webbläsaren.') }
+  }
+  spara.addEventListener('click', () => {
+    const filter = { sök: sok, fil: filFilter.value.trim(), från: frånFilter.value, till: tillFilter.value,
+      olästa: olästa.checked, bilaga: medBilaga.checked }
+    const namn = [filter.sök, filter.fil && 'Fil ' + filter.fil, filter.från && 'Från ' + filter.från,
+      filter.till && 'Till ' + filter.till, filter.olästa && 'Olästa', filter.bilaga && 'Med bilaga'].filter(Boolean).join(' · ')
+    if (!namn) return besked.visa('Ange ett sökord eller välj ett filter först.')
+    skriv([{ ...filter, namn }, ...läs().filter(v => v.namn !== namn)], namn)
+  })
+  taBort.addEventListener('click', () => skriv(läs().filter(v => v.namn !== val.value)))
+  val.addEventListener('change', () => {
+    const filter = läs().find(v => v.namn === val.value)
+    taBort.disabled = !filter
+    if (!filter) return
+    clearTimeout(sokTimer)
+    sokFält.value = filter.sök
+    sok = sokFält.value.trim()
+    filFilter.value = filter.fil
+    frånFilter.value = filter.från
+    tillFilter.value = filter.till
+    olästa.checked = filter.olästa
+    medBilaga.checked = filter.bilaga
+    ladda()
+  })
+  function avmarkera() { val.value = ''; taBort.disabled = true }
+  for (const fält of [sokFält, filFilter, frånFilter, tillFilter, olästa, medBilaga]) fält.addEventListener('input', avmarkera)
+  document.querySelector('#mail-rensa').addEventListener('click', avmarkera)
+  window.addEventListener('storage', e => { if (e.key === nyckel) visa(läs()) })
+  if (!nyckel) spara.textContent = 'Spara på sidan'
+  visa(läs())
 }
 
 document.querySelector('#mail-rensa').addEventListener('click', () => {

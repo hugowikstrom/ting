@@ -1092,6 +1092,7 @@ body:has(#skriv-panel:not([hidden])) .ai-orb {
   margin-bottom: 8px;
 }
 
+.mail-detaljer select,
 .mail-detaljer input {
   width: 100%;
   min-width: 0;

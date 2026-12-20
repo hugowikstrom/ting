@@ -178,6 +178,23 @@ async function main() {
     } }))
     await page.click('#skriv-knapp')
     await page.click('#skriv-bifoga')
+    let släpp
+    const väntar = new Promise(resolve => { släpp = resolve })
+    await page.route('**/api/drive/sok?*', async route => {
+      if (route.request().url().endsWith('=gammal')) {
+        await väntar
+        await route.fulfill({ json: { objekt: [] } })
+      } else await route.fulfill({ json: { objekt: [{ id: 'provbilaga', slag: 'binar', namn: 'ÅÄÖ 😃.txt', storlek: 100 }] } })
+    })
+    await Promise.all([page.waitForRequest('**/sok?q=gammal'), page.fill('#bilagasok', 'gammal')])
+    await Promise.all([page.waitForResponse('**/sok?q=ny'), page.fill('#bilagasok', 'ny')])
+    await page.waitForSelector('.bilaga-val')
+    const sent = page.waitForResponse('**/sok?q=gammal')
+    släpp()
+    await (await sent).finished()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    e2e.kolla('sent bilagesvar ersätter inte senaste träffen', await page.isVisible('.bilaga-val'))
+    await page.fill('#bilagasok', '')
     await page.click('.bilaga-val')
     await page.click('#skriv-stang')
     await page.waitForSelector('#skriv-panel', { state: 'hidden' })
@@ -231,6 +248,14 @@ async function main() {
     await page.fill('#mail-fran', '2099-01-01')
     await page.waitForSelector('#mail-lista .tillstand-tomt')
     e2e.kolla('båda datumgränserna kan kombineras med filnamn', true)
+    await page.click('#mail-spara-filter')
+    await page.click('#mail-rensa')
+    await page.selectOption('#mail-filterval', { index: 1 })
+    e2e.kolla('sparad sökning återställer filnamn och båda datum',
+      await page.inputValue('#mail-fil') === 'åäö 😃.TXT' && await page.inputValue('#mail-fran') === '2099-01-01' &&
+      await page.inputValue('#mail-till') === '2100-01-01')
+    await page.click('#mail-ta-bort-filter')
+    e2e.kolla('sparad sökning kan tas bort', await page.locator('#mail-filterval option').count() === 1)
     await page.click('#mail-rensa')
 
     const flik = await page.context().newPage()

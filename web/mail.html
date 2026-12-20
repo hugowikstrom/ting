@@ -53,13 +53,18 @@
           <label><input id="mail-bilaga" type="checkbox" /> Med bilaga</label>
         </div>
         <details class="mail-detaljer">
-          <summary>Filnamn och datum</summary>
+          <summary>Filnamn, datum och sparade sökningar</summary>
           <label>Bilagans namn eller filändelse
             <input id="mail-fil" type="search" maxlength="200" placeholder="Till exempel .pdf" />
           </label>
           <label>Från och med <input id="mail-fran" type="date" /></label>
           <label>Till och med <input id="mail-till" type="date" /></label>
           <button type="button" class="knapp-liten" id="mail-rensa">Rensa filnamn och datum</button>
+          <label>Sökningar i den här webbläsaren
+            <select id="mail-filterval"></select>
+          </label>
+          <button type="button" class="knapp-liten" id="mail-spara-filter">Spara sökning</button>
+          <button type="button" class="knapp-liten" id="mail-ta-bort-filter" disabled>Glöm sökning</button>
         </details>
         <div id="mail-bulk" class="mail-bulk" hidden>
           <span id="mail-bulk-antal"></span>
