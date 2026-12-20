@@ -1,12 +1,6 @@
-<<<<<<< HEAD
 // ting som installerbar webbapp. Statisk cache och valbart lokalt arbete.
 // Bara uttryckligen valda appar och anrop får använda lokala kopior.
-const CACHE = 'ting-skal-v46'
-=======
-// ting som installerbar webbapp. Endast statiska skalresurser cachas;
-// API-svar och inloggade sidor går alltid över nätet.
-const CACHE = 'ting-skal-v40'
->>>>>>> docx-trohet
+const CACHE = 'ting-skal-v47'
 const SKAL = [
   '/teman.js',
   '/teman.css',
