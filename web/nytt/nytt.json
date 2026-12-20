@@ -1,6 +1,111 @@
 [
   {
     "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Tillbaka till listan efter återställning",
+    "text": "När du återställer ett brev från papperskorgen eller skräpposten stängs brevet. Du kommer direkt åt mapparna även på mobilen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Flytta och kopiera flera bilder",
+    "text": "Kryssa för bilder i sorteraren och välj var de ska hamna. De behåller sin inbördes ordning. Du kan ångra hela flytten eller kopieringen i ett steg."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "presentation",
+    "rubrik": "Samma övergång på flera bilder",
+    "text": "Välj bilder i sorteraren och ändra övergången för hela urvalet. Välj Alla om du vill ge hela bildspelet samma övergång."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Dra en ram runt flera objekt",
+    "text": "Börja på en tom del av ritytan och dra runt det du vill markera. Flytta sedan objekten tillsammans med musen, fingret eller piltangenterna."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Ange mått och vinkel",
+    "text": "Välj Position och storlek i Format för att placera ett objekt exakt. Du kan ange läge och storlek i pixlar och vrida objektet ett visst antal grader."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Behåll båda versionerna av ett utkast",
+    "text": "Om någon har ändrat eller tagit bort utkastet medan du skrev kan du spara din text som ett nytt utkast. Du slipper kopiera texten för hand."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Hitta brevet med rätt bilaga",
+    "text": "Öppna Filnamn och datum och skriv en del av filnamnet eller en filändelse. Du kan också söka inom ett datumintervall. Om du använder båda villkoren ska samma brev uppfylla dem."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Sista ändringen kan sparas medan fliken stängs",
+    "text": "När första sparningen dröjer kan nästa ändring nu vänta på svaret även efter att fliken stängts. Det gäller Skrivaren, Presentationer, Rita, Projekt, Uppgifter och mejlutkast när webbappen kan arbeta i bakgrunden. Vänta på sparbeskedet om anslutningen är osäker."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "presentation",
+    "rubrik": "Sorteraren visar dina ändringar",
+    "text": "Miniatyrerna uppdateras efter redigering och anteckningspanelen förblir stängd om du dolt den. Duplikat som skulle överskrida gränsen på 200 bilder stoppas."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "rita",
+    "rubrik": "Genomstruken text och rätt sökresultat",
+    "text": "Genomstruken i Format fungerar igen. När du söker efter en bild ligger resultatet från den senaste sökningen kvar även om ett äldre svar dröjer."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "En äldre flik kan inte slänga en nyare version",
+    "text": "Om du redigerar ett utkast i två flikar kontrollerar Mail versionen även när du väljer Släng. En läsmarkering som görs samtidigt som utkastet sparas tar inte längre bort ändringen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "mail",
+    "rubrik": "Avmarkera tömmer hela urvalet",
+    "text": "Kryssen försvinner nu när du avmarkerar breven. Om en åtgärd för flera brev misslyckas får du besked om det."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "presentation",
+    "rubrik": "Samma ord efter resan via PowerPoint-formatet",
+    "text": "I sju provfiler hittade vi samma ord som i LibreOffice Impress. Kontrollera gärna bildspelet före visning i ett annat program. Övergångar följer ännu inte med vid export till PPTX."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "ark",
+    "rubrik": "Vänta på sparbeskedet innan du stänger",
+    "text": "Om en sparning dröjer och du ändrar ytterligare en cell kan den sista ändringen gå förlorad när du stänger fliken. Vänta tills Kalkylark visar att ändringarna har sparats."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Flera saker på en gång",
+    "text": "I LibreOffice Impress kan man ordna flera bilder tillsammans och i Draw kan man placera objekt exakt. Vi prioriterade de momenten i Presentationer och Rita. För Mail valde vi sökning efter fil och datum som i Gmail. Låsbara lager som i Draw återstår."
+  },
+  {
+    "datum": "2026-12-20",
     "typ": "funktion",
     "app": "projekt",
     "rubrik": "Hämta projektplanen som kalkylark",

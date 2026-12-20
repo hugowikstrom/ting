@@ -5,7 +5,9 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 
 ## Sparning och återställning
 - [x] P1 Varv 4. Överlämna sista ändringen till tjänstearbetaren för Skrivaren, Presentationer, Rita, Kalkylark, Uppgifter och Mail samt bekräftade namnbyten i Drive. Testa länk, omladdning och stängning.
-- [ ] P1 Prova långsam första sparning, fortsatt redigering och omedelbar stängning i samma test. Låt även den andra ändringen överleva utan att gissa nästa version eller dubblera ett nytt brev. Prova gammal tjänstearbetare vid uppdatering och lagring utan nät.
+- [x] P1 Varv 5. Fördröj första svaret, redigera igen och stäng. Skrivaren, Presentationer, Rita, Projekt, Uppgifter och Mail använder den bekräftade versionen. Nytt brev får bara ett id.
+- [ ] P1 Kalkylark tappar fortfarande den andra ändringen om första svaret dröjer och fliken stängs. Låt även den egna kön överlämna sin bild innan sidan försvinner. Samordna med parallellarbetet.
+- [ ] P1 Prova byte från gammal tjänstearbetare under pågående sparning, svar efter mer än 15 sekunder, nätbortfall och konflikter vid återanslutning.
 - [ ] P2 Visa och hantera flera lokala kalenderutkast med datum och radering. Prova spärrad lagring och två flikar som öppnas samtidigt.
 
 ## Drive
@@ -31,28 +33,37 @@ P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya fu
 - [ ] P2 Sök i alla blad och visa bladnamn.
 
 ## Presentationer
+- [x] P1 Uppdatera miniatyrerna, behåll dold anteckningspanel och hindra duplicering förbi 200 bilder.
+- [x] P2 Ge flera markerade bilder eller alla samma övergång i ett steg.
 - [x] P1 Fördröj svar på två sparningar, prova avbruten omladdning och hindra export av en äldre version vid sparfel.
 - [x] P1 Bevara grupper och celltext, återställ titel vid ångra och skilj bildspelskommandon från redigering.
 - [x] P2 Sök i bilder och talaranteckningar med klickbart utdrag.
-- [ ] P1 Jämför grupper med ljud, beskurna bilder och tabeller före och efter PPTX-export och återimport. Kontrollera även gränsen 200 bilder.
-- [ ] P2 Ersätt en träff eller alla med bevarad formatering. Lägg till hela ord och valbart skiftläge som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/presentation-editor/tools-and-settings/search).
-- [ ] P2 Flytta eller kopiera flera bilder på en gång i sorteraren som i [LibreOffice Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/arrange_slides.html).
+- [ ] P1 Jämför grupper med ljud, beskurna bilder och tabeller före och efter PPTX-export och återimport. Ordjämförelsen i Impress är klar. Granska även utseendet och övergångar i exporten.
+- [ ] P2 Ersätt en träff eller alla med bevarad formatering. Lägg till hela ord och valbart skiftläge som i [ONLYOFFICE](https://helpcenter.onlyoffice.com/docs/userguides/presentation_editor/Search.aspx).
+- [x] P2 Flytta eller kopiera flera bilder på en gång i sorteraren som i [LibreOffice Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/arrange_slides.html).
+- [ ] P2 Dölj en bild under visningen och kopiera urval mellan presentationer som i [Impress](https://help.libreoffice.org/latest/en-US/text/simpress/guide/arrange_slides.html).
 - [ ] P3 Egen idé. Visa vilka bilder som saknar förklaring till ett diagram och låt talaren lägga en förklaring i anteckningarna.
 
 ## Rita
+- [x] P1 Rätta genomstrykning, flytt med piltangenter och fördröjda träffar från bildsökningen.
+- [x] P2 Ange läge, mått och vinkel i en dialog.
 - [x] P1 Prova gruppering, ångra, dubbelklick, pekgester och omladdning. Bevara undergrupper och pennstreck.
 - [x] P2 Jämn fördelning fanns redan. Vågrät fördelning provad. Nytt är Markera alla på sidan via Format och Ctrl/Cmd+A.
 - [ ] P1 Jämför PNG-export med duken för Drive-bilder och grupper i olika skalor. Kontrollera avgruppering efter rotation med pekskärm.
-- [ ] P2 Dra en markeringsram och flytta flera objekt med fingret. Se [markering i Draw](https://help.libreoffice.org/latest/en-US/text/shared/02/01140000.html?DbPAR=DRAW&System=WIN).
+- [x] P2 Dra en markeringsram och flytta flera objekt med fingret. Se [markering i Draw](https://help.libreoffice.org/latest/en-US/text/shared/02/01140000.html?DbPAR=DRAW&System=WIN).
 - [ ] P2 Låt användaren låsa och dölja lager som i [LibreOffice Draw](https://help.libreoffice.org/latest/en-US/text/sdraw/guide/layer_tipps.html) för att rita ovanpå en planritning.
+- [ ] P2 Fäst kopplingslinjer i former så att scheman håller ihop när former flyttas.
+- [ ] P3 Välj rotationspunkt som i [Draw](https://help.libreoffice.org/latest/en-US/text/shared/01/05230300.html?DbPAR=DRAW). Rita utgår från mitten.
 - [ ] P3 Egen idé. Visa vilka objekt som blir för små för att läsa vid en vald utskriftsstorlek.
 
 ## Mail
 - [x] P1 Skydda utkast vid stängning och omladdning. Prova köad ändring, öppning av utkast, bilaga utan text och sena nätfel.
 - [x] P2 Kombinera Olästa och Med bilaga med sökord. Filtren avser tråden.
-- [ ] P1 Redigera samma utkast i två flikar och erbjud Spara som nytt utkast vid konflikt. Prova även slängning från en äldre flik.
-- [ ] P2 Sök på filnamn, filtyp och tidsintervall. [Gmail](https://support.google.com/mail/answer/6593?hl=en) har sökfilter för bilagor och [Outlook](https://support.microsoft.com/en-us/outlook/view-only-unread-messages-in-outlook) kan avgränsa en mapp till olästa brev. [Nextcloud Mail](https://docs.nextcloud.com/server/stable/user_manual/en/groupware/mail.html) ger sökning direkt vid brevlistan. Visa vilka brev i tråden som gav träff.
-- [ ] P2 Låt användaren ångra sändning under en kort väntetid.
+- [x] P1 Redigera samma utkast i två flikar och erbjud Spara som nytt utkast vid konflikt. Prova även slängning från en äldre flik.
+- [x] P1 Kontrollera gemensam brevlåda med två konton. Skydda utkast mot samtidiga läsmarkeringar. Stäng läsaren vid återställning.
+- [x] P2 Sök på filnamn, filtyp och tidsintervall. [Gmail](https://support.google.com/mail/answer/6593?hl=en) har sökfilter för bilagor och [Outlook](https://support.microsoft.com/en-us/outlook/view-only-unread-messages-in-outlook) kan avgränsa en mapp till olästa brev. [Nextcloud Mail](https://docs.nextcloud.com/server/stable/user_manual/en/groupware/mail.html) ger sökning direkt vid brevlistan.
+- [ ] P2 Visa vilket brev i tråden som gav träff och gör arkiverade trådar lätta att hitta.
+- [ ] P2 Låt användaren ångra sändning under en kort väntetid som i [Outlook](https://support.microsoft.com/en-us/outlook/mail/how-to-recall-an-email-in-outlook-requirements-limitations-steps).
 - [ ] P3 Egen idé. Visa om en bifogad Drive-fil ändrats sedan brevet påbörjades och låt skribenten välja version.
 
 ## Meet

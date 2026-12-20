@@ -4,7 +4,42 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
-Inga nya beslut behövs. CSV är kvar bredvid XLSX. Privata listor och kontakter utan e-post ligger kvar som idéer.
+Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-20 · Varv 5 · Presentationer, Rita och Mail
+
+**Nästa varv** tar Meet, Kalender och Uppgifter enligt turordningen. Börja med att stämma av Kalkylarks sparning med parallellarbetet. Startsidan, skalet och inloggningen har ännu inte fått sitt eget ordinarie varv.
+
+### Sparning när första svaret dröjer
+
+I Chrome höll en lokal mellanhand kvar serverns första svar tills fliken stängts efter nästa ändring. En annan klient läste resultatet. Provet mot 44f2176 tappade ändringen i Skrivaren, Presentationer, Rita, Projekt, Uppgifter, Mail och Kalkylark. I de första sex klarar tjänstearbetaren nu båda skrivningarna. Den knyter svaret till flik och anrop, använder serverns bekräftade version och byter från att skapa till att uppdatera när ett nytt mejl har fått sitt id. Ett misslyckat första svar får inte ge fri väg till en överskrivning. Projekt använder samma lösning som övriga redigerare. Cache v15.
+
+- Samtliga sex omprov godkända. Extra prov hittade konflikt när en tredje ändring gick före en köad andra och kvarvarande ämne när ett nytt brev tömdes. Båda rättade och gröna. Även 27 kombinationer med omladdning, länk eller stängning och två kalenderutkast godkända. Drive har bekräftat namnbyte, Kalender lokala utkast.
+- **Kalkylark kvarstår.** Egen kö i web/ark/app.js väntar i den försvunna fliken innan den anropar den gemensamma klienten. Bekräftat separat även efter ändringarna. Återskapa genom att i långsamtSvar i scripts/e2e-lamna.mjs köra ark, trycka Enter i formelfältet efter första inmatningen, sedan ändra nästa cell och stänga. Lokalt prov i var/design-kontroll/v5/ark.mjs. Ark, Drive och Skrivaren samt deras serverkod lämnades enligt uppdrag åt det andra arbetsträdet.
+- Den nya kön kräver aktiv, uppdaterad tjänstearbetare. Fortsätt med svar över 15 sekunder, nätbortfall, gammal tjänstearbetare och stängning under lokal Wasm-redigering. Ingen garanti om nätet eller webbläsaren försvinner.
+
+### Presentationer
+
+Flera bilder kan flyttas, kopieras och ges samma övergång i sorteraren. Urvalet behåller bildordningen. Ångra fungerar även från sorteraren. Rättade föråldrade miniatyrer, anteckningar som återkom efter att ha dolts och duplicering förbi 200 bilder. Tre röda kontroller före ändringarna.
+
+Chrome öppnade eller använde menyerna på dator och mobil. Lång titel med åäö och emoji, grupper, bakåt, visning och nekad 33 MiB-import ingick. PPTX från demot gav tillbaka tre bilder och åtta objekt på första bilden. Sju provfiler i jämförelsen med LibreOffice Impress fick ord-F1 1,000 för både import och export. Det mäter ord, inte placering. Övergångar i PPTX, ljud, beskärning och visuell jämförelse återstår. För film, media, utskrift och borttagning begränsades delar av genomgången till dialogen.
+
+### Rita
+
+Dra en markeringsram, flytta flera med mus eller finger och ställ in exakta mått, position och vinkel. Genomstrykning, piltangenter för flerval och försenade svar vid bildsökning rättade. 37/40 före rättning. Alla 26 menykommandon provade vid 390 och 1280 px i båda lägena i ting, 8-bit och Svartvit. Provat 1 000 former med flytt, sparning och omladdning. PNG hämtades. Pixeljämförelse med grupper och Drive-bilder, lager och kopplingslinjer återstår.
+
+### Mail
+
+- Nya funktioner är Spara som nytt utkast vid konflikt, sökning efter namn eller filändelse och datumintervall. Datum och bilaga måste stämma på samma brev. Regler och signaturer fanns redan.
+- Släng från en äldre flik gav 204. Kräver nu aktuell version. Samtidig läsmarkering kunde radera ändringar i utkast, nu delar skrivningarna kö. Rättade även kvarvarande kryss, felaktig bekräftelse vid massfel, Enter på knappar och Escape i dialoger. Mobilprovet efter återställning lämnade läsaren öppen med fel kommandon. Kontroll 32/33 före, 33/33 efter.
+- Två flikar på samma utkast samt två testkonton. Anna kunde läsa Hugos brev, utkast och bilagor direkt med id. Detta följer README:s gemensamma postlåda och Drive. Skrivfönstret förklarar delningen. Utloggad åtkomst gav 401. Inloggningssättet har inte ändrats.
+- Dator och mobil med regler, etiketter, svarsalternativ, skräppost, återställning, massändringar och arkivering. Även snabbklick, ångra/gör om, tangentbord, lång ämnesrad och bilaga på 5 MB. Ingen extern sändning. AI och kanalinställningar behöver ett separat prov.
+
+### Verifiering och överlämning
+
+- Chrome mot demo 8297. De nya kontrollerna provades i tio teman, ljust och mörkt, 390 och 1280 px. För Mail avsåg de 40 kombinationerna främst placering och åtkomst, för övriga två även utförda kommandon. Inte alla flöden i alla kombinationer. Kodgranskningen fokuserade på sparning, kommandon, versionskontroller och samtidighet. Demot stoppades. Testposter kan finnas kvar i demokopian.
+- Samtliga 19 e2e-skript i package.json gröna inklusive Rita, Projekt och Wasm. Presentationer 61/61, Rita 44/44, Mail 33/33, Nytt 52/52. Mail och Nytt kördes om efter sista mobilrättningen. Sist npm test 349/349, inga överhopp. De två gamla Drive-proven om SVG gick igenom med rättningen från varv 1. Temaprovet 439/439 omfattar färgprover i Svartvit. Femton poster tillagda på /nytt. Jämförelser, källor och prioriteringar finns i [idélistan](ideer.md).
+- Körloggar i var/design-kontroll/v5/slut och kompletteringar i prov. Git-metadata för arbetsträdet är skrivskyddade, även vid git reset. Använd `GIT_INDEX_FILE="$PWD/var/design-kontroll/v5/index" git status` tills ordinarie index kan läsas om från HEAD. Ordinarie status kan visa dubbla ändringar och markering.js som oregistrerad. Incheckat på design-lyft utan push eller driftsättning.
 
 ## 2026-12-20 · Varv 4 · Uppgifter, Projekt och Kontakter
 
