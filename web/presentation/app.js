@@ -47,8 +47,6 @@ function synkaAnteckningsbarFalt(text) {
     : ''
 }
 const slidpanelEl = document.querySelector('.slidpanel')
-const dukKolumnEl = document.querySelector('.duk-kolumn')
-const anteckningspanelEl = document.querySelector('.anteckningspanel')
 const sorterareEl = document.querySelector('#sorterare')
 const sorterareKnapp = document.querySelector('#sorterare-knapp')
 
@@ -379,6 +377,7 @@ function ritaAllt({ endastVal = false } = {}) {
   // om alla upp till 200 miniatyrer på varje klick/piltangent är kännbart.
   if (endastVal) markeraAktivMiniatyr()
   else ritaSlidlista()
+  if (!sorterareEl.hidden) sorterare?.rita(data)
   if (document.activeElement !== anteckningar) {
     anteckningar.value = data.slides[index]?.anteckningar ?? ''
   }
@@ -508,7 +507,17 @@ async function öppna(id) {
       else if (från < index && index <= till) index -= 1
       else if (till <= index && index < från) index += 1
       påÄndring('struktur')
-      sorterare.rita(modell.data())
+    },
+    påPlacera: (val, före, duplicera) => {
+      const start = modell.placeraBilder(val, före, duplicera)
+      if (start === null) return
+      index = start
+      duk.avmarkera()
+      påÄndring('struktur')
+      sorterare.fokusera(start)
+    },
+    påÖvergång: (val, typ) => {
+      if (modell.sättÖvergångar(val, typ)) påÄndring('struktur')
     },
   })
 
@@ -973,9 +982,7 @@ slidpanelKnapp?.addEventListener('click', () => {
 
 function öppnaSorterare() {
   if (!modell || !sorterareEl) return
-  slidpanelEl.hidden = true
-  if (dukKolumnEl) dukKolumnEl.hidden = true
-  if (anteckningspanelEl) anteckningspanelEl.hidden = true
+  duk.avmarkera()
   sorterareEl.hidden = false
   sorterare?.rita(modell.data())
 }
@@ -983,9 +990,7 @@ function öppnaSorterare() {
 function stängSorterare() {
   if (!sorterareEl || sorterareEl.hidden) return
   sorterareEl.hidden = true
-  slidpanelEl.hidden = redigerareEl.classList.contains('utan-slidpanel')
-  if (dukKolumnEl) dukKolumnEl.hidden = false
-  if (anteckningspanelEl) anteckningspanelEl.hidden = false
+  sorterare.rensa()
   ritaAllt()
 }
 
@@ -1028,7 +1033,7 @@ document.addEventListener('keydown', (händelse) => {
   // När fokus ligger i ett inmatningsfält ska webbläsarens normala
   // tangentbeteende gälla. Dukens Ctrl+Z, Delete och pilar får inte kapa
   // titel, talaranteckningar eller textredigering.
-  if (iFält) {
+  if (iFält && !sorterareEl.contains(händelse.target)) {
     if (ctrl && händelse.key.toLowerCase() === 's') {
       händelse.preventDefault()
       autosparning?.sparaNu()
@@ -1059,6 +1064,11 @@ document.addEventListener('keydown', (händelse) => {
       autosparning?.sparaNu()
       return
     }
+  }
+
+  if (!sorterareEl.hidden) {
+    if (händelse.key === 'Escape') stängSorterare()
+    return
   }
 
   const valt = duk?.valtId()

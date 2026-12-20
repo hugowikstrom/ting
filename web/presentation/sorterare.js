@@ -4,17 +4,66 @@
 // miniatyrmönster som slidpanelen.
 
 import { ritaSlide } from './duk.js'
+import { MAX_BILDER } from './modell.js'
 
-export function skapaSorterare({ rot, påVäljBild, påFlytta }) {
+export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖvergång }) {
+  const lista = rot.querySelector('.sorterare-lista') ?? rot
+  const alla = rot.querySelector('#sortera-alla')
+  const antal = rot.querySelector('#sortera-antal')
+  const mål = rot.querySelector('#sortera-mal')
+  const flytta = rot.querySelector('#sortera-flytta')
+  const kopiera = rot.querySelector('#sortera-kopiera')
+  const övergång = rot.querySelector('#sortera-overgang')
+  const val = new Set()
   let dragIndex = null
-  let data = null
+  let längd = 0
 
-  function rita(nyData) {
-    if (nyData) data = nyData
-    if (!data) return
-    const skala = 0.22
-    rot.replaceChildren()
+  function visaVal() {
+    alla.checked = val.size === längd
+    alla.indeterminate = val.size > 0 && !alla.checked
+    const fullt = längd + val.size > MAX_BILDER
+    antal.textContent = fullt ? `${val.size} valda · högst ${MAX_BILDER} bilder` : `${val.size} valda`
+    flytta.disabled = !val.size || alla.checked
+    kopiera.disabled = !val.size || fullt
+    övergång.disabled = !val.size
+  }
 
+  // Rita delar korten och dragfunktionen men saknar raden för flerval.
+  if (alla) {
+    for (const alternativ of document.querySelectorAll('#overgang option')) {
+      övergång.append(alternativ.cloneNode(true))
+    }
+
+    alla.onchange = () => {
+      val.clear()
+      lista.querySelectorAll('input').forEach((ruta, i) => {
+        ruta.checked = alla.checked
+        if (ruta.checked) val.add(i)
+      })
+      visaVal()
+    }
+    flytta.onclick = () => påPlacera(val, Number(mål.value), false)
+    kopiera.onclick = () => påPlacera(val, Number(mål.value), true)
+    övergång.onchange = () => {
+      const typ = övergång.value
+      övergång.value = ''
+      påÖvergång(val, typ)
+    }
+  }
+
+  function rensa() {
+    val.clear()
+    dragIndex = null
+    lista.replaceChildren()
+    mål?.replaceChildren()
+  }
+
+  function rita(data) {
+    rensa()
+    längd = data.slides.length
+    const skala = 156 / Math.max(data.storlek.bredd, data.storlek.hojd)
+    mål?.append(new Option('Sist', längd))
+    if (alla) visaVal()
     data.slides.forEach((slide, i) => {
       const kort = document.createElement('button')
       kort.type = 'button'
@@ -61,9 +110,32 @@ export function skapaSorterare({ rot, påVäljBild, påFlytta }) {
         påFlytta(dragIndex, i)
       })
 
-      rot.append(kort)
+      if (!alla) {
+        lista.append(kort)
+        return
+      }
+      mål.append(new Option(`Före bild ${i + 1}`, i))
+      const post = document.createElement('div')
+      post.className = 'sorterare-post'
+      const etikett = document.createElement('label')
+      const ruta = document.createElement('input')
+      ruta.type = 'checkbox'
+      ruta.setAttribute('aria-label', `Markera bild ${i + 1}`)
+      ruta.onchange = () => {
+        if (ruta.checked) val.add(i)
+        else val.delete(i)
+        visaVal()
+      }
+      const effekt = [...övergång.options].find(val => val.value === slide.övergång)
+      etikett.append(ruta, effekt?.text ?? 'Ingen övergång')
+      post.append(kort, etikett)
+      lista.append(post)
     })
   }
 
-  return { rita }
+  function fokusera(index) {
+    lista.children[index]?.querySelector('button').focus()
+  }
+
+  return { rita, rensa, fokusera }
 }

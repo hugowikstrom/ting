@@ -278,7 +278,19 @@
           </label>
         </aside>
 
-        <div id="sorterare" class="sorterare" hidden aria-label="Bildsorterare"></div>
+        <div id="sorterare" class="sorterare" hidden aria-label="Bildsorterare">
+          <div class="sorterare-rad">
+            <label><input type="checkbox" id="sortera-alla" /> Alla</label>
+            <span id="sortera-antal" role="status"></span>
+            <select id="sortera-mal" aria-label="Placering"></select>
+            <button type="button" class="verktyg" id="sortera-flytta">Flytta</button>
+            <button type="button" class="verktyg" id="sortera-kopiera">Kopiera</button>
+            <select id="sortera-overgang" aria-label="Övergång för markerade bilder">
+              <option value="">Ändra övergång…</option>
+            </select>
+          </div>
+          <div class="sorterare-lista"></div>
+        </div>
 
         <footer class="pres-status">
           <span id="bildstatus"></span>

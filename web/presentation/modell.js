@@ -1,6 +1,8 @@
 // Presentationsmodellen: bilder med absolut positionerade element och en egen
 // ångra/gör om-historik. Alla ändringar går via modellen; duken är en vy.
 
+export const MAX_BILDER = 200
+
 function kopia(varde) {
   return structuredClone(varde)
 }
@@ -144,19 +146,37 @@ export function skapaModell(presentation) {
     if (data.slides[index]) data.slides[index].layout = layout
   }
 
+  function kopieraBild(original) {
+    const ny = kopia(original)
+    ny.id = nyttId()
+    function bytId(element) {
+      element.id = nyttId()
+      element.barn?.forEach(bytId)
+    }
+    ny.element.forEach(bytId)
+    return ny
+  }
+
   function dupliceraSlide(index) {
+    if (!slide(index) || data.slides.length >= MAX_BILDER) return index
     return ändra((d) => {
-      const original = d.slides[index]
-      if (!original) return index
-      const kopiaSlide = kopia(original)
-      kopiaSlide.id = nyttId()
-      kopiaSlide.element = (kopiaSlide.element ?? []).map((element) => ({
-        ...element,
-        id: nyttId(),
-      }))
-      d.slides.splice(index + 1, 0, kopiaSlide)
+      d.slides.splice(index + 1, 0, kopieraBild(d.slides[index]))
       return index + 1
-    }, { grupp: 'slide' })
+    })
+  }
+
+  // Målet avser ordningen före flytten. Behåll den inbördes ordningen
+  // även om bilderna markerades bakifrån eller på båda sidor om målet.
+  function placeraBilder(val, före, duplicera) {
+    const bilder = data.slides.filter((_, i) => val.has(i))
+    if (!bilder.length || (duplicera && data.slides.length + bilder.length > MAX_BILDER)) return null
+    const behåll = (_, i) => duplicera || !val.has(i)
+    const start = data.slides.slice(0, före).filter(behåll).length
+    const ordning = data.slides.filter(behåll)
+    ordning.splice(start, 0, ...(duplicera ? bilder.map(kopieraBild) : bilder))
+    if (ordning.every((bild, i) => bild === data.slides[i])) return null
+    ändra(d => { d.slides = ordning })
+    return start
   }
 
   function taBortSlide(index) {
@@ -213,6 +233,16 @@ export function skapaModell(presentation) {
   }
 
   const ÖVERGÅNGAR = ['toning', 'glid', 'zoom', 'ingen']
+
+  function sättÖvergångar(val, typ) {
+    if (!ÖVERGÅNGAR.includes(typ)) return false
+    const bilder = data.slides.filter((bild, i) => val.has(i) && (bild.övergång ?? 'ingen') !== typ)
+    if (!bilder.length) return false
+    ändra(() => {
+      for (const bild of bilder) bild.övergång = typ
+    })
+    return true
+  }
 
   function sättÖvergång(index, typ) {
     ändra((d) => {
@@ -396,6 +426,8 @@ export function skapaModell(presentation) {
     läggTillSlide,
     sättSlideLayout,
     dupliceraSlide,
+    placeraBilder,
+    sättÖvergångar,
     taBortSlide,
     flyttaSlide,
     flyttaSlideTill,

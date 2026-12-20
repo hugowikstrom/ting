@@ -328,7 +328,7 @@ async function main() {
     e2e.kolla('gör om återställer titeländringen', await page4.inputValue('#titel') === 'Nytt utkast')
 
     // Om sparningen misslyckas under exporten är filen på servern för gammal.
-    await page4.route('**/api/presentationer/*', rutt =>
+    await page4.context().route('**/api/presentationer/*', rutt =>
       rutt.fulfill({ status: 503, json: { fel: 'Tillfälligt avbrott' } }))
     let nedladdad = false
     page4.on('download', () => { nedladdad = true })
@@ -338,6 +338,61 @@ async function main() {
     await page4.waitForTimeout(300)
     e2e.kolla('misslyckad sparning stoppar export av äldre version',
       !nedladdad && await page4.isVisible('#besked'))
+
+    const { page: översikt } = await e2e.nySida(browser)
+    const skapa = async antal => {
+      const svar = await fetch(server.bas + '/api/presentationer', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slides: Array.from({ length: antal }, (_, i) => ({ anteckningar: 'Åäö 🌍 ' + i })) }),
+      })
+      const { id } = await svar.json()
+      await översikt.goto(server.bas + '/presentation?id=' + id)
+      await översikt.waitForSelector('#duk')
+      return id
+    }
+    await skapa(200)
+    const verktyg = namn => översikt.locator('#verktygsrad [data-kommando="' + namn + '"]')
+    e2e.kolla('vid 200 bilder går det inte att skapa en osparbar bild',
+      await verktyg('ny-bild').isDisabled() && await verktyg('duplicera-bild').isDisabled())
+    const sortId = await skapa(3)
+    const sorterare = översikt.locator('#sorterare-knapp')
+    const kort = översikt.locator('.sorterare-kort')
+    await översikt.click('.meny summary:has-text("Visa")')
+    await översikt.click('[data-kommando="visa-anteckningar"]')
+    await sorterare.click()
+    await verktyg('ny-bild').click()
+    e2e.kolla('öppen sorterare visar ny bild', await kort.count() === 4)
+    await verktyg('angra').click()
+    e2e.kolla('ångra uppdaterar sorteraren', await kort.count() === 3)
+    await sorterare.click()
+    e2e.kolla('dold anteckningspanel förblir dold efter sortering', !await översikt.isVisible('.anteckningspanel'))
+
+    await översikt.setViewportSize({ width: 390, height: 844 })
+    await översikt.emulateMedia({ colorScheme: 'dark' })
+    await översikt.evaluate(() => window.valjTema('svartvit'))
+    await sorterare.click()
+    const välj = i => översikt.locator('.sorterare-post input').nth(i).check()
+    await välj(2)
+    await välj(0)
+    await översikt.selectOption('#sortera-mal', '1')
+    await översikt.click('#sortera-kopiera')
+    e2e.kolla('två kopior i ursprunglig ordning får plats på mobil',
+      await kort.count() === 5 && await översikt.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await välj(1)
+    await välj(2)
+    await översikt.click('#sortera-flytta')
+    await översikt.click('#sortera-alla')
+    await översikt.focus('#sortera-overgang')
+    await översikt.selectOption('#sortera-overgang', 'glid')
+    await översikt.keyboard.press('Control+z')
+    e2e.kolla('alla övergångar kan ångras i ett steg',
+      await översikt.locator('.sorterare-post label:has-text("Ingen övergång")').count() === 5)
+    await verktyg('gor-om').click()
+    await översikt.waitForFunction(() => document.querySelector('#sparat').textContent.startsWith('Sparat'))
+    const bilder = (await hämta(översikt, server.bas, sortId)).slides
+    e2e.kolla('flytt bevarar ordning och kopior får egna id',
+      bilder.map(b => b.anteckningar.at(-1)).join() === '0,1,2,0,2' && new Set(bilder.map(b => b.id)).size === 5)
+    e2e.kolla('övergångar sparas för alla markerade bilder', bilder.every(b => b.övergång === 'glid'))
 
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
