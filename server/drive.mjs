@@ -721,14 +721,14 @@ export function skapaDrive({
   let zipKö = Promise.resolve()
   let antalJobb = 0
 
-  async function köaZip(idLista) {
+  async function köaZip(idLista, exportval = null) {
     if (antalJobb >= 3) throw fel(429, 'Kön för zip-filer är full. Försök igen om en stund.')
     antalJobb++
     const jobb = zipKö.then(async () => {
       await säkerställ()
       return new Promise((klar, avvisa) => {
         const tråd = new Worker(new URL('./drive-zip.mjs', import.meta.url), {
-          workerData: { dataDir, zipTak, zipIndex: [...objekt.values()], idLista },
+          workerData: { dataDir, zipTak, zipIndex: [...objekt.values()], idLista, exportval },
         })
         let resultat
         tråd.once('message', data => { resultat = data })
@@ -1504,6 +1504,8 @@ export function skapaDrive({
     mappar,
     laddaUpp: iTur(laddaUpp),
     kopieraObjekt: iTur(kopieraObjekt),
+    exporteraNative,
+    exporteraKontor: exportval => köaZip(null, exportval),
     batchZip: zipIndex || !Worker ? batchZip : köaZip,
     versioner,
     nyVersion: iTur(nyVersion),

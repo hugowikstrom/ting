@@ -1,5 +1,5 @@
 // Skriver zip-arkiv (Office Open XML) utan tredjepartsberoenden.
-// Vi använder deflate (metod 8) för alla poster, en enda disk och en vanlig
+// Vi använder deflate (metod 8) som standard, en enda disk och en vanlig
 // central katalog. CRC32 återanvänds från läsaren så att båda sidorna räknar
 // på samma sätt.
 
@@ -34,7 +34,7 @@ function tillBuffer(data) {
   return null
 }
 
-function normaliseraPoster(poster) {
+function normaliseraPoster(poster, maxPoster) {
   const lista = []
 
   if (poster instanceof Map) {
@@ -50,8 +50,8 @@ function normaliseraPoster(poster) {
     throw new TypeError('skrivZip väntar sig en lista eller en Map med poster')
   }
 
-  if (lista.length > MAX_POSTER) {
-    throw new Error(`För många zip-poster (${lista.length}, högst ${MAX_POSTER} tillåtna)`)
+  if (lista.length > maxPoster) {
+    throw new Error(`För många zip-poster (${lista.length}, högst ${maxPoster} tillåtna)`)
   }
 
   const namnSet = new Set()
@@ -76,8 +76,8 @@ function normaliseraPoster(poster) {
   })
 }
 
-export function skrivZip(poster) {
-  const lista = normaliseraPoster(poster)
+export function skrivZip(poster, { odf = false, maxPoster = MAX_POSTER } = {}) {
+  const lista = normaliseraPoster(poster, Math.min(65534, maxPoster))
   const { tid, datum } = dosTid()
 
   const lokala = []
@@ -85,7 +85,9 @@ export function skrivZip(poster) {
   let offset = 0
 
   for (const post of lista) {
-    const komprimerad = deflateRawSync(post.data, { level: 9 })
+    // OpenDocument kräver att den första posten mimetype ligger okomprimerad.
+    const metod = odf && offset === 0 ? 0 : METOD_DEFLATE
+    const komprimerad = metod === 0 ? post.data : deflateRawSync(post.data, { level: 9 })
     const crc = crc32(post.data)
 
     if (komprimerad.length > 0xffffffff || post.data.length > 0xffffffff) {
@@ -99,7 +101,7 @@ export function skrivZip(poster) {
     lokal.writeUInt32LE(SIGNATUR_LOKAL, 0)
     lokal.writeUInt16LE(20, 4)
     lokal.writeUInt16LE(FLAGGOR_UTF8, 6)
-    lokal.writeUInt16LE(METOD_DEFLATE, 8)
+    lokal.writeUInt16LE(metod, 8)
     lokal.writeUInt16LE(tid, 10)
     lokal.writeUInt16LE(datum, 12)
     lokal.writeUInt32LE(crc, 14)
@@ -116,7 +118,7 @@ export function skrivZip(poster) {
     central.writeUInt16LE(20, 4)
     central.writeUInt16LE(20, 6)
     central.writeUInt16LE(FLAGGOR_UTF8, 8)
-    central.writeUInt16LE(METOD_DEFLATE, 10)
+    central.writeUInt16LE(metod, 10)
     central.writeUInt16LE(tid, 12)
     central.writeUInt16LE(datum, 14)
     central.writeUInt32LE(crc, 16)
