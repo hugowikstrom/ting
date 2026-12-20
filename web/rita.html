@@ -60,6 +60,8 @@
             <button type="button" data-kommando="genomstruken">Genomstruken</button>
             <button type="button" data-kommando="matt">Position och storlek…</button>
             <button type="button" data-kommando="markera-alla" aria-keyshortcuts="Control+A Meta+A">Markera alla på sidan</button>
+            <button type="button" data-kommando="koppla">Koppla ihop två objekt</button>
+            <button type="button" data-kommando="lager">Lager…</button>
             <button type="button" data-kommando="gruppera">Gruppera</button>
             <button type="button" data-kommando="avgruppera">Avgruppera</button>
           </div>
@@ -244,6 +246,29 @@
       </section>
     </main>
 
+    <dialog id="lager" class="dialog" aria-labelledby="lagerrubrik">
+      <form method="dialog" class="dialog-innehall">
+        <h2 id="lagerrubrik">Lager på sidan</h2>
+        <label class="dialog-falt">Markerade objekt
+          <select id="placering">
+            <option value="">Behåll placeringen</option>
+            <option value="forgrund">Flytta till förgrunden</option>
+            <option value="underlag">Flytta till underlaget</option>
+          </select>
+        </label>
+        <label class="dialog-falt">Underlag
+          <select id="underlag">
+            <option value="">Redigerbart</option>
+            <option value="last">Låst</option>
+            <option value="dolt">Dolt även i PNG</option>
+          </select>
+        </label>
+        <div class="dialog-knappar">
+          <button type="submit" value="avbryt">Avbryt</button>
+          <button type="submit" value="ok">Verkställ</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="matt" class="dialog" aria-labelledby="matt-rubrik">
       <form method="dialog" class="dialog-innehall">
         <h2 id="matt-rubrik">Position och storlek</h2>
@@ -286,11 +311,11 @@
           </label>
         </div>
         <div id="storlek-anpassad-rad" class="dialog-rad" hidden>
-          <label class="dialog-falt"><span>Bredd (px)</span><input id="storlek-bredd" type="number" min="100" max="5000" value="960" /></label>
-          <label class="dialog-falt"><span>Höjd (px)</span><input id="storlek-hojd" type="number" min="100" max="5000" value="540" /></label>
+          <label class="dialog-falt"><span>Bredd (px)</span><input id="storlek-bredd" disabled type="number" min="100" max="5000" value="960" /></label>
+          <label class="dialog-falt"><span>Höjd (px)</span><input id="storlek-hojd" disabled type="number" min="100" max="5000" value="540" /></label>
         </div>
         <div class="dialog-knappar">
-          <button value="avbryt" type="submit">Avbryt</button>
+          <button value="avbryt" type="submit" formnovalidate>Avbryt</button>
           <button value="ok" type="submit">Skapa</button>
         </div>
       </form>

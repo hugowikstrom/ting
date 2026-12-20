@@ -33,3 +33,13 @@ test('Frihand bevarar små rörelser och båda ändarna av långa streck', () =>
   assert.deepEqual(linje.punkter.at(-1), punkter.at(-1))
   assert.deepEqual(linje.punkter[0], punkter[0])
 })
+
+test('Kopplingar finns bara mellan två olika objekt på samma sida', () => {
+  const element = spara([{ typ: 'form' }, { typ: 'text' }])
+  const [a, b] = element.map(el => el.id)
+  const sida = { element, kopplingar: [[a,b], [b,a], [a,a], [b,'okänd'], null], underlag: 'dolt' }
+  const ren = saneraRitning({ sidor: [sida] }).sidor[0]
+  assert.deepEqual(ren.kopplingar, [[a,b]])
+  assert.equal(ren.underlag, 'dolt')
+  assert.throws(() => saneraRitning({ sidor: [{ element, kopplingar: Array(1001).fill([a,b]) }] }), { status: 413 })
+})

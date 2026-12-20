@@ -449,14 +449,18 @@ export function kopplaVerktyg({
     const positionsnyckel = led === 'h' ? 'x' : 'y'
     const sorterade = [...valda].sort((a, b) => a[positionsnyckel] - b[positionsnyckel])
     const vänster = sorterade[0][positionsnyckel]
-    const höger = sorterade.at(-1)[positionsnyckel] + sorterade.at(-1)[storleksnyckel]
+    const höger = Math.max(...sorterade.map(el => el[positionsnyckel] + el[storleksnyckel]))
     const totalStorlek = sorterade.reduce((summa, el) => summa + el[storleksnyckel], 0)
-    const mellanrum = (höger - vänster - totalStorlek) / (sorterade.length - 1)
+    // Vid överlapp får ett negativt mellanrum inte kasta om ordningen.
+    const minstaSteg = Math.min(...sorterade.slice(0, -1).map(el => el[storleksnyckel]))
+    const mellanrum = Math.max(0.1 - minstaSteg, (höger - vänster - totalStorlek) / (sorterade.length - 1))
     let markör = vänster
-    for (const el of sorterade) {
-      modell.uppdateraElement(i, el.id, { [positionsnyckel]: Math.round(markör) }, `fordela:${el.id}`)
-      markör += el[storleksnyckel] + mellanrum
-    }
+    modell.ändraSida(i, () => {
+      for (const el of sorterade) {
+        el[positionsnyckel] = Math.round(markör * 10) / 10
+        markör += el[storleksnyckel] + mellanrum
+      }
+    })
   }
 
   justeraVal?.addEventListener('change', () => {
@@ -479,25 +483,28 @@ export function kopplaVerktyg({
     const maxX = Math.max(...valda.map((el) => el.x + el.bredd))
     const minY = Math.min(...valda.map((el) => el.y))
     const maxY = Math.max(...valda.map((el) => el.y + el.hojd))
-    for (const el of valda) {
-      let { x, y } = el
-      if (läge === 'vanster') x = valda.length === 1 ? 0 : minX
-      else if (läge === 'hoger') {
-        x = valda.length === 1 ? storlek.bredd - el.bredd : maxX - el.bredd
-      } else if (läge === 'mitten') {
-        x = valda.length === 1
-          ? (storlek.bredd - el.bredd) / 2
-          : (minX + maxX) / 2 - el.bredd / 2
-      } else if (läge === 'topp') y = valda.length === 1 ? 0 : minY
-      else if (läge === 'botten') {
-        y = valda.length === 1 ? storlek.hojd - el.hojd : maxY - el.hojd
-      } else if (läge === 'lodratt') {
-        y = valda.length === 1
-          ? (storlek.hojd - el.hojd) / 2
-          : (minY + maxY) / 2 - el.hojd / 2
+    modell.ändraSida(index(), () => {
+      for (const el of valda) {
+        let { x, y } = el
+        if (läge === 'vanster') x = valda.length === 1 ? 0 : minX
+        else if (läge === 'hoger') {
+          x = valda.length === 1 ? storlek.bredd - el.bredd : maxX - el.bredd
+        } else if (läge === 'mitten') {
+          x = valda.length === 1
+            ? (storlek.bredd - el.bredd) / 2
+            : (minX + maxX) / 2 - el.bredd / 2
+        } else if (läge === 'topp') y = valda.length === 1 ? 0 : minY
+        else if (läge === 'botten') {
+          y = valda.length === 1 ? storlek.hojd - el.hojd : maxY - el.hojd
+        } else if (läge === 'lodratt') {
+          y = valda.length === 1
+            ? (storlek.hojd - el.hojd) / 2
+            : (minY + maxY) / 2 - el.hojd / 2
+        }
+        el.x = Math.round(x * 10) / 10
+        el.y = Math.round(y * 10) / 10
       }
-      modell.uppdateraElement(index(), el.id, { x: Math.round(x), y: Math.round(y) }, `justera:${el.id}`)
-    }
+    })
     påÄndra('struktur')
   })
 

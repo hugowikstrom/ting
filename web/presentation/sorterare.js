@@ -6,7 +6,7 @@
 import { ritaSlide } from './duk.js'
 import { MAX_BILDER } from './modell.js'
 
-export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖvergång }) {
+export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖvergång, efterRitning }) {
   const lista = rot.querySelector('.sorterare-lista') ?? rot
   const alla = rot.querySelector('#sortera-alla')
   const antal = rot.querySelector('#sortera-antal')
@@ -78,6 +78,7 @@ export function skapaSorterare({ rot, påVäljBild, påFlytta, påPlacera, påÖ
       thumb.style.height = `${data.storlek.hojd * skala}px`
       const stage = document.createElement('div')
       ritaSlide(stage, slide, data.storlek, data.tema, { miniatyr: true })
+      efterRitning?.(stage, slide)
       stage.style.transform = `scale(${skala})`
       thumb.append(stage)
 

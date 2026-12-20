@@ -117,6 +117,7 @@ function saneraElement(element, räknare, djup = 0) {
   const grund = {
     id: idEllerNy(element.id),
     typ: element.typ,
+    ...(element.underlag === true ? { underlag: true } : {}),
     x: tal(element.x, -10000, 10000, 0),
     y: tal(element.y, -10000, 10000, 0),
     bredd: tal(element.bredd, 1, 20000, 320),
@@ -181,10 +182,28 @@ export function saneraSida(sida) {
   if (element.length > MAX_ELEMENT) {
     throw fel(413, `Sidan har för många element (högst ${MAX_ELEMENT})`)
   }
+  const rena = element.map((el) => saneraElement(el, räknare)).filter(Boolean)
+  const idn = new Set(rena.map(el => el.id))
+  const kopplingar = []
+  const sedda = new Set()
+  if (Array.isArray(källa.kopplingar)) {
+    if (källa.kopplingar.length > MAX_ELEMENT) throw fel(413, 'Högst 1000 kopplingar per sida')
+    for (const par of källa.kopplingar) {
+      if (!Array.isArray(par)) continue
+      const [a, b] = par
+      if (!idn.has(a) || !idn.has(b) || a === b) continue
+      const nyckel = a < b ? a + b : b + a
+      if (sedda.has(nyckel)) continue
+      sedda.add(nyckel)
+      kopplingar.push([a, b])
+    }
+  }
   return {
     id: idEllerNy(källa.id),
     bakgrund: saneraFärg(källa.bakgrund) ?? '#ffffff',
-    element: element.map((el) => saneraElement(el, räknare)).filter(Boolean),
+    element: rena,
+    ...(kopplingar.length ? { kopplingar } : {}),
+    ...(['last', 'dolt'].includes(källa.underlag) ? { underlag: källa.underlag } : {}),
   }
 }
 

@@ -58,7 +58,7 @@ export function kopplaMarkering(yta, duk, flyttaValda) {
         return
       }
       const ids = start.shiftKey ? duk.valda() : []
-      for (const el of yta.querySelectorAll(':scope > .p-element')) {
+      for (const el of yta.querySelectorAll(':scope > .p-element:not([inert])')) {
         const r = el.getBoundingClientRect()
         if (r.left >= Math.min(start.clientX, e.clientX) && r.right <= Math.max(start.clientX, e.clientX) &&
             r.top >= Math.min(start.clientY, e.clientY) && r.bottom <= Math.max(start.clientY, e.clientY)) {

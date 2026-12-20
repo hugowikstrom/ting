@@ -99,6 +99,16 @@ async function kontrolleraGrupper(page) {
   e2e.kolla('Ctrl+A väljer alla objekt på sidan', await valda.count() === 4)
   const lägen = () => valda.evaluateAll(lista => lista.map(el => parseFloat(el.style.left)))
   const före = await lägen()
+  await page.selectOption('#justera', 'vanster')
+  e2e.kolla('alla justeras åt vänster', new Set(await lägen()).size === 1)
+  await knapp('angra').click()
+  e2e.kolla('ett ångra återställer hela justeringen', (await lägen()).every((x, i) => x === före[i]))
+  await page.selectOption('#justera', 'distribuera-h')
+  const rutor = await valda.evaluateAll(alla => alla.map(el => [parseFloat(el.style.left), parseFloat(el.style.width)]).sort((a,b) => a[0]-b[0]))
+  const mellanrum = rutor.slice(1).map(([x], i) => x - rutor[i][0] - rutor[i][1])
+  e2e.kolla('jämna avstånd efter fördelning', Math.max(...mellanrum) - Math.min(...mellanrum) <= 1)
+  await knapp('angra').click()
+  e2e.kolla('ett ångra återställer hela fördelningen', (await lägen()).every((x, i) => x === före[i]))
   await page.keyboard.press('Shift+ArrowRight')
   e2e.kolla('piltangenten flyttar hela markeringen', (await lägen()).every((x, i) => x === före[i] + 10))
   await page.keyboard.press('Control+z')
@@ -137,6 +147,39 @@ async function kontrolleraGrupper(page) {
   e2e.kolla('pennan ritar även med fingret', await page.locator('#duk > .p-el-frihand').count() === 1)
 }
 
+async function provaLager(page) {
+  const linje = page.locator('#duk .rita-kopplingar line')
+  await page.setViewportSize({ width: 390, height: 840 })
+  await meny(page, 'markera-alla')
+  await meny(page, 'koppla')
+  await linje.waitFor({ state: 'attached' })
+  const x = Number(await linje.getAttribute('x1'))
+  await page.keyboard.press('Shift+ArrowRight')
+  e2e.kolla('kopplingen följer objekten', Number(await linje.getAttribute('x1')) === x + 10)
+  await meny(page, 'lager')
+  await page.selectOption('#placering', 'underlag')
+  await page.selectOption('#underlag', 'last')
+  await page.click('#lager button[value=ok]')
+  await page.keyboard.press('Control+a')
+  e2e.kolla('låsta objekt väljs inte', await page.locator('#duk .vald').count() === 0)
+  await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent))
+  await page.reload()
+  await page.waitForSelector('#duk .p-element')
+  e2e.kolla('lager och koppling sparade', await page.locator('#duk [inert]').count() === 2 && await linje.count() === 1)
+  await meny(page, 'lager')
+  await page.selectOption('#underlag', 'dolt')
+  await page.click('#lager button[value=ok]')
+  e2e.kolla('dolt underlag döljer även kopplingen', !await page.locator('#duk .p-element').first().isVisible() && !await linje.count())
+  await meny(page, 'lager')
+  await page.selectOption('#underlag', '')
+  await page.click('#lager button[value=ok]')
+  await meny(page, 'duplicera-bild')
+  e2e.kolla('kopierad sida behåller koppling', await linje.count() === 1)
+  await meny(page, 'markera-alla')
+  await meny(page, 'koppla')
+  e2e.kolla('ta bort kopplingen mellan två objekt', await linje.count() === 0)
+}
+
 async function main() {
   const dataDir = await skapaDataKatalog('ting-e2e-rita-')
   const browser = await skapaWebbläsare()
@@ -151,12 +194,28 @@ async function main() {
     })
     e2e.kolla('testbilden laddas upp', bildupp.status === 201)
 
+    await fetch(`${server.bas}/api/ritningar`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titel: 'Åäö🎨'.repeat(60) }),
+    })
     await page.goto(`${server.bas}/rita`)
+    await page.waitForSelector('.presentationsrad')
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 840 })
+      e2e.kolla(`långa namn ryms i listan vid ${width} px`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
     await page.waitForSelector('#ny-presentation')
     e2e.kolla('startvyn visas', (await page.textContent('#startvy h1')).trim() === 'Ritningar')
 
     await page.click('#ny-presentation')
     await page.waitForSelector('#storleksdialog[open]')
+    await page.selectOption('#storlek-format', 'anpassad')
+    await page.fill('#storlek-bredd', '12')
+    await page.selectOption('#storlek-format', '960x540')
+    e2e.kolla('dolda mått blockerar inte standardformat', await page.locator('#storlek-form').evaluate(form => form.checkValidity()))
+    await page.selectOption('#storlek-format', 'anpassad')
+    await page.fill('#storlek-bredd', '960')
+    await page.selectOption('#storlek-format', '960x540')
     await page.click('#storlek-form button[value="ok"]')
     await page.waitForURL(/\/rita\?id=/)
     await page.waitForSelector('#duk')
@@ -279,6 +338,7 @@ async function main() {
     await gruppSida.goto(`${server.bas}/rita?id=${kopia.id}`)
     await gruppSida.waitForSelector('#duk .p-text')
     await kontrolleraGrupper(gruppSida)
+    await provaLager(gruppSida)
 
     // Konflikt: den flik som öppnades först men sparar sist får 409.
     const { page: page2 } = await e2e.nySida(browser)

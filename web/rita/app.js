@@ -1,4 +1,5 @@
 import '../film.js'
+import { redigerbar, ritaLager, ritaKopplingar } from './lager.js'
 import { kopplaMarkering } from './markering.js'
 import { api, jsonKropp } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
@@ -167,14 +168,18 @@ const storlekAnpassadRad = document.querySelector('#storlek-anpassad-rad')
 const storlekBredd = document.querySelector('#storlek-bredd')
 const storlekHojd = document.querySelector('#storlek-hojd')
 
-storlekFormatVal?.addEventListener('change', () => {
-  storlekAnpassadRad.hidden = storlekFormatVal.value !== 'anpassad'
-})
+function visaStorleksfält() {
+  const standard = storlekFormatVal.value !== 'anpassad'
+  storlekAnpassadRad.hidden = standard
+  storlekBredd.disabled = standard
+  storlekHojd.disabled = standard
+}
+storlekFormatVal.addEventListener('change', visaStorleksfält)
 
 async function nyRitning() {
   if (!storleksdialog) return skapaRitningMedStorlek(null)
   storlekFormatVal.value = '960x540'
-  storlekAnpassadRad.hidden = true
+  visaStorleksfält()
   storleksdialog.showModal()
 }
 
@@ -213,6 +218,14 @@ function påÄndring(typ = 'struktur') {
     return
   }
   autosparning?.schemalägg()
+  if (typ === 'struktur') {
+    const sida = modell.slide(index)
+    if (sida?.kopplingar?.length) {
+      const idn = new Set(sida.element.map(el => el.id))
+      sida.kopplingar = sida.kopplingar.filter(par => par.every(id => idn.has(id)))
+    }
+  }
+  if (typ === 'drag') ritaKopplingar(dukEl, modell.slide(index))
   if (typ === 'text' || typ === 'drag') {
     schemaläggThumbs()
     verktyg?.uppdatera()
@@ -262,7 +275,12 @@ function ritaAllt({ endastVal = false } = {}) {
     duk.avmarkera()
   }
   titelFalt.value = data.titel ?? ''
+  const sida = modell.slide(index)
+  const valda = new Set(duk.valda())
+  if (sida.element.some(el => valda.has(el.id) && !redigerbar(sida, el))) duk.avmarkera()
   duk.rita(index)
+  ritaLager(dukEl, sida)
+  uppdateraKopplingsknapp()
   dukEl.style.zoom = String(skalaFörDuk())
   if (bildstatusEl) {
     bildstatusEl.textContent = `Sida ${index + 1}/${data.slides.length}`
@@ -301,6 +319,7 @@ function ritaSlidlista() {
     thumb.style.height = `${data.storlek.hojd * skala}px`
     const stage = document.createElement('div')
     ritaSlide(stage, sida, data.storlek, null, { miniatyr: true })
+    ritaLager(stage, sida)
     stage.style.transform = `scale(${skala})`
     thumb.append(stage)
 
@@ -331,7 +350,10 @@ async function öppna(id) {
   duk = skapaDuk({
     stage: dukEl,
     modell,
-    påVälj: () => verktyg?.uppdatera(),
+    påVälj: () => {
+      verktyg?.uppdatera()
+      uppdateraKopplingsknapp()
+    },
     påÄndra: (typ) => påÄndring(typ),
   })
 
@@ -360,6 +382,7 @@ async function öppna(id) {
 
   sorterare = skapaSorterare({
     rot: sorterareEl,
+    efterRitning: ritaLager,
     påVäljBild: (i) => {
       index = i
       duk.avmarkera()
@@ -707,9 +730,57 @@ function flyttaValda(dx, dy, grupp) {
   påÄndring('drag')
 }
 
+const lager = document.querySelector('#lager')
+const placering = document.querySelector('#placering')
+const underlag = document.querySelector('#underlag')
+
+function visaLager() {
+  placering.value = ''
+  placering.disabled = !duk.valda().length
+  underlag.value = modell.slide(index).underlag ?? ''
+  lager.showModal()
+}
+
+lager.addEventListener('submit', e => {
+  if (e.submitter.value !== 'ok') return
+  const valda = new Set(duk.valda())
+  modell.ändraSida(index, sida => {
+    sida.underlag = underlag.value
+    if (!placering.value) return
+    for (const el of sida.element) {
+      if (valda.has(el.id)) el.underlag = placering.value === 'underlag'
+    }
+  })
+  påÄndring()
+})
+
+function valdKoppling() {
+  const [a, b] = duk.valda()
+  return modell.slide(index).kopplingar?.find(par => par.includes(a) && par.includes(b))
+}
+
+function uppdateraKopplingsknapp() {
+  document.querySelector('[data-kommando="koppla"]').textContent =
+    duk.valda().length === 2 && valdKoppling() ? 'Ta bort koppling' : 'Koppla ihop två objekt'
+}
+
+function koppla() {
+  const valda = duk.valda()
+  if (valda.length !== 2) return besked.visa('Dra en ram runt två objekt eller välj dem med Skift.')
+  const befintlig = valdKoppling()
+  if (!befintlig && modell.slide(index).kopplingar?.length >= 1000) return besked.visa('Högst 1000 kopplingar per sida.')
+  modell.ändraSida(index, sida => {
+    sida.kopplingar ??= []
+    if (befintlig) sida.kopplingar = sida.kopplingar.filter(par => par !== befintlig)
+    else sida.kopplingar.push(valda)
+  })
+  påÄndring()
+}
+
 function markeraAlla() {
   sättPennaAktiv(false)
-  duk.väljFlera(modell.data().slides[index].element.map((el) => el.id))
+  const sida = modell.slide(index)
+  duk.väljFlera(sida.element.filter(el => redigerbar(sida, el)).map(el => el.id))
 }
 
 function ångra() {
@@ -754,6 +825,7 @@ async function laddaNerPng() {
   // En fristående SVG ärver inte sidans CSS. Rita i originalstorlek utan
   // urval och handtag och bädda in dukens stilar och eventuella bilder.
   const stage = ritaSlide(document.createElement('div'), data.slides[index], data.storlek, data.tema)
+  ritaLager(stage, data.slides[index])
   const stil = document.createElement('style')
   const mall = document.querySelector('link[href$="/presentation/presentation.css"]').sheet
   stil.textContent = [...mall.cssRules]
@@ -809,6 +881,22 @@ async function laddaNerPng() {
 // --- Händelser ------------------------------------------------------
 
 kopplaMeny(document)
+
+// En grupp har ett eget id. Förhindra att kopplingar till gamla id:n
+// försvinner utan att användaren märker det.
+verktygsrad.addEventListener('click', e => {
+  const knapp = e.target.closest('[data-kommando="gruppera"], [data-kommando="avgruppera"]')
+  if (!knapp || !modell) return
+  const sida = modell.slide(index)
+  const valda = new Set(duk.valda())
+  if (sida.kopplingar?.some(par => par.some(id => valda.has(id)))) {
+    e.stopImmediatePropagation()
+    besked.visa('Ta bort kopplingarna före gruppering eller avgruppering.')
+  } else if (new Set(sida.element.filter(el => valda.has(el.id)).map(el => Boolean(el.underlag))).size > 1) {
+    e.stopImmediatePropagation()
+    besked.visa('Flytta objekten till samma lager före gruppering.')
+  }
+}, true)
 
 nyKnapp.addEventListener('click', nyRitning)
 laddaOm.addEventListener('click', () => window.location.reload())
@@ -965,6 +1053,8 @@ document.addEventListener('click', (händelse) => {
 
   if (kommando === 'ny') nyRitning()
   else if (kommando === 'matt') visaMått()
+  else if (kommando === 'koppla') koppla()
+  else if (kommando === 'lager') visaLager()
   else if (kommando === 'markera-alla') {
     stängSorterare()
     markeraAlla()

@@ -153,7 +153,13 @@ export function skapaModell(presentation) {
       element.id = nyttId()
       element.barn?.forEach(bytId)
     }
-    ny.element.forEach(bytId)
+    const nyaId = new Map()
+    for (const el of ny.element) {
+      const förra = el.id
+      bytId(el)
+      nyaId.set(förra, el.id)
+    }
+    if (ny.kopplingar) ny.kopplingar = ny.kopplingar.map(par => par.map(id => nyaId.get(id)))
     return ny
   }
 
@@ -319,6 +325,7 @@ export function skapaModell(presentation) {
         hojdPct: e.hojd / hojd,
       }))
       const grupp = {
+        ...(valda.every(el => el.underlag) ? { underlag: true } : {}),
         id: nyttId(), typ: 'grupp', x: minX, y: minY, bredd, hojd, rotation: 0, barn,
       }
       d.slides[index].element = [...lista.filter((e) => !ids.includes(e.id)), grupp]
@@ -343,6 +350,7 @@ export function skapaModell(presentation) {
         const dy = (yPct - 0.5) * grupp.hojd + hojd / 2
         return {
           ...rest,
+          ...(grupp.underlag || barn.underlag ? { underlag: Boolean(grupp.underlag) } : {}),
           id: nyttId(),
           x: grupp.x + (grupp.bredd - bredd) / 2 + dx * cos - dy * sin,
           y: grupp.y + (grupp.hojd - hojd) / 2 + dx * sin + dy * cos,
@@ -423,6 +431,7 @@ export function skapaModell(presentation) {
     },
     sättTitel,
     slide,
+    ändraSida: (index, fn) => ändra(d => fn(d.slides[index])),
     läggTillSlide,
     sättSlideLayout,
     dupliceraSlide,
