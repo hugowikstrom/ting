@@ -88,7 +88,67 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
   const iArbete = new Set()
   const stack = []
   const cirklar = new Set()
-  const okandaFunktioner = new Set()
+  const okandaFunktioner = new Map()
+  const flyktiga = new Set()
+  const beroende = new Map()
+  const kallor = new Map()
+  const storaOmraden = new Map()
+  const vantandeCeller = new Set()
+  let alla = true
+
+  // Följ de verkliga läsningarna (även tomma celler, IF, INDIRECT och OFFSET).
+  // Omvända länkar ger följdcellerna, framåtlänkar låter oss ta bort gamla
+  // beroenden när formeln byts eller nästa körning tar en annan gren.
+  function laggTill(karta, nyckel, varde) {
+    if (!karta.has(nyckel)) karta.set(nyckel, new Set())
+    karta.get(nyckel).add(varde)
+  }
+
+  function lasning(namn, ref) {
+    const mal = stack.at(-1)
+    if (!mal) return
+    const kalla = nyckel(namn, ref)
+    laggTill(beroende, kalla, mal)
+    laggTill(kallor, mal, kalla)
+  }
+
+  // Ett helt kolumnområde behöver inte hundratusentals enskilda länkar.
+  function stortOmrade(namn, franRad, tillRad, franKol, tillKol) {
+    if ((tillRad - franRad + 1) * (tillKol - franKol + 1) <= 256) return false
+    const mal = stack.at(-1)
+    if (mal) laggTill(storaOmraden, mal, { namn, franRad, tillRad, franKol, tillKol })
+    return true
+  }
+
+  function ogiltigforklara(start) {
+    // Mängden växer medan vi går igenom den, även för mycket långa kedjor.
+    const ko = new Set(start)
+    for (const id of ko) {
+      vantandeCeller.add(id)
+      cache.delete(id)
+      flyktiga.delete(id)
+      okandaFunktioner.delete(id)
+      for (const mal of beroende.get(id) ?? []) ko.add(mal)
+      for (const kalla of kallor.get(id) ?? []) {
+        const lista = beroende.get(kalla)
+        lista.delete(id)
+        if (!lista.size) beroende.delete(kalla)
+      }
+      kallor.delete(id)
+      storaOmraden.delete(id)
+      if (!storaOmraden.size) continue
+      const [namn, ref] = id.split('\u0000')
+      const p = tolkaReferens(ref)
+      if (!p) continue
+      for (const [mal, omraden] of storaOmraden) {
+        for (const o of omraden) {
+          if (o.namn === namn && p.rad >= o.franRad && p.rad <= o.tillRad &&
+              p.kol >= o.franKol && p.kol <= o.tillKol) ko.add(mal)
+        }
+      }
+    }
+  }
+
   const ctx = { datum1904, nu: klocka }
 
   function bladAv(namn) {
@@ -188,11 +248,13 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
     const antal = (till - fran + 1) * (tillRad - franRad + 1)
     if (antal > MAX_OMRADE) return fel(FEL.TAL)
 
+    const stort = stortOmrade(bladNamn, franRad, tillRad, fran, till)
     const varden = []
     for (let rad = franRad; rad <= tillRad; rad += 1) {
       const radVarden = []
       for (let kol = fran; kol <= till; kol += 1) {
         const ref = referensText({ kol, rad, absKol: false, absRad: false })
+        if (!stort) lasning(bladNamn, ref)
         radVarden.push(vardeAvCell(bladNamn, ref, ark.celler[ref]))
       }
       varden.push(radVarden)
@@ -232,6 +294,7 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
         const bladNamn = nod.blad ?? blad
         if (!bladAv(bladNamn)) return fel(FEL.REF)
         const ref = cellReferens(nod)
+        lasning(bladNamn, ref)
         return vardeAvCell(bladNamn, ref, cellAv(bladNamn, ref))
       }
       case 'kolumn': {
@@ -326,9 +389,10 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
     const special = utvarderaReferensfunktion(nod, blad, cell)
     if (special !== undefined) return special
 
+    if (['RAND', 'RANDBETWEEN', 'NOW', 'TODAY'].includes(nod.namn)) flyktiga.add(stack.at(-1))
     const post = hamtaFunktion(nod.namn)
     if (!post) {
-      okandaFunktioner.add(nod.namn)
+      laggTill(okandaFunktioner, stack.at(-1), nod.namn)
       return fel(FEL.NAMN)
     }
     if (nod.argument.length < post.min || nod.argument.length > post.max) {
@@ -453,11 +517,13 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       if (!ark) return fel(FEL.REF)
       const tillRad = Math.min(o.tillRad, ark.rader)
       if ((o.tillKol - o.franKol + 1) * (tillRad - o.franRad + 1) > MAX_OMRADE) return fel(FEL.TAL)
+      const stort = stortOmrade(o.blad, o.franRad, tillRad, o.franKol, o.tillKol)
       for (let rad = o.franRad; rad <= tillRad; rad += 1) {
         if (ark.filtreradeRader.has(rad)) continue
         if (utanDolda && ark.doldaRader.has(rad)) continue
         for (let kol = o.franKol; kol <= o.tillKol; kol += 1) {
           const ref = referensText({ kol, rad, absKol: false, absRad: false })
+          if (!stort) lasning(o.blad, ref)
           const malCell = ark.celler[ref]
           if (!malCell) continue
           if (typeof malCell.f === 'string' && /^=?\s*SUBTOTAL\s*\(/i.test(malCell.f)) continue
@@ -559,22 +625,48 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
   }
 
   function omrakna() {
-    cache.clear()
-    cirklar.clear()
-    okandaFunktioner.clear()
-
-    const andrade = []
-    for (const [namn, ark] of bladKarta) {
-      for (const [ref, cell] of Object.entries(ark.celler)) {
-        if (typeof cell.f !== 'string' || cell.f === '') continue
-        const gammalt = cell.v === undefined ? null : cell.v
-        const nytt = beraknaSakert(namn, ref, cell)
-        cell.v = nytt
-        if (!sammaVarde(gammalt, nytt)) {
-          andrade.push({ namn, a1: ref, v: nytt })
+    // Cirklar kan vara ordningsberoende (t.ex. IFERROR). Behåll då
+    // bladens ursprungliga beräkningsordning.
+    const fullstandig = alla || cirklar.size > 0
+    if (fullstandig) {
+      cache.clear()
+      cirklar.clear()
+      okandaFunktioner.clear()
+      flyktiga.clear()
+      beroende.clear()
+      kallor.clear()
+      storaOmraden.clear()
+      vantandeCeller.clear()
+      for (const [namn, ark] of bladKarta) {
+        for (const ref in ark.celler) {
+          if (ark.celler[ref].f) vantandeCeller.add(nyckel(namn, ref))
         }
       }
+      alla = false
+    } else {
+      ogiltigforklara(flyktiga)
     }
+
+    const andrade = []
+    for (const id of vantandeCeller) {
+      const [namn, ref] = id.split('\u0000')
+      const cell = cellAv(namn, ref)
+      if (!cell || typeof cell.f !== 'string' || cell.f === '') continue
+      const gammalt = cell.v === undefined ? null : cell.v
+      const nytt = beraknaSakert(namn, ref, cell)
+      // En ny cirkel kan ha slutits från motsatt håll. Börja då om i
+      // bladordning innan några av de beräknade värdena har skrivits.
+      if (!fullstandig && cirklar.size) return omrakna()
+      if (!sammaVarde(gammalt, nytt)) {
+        andrade.push({ namn, a1: ref, v: nytt })
+      }
+    }
+    for (const id of vantandeCeller) {
+      if (!cache.has(id)) continue
+      const [namn, ref] = id.split('\u0000')
+      cellAv(namn, ref).v = cache.get(id)
+    }
+    vantandeCeller.clear()
 
     const cyklar = [...cirklar].map((nyckelCell) => {
       const [namn, ref] = nyckelCell.split('\u0000')
@@ -584,7 +676,7 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
     return {
       andrade,
       cirklar: cyklar,
-      okandaFunktioner: [...okandaFunktioner].sort(),
+      okandaFunktioner: [...new Set([...okandaFunktioner.values()].flatMap(lista => [...lista]))].sort(),
     }
   }
 
@@ -593,13 +685,13 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
       const ark = bladAv(namn)
       if (!ark) return
       ark.celler[String(a1).toUpperCase()] = { ...cell }
-      cache.clear()
+      ogiltigforklara([nyckel(namn, String(a1).toUpperCase())])
     },
     taBort(namn, a1) {
       const ark = bladAv(namn)
       if (!ark) return
       delete ark.celler[String(a1).toUpperCase()]
-      cache.clear()
+      ogiltigforklara([nyckel(namn, String(a1).toUpperCase())])
     },
     varde,
     omrakna,
@@ -608,7 +700,7 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
     klocka: () => klocka,
     sattKlocka(nu) {
       ctx.nu = nu
-      cache.clear()
+      ogiltigforklara(flyktiga)
     },
   }
 

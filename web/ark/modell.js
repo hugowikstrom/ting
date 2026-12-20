@@ -186,6 +186,8 @@ export function skapaModell(indata, {
   const historik = []
   const framtid = []
   let iTransaktion = 0
+  let bok
+  let cellantal = 0
   let senasteOmrakning = { andrade: [], cirklar: [], okandaFunktioner: [] }
   let sprakLage = sprak
 
@@ -206,7 +208,10 @@ export function skapaModell(indata, {
     for (const fn of lyssnare) fn(handelse, api)
   }
 
-  function taOgonblicksbild() {
+  // En enskild inmatning ändrar bara en källcell. Följdcellerna får
+  // sina värden ur samma beroendediagram även när man ångrar.
+  function taOgonblicksbild(punkt) {
+    if (punkt) return { punkt, cell: kopia(hamtaCell(punkt)), aktivaBlad: data.aktivaBlad }
     return {
       blad: kopia(data.blad),
       format: kopia(data.format),
@@ -216,13 +221,17 @@ export function skapaModell(indata, {
   }
 
   function aterstall(bild) {
-    data.blad = kopia(bild.blad)
-    data.format = kopia(bild.format)
-    data.namngivna = kopia(bild.namngivna)
+    if (bild.punkt) {
+      sattCell(bild.punkt, bild.cell)
+    } else {
+      data.blad = kopia(bild.blad)
+      data.format = kopia(bild.format)
+      data.namngivna = kopia(bild.namngivna)
+    }
     data.aktivaBlad = bild.aktivaBlad
     val.ankare.blad = data.aktivaBlad
     val.fokus.blad = data.aktivaBlad
-    omrakna()
+    raknaEfterAndring(bild.punkt)
   }
 
   function antalCeller() {
@@ -232,13 +241,13 @@ export function skapaModell(indata, {
   }
 
   function historiktak() {
-    const celler = Math.max(1, antalCeller())
+    const celler = Math.max(1, cellantal)
     return Math.max(HISTORIK_MIN, Math.min(HISTORIK_MAX, Math.floor(historikCelltak / celler)))
   }
 
-  function borja() {
+  function borja(punkt) {
     if (iTransaktion === 0) {
-      historik.push(taOgonblicksbild())
+      historik.push(taOgonblicksbild(punkt))
       const tak = historiktak()
       while (historik.length > tak) historik.shift()
       framtid.length = 0
@@ -249,12 +258,12 @@ export function skapaModell(indata, {
   function slut() {
     iTransaktion -= 1
     if (iTransaktion > 0) return
-    omrakna()
+    raknaEfterAndring(historik.at(-1).punkt)
     meddela('andring')
   }
 
-  function transaktion(fn) {
-    borja()
+  function transaktion(fn, punkt) {
+    borja(punkt)
     let lyckades = false
     try {
       const resultat = fn()
@@ -274,18 +283,33 @@ export function skapaModell(indata, {
     }
   }
 
-  function motor() {
-    return skapaBok(data.blad, {
+  function raknaEfterAndring(punkt) {
+    if (!punkt || !bok) return omrakna()
+    const cell = hamtaCell(punkt)
+    const ref = a1(punkt)
+    const ark = bok.blad(punkt.blad)
+    if (!ark) return omrakna()
+    cellantal += Number(Boolean(cell)) - Number(Boolean(ark.celler[ref]))
+    if (cell) bok.satt(punkt.blad, ref, cell)
+    else bok.taBort(punkt.blad, ref)
+    return tillampaOmrakning()
+  }
+
+  // Strukturändringar, filter och sammansatta transaktioner kan ändra
+  // hur referenser pekar. Bygg då om grafen från arbetsboken.
+  function omrakna() {
+    if (!data.blad.length) return senasteOmrakning
+    cellantal = antalCeller()
+    bok = skapaBok(data.blad, {
       datum1904: data.datum1904,
       klocka,
       namngivna: data.namngivna,
     })
+    return tillampaOmrakning()
   }
 
-  function omrakna() {
-    if (!data.blad.length) return senasteOmrakning
-    const b = motor()
-    const resultat = b.omrakna()
+  function tillampaOmrakning() {
+    const resultat = bok.omrakna()
     for (const andring of resultat.andrade) {
       const ettBlad = blad(andring.namn)
       const cell = ettBlad?.celler[andring.a1]
@@ -462,12 +486,12 @@ export function skapaModell(indata, {
     const ny = tolkaInmatning(råtext, typ)
     if (ny === null) {
       if (!gammal) return
-      transaktion(() => sattCell(p, null))
+      transaktion(() => sattCell(p, null), p)
       return
     }
     const cell = medTypstil(ny, gammal)
     if (ny.f) cell.v = gammal?.v
-    transaktion(() => sattCell(p, cell))
+    transaktion(() => sattCell(p, cell), p)
   }
 
   // Klistrar in TSV. Formler behåller sina referenser — kopiering mellan
@@ -512,7 +536,7 @@ export function skapaModell(indata, {
     const gammal = hamtaCell(p)
     const cell = { ...(gammal ?? {}), v: varde }
     delete cell.f
-    transaktion(() => sattCell(p, cell))
+    transaktion(() => sattCell(p, cell), p)
     return true
   }
 
@@ -774,7 +798,7 @@ export function skapaModell(indata, {
     if (aktuelltBlad()?.skyddat) return
     const p = normaliseraPunkt(punkt, data.aktivaBlad)
     if (!hamtaCell(p)) return
-    transaktion(() => sattCell(p, null))
+    transaktion(() => sattCell(p, null), p)
   }
 
   function taBortOmrade(start, slut) {
@@ -900,7 +924,7 @@ export function skapaModell(indata, {
 
   function angra() {
     if (!historik.length) return false
-    framtid.push(taOgonblicksbild())
+    framtid.push(taOgonblicksbild(historik.at(-1).punkt))
     aterstall(historik.pop())
     meddela('andring')
     return true
@@ -908,7 +932,7 @@ export function skapaModell(indata, {
 
   function gorOm() {
     if (!framtid.length) return false
-    historik.push(taOgonblicksbild())
+    historik.push(taOgonblicksbild(framtid.at(-1).punkt))
     aterstall(framtid.pop())
     meddela('andring')
     return true
