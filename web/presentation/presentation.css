@@ -387,7 +387,22 @@
   align-items: center;
 }
 
-.handoutrutnat[data-per-sida="1"] {
+/* .dialog har max-width: min(36rem, 92vw) — utskriftsvyn behöver mer. */
+#handoutdialog {
+  width: min(52rem, 92vw);
+  max-width: min(52rem, 92vw);
+}
+
+@media (max-width: 560px) {
+  .handoutrutnat,
+  .handoutrutnat[data-per-sida="4"],
+  .handoutrutnat[data-per-sida="6"] {
+    grid-template-columns: 1fr;
+  }
+}
+
+.handoutrutnat[data-per-sida="1"],
+.handoutrutnat[data-per-sida="2"] {
   grid-template-columns: 1fr;
 }
 

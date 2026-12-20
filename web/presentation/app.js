@@ -876,9 +876,9 @@ mediasok?.addEventListener('input', () => {
 
 // --- Handout (utskriftsvy) --------------------------------------------
 
-// Hur stor miniatyren ritas per layout. 1 bild per sida får en egen,
-// liggande pappersstorlek; de andra läggs i rutnät på stående papper.
-const HANDOUTSKALA = { 1: 0.62, 2: 0.46, 4: 0.33, 6: 0.3 }
+// Hur många spalter förhandsvisningen läggs i. 1 bild per sida får en
+// egen, liggande pappersstorlek; de andra läggs i rutnät på stående.
+const HANDOUTSPALTER = { 1: 1, 2: 1, 4: 2, 6: 2 }
 
 let handoutOmgång = 0
 
@@ -887,10 +887,19 @@ async function ritaHandout() {
   const data = modell.data()
   const perSida = Number(handoutLayout?.value) || 6
   const medAnteckningar = Boolean(handoutAnteckningar?.checked)
-  const skala = HANDOUTSKALA[perSida] ?? 0.3
   const omgång = ++handoutOmgång
   handoutrutnat.dataset.perSida = String(perSida)
   handoutrutnat.replaceChildren()
+  // Miniatyren ska fylla sin spalt men aldrig spränga dialogen: räkna
+  // skalan ur den plats rutnätet faktiskt har.
+  // På smal skärm läggs förhandsvisningen i en spalt (se presentation.css).
+  const smal = window.matchMedia('(max-width: 560px)').matches
+  const spalter = smal ? 1 : HANDOUTSPALTER[perSida] ?? 2
+  const mellanrum = 12 * (spalter - 1)
+  // Rutnätets egen vaddering, mellanrummet mellan spalterna och ramens
+  // vaddering och kant måste bort, annars sticker miniatyren ut.
+  const plats = Math.max(110, (handoutrutnat.clientWidth - 16 - mellanrum) / spalter - 22)
+  const skala = Math.min(0.7, plats / data.storlek.bredd)
   sättUtskriftsformat(perSida === 1
     ? '@page { size: landscape; margin: 8mm; }'
     : '@page { size: portrait; margin: 10mm; }')

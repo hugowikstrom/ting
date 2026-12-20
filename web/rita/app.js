@@ -628,7 +628,7 @@ function öppnaFormbibliotek() {
       prov.className = `formprov p-form p-form-${form}`
       prov.setAttribute('aria-hidden', 'true')
       if (form === 'ellips') prov.style.borderRadius = '50%'
-      if (form === 'rundad-rektangel') prov.style.borderRadius = '8px'
+      if (form === 'rundad-rektangel') prov.style.borderRadius = '6px'
       const etikett = document.createElement('span')
       etikett.textContent = namn
       knapp.append(prov, etikett)
