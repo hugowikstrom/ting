@@ -199,6 +199,15 @@ async function main() {
 
     e2e.kolla('lagringsmätaren visar kvoten', (await page.textContent('#lagring-text')).includes('av'))
 
+    const svg = { name: 'vik.svg', mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"/>') }
+    await page.setInputFiles('#filvaljare', svg)
+    await page.click('.objekt-namn:has-text("vik.svg")')
+    await page.waitForFunction(() => document.querySelector('.forhands-bild')?.complete)
+    e2e.kolla('SVG kan förhandsvisas som bild trots nedladdningshuvudet',
+      await page.locator('.forhands-bild').evaluate(bild => bild.naturalWidth === 12))
+    await page.keyboard.press('Escape')
+
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {
