@@ -3,10 +3,8 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 15% 10%, rgb(26 115 232 / 0.10), transparent 35%),
-    radial-gradient(circle at 85% 90%, rgb(24 128 56 / 0.10), transparent 35%),
-    var(--papper, #f8f9fa);
+  background: var(--papper);
+  height: auto;
 }
 
 .inloggningskort {
@@ -14,18 +12,28 @@
   padding: 36px 32px 30px;
   border: 1px solid var(--g-border, var(--linje, #dadce0));
   border-radius: 18px;
-  background: var(--g-surface, var(--ark, #fff));
+  background: var(--papper);
+  height: auto;
   box-shadow: 0 18px 60px rgb(0 0 0 / 0.12);
 }
 
 .inloggning-topp {
-  text-align: center;
-  margin-bottom: 26px;
+  margin-bottom: 18px;
+}
+
+.inloggning-topp::before {
+  content: "";
+  display: block;
+  margin: -36px -32px 18px;
+  height: 112px;
+  border-radius: 17px 17px 0 0;
+  background: #e3eee6 url(/kontor/vik.svg) center / cover;
+
 }
 
 .inloggning-loga {
   margin: 0 0 8px;
-  color: var(--g-primary, var(--accent, #1a73e8));
+  color: var(--g-primary, var(--accent, #06605b));
   font-family: var(--tecken, Georgia, serif);
   font-size: 30px;
   letter-spacing: -0.02em;
@@ -33,9 +41,7 @@
 
 .inloggning-topp h1 {
   margin: 0 0 8px;
-  font-family: var(--g-font-ui, system-ui, sans-serif);
-  font-size: 22px;
-  font-weight: 500;
+  font: 600 26px var(--tecken);
   color: var(--g-text, var(--bleck, #202124));
 }
 
@@ -64,23 +70,25 @@
   padding: 0 12px;
   border: 1px solid var(--g-border, var(--linje, #dadce0));
   border-radius: 8px;
-  background: var(--g-surface, var(--ark, #fff));
+  background: var(--papper);
+  height: auto;
   color: var(--g-text, var(--bleck, #202124));
   font: inherit;
 }
 
 .inloggningsform input:focus {
   outline: none;
-  border-color: var(--g-primary, var(--accent, #1a73e8));
-  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.18);
+  border-color: var(--g-primary, var(--accent, #06605b));
+  box-shadow: 0 0 0 3px var(--accent-mjuk);
 }
 
 .inloggningsknapp {
   margin-top: 16px;
   height: 42px;
   border-radius: 8px;
-  background: var(--g-primary, var(--accent, #1a73e8));
-  color: #fff;
+  background: var(--papper);
+  height: auto;
+  color: var(--ark);
   font-weight: 500;
 }
 
@@ -93,7 +101,8 @@
   margin: 4px 0 0;
   padding: 9px 11px;
   border-radius: 8px;
-  background: rgb(217 48 37 / 0.10);
+  background: var(--papper);
+  height: auto;
   color: var(--fel, #d93025);
   font-size: 13px;
 }
@@ -114,9 +123,10 @@
 
 .lank-knapp {
   border: 0;
-  background: none;
+  background: var(--papper);
+  height: auto;
   padding: 0;
-  color: var(--g-primary, #1a73e8);
+  color: var(--g-primary, #06605b);
   font-size: 13px;
   cursor: pointer;
   text-decoration: underline;
@@ -155,13 +165,15 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--g-border, var(--linje, #dadce0));
+  background: var(--papper);
+  height: auto;
 }
 
 .inloggningsknapp-sekundar {
   margin-top: 10px;
-  background: transparent;
-  color: var(--g-primary, var(--accent, #1a73e8));
+  background: var(--papper);
+  height: auto;
+  color: var(--g-primary, var(--accent, #06605b));
   border: 1px solid var(--g-border, var(--linje, #dadce0));
 }
 
@@ -181,8 +193,9 @@
   height: 64px;
   margin: 0 auto 10px !important;
   border-radius: 50%;
-  background: var(--g-primary-soft, var(--accent-mjuk, #e8f0fe));
-  color: var(--g-primary, var(--accent, #1a73e8));
+  background: var(--papper);
+  height: auto;
+  color: var(--g-primary, var(--accent, #06605b));
   font-size: 32px;
   line-height: 64px;
 }
@@ -204,7 +217,8 @@
   margin: 0 0 12px;
   padding: 12px 14px 12px 34px;
   border-radius: 10px;
-  background: var(--g-surface-2, var(--papper, #f8f9fa));
+  background: var(--papper);
+  height: auto;
   text-align: left;
   font-size: 13px;
 }
@@ -224,7 +238,8 @@
   margin-top: 12px !important;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgb(251 188 4 / 0.16);
+  background: var(--papper);
+  height: auto;
   font-size: 13px;
   text-align: left;
 }
@@ -255,4 +270,15 @@
 
 .losenord-val[hidden] {
   display: none;
+}
+
+#lankKnapp:hover {
+  background: var(--g-primary-hover);
+}
+
+@media (max-width: 500px) {
+  .inloggning-sida { padding: 12px; }
+  .inloggningskort { padding: 24px 20px; }
+  .inloggning-topp::before { margin: -24px -20px 16px; height: 92px; }
+  .inloggningsform input { font-size: 16px; }
 }

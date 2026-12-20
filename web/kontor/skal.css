@@ -71,8 +71,8 @@
   height: 32px;
   margin-left: 4px;
   border-radius: 50%;
-  background: var(--skal-farg, #1a73e8);
-  color: #fff;
+  background: var(--accent);
+  color: var(--ark);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -80,7 +80,7 @@
 
 .skal-avatar:hover,
 .skal-avatar:focus-visible {
-  background: var(--skal-farg, #1a73e8);
+  background: var(--accent);
   filter: brightness(0.94);
 }
 
@@ -131,22 +131,15 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: var(--app-farg, #5f6368);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  background: var(--accent-mjuk);
+  color: var(--accent);
 }
 
-.skal-mail { --app-farg: #d93025; }
-.skal-kalender { --app-farg: #174ea6; }
-.skal-meet { --app-farg: #007b83; }
-.skal-uppgifter { --app-farg: #b06000; }
-.skal-kontakter { --app-farg: #5f6368; }
-.skal-drive { --app-farg: #1a73e8; }
-.skal-dokument { --app-farg: #1967d2; }
-.skal-ark { --app-farg: #188038; }
-.skal-presentation { --app-farg: #f29900; }
-.skal-rita { --app-farg: #9334e6; }
+.skal-app-ikon svg,
+.kontor-kort svg {
+  width: 23px;
+  height: 23px;
+}
 
 .skal-app-namn {
   color: var(--app-farg, var(--g-text, var(--bleck, #202124)));

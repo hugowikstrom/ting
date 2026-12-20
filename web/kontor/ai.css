@@ -1,25 +1,19 @@
-/* Den flytande röstknappen och panelen. Knappen är medvetet lite levande:
-   den andas i vila, pulserar rött när den lyssnar och snurrar blått när den
-   tänker. All rörelse stängs av vid prefers-reduced-motion. */
-
 .ai-orb {
   position: fixed;
   right: 1.1rem;
   bottom: 1.1rem;
   z-index: 950;
-  width: 3.7rem;
-  height: 3.7rem;
+  width: 3rem;
+  height: 3rem;
   display: grid;
   place-items: center;
   border: 0;
   border-radius: 50%;
   color: #fff;
   cursor: pointer;
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.55), transparent 32%),
-    linear-gradient(135deg, #6d5efc 0%, #00c2a8 52%, #1a73e8 100%);
+  background: #06605b;
   box-shadow:
-    0 12px 36px rgba(26, 115, 232, 0.42),
+    0 12px 36px rgba(6, 96, 91, 0.42),
     0 0 0 1px rgba(255, 255, 255, 0.18) inset;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -31,7 +25,7 @@
   inset: -8px;
   border-radius: 50%;
   border: 1px solid rgba(0, 194, 168, 0.55);
-  animation: ai-ring 3.2s ease-out infinite;
+  display: none;
   pointer-events: none;
 }
 
@@ -42,7 +36,7 @@
 .ai-orb:hover {
   transform: scale(1.07);
   box-shadow:
-    0 16px 44px rgba(26, 115, 232, 0.55),
+    0 16px 44px rgba(6, 96, 91, 0.55),
     0 0 0 1px rgba(255, 255, 255, 0.22) inset;
 }
 
@@ -61,11 +55,12 @@
 .ai-orb.spelar::before,
 .ai-orb.spelar::after {
   border-color: rgba(255, 77, 109, 0.75);
-  animation-duration: 1.1s;
+  display: block;
+  animation: ai-ring 1.1s ease-out infinite;
 }
 
 .ai-orb.tanker {
-  background: conic-gradient(from 0deg, #6d5efc, #00c2a8, #1a73e8, #6d5efc);
+  background: conic-gradient(from 0deg, #074343, #00c2a8, #06605b, #074343);
   animation: ai-snurr 1.8s linear infinite;
 }
 
@@ -230,13 +225,13 @@
   padding: 0.55rem 0.95rem;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(135deg, #6d5efc, #00a98f 60%, #1a73e8);
+  background: linear-gradient(135deg, #074343, #06766a 60%, #06605b);
   color: #fff;
   font: inherit;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(26, 115, 232, 0.28);
+  box-shadow: 0 6px 18px rgba(6, 96, 91, 0.28);
 }
 
 .ai-skapa:hover:not(:disabled) {
@@ -262,7 +257,7 @@
 }
 
 .ai-status[data-typ="klar"] {
-  color: #0a8f6a;
+  color: var(--accent);
 }
 
 @keyframes ai-andas {

@@ -3,17 +3,17 @@
 // användaren till inloggningen.
 
 const APPAR = [
-  { namn: 'Drive', stig: '/drive', bokstav: 'D', klass: 'drive' },
-  { namn: 'Skrivaren', stig: '/dokument', bokstav: 'S', klass: 'dokument' },
-  { namn: 'Kalkylark', stig: '/ark', bokstav: 'A', klass: 'ark' },
-  { namn: 'Presentationer', stig: '/presentation', bokstav: 'P', klass: 'presentation' },
-  { namn: 'Rita', stig: '/rita', bokstav: 'R', klass: 'rita' },
-  { namn: 'Mail', stig: '/mail', bokstav: 'M', klass: 'mail' },
-  { namn: 'Kalender', stig: '/kalender', bokstav: 'K', klass: 'kalender' },
-  { namn: 'Meet', stig: '/meet', bokstav: 'V', klass: 'meet' },
-  { namn: 'Uppgifter', stig: '/uppgifter', bokstav: 'U', klass: 'uppgifter' },
-  { namn: 'Projekt', stig: '/projekt', bokstav: 'Pj', klass: 'projekt' },
-  { namn: 'Kontakter', stig: '/kontakter', bokstav: 'Ko', klass: 'kontakter' },
+  { namn: 'Drive', stig: '/drive', klass: 'drive' },
+  { namn: 'Skrivaren', stig: '/dokument', klass: 'dokument' },
+  { namn: 'Kalkylark', stig: '/ark', klass: 'ark' },
+  { namn: 'Presentationer', stig: '/presentation', klass: 'presentation' },
+  { namn: 'Rita', stig: '/rita', klass: 'rita' },
+  { namn: 'Mail', stig: '/mail', klass: 'mail' },
+  { namn: 'Kalender', stig: '/kalender', klass: 'kalender' },
+  { namn: 'Meet', stig: '/meet', klass: 'meet' },
+  { namn: 'Uppgifter', stig: '/uppgifter', klass: 'uppgifter' },
+  { namn: 'Projekt', stig: '/projekt', klass: 'projekt' },
+  { namn: 'Kontakter', stig: '/kontakter', klass: 'kontakter' },
 ]
 
 function el(tagg, klass = '', text = '') {
@@ -97,7 +97,8 @@ async function start() {
     const länk = el('a', `skal-app skal-${app.klass}`)
     länk.href = app.stig
     länk.setAttribute('role', 'menuitem')
-    const ikon = el('span', 'skal-app-ikon', app.bokstav)
+    const ikon = el('span', 'skal-app-ikon')
+    ikon.innerHTML = `<svg><use href="/kontor/appar.svg#${app.klass}"/></svg>`
     ikon.setAttribute('aria-hidden', 'true')
     länk.append(ikon, el('span', 'skal-app-namn', app.namn))
     appPanel.append(länk)
@@ -125,7 +126,6 @@ async function start() {
   kontoKnapp.type = 'button'
   kontoKnapp.setAttribute('aria-label', `Konto: ${anvandare.namn}`)
   kontoKnapp.setAttribute('aria-expanded', 'false')
-  kontoKnapp.style.setProperty('--skal-farg', anvandare.farg ?? '#1a73e8')
 
   const kontoPanel = el('div', 'skal-konto')
   kontoPanel.hidden = true

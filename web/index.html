@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/kontor/skal.css" />
     <link rel="stylesheet" href="/granssnitt.css" />
   </head>
-  <body>
+  <body class="start">
     <header class="topp">
       <h1>ting</h1>
       <p class="under">Ett europeiskt kontor. Där man samlas och avgör saker.</p>
@@ -27,22 +27,30 @@
       <div id="ting-skal"></div>
     </header>
 
-    <nav class="kontor-lankar" aria-label="Appar">
-      <a href="/drive">Drive</a>
-      <a href="/dokument">Skrivaren</a>
-      <a href="/ark">Kalkylark</a>
-      <a href="/presentation">Presentationer</a>
-      <a href="/rita">Rita</a>
-      <a href="/mail">Mail</a>
-      <a href="/meet">Meet</a>
-      <a href="/kalender">Kalender</a>
-      <a href="/uppgifter">Uppgifter</a>
-      <a href="/projekt">Projekt</a>
-      <a href="/kontakter">Kontakter</a>
-    </nav>
 
     <main class="ram">
+
+      <section class="redigerare" aria-label="Översikt">
+        <div id="tomt" class="tomt">
+          <h2>Ditt kontor</h2>
+          <p>Välj en app eller fortsätt med en sparad fil.</p>
+          <p class="kontor-kort kontor-lankar">
+            <a class="knapp" href="/drive"><svg aria-hidden="true"><use href="/kontor/appar.svg#drive"/></svg>Drive</a>
+            <a class="knapp" href="/dokument"><svg aria-hidden="true"><use href="/kontor/appar.svg#dokument"/></svg>Skrivaren</a>
+            <a class="knapp" href="/ark"><svg aria-hidden="true"><use href="/kontor/appar.svg#ark"/></svg>Kalkylark</a>
+            <a class="knapp" href="/presentation"><svg aria-hidden="true"><use href="/kontor/appar.svg#presentation"/></svg>Presentationer</a>
+            <a class="knapp" href="/rita"><svg aria-hidden="true"><use href="/kontor/appar.svg#rita"/></svg>Rita</a>
+            <a class="knapp" href="/mail"><svg aria-hidden="true"><use href="/kontor/appar.svg#mail"/></svg>Mail</a>
+            <a class="knapp" href="/meet"><svg aria-hidden="true"><use href="/kontor/appar.svg#meet"/></svg>Meet</a>
+            <a class="knapp" href="/kalender"><svg aria-hidden="true"><use href="/kontor/appar.svg#kalender"/></svg>Kalender</a>
+            <a class="knapp" href="/uppgifter"><svg aria-hidden="true"><use href="/kontor/appar.svg#uppgifter"/></svg>Uppgifter</a>
+            <a class="knapp" href="/projekt"><svg aria-hidden="true"><use href="/kontor/appar.svg#projekt"/></svg>Projekt</a>
+            <a class="knapp" href="/kontakter"><svg aria-hidden="true"><use href="/kontor/appar.svg#kontakter"/></svg>Kontakter</a>
+          </p>
+        </div>
+      </section>
       <aside class="sidopanel">
+        <h2>Mina filer</h2>
         <button id="nytt" type="button" class="knapp">Nytt dokument</button>
         <nav id="lista" class="lista" aria-label="Dokument"></nav>
 
@@ -52,26 +60,6 @@
         <button id="ny-presentation" type="button" class="knapp knapp-ark">Ny presentation</button>
         <nav id="presentationslista" class="lista" aria-label="Presentationer"></nav>
       </aside>
-
-      <section class="redigerare" aria-label="Översikt">
-        <div id="tomt" class="tomt">
-          <h2>Ett europeiskt kontor</h2>
-          <p>Öppna ett dokument till vänster eller börja i en app.</p>
-          <p class="kontor-kort">
-            <a class="knapp" href="/drive">Drive</a>
-            <a class="knapp" href="/dokument">Skrivaren</a>
-            <a class="knapp" href="/ark">Kalkylark</a>
-            <a class="knapp" href="/presentation">Presentationer</a>
-            <a class="knapp" href="/rita">Rita</a>
-            <a class="knapp" href="/mail">Mail</a>
-            <a class="knapp" href="/meet">Meet</a>
-            <a class="knapp" href="/kalender">Kalender</a>
-            <a class="knapp" href="/uppgifter">Uppgifter</a>
-            <a class="knapp" href="/projekt">Projekt</a>
-            <a class="knapp" href="/kontakter">Kontakter</a>
-          </p>
-        </div>
-      </section>
     </main>
 
     <script type="module" src="/app.js"></script>

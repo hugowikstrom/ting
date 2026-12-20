@@ -326,35 +326,98 @@ body {
   }
 }
 
-/* Genvägar till ting-apparna */
-
-.kontor-lankar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding: 0.4rem 1.5rem;
-  border-bottom: 1px solid var(--linje);
-  font-size: 0.9rem;
+/* Skrivbord */
+.start .topp {
+  align-items: center;
+  min-height: 64px;
+  padding-inline: 4vw;
 }
 
-.kontor-lankar a {
-  color: var(--accent);
+.start .ram {
+  width: min(1120px, 92%);
+  margin: clamp(24px, 6vh, 68px) auto;
+  gap: 4vw;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+}
+
+.start .sidopanel {
+  order: 1;
+  max-height: none;
+  border: none;
+  background: var(--ark);
+  border-radius: 16px;
+  padding: 24px;
+  align-self: start;
+  max-block-size: 100%;
+}
+
+.start .sidopanel h2 {
+  margin: 0 0 8px;
+  font: 600 24px var(--tecken);
+}
+
+.start .sidopanel .knapp {
+  background: var(--accent-mjuk);
+  min-height: 40px;
+}
+
+.start .sidopanel .knapp::before {
+  content: "+";
+  margin-right: 10px;
+}
+
+.start .tomt {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  text-align: left;
+}
+
+.start .tomt h2 {
+  margin: 0 0 8px;
+  font: 600 clamp(34px, 4vw, 52px) var(--tecken);
+  color: var(--bleck);
+  letter-spacing: -0.035em;
+}
+
+.start .tomt::before {
+  content: "";
+  display: block;
+  background: #e3eee6 url(/kontor/vik.svg) center / cover;
+  border-radius: 16px;
+  height: clamp(110px, 20vh, 200px);
+  margin-bottom: 24px;
+}
+
+.start .kontor-kort {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 12px;
+  margin: 24px 0 80px;
+}
+
+.start .kontor-kort .knapp {
+  display: grid;
+  align-content: center;
+  gap: 12px;
   text-decoration: none;
+  min-height: 102px;
+  font-weight: 600;
+  border-radius: 12px;
 }
 
-.kontor-lankar a:hover {
-  text-decoration: underline;
+.start .kontor-kort a:hover,
+.start .sidopanel button.knapp:hover {
+  border-color: var(--accent);
 }
 
-.kontor-kort {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  justify-content: center;
-  margin-top: 1rem;
-}
-
-.kontor-kort .knapp {
-  text-decoration: none;
-  text-align: center;
+@media (max-width: 800px) {
+  .start .ram { display: block; }
+  .start .sidopanel { max-block-size: none; margin-bottom: 80px; }
+  .start .kontor-kort { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 24px; }
+  .start .kontor-kort .knapp { padding: 12px; min-height: 84px; }
+  .start .under { display: none; }
+  .start .topp { gap: 4px; }
+  .start .filmknapp { font-size: 11px; padding: 0; }
 }
