@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Endast statiska skalresurser cachas;
 // API-svar och inloggade sidor går alltid över nätet.
-const CACHE = 'ting-skal-v13'
+const CACHE = 'ting-skal-v14'
 const SKAL = [
   '/teman.js',
   '/teman.css',
@@ -82,4 +82,22 @@ self.addEventListener('fetch', (event) => {
   } else if (SKAL.includes(url.pathname) || VALFRIA.includes(url.pathname)) {
     event.respondWith(fetch(begäran).catch(() => caches.match(url.pathname, { cacheName: CACHE })))
   }
+})
+
+// När fliken försvinner kan även fetch med keepalive avbrytas. Låt
+// tjänstearbetaren äga sista sparningen tills servern har svarat.
+self.addEventListener('message', event => {
+  if (event.data?.typ !== 'slutspara' || !event.ports[0]) return
+  const { stig, body, method } = event.data
+  const url = new URL(stig, self.location.origin)
+  const tillåten = method === 'POST'
+    ? url.pathname === '/api/mail/meddelanden'
+    : method === 'PUT' && /^\/api\/(dokument|presentationer|ritningar|ark|uppgifter\/uppgifter|mail\/meddelanden|drive\/objekt)\/[\w-]+$/.test(url.pathname)
+  const port = event.ports[0]
+  if (url.origin !== self.location.origin || !tillåten) return port.postMessage(null)
+  event.waitUntil(fetch(url, {
+    method, body, headers: { 'content-type': 'application/json' }, redirect: 'error',
+  }).then(async svar => {
+    port.postMessage({ status: svar.status, text: await svar.text() })
+  }).catch(() => port.postMessage(null)))
 })

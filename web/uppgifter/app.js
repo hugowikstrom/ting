@@ -208,7 +208,7 @@ async function laddaOmAllt() {
 // versionen först när den står på tur, så att två snabba ändringar i samma
 // flik (ett dubbelklick, eller titel och datum tätt efter varandra) inte
 // krockar med varandra och ser ut som en ändring i en annan flik.
-function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', keepalive = false } = {}) {
+function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', slutspara = false } = {}) {
   const körning = skrivKö.then(async () => {
     const task = hittaTask(id)
     if (!task) return null
@@ -222,7 +222,7 @@ function skrivUppgift(id, ändring, { felText = 'Kunde inte spara uppgiften.', k
           titel: task.titel,
           ...fält,
         }),
-        keepalive,
+        slutspara,
       })
       if (svar.status === 409 || svar.status === 404) {
         besked.visa(svar.status === 409
@@ -705,7 +705,7 @@ function ändringFrån(fält) {
 // Läser av fälten direkt och sparar dem för den uppgift som är vald just
 // nu. Själva skrivningen kan ske senare (kön), även efter att en annan
 // uppgift har valts.
-function sparaDetalj({ keepalive = false } = {}) {
+function sparaDetalj({ slutspara = false } = {}) {
   clearTimeout(sparaTimer)
   sparaTimer = null
   if (ritar || !valdId) return Promise.resolve()
@@ -714,7 +714,7 @@ function sparaDetalj({ keepalive = false } = {}) {
   // Ett tomt titelfält mitt i en omskrivning sparas inte; övriga fält
   // sparas med den titel uppgiften redan har.
   if (!fält.titel && document.activeElement === titelFält) return Promise.resolve()
-  return skrivUppgift(id, ändringFrån(fält), { keepalive }).then(async (sparad) => {
+  return skrivUppgift(id, ändringFrån(fält), { slutspara }).then(async (sparad) => {
     if (!sparad) return
     if (vy.startsWith('lista:') && sparad.listaId !== aktivListaId()) {
       await laddaUppgifter({ tyst: true })
@@ -1072,7 +1072,7 @@ function sparaUtkast() {
   } catch {
     // Utan lagring återstår den direkta sändningen.
   }
-  spolaSparning({ keepalive: true })
+  spolaSparning({ slutspara: true })
 }
 
 async function återställUtkast() {
@@ -1114,7 +1114,7 @@ function läsOmVidFokus() {
 
 window.addEventListener('focus', läsOmVidFokus)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') spolaSparning({ keepalive: true })
+  if (document.visibilityState === 'hidden') spolaSparning({ slutspara: true })
   else läsOmVidFokus()
 })
 // Omladdning eller stängd flik mitt i en redigering.

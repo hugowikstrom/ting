@@ -38,7 +38,7 @@
     "prestanda": "node scripts/prestanda.mjs",
     "prestanda:dokument": "node scripts/prestanda-dokument.mjs",
     "prestanda:presentation": "node scripts/prestanda-presentation.mjs",
-    "e2e:funktioner": "node scripts/e2e-funktioner.mjs",
+    "e2e:funktioner": "node scripts/e2e-funktioner.mjs && node scripts/e2e-lamna.mjs",
     "paritet": "node scripts/paritet/kor.mjs",
     "paritet:smoke": "node scripts/paritet/kor.mjs --smoke",
     "paritet:krav": "node scripts/paritet/kor.mjs --krav",

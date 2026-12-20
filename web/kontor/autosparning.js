@@ -2,7 +2,7 @@
 //
 // Mönstret kommer från web/ark/app.js: ändringar skjuts upp 700 ms, sparningar
 // körs en i taget, och ett 409 låser sparningen tills sidan laddas om. Här bor
-// logiken en gång så att dokument, presentationer och Drive delar den.
+// logiken en gång så att dokument, presentationer och ritningar delar den.
 //
 //   const autosparning = skapaAutosparning({
 //     data: () => modell.tillJson(),
@@ -55,7 +55,7 @@ export function skapaAutosparning({
     return kö
   }
 
-  function sparaNu() {
+  function sparaNu(slutspara = false) {
     if (konflikt || !väntande) return kö
     clearTimeout(timer)
     timer = null
@@ -80,7 +80,7 @@ export function skapaAutosparning({
       try {
         let resultat
         try {
-          resultat = await spara(ögonblick)
+          resultat = await spara(ögonblick, slutspara === true)
         } finally {
           antalIKö--
         }
@@ -134,9 +134,9 @@ export function skapaAutosparning({
   // Då måste den väntande ändringen sparas innan webbläsaren släpper den.
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const signal = lyssnare.signal
-    window.addEventListener('pagehide', sparaNu, { signal })
+    window.addEventListener('pagehide', () => sparaNu(true), { signal })
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') sparaNu()
+      if (document.visibilityState === 'hidden') sparaNu(true)
     }, { signal })
     window.addEventListener('online', sparaNu, { signal })
   }

@@ -519,7 +519,7 @@ async function öppna(id) {
       json.titel = titelFalt.value.trim()
       return json
     },
-    spara: (json) => api(`/api/presentationer/${presentation.id}`, jsonKropp({ ...json, version: presentation.version })),
+    spara: (json, slutspara) => api(`/api/presentationer/${presentation.id}`, { slutspara, ...jsonKropp({ ...json, version: presentation.version }) }),
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         setStatus('Sparar…')

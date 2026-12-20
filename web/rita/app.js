@@ -383,7 +383,7 @@ async function öppna(id) {
       delete json.tema
       return json
     },
-    spara: (json) => api(`/api/ritningar/${ritning.id}`, jsonKropp({ ...json, version: ritning.version })),
+    spara: (json, slutspara) => api(`/api/ritningar/${ritning.id}`, { slutspara, ...jsonKropp({ ...json, version: ritning.version }) }),
     påStatus: (status) => {
       if (status.typ === 'sparar') {
         setStatus('Sparar…')

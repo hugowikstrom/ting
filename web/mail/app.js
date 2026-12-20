@@ -654,6 +654,12 @@ function skrivPayload() {
   }
 }
 
+window.addEventListener('pagehide', () => {
+  if (!skriv?.ändrad || skriv.sparar || tomtUtkast()) return
+  clearTimeout(skriv.timer)
+  sparaUtkast({ tyst: true, slutspara: true })
+})
+
 window.addEventListener('beforeunload', händelse => {
   if (!skriv?.ändrad && !skriv?.sparar) return
   händelse.preventDefault()
@@ -668,7 +674,7 @@ function tomtUtkast() {
       !kopiaVäljare.värdet().length
 }
 
-async function sparaUtkast({ tyst = false } = {}) {
+async function sparaUtkast({ tyst = false, slutspara = false } = {}) {
   if (!skriv) return null
   clearTimeout(skriv.timer)
   if (skriv.sparar) return skriv.sparar
@@ -681,7 +687,7 @@ async function sparaUtkast({ tyst = false } = {}) {
     do {
       skriv.ändrad = false
       skrivStatusText('Sparar…')
-      if (!await sparaVersion()) {
+      if (!await sparaVersion(slutspara)) {
         skriv.ändrad = true
         return null
       }
@@ -695,12 +701,12 @@ async function sparaUtkast({ tyst = false } = {}) {
   return skriv.sparar
 }
 
-async function sparaVersion() {
+async function sparaVersion(slutspara) {
   try {
     const payload = skrivPayload()
     const { svar, data } = await api(
       skriv.id ? `/api/mail/meddelanden/${skriv.id}` : '/api/mail/meddelanden',
-      jsonKropp(skriv.id ? { ...payload, version: skriv.version } : payload, skriv.id ? 'PUT' : 'POST'),
+      { slutspara, ...jsonKropp(skriv.id ? { ...payload, version: skriv.version } : payload, skriv.id ? 'PUT' : 'POST') },
     )
     if (svar.status === 409) {
       visSkrivFel('Utkastet har ändrats i en annan flik. Kopiera din text innan du laddar om.')

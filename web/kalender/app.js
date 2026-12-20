@@ -694,8 +694,7 @@ function öppnaNy(datum, tid = '09:00') {
   fyllDeltagare([])
   växlaTider()
   dialogSerie += 1
-  dialog.showModal()
-  fält.titel.focus()
+  visaDialog()
 }
 
 function uppdateraSvarKnappar(post) {
@@ -778,8 +777,7 @@ function öppnaBefintlig(post) {
   uppdateraSvarKnappar(post)
   växlaTider()
   dialogSerie += 1
-  dialog.showModal()
-  fält.titel.focus()
+  visaDialog()
 }
 
 kopiera.addEventListener('click', () => {
@@ -1018,6 +1016,77 @@ sökFält?.addEventListener('input', () => {
   rita()
 })
 
+// Ett utkast får aldrig i sig skapa en händelse eller bjuda in deltagare.
+// Behåll den ursprungliga versionen så att en annan fliks ändring ger konflikt.
+const utkastfält = { ...fält, intervall }
+function läsUtkast() {
+  const värden = {}
+  for (const [namn, nod] of Object.entries(utkastfält)) {
+    if (nod.matches('input, select, textarea')) värden[namn] = nod.type === 'checkbox' ? nod.checked : nod.value
+  }
+  return JSON.stringify({ värden, deltagare: personVäljare.värdet(), förekomst })
+}
+
+let ursprung
+function visaDialog() {
+  dialog.showModal()
+  ursprung = läsUtkast()
+  fält.titel.focus()
+}
+
+let lämnadNyckel
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || !lämnadNyckel) return
+  try {
+    localStorage.removeItem(lämnadNyckel)
+  } catch {
+    // Webbläsaren kan ha spärrat lagring sedan sidan lämnades.
+  }
+})
+
+window.addEventListener('pagehide', () => {
+  if (!jag?.id || !dialog.open || fält.spara.disabled) return
+  const utkast = läsUtkast()
+  if (utkast === ursprung) return
+  try {
+    lämnadNyckel = 'ting-kalender-utkast-' + jag.id + ':' + crypto.randomUUID()
+    localStorage.setItem(lämnadNyckel, utkast)
+    sessionStorage.setItem('ting-senaste-utkast', lämnadNyckel)
+  } catch {
+    // Lagring kan vara spärrad.
+  }
+})
+
+function återställUtkast() {
+  if (!jag?.id || dialog.open) return
+  const prefix = 'ting-kalender-utkast-' + jag.id + ':'
+  try {
+    const senaste = sessionStorage.getItem('ting-senaste-utkast')
+    const nyckel = senaste?.startsWith(prefix) && localStorage.getItem(senaste)
+      ? senaste : Object.keys(localStorage).find(namn => namn.startsWith(prefix))
+    if (!nyckel) return
+    const sparat = localStorage.getItem(nyckel)
+    if (!sparat) return
+    const { värden, deltagare, förekomst: post } = JSON.parse(sparat)
+    if (post) öppnaBefintlig(post)
+    else öppnaNy(värden.startdatum)
+    for (const [namn, nod] of Object.entries(utkastfält)) {
+      if (!Object.hasOwn(värden, namn)) continue
+      if (nod.type === 'checkbox') nod.checked = värden[namn]
+      else nod.value = värden[namn]
+    }
+    väljFärg(värden.farg)
+    fyllDeltagare(deltagare)
+    växlaTider()
+    växlaUpprepningFält()
+    ursprung = null
+    rubrik.textContent = 'Återställt utkast'
+    localStorage.removeItem(nyckel)
+  } catch {
+    besked.visa('Kunde inte läsa kalenderutkastet.')
+  }
+}
+
 async function start() {
   try {
     const { svar, data } = await api('/api/autentisering/jag')
@@ -1034,6 +1103,7 @@ async function start() {
     vyval.value = valdVy
   }
   await ladda()
+  återställUtkast()
 }
 
 start()
