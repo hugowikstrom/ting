@@ -2,6 +2,83 @@
   {
     "datum": "2026-12-20",
     "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Se var en bild används innan du raderar den",
+    "text": "När du raderar en fil eller mapp för alltid visar Drive vilka dokument, presentationer och ritningar som använder bilderna. Du kan avbryta och återställa filen från papperskorgen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "drive",
+    "rubrik": "Stora zip-filer får en egen kö",
+    "text": "Du kan fortsätta arbeta i ting medan Drive packar filer. Om kön är full får du veta att du behöver försöka igen senare."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Fotnoter följer med till Word",
+    "text": "Välj Fotnot under Infoga för att lägga en förklaring i löptexten. Skrivaren visar noterna samlade sist och bevarar skillnaden mellan fotnoter och slutnoter i Word-filer."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Klistra in text med formatering",
+    "text": "Kopiera text från en webbsida eller ordbehandlare. Bland annat fetstil, kursiv och länkar följer med när urklippet innehåller formaterad text."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Tillbaka till listan om dokumentet inte kan öppnas",
+    "text": "En avbruten hämtning kunde lämna Skrivaren utan dokument. Nu får du ett besked och kan försöka igen från listan."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Håll ihop ett schema när du flyttar former",
+    "text": "Markera två former och välj Koppla ihop två objekt under Format. Linjen följer formerna när du flyttar dem. Upprepa för att ta bort linjen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "rita",
+    "rubrik": "Rita ovanpå ett låst underlag",
+    "text": "Flytta till exempel en planritning till underlaget och lås det innan du ritar in möbler. Du kan också dölja underlaget så att bara förgrunden kommer med i PNG-bilden."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "rattning",
+    "app": "rita",
+    "rubrik": "Ångra hela justeringen på en gång",
+    "text": "När du justerar flera objekt eller fördelar dem jämnt kan du återställa allas placering med ett enda ångra. Ett felaktigt eget mått hindrar heller inte längre valet av standardstorlek."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Två flikar kan ändra olika celler",
+    "text": "När båda flikarna är öppna kan Kalkylark förena ändringar i olika celler och räkna om formler. Ångrahistoriken börjar då om. Om ni ändrar samma cell på olika sätt kan du spara en egen kopia."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "iakttagelse",
+    "app": "dokument",
+    "rubrik": "Tabeller från urklipp behöver mer arbete",
+    "text": "Texten i tabellens celler skiljs åt vid inklistring. För att få med själva tabellen är det bättre att öppna Word-filen."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Vad följer med när du flyttar text och former?",
+    "text": "LibreOffice Writer, Word och ONLYOFFICE visar nyttan av att noter hör ihop med texten. I Draw följer kopplingar med när former flyttas. Rita har nu raka kopplingar, men saknar ännu Draws val av fästpunkter."
+  },
+  {
+    "datum": "2026-12-20",
+    "typ": "funktion",
     "app": "ark",
     "rubrik": "Granska bladet före utskrift",
     "text": "Välj Skriv ut / PDF för att se området och värdena som kommer med. Om bara en del av bladet ryms får du veta det innan du skriver ut."
