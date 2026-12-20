@@ -708,8 +708,29 @@ function tryckKommando(kommando) {
 
 async function laddaNerPng() {
   if (!modell) return
-  const stage = dukEl
   const data = modell.data()
+  // En fristående SVG ärver inte sidans CSS. Rita i originalstorlek utan
+  // urval och handtag och bädda in dukens stilar och eventuella bilder.
+  const stage = ritaSlide(document.createElement('div'), data.slides[index], data.storlek, data.tema)
+  const stil = document.createElement('style')
+  const mall = document.querySelector('link[href$="/presentation/presentation.css"]').sheet
+  stil.textContent = [...mall.cssRules]
+    .filter(regel => regel.selectorText?.startsWith('.p-') || regel.selectorText === '.presentation-stage')
+    .map(regel => regel.cssText).join('\n')
+  stage.prepend(stil)
+  try {
+    for (const bild of stage.querySelectorAll('img')) {
+      await bild.decode()
+      const kopia = document.createElement('canvas')
+      kopia.width = bild.naturalWidth
+      kopia.height = bild.naturalHeight
+      kopia.getContext('2d').drawImage(bild, 0, 0)
+      bild.src = kopia.toDataURL()
+    }
+  } catch {
+    besked.visa('Kunde inte läsa en bild i ritningen.')
+    return
+  }
   // Enkel rastrering utan externa beroenden: bygg om sidans DOM som en
   // SVG <foreignObject> och rita den på en <canvas> — fungerar för alla
   // element som redan renderas som HTML/CSS, precis det duken gör.

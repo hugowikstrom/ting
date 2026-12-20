@@ -4,14 +4,14 @@ import { Buffer } from 'buffer'
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE)
-  await cache.addAll(RESURSER.map(fil => new Request('/' + fil, {cache:'reload'})))
+  await cache.addAll(RESURSER.map(fil => new Request(BAS + fil, {cache:'reload'})))
   await self.skipWaiting()
 })()))
 
 self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim()
   for (const namn of await caches.keys()) {
-    if (namn.startsWith('ting-wasm-') && namn !== CACHE) await caches.delete(namn)
+    if (namn.startsWith(PREFIX) && namn !== CACHE) await caches.delete(namn)
   }
 })()))
 
@@ -20,17 +20,18 @@ async function statisk(stig) {
   return await cache.match(stig) ?? fetch(stig)
 }
 
-// En kö per ursprung, även när flera flikar är öppna. Svara först
+// En kö per lokal utgåva, även när flera flikar är öppna. Svara först
 // när IndexedDB har bekräftat hela ändringen inklusive Drive-index.
 let kö = Promise.resolve()
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
-  if (url.origin !== location.origin) return
+  if (url.origin !== location.origin || !url.pathname.startsWith(BAS)) return
+  url.pathname = '/' + url.pathname.slice(BAS.length)
   if (!url.pathname.startsWith('/api/')) {
     let stig = url.pathname.slice(1).replace(/\/$/, '')
-    if (!stig) stig = 'index.html'
+    if (!stig || stig === 'skrivbord') stig = 'index.html'
     else if (!stig.includes('.')) stig += '/index.html'
-    if (RESURSER.includes(stig)) e.respondWith(statisk('/' + stig))
+    if (RESURSER.includes(stig)) e.respondWith(statisk(BAS + stig))
     return
   }
   kö = kö.then(() => hantera(e.request, url)).catch(fel => {
@@ -42,7 +43,7 @@ self.addEventListener('fetch', e => {
 })
 
 const databas = new Promise((klar, fel) => {
-  const öppna = indexedDB.open('ting-lokalt', 1)
+  const öppna = indexedDB.open(BAS === '/' ? 'ting-lokalt' : 'ting-lokalt:' + BAS, 1)
   öppna.onupgradeneeded = () => öppna.result.createObjectStore('ting')
   öppna.onsuccess = () => klar(öppna.result)
   öppna.onerror = () => fel(öppna.error)
@@ -59,7 +60,7 @@ async function lagra(värde) {
   })
 }
 
-let motor, vm, sparat
+let motor, vm, svarskropp
 function återställ() {
   vm?.dispose()
   vm = null
@@ -72,15 +73,34 @@ function kör(kod) {
 
 async function starta() {
   motor ??= await newQuickJSWASMModuleFromVariant(newVariant(variant, {
-    wasmBinary: await (await statisk('/quickjs.wasm')).arrayBuffer(),
+    wasmBinary: await (await statisk(BAS + 'quickjs.wasm')).arrayBuffer(),
   }))
   vm = motor.newContext()
-  function bind(namn, funktion) {
-    const fn = vm.newFunction(namn, (...args) =>
-      vm.newString(funktion(...args.map(arg => vm.dump(arg))) ?? ''))
+  function koppla(namn, funktion) {
+    const fn = vm.newFunction(namn, funktion)
     vm.setProp(vm.global, namn, fn)
     fn.dispose()
   }
+  function bind(namn, funktion) {
+    koppla(namn, (...args) =>
+      vm.newString(funktion(...args.map(arg => vm.dump(arg))) ?? ''))
+  }
+
+  // Ett lånat minnesområde i Wasm får bara användas under anropet.
+  function läsBytes(fn) {
+    return (data, start, längd) => {
+      const från = vm.getNumber(start)
+      const till = från + vm.getNumber(längd)
+      return vm.getArrayBuffer(data).consume(buf => fn(buf.value.subarray(från, till)))
+    }
+  }
+  koppla('skickaSvar', läsBytes(bytes => { svarskropp = bytes.slice() }))
+  koppla('koda', läsBytes(bytes => vm.newString(bytes.toBase64?.() ?? Buffer.from(bytes).toString('base64'))))
+  koppla('avkoda', data => {
+    const text = vm.getString(data)
+    const bytes = Uint8Array.fromBase64?.(text) ?? Buffer.from(text, 'base64')
+    return vm.newArrayBuffer(bytes.buffer)
+  })
   bind('nyttId', () => crypto.randomUUID())
   bind('logga', (...args) => console.error(...args))
   bind('tolkaUrl', (stig, bas) => {
@@ -88,8 +108,10 @@ async function starta() {
     return JSON.stringify({ pathname:url.pathname, parametrar:[...url.searchParams] })
   })
   kör(KÄRNA)
-  sparat = await lagra()
-  kör('Object.assign(filer, JSON.parse(' + JSON.stringify(sparat) + ')); void 0')
+  const sparat = vm.newString(await lagra())
+  vm.setProp(vm.global, 'sparat', sparat)
+  sparat.dispose()
+  kör('Object.assign(filer, JSON.parse(sparat)); sparat = null; void 0')
 }
 
 function giltigFil([stig, text]) {
@@ -130,18 +152,22 @@ async function hantera(req, url) {
   if (!vm) await starta()
   const fråga = {
     url:stig + url.search, method:req.method, headers:Object.fromEntries(req.headers),
-    body:Buffer.from(await req.arrayBuffer()).toString('base64'),
   }
-  kör('globalThis.resultat = null; anropa(JSON.parse(' + JSON.stringify(JSON.stringify(fråga)) + ')); void 0')
+  const kropp = vm.newArrayBuffer(await req.arrayBuffer())
+  vm.setProp(vm.global, 'kropp', kropp)
+  kropp.dispose()
+  svarskropp = null
+  kör('globalThis.resultat = null; anropa({ ...JSON.parse(' + JSON.stringify(JSON.stringify(fråga)) + '), body:kropp }); kropp = null; void 0')
   vm.unwrapResult(vm.runtime.executePendingJobs())
   const svar = JSON.parse(kör('resultat'))
   if (!svar) throw Error('Inget svar från Wasm')
-  const filer = kör('JSON.stringify(filer)')
-  if (sparat !== filer) {
-    await lagra(filer)
-    sparat = filer
+  if (kör('globalThis.ändrat')) {
+    await lagra(kör('JSON.stringify(filer)'))
+    kör('globalThis.ändrat = false')
   }
-  return new Response(svar.body ? Buffer.from(svar.body, 'base64') : null, {
+  const kroppUt = svarskropp
+  svarskropp = null
+  return new Response(kroppUt, {
     status:svar.status, headers:svar.headers,
   })
 }
