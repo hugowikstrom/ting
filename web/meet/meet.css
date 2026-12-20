@@ -698,3 +698,55 @@
 .bilaga-val:hover {
   background: var(--g-surface-2, #f1f3f4);
 }
+
+.lobby-medier {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.lobby-medier label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.lobby-kort {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rum-topp > div:first-child {
+  min-width: 0;
+}
+
+.rum-topp h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  /* Lägg valen utanför den rullande knappraden. */
+  .meet-app .kontroll-popover {
+    left: 8px;
+    right: 8px;
+    margin-inline: auto;
+    transform: none;
+    position: fixed;
+    bottom: calc(var(--botten, 0px) + 80px);
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Ett filter på rullområdet skulle även flytta den fasta menyn. */
+  html[data-tema="svartvit"] .meet-app .rum-kontroller { filter: none; }
+  [data-tema="svartvit"] .rum-kontroller :is(.kontroll, .kontroll-popover) { filter: grayscale(1); }
+}

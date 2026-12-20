@@ -42,6 +42,7 @@ import {
 import {
   aktivaDeltagare,
   anslutRum,
+  kontrolleraMötesklient,
   kopplaBort,
   lasRum,
   listaRum,
@@ -527,6 +528,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         svara(res, 400, { fel: 'Ogiltigt klient-id' })
         return true
       }
+      kontrolleraMötesklient(rum.id, klientId, anvandare)
       res.writeHead(200, {
         ...SÄKERHETS_HUVUDEN,
         'Content-Type': 'text/event-stream; charset=utf-8',
@@ -542,7 +544,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         if (stängd) return
         stängd = true
         clearInterval(heartbeat)
-        kopplaBort(rum.id, klientId)
+        kopplaBort(rum.id, klientId, res)
       }
       req.on('close', påStäng)
       res.on('close', påStäng)
@@ -597,6 +599,7 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         return true
       }
       const kropp = await läsKropp(req)
+      kontrolleraMötesklient(mötesÅtgärd[1], kropp?.fran, anvandare)
       if (mötesÅtgärd[2] === 'signal') {
         signalera(dataDir, mötesÅtgärd[1], kropp)
         svara(res, 202, { ok: true })

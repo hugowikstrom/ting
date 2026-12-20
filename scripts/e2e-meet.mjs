@@ -29,7 +29,7 @@ async function main() {
       const svar = await fetch('/api/moten', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ namn: 'Paritetsmöte' }),
+        body: JSON.stringify({ namn: 'Åäö'.repeat(50) + '🌿' }),
       })
       return (await svar.json()).rum
     })
@@ -107,6 +107,19 @@ async function main() {
       null, { timeout: 5000 })
     e2e.kolla('chatten når tillbaka', true)
 
+    await två.page.setViewportSize({ width: 390, height: 844 })
+    e2e.kolla('långt namn ryms i mötesrummet', await två.page.evaluate(() =>
+      document.querySelector('.rum-topp').scrollWidth <= innerWidth))
+    await två.page.evaluate(() => window.valjTema('svartvit'))
+    await två.page.click('#kontroll-reaktion')
+    e2e.kolla('reaktionerna är åtkomliga på mobil', await två.page.evaluate(() => {
+      const knapp = document.querySelector('[data-emoji]')
+      const { x, y } = knapp.getBoundingClientRect()
+      return document.elementFromPoint(x + 5, y + 5) === knapp
+    }))
+    await två.page.click('#kontroll-reaktion')
+    await två.page.click('#kontroll-kamera')
+    await två.page.fill('#chattfalt', 'Eget utkast')
     await två.page.click('#kontroll-lamna')
     await två.page.waitForSelector('#bekraftelsedialog[open]')
     await två.page.click('#bekraftelsedialog button[value="ok"]')
@@ -114,6 +127,54 @@ async function main() {
       document.querySelector('#deltagarantal')?.textContent === '1', null, { timeout: 10_000 })
     e2e.kolla('den som lämnar försvinner ur listan', true)
 
+    await två.page.waitForSelector('#lobby-video')
+    e2e.kolla('utkast följer inte med till nästa möte', !await två.page.inputValue('#chattfalt'))
+    e2e.kolla('avstängd kamera förblir av i förhandsvisningen', await två.page.evaluate(() =>
+      !document.querySelector('#lobby-video').srcObject.getVideoTracks()[0].enabled))
+    e2e.kolla('långa namn ryms i lobbyn', await två.page.evaluate(() =>
+      document.querySelector('#lobby').scrollWidth <= innerWidth))
+    await ett.page.keyboard.press('Control+d')
+    await ett.page.keyboard.press('Control+e')
+    e2e.kolla('genvägar på mikrofon och kamera', await ett.page.evaluate(() =>
+      document.querySelector('#kontroll-mikrofon').ariaPressed === 'true' &&
+      document.querySelector('#kontroll-kamera').ariaPressed === 'false'))
+    await två.page.uncheck('#lobby-mikrofon')
+    await två.page.check('#lobby-kamera')
+    e2e.kolla('förhandsvisningen följer valen i lobbyn', await två.page.evaluate(() => {
+      const ström = document.querySelector('#lobby-video').srcObject
+      return ström.getVideoTracks()[0].enabled && !ström.getAudioTracks()[0].enabled
+    }))
+    // Fördröj behörigheten för samtalet men neka förhandsvisningen.
+    await två.page.addInitScript(() => {
+      const öppna = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      navigator.mediaDevices.getUserMedia = async (val) => {
+        if (val.video.width.ideal === 640) throw new DOMException('Nekad', 'NotAllowedError')
+        window.senStröm = await öppna(val)
+        return new Promise((klar) => { window.tillåt = () => klar(window.senStröm) })
+      }
+      window.EventSource = class extends EventSource {
+        constructor(url) {
+          super(url)
+          window.mötesström = this
+        }
+      }
+    })
+    await två.page.goto(`${server.bas}/meet?rum=${rum.id}`)
+    await två.page.uncheck('#lobby-mikrofon')
+    await två.page.click('#lobby-ga-med')
+    await två.page.waitForFunction(() => window.tillåt && document.querySelector('#deltagarantal').textContent === '2')
+    const läge = två.page.waitForRequest('**/media', { timeout: 2000 }).catch(() => null)
+    await två.page.evaluate(() => {
+      window.mötesström.dispatchEvent(new MessageEvent('insläppt', { data: '{"deltagare":[]}' }))
+    })
+    const begäran = await läge
+    e2e.kolla('insläpp synkar mikrofon och kamera', begäran?.postDataJSON().kamera && begäran.postDataJSON().mikrofon === false)
+    await två.page.click('#kontroll-lamna')
+    await två.page.click('#bekraftelsedialog button[value="ok"]')
+    await två.page.waitForSelector('#lobby')
+    await två.page.evaluate(() => window.tillåt())
+    e2e.kolla('sent tillstånd efter lämna stoppar spåren', await två.page.evaluate(() =>
+      window.senStröm.getTracks().every(spår => spår.readyState === 'ended')))
     const oväntade = e2e.sidfel.filter((text) =>
       !/Failed to load resource/.test(text) &&
       !/status of 401/.test(text))

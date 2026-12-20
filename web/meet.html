@@ -42,6 +42,11 @@
             <div class="lobby-ljudniva"><div id="lobby-ljudniva-fyll" class="lobby-ljudniva-fyll"></div></div>
           </div>
 
+          <div class="lobby-medier">
+            <label><input id="lobby-mikrofon" type="checkbox" checked /> Mikrofon</label>
+            <label><input id="lobby-kamera" type="checkbox" checked /> Kamera</label>
+          </div>
+
           <div id="lobby-rum" class="lobby-rum" hidden>
             <p class="lobby-etikett">Du är inbjuden till</p>
             <h2 id="lobby-rum-namn"></h2>
@@ -133,8 +138,8 @@
         </dialog>
 
         <footer class="rum-kontroller">
-          <button id="kontroll-mikrofon" class="kontroll aktiv" type="button" aria-pressed="true">Mikrofon</button>
-          <button id="kontroll-kamera" class="kontroll aktiv" type="button" aria-pressed="true">Kamera</button>
+          <button id="kontroll-mikrofon" aria-keyshortcuts="Control+D Meta+D" title="Mikrofon (Ctrl+D eller Cmd+D)" class="kontroll aktiv" type="button" aria-pressed="true">Mikrofon</button>
+          <button id="kontroll-kamera" aria-keyshortcuts="Control+E Meta+E" title="Kamera (Ctrl+E eller Cmd+E)" class="kontroll aktiv" type="button" aria-pressed="true">Kamera</button>
           <div class="kontroll-popover-grupp">
             <button id="kontroll-bakgrund" class="kontroll" type="button" aria-expanded="false">Bakgrund</button>
             <div id="bakgrundval" class="kontroll-popover" hidden role="menu">

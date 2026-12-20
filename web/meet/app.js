@@ -357,6 +357,8 @@ async function gåMed() {
   if (!rum) return
   visaFel(lobbyFel, '')
   lobby.hidden = true
+  sättAktiv(kontrollMikrofon, mikrofonPå)
+  sättAktiv(kontrollKamera, kameraPå)
   rumVy.hidden = false
   rumTitel.textContent = rum.namn
   rumStatus.textContent = 'Ansluter…'
@@ -416,7 +418,9 @@ async function gåMed() {
     medieVarning.hidden = true
     visaFel(rumFel, '')
   } else {
+    const nät = peerNät
     await startaMedia()
+    if (peerNät !== nät) return
   }
   peerNät.sättLokalStröm(lokalStröm)
   sättVideo(KLIENT, lokalStröm)
@@ -450,6 +454,9 @@ function öppnaStröm() {
   })
   es.addEventListener('insläppt', (händelse) => {
     vantrumOverlay.hidden = true
+    rumStatus.textContent = 'Uppkopplad'
+    // Valen kan ha ändrats under väntan innan servern tog emot mediestatus.
+    skickaMedia()
     const data = JSON.parse(händelse.data)
     deltagare = data.deltagare ?? []
     ritaDeltagare()
@@ -510,20 +517,23 @@ const LJUDBEGRÄNSNINGAR = {
 }
 
 async function startaMedia() {
+  const nät = peerNät
+  let ström
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('mediaDevices saknas')
     }
     try {
-      lokalStröm = await navigator.mediaDevices.getUserMedia({
+      ström = await navigator.mediaDevices.getUserMedia({
         audio: LJUDBEGRÄNSNINGAR,
         video: { width: { ideal: 1280 }, height: { ideal: 720 } },
       })
     } catch (fel) {
+      if (peerNät !== nät) return false
       // En del webbläsare avvisar voiceIsolation eller sampleRate. Faller
       // tillbaka till enkla men fortfarande ekodämpade/ljudreducerade spår.
       if (fel?.name !== 'OverconstrainedError' && fel?.name !== 'TypeError') throw fel
-      lokalStröm = await navigator.mediaDevices.getUserMedia({
+      ström = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -532,12 +542,18 @@ async function startaMedia() {
         video: true,
       })
     }
+    if (peerNät !== nät) {
+      ström.getTracks().forEach((spår) => spår.stop())
+      return false
+    }
+    lokalStröm = ström
     for (const spår of lokalStröm.getAudioTracks()) spår.enabled = mikrofonPå
     for (const spår of lokalStröm.getVideoTracks()) spår.enabled = kameraPå
     medieVarning.hidden = true
     visaFel(rumFel, '')
     return true
   } catch (fel) {
+    if (peerNät !== nät) return false
     lokalStröm = new MediaStream()
     medieVarning.hidden = false
     visaFel(rumFel, `Kameran och mikrofonen kunde inte öppnas (${fel?.name ?? 'fel'}). Du kan delta med chatt och skärmdelning.`)
@@ -551,10 +567,16 @@ async function startaMedia() {
 async function startaLobbyFörhandsgranskning() {
   if (lobbyStröm || !navigator.mediaDevices?.getUserMedia) return
   try {
-    lobbyStröm = await navigator.mediaDevices.getUserMedia({
+    const ström = await navigator.mediaDevices.getUserMedia({
       audio: LJUDBEGRÄNSNINGAR,
       video: { width: { ideal: 640 }, height: { ideal: 360 } },
     })
+    if (lobby.hidden || lobbyStröm) {
+      ström.getTracks().forEach((spår) => spår.stop())
+      return
+    }
+    lobbyStröm = ström
+    uppdateraFörhandsvisning()
   } catch {
     return // Tyst - det riktiga felet visas först när man faktiskt går med.
   }
@@ -667,6 +689,33 @@ async function skickaMedia() {
     }),
   }).catch(() => {})
 }
+
+const lobbyMikrofon = document.querySelector('#lobby-mikrofon')
+const lobbyKamera = document.querySelector('#lobby-kamera')
+
+function uppdateraFörhandsvisning() {
+  for (const spår of lobbyStröm?.getAudioTracks() ?? []) spår.enabled = mikrofonPå
+  for (const spår of lobbyStröm?.getVideoTracks() ?? []) spår.enabled = kameraPå
+}
+
+lobbyMikrofon.addEventListener('change', () => {
+  mikrofonPå = lobbyMikrofon.checked
+  uppdateraFörhandsvisning()
+})
+lobbyKamera.addEventListener('change', () => {
+  kameraPå = lobbyKamera.checked
+  uppdateraFörhandsvisning()
+})
+
+document.addEventListener('keydown', (event) => {
+  if (rumVy.hidden || event.defaultPrevented || event.isComposing ||
+      !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+      document.querySelector('dialog[open]')) return
+  const knapp = { KeyD: kontrollMikrofon, KeyE: kontrollKamera }[event.code]
+  if (!knapp) return
+  event.preventDefault()
+  if (!event.repeat) knapp.click()
+})
 
 kontrollMikrofon.addEventListener('click', async () => {
   mikrofonPå = !mikrofonPå
@@ -1004,8 +1053,11 @@ async function lämna() {
   lobbyNy.hidden = false
   rumNamn.value = ''
   rumKod.value = ''
-  sättAktiv(kontrollMikrofon, true)
-  sättAktiv(kontrollKamera, true)
+  chattfält.value = ''
+  chattlista.replaceChildren()
+  lobbyMikrofon.checked = mikrofonPå
+  lobbyKamera.checked = kameraPå
+  skarmPå = false
   sättAktiv(kontrollSkarm, false)
   kontrollSkarm.textContent = 'Dela skärm'
   kontrollBakgrund.classList.remove('aktiv')

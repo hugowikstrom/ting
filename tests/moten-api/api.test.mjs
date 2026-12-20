@@ -176,3 +176,30 @@ test('ogiltiga signaler och okända rum avvisas', async () => {
     await s.stäng()
   }
 })
+
+test('mötesåtgärder följer kontot och återanslutningen överlever att den gamla strömmen stängs', async () => {
+  const s = await startaAuth()
+  const strömmar = []
+  try {
+    const { cookie } = await s.loggaIn()
+    const annan = await s.loggaIn('test-anna@example.org')
+    assert.ok(annan.cookie)
+    const post = (stig, kropp, session = cookie) => s.json('/api/moten' + stig, {
+      ...jsonInit(kropp, 'POST'),
+      headers: { 'content-type': 'application/json', cookie: session },
+    })
+    const { data } = await post('', { namn: 'Två flikar' })
+    const id = data.rum.id
+    const fran = randomUUID()
+    for (let i = 0; i < 2; i++) {
+      const ström = await öppnaStröm(s.bas, cookie, id, fran)
+      strömmar.push(ström)
+      await väntaPå(ström, 'valkommen')
+      assert.equal((await post('/' + id + '/media', { fran, kamera: true })).svar.status, 200)
+      assert.equal((await post('/' + id + '/media', { fran, kamera: false }, annan.cookie)).svar.status, 403)
+    }
+  } finally {
+    for (const ström of strömmar) await ström.stäng()
+    await s.stäng()
+  }
+})

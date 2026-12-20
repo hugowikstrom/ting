@@ -174,6 +174,14 @@ export function aktivaDeltagare(id) {
   return rum ? deltagareLista(rum) : []
 }
 
+export function kontrolleraMötesklient(id, klientId, anvandare) {
+  const rum = aktiva.get(id)
+  const post = rum?.deltagare.get(klientId) ?? rum?.vantande.get(klientId)
+  if (post && post.anvandareId !== (anvandare?.id ?? null)) {
+    fel(403, 'Mötesanslutningen tillhör ett annat konto')
+  }
+}
+
 export async function anslutRum(dataDir, id, {
   klientId,
   anvandare,
@@ -185,10 +193,14 @@ export async function anslutRum(dataDir, id, {
   const metadata = await lasRum(dataDir, id)
   if (!metadata) fel(404, 'Mötet finns inte')
   if (!giltigtId(klientId)) fel(400, 'Ogiltigt klient-id')
+  if (svar.destroyed) return
+  kontrolleraMötesklient(id, klientId, anvandare)
   const rum = runtime(id)
   rum.skapadAv ??= metadata.skapadAv ?? null
   const befintlig = rum.deltagare.get(klientId) ?? rum.vantande.get(klientId)
   if (befintlig) {
+    rum.vantande.delete(klientId)
+    rum.deltagare.delete(klientId)
     try {
       befintlig.svar.end()
     } catch {
@@ -294,9 +306,12 @@ export async function nekaTillträde(dataDir, id, { fran, till } = {}) {
   return true
 }
 
-export function kopplaBort(id, klientId) {
+export function kopplaBort(id, klientId, svar) {
   const rum = aktiva.get(id)
   if (!rum) return
+  // En ersatt ström kan stängas efter att nästa redan har anslutit.
+  const aktuell = rum.deltagare.get(klientId) ?? rum.vantande.get(klientId)
+  if (!aktuell || (svar && aktuell.svar !== svar)) return
   if (rum.vantande.delete(klientId)) {
     broadcast(rum, 'vantande', { vantande: vantandeLista(rum) })
   }
