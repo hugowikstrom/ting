@@ -1,3 +1,4 @@
+import { provaSparKö } from './e2e/sparko.mjs'
 // E2E för Rita: skapa ritning, textruta, formverktyg (flytt/storlek),
 // frihandspenna, bild från Drive, flera sidor, omladdning och
 // versionskonflikt.
@@ -38,6 +39,52 @@ async function dra(page, locator, dx, dy) {
 
 async function hämta(page, bas, id) {
   return (await fetch(`${bas}/api/ritningar/${id}`)).json()
+}
+
+async function kontrolleraGrupper(page) {
+  const knapp = (id) => page.locator(`#verktygsrad [data-kommando="${id}"]`)
+  const valda = page.locator('#duk > .vald')
+  await page.fill('#titel', 'Ångra ändring')
+  await knapp('angra').click()
+  e2e.kolla('ångra återställer även titelfältet', await page.inputValue('#titel') === 'Flödesskiss')
+  await page.locator('.slid').last().click()
+  await knapp('ny-bild').click()
+  await knapp('angra').click()
+  e2e.kolla('ångra ny sida visar giltigt sidnummer', await page.textContent('#bildstatus') === 'Sida 2/2')
+  await page.locator('.slid').first().click()
+  await page.keyboard.press('Control+a')
+  e2e.kolla('Ctrl+A väljer alla objekt på sidan', await valda.count() === 4)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 390, height: 840 })
+  e2e.kolla('miniatyren ryms i sidknappen på mobil', await page.locator('.slid').first().evaluate((el) =>
+    el.querySelector('.slid-thumb').getBoundingClientRect().right <= el.getBoundingClientRect().right))
+  await page.locator('.menyrad').getByText('Format', { exact: true }).click()
+  await page.locator('[data-kommando="markera-alla"]').click()
+  e2e.kolla('menyn markerar alla objekt på mobil', await valda.count() === 4)
+  await knapp('gruppera').click()
+  const streck = page.locator('#duk .p-grupp .p-frihand-svg')
+  e2e.kolla('pennstrecket syns i gruppen', await streck.count() === 1)
+  await page.keyboard.press('Control+z')
+  e2e.kolla('ångra gruppering återställer alla objekt', await page.locator('#duk > .p-element').count() === 4)
+  await page.keyboard.press('Control+y')
+  await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent))
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#bildstatus').textContent.includes('/2'))
+  e2e.kolla('gruppens fyra objekt finns kvar efter omladdning',
+    await page.locator('#duk .p-grupp-barn').count() === 4 && await streck.count() === 1)
+
+  await page.click('#penna-knapp')
+  const duk = await page.locator('#duk').boundingBox()
+  const cdp = await page.context().newCDPSession(page)
+  for (const [i, type] of ['touchStart', 'touchMove', 'touchMove', 'touchEnd'].entries()) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: duk.x + 30 + i * 40, y: duk.y + 30 + i * 50 }],
+    })
+  }
+  await cdp.detach()
+  await page.locator('#duk > .p-el-frihand').waitFor({ timeout: 1500 })
+  e2e.kolla('pennan ritar även med fingret', await page.locator('#duk > .p-el-frihand').count() === 1)
 }
 
 async function main() {
@@ -128,6 +175,7 @@ async function main() {
     await page.waitForFunction(() => /Sparat/.test(document.querySelector('#sparat').textContent), null, {
       timeout: 5000,
     })
+    await provaSparKö(page, e2e, '/api/ritningar/' + id)
     await page.reload()
     await page.waitForSelector('#duk .p-element')
     e2e.kolla('titeln finns kvar', (await page.inputValue('#titel')) === 'Flödesskiss')
@@ -147,6 +195,16 @@ async function main() {
         påDisk.sidor[0].element.some((el) => el.typ === 'bild') &&
         påDisk.sidor[0].element.some((el) => el.typ === 'frihand' && el.punkter.length >= 2),
     )
+
+    const { page: gruppSida } = await e2e.nySida(browser)
+    const kopia = await fetch(`${server.bas}/api/ritningar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(påDisk),
+    }).then((svar) => svar.json())
+    await gruppSida.goto(`${server.bas}/rita?id=${kopia.id}`)
+    await gruppSida.waitForSelector('#duk .p-text')
+    await kontrolleraGrupper(gruppSida)
 
     // Konflikt: den flik som öppnades först men sparar sist får 409.
     const { page: page2 } = await e2e.nySida(browser)

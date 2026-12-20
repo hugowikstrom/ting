@@ -12,6 +12,7 @@
 
 #duk.rita-pennlage {
   cursor: crosshair;
+  touch-action: none;
 }
 
 .rita-forhandsstrok {
@@ -27,4 +28,8 @@
 #penna-knapp[aria-pressed="true"] {
   background: var(--accent-mjuk);
   color: var(--accent);
+}
+
+@media (max-width: 700px) {
+  body.rita-app .slidlista { grid-auto-columns: max-content; }
 }
