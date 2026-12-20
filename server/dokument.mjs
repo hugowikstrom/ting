@@ -474,6 +474,7 @@ function saneraSida(varde) {
       vanster: Math.round(tal(marginal.vanster, 0, 500, 72) * 10) / 10,
       hoger: Math.round(tal(marginal.hoger, 0, 500, 72) * 10) / 10,
     },
+    ...(sida.docxLayout === true ? { docxLayout: true } : {}),
     visaSidnummer: Boolean(sida.visaSidnummer),
     vattenstampel: saneraText(sida.vattenstampel, 80).trim(),
   }

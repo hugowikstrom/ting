@@ -6,6 +6,21 @@ export async function testaSidlayout(page, e2e) {
     rot.style.cssText = 'width:360px;display:flow-root'
     document.body.append(rot)
     const p = text => ({ typ: 'stycke', runs: [{ text }] })
+    const bild = { typ: 'bild', fil: 'test', bredd: 90, hojd: 60, alt: 'Porträtt', luftFore: 6, luftEfter: 1.5 }
+    const liten = { typ: 'stycke', runs: [{ text: 'Bildtext', storlek: 9 }] }
+    const bildtabell = { typ: 'tabell', rader: [[{ block: [bild, liten] }]] }
+    skapaRedigerare({ rot, modell: { data: () => ({ block: [bildtabell] }) } }).rita()
+    const cell = rot.querySelector('td')
+    const cellbild = cell.querySelector('img')?.alt === 'Porträtt' && cell.textContent === 'Bildtext'
+    const bildluft = cell.querySelector('img')?.style.marginTop === '6pt' &&
+      cell.querySelector('img')?.style.marginBottom === '1.5pt'
+    const cellgrad = getComputedStyle(cell).fontSize === '12px'
+    const brödtext = { ...p('Första raden\nAndra raden'), radavstand: 1.15 }
+    const provdata = { sida: { docxLayout: true }, block: [brödtext],
+      stilar: { Normal: { teckensnitt: 'Arial', storlek: 11 } } }
+    skapaRedigerare({ rot, modell: { data: () => provdata } }).rita()
+    const höjd = rot.firstChild.getBoundingClientRect().height
+    const radmått = höjd > 37 && höjd < 40
     const ankare = { id: 'a', sida: 'vanster', bredd: 120, hojd: 80, avstand: 10 }
     const block = [
       { ...p('Ett'), ankare }, { ...p('Två'), ankare }, p('Åäö 📝'),
@@ -40,6 +55,21 @@ export async function testaSidlayout(page, e2e) {
     ram.style.cssText = 'height:50px;margin:0'
     const sistaSidan = paginera({ rot, sida }) === 2 &&
       ram.previousElementSibling.matches('.dok-sidspacer') && ram.nextElementSibling.matches('.dok-stycke')
+    const notblock = ['Första', 'Andra'].map(fotnot => ({ typ: 'stycke', runs: [{ text: '*', fotnot }] }))
+    skapaRedigerare({ rot, modell: { data: () => ({ block: notblock }) } }).rita()
+    for (const rad of rot.querySelectorAll('.dok-stycke')) rad.style.height = '90px'
+    paginera({ rot, sida })
+    paginera({ rot, sida })
+    const notordning = rot.querySelector('.dok-sidspacer li')?.textContent === 'Första' &&
+      rot.querySelector(':scope > .dok-noter li')?.textContent === 'Andra'
+    const kedja = [notblock[0], { ...p('Titel'), hallIhopMedNasta: true }, p('A\nB\nC\nD')]
+    skapaRedigerare({ rot, modell: { data: () => ({ block: kedja }) } }).rita()
+    rot.children[0].style.height = '70px'
+    rot.children[1].style.height = '20px'
+    rot.children[2].style.cssText = 'font:16px/20px sans-serif'
+    rot.lastChild.style.cssText = 'height:20px;margin:0;padding:0;border:0'
+    paginera({ rot, sida })
+    const deladNot = rot.querySelector('.dok-sidspacer[data-radstart="4"] li')?.textContent === 'Första'
     rot.replaceChildren(titel)
     titel.style.cssText = 'font:16px/20px sans-serif'
     titel.textContent = Array(9).fill('Rad').join('\n')
@@ -73,8 +103,14 @@ export async function testaSidlayout(page, e2e) {
     }
     const utskrift = rader.join('') === titel.textContent && rader[0].trim().split('\n').length === 7 &&
       rader[1].trim().split('\n').length === 2
-    return { sistaSidan, enSida, tabb, flyt, ihop, delad, utskrift, zoom }
+    return { bildluft, radmått, deladNot, notordning, cellbild, cellgrad, sistaSidan, enSida, tabb, flyt, ihop, delad, utskrift, zoom }
   })
+  e2e.kolla('luft före och efter bild i cell bevaras', resultat.bildluft)
+  e2e.kolla('proportionellt radavstånd i importerad Arial räknar med radens luft', resultat.radmått)
+  e2e.kolla('rubrik med två rader ryms efter en fotnot', resultat.deladNot)
+  e2e.kolla('fotnoter behåller sin sida vid andra pagineringen', resultat.notordning)
+  e2e.kolla('bild och bildtext visas tillsammans i tabellcell', resultat.cellbild)
+  e2e.kolla('cellens radbox följer textens egen grad', resultat.cellgrad)
   e2e.kolla('sluttabellen följer med till en annars tom sista sida', resultat.sistaSidan)
   e2e.kolla('tomma titelstycken och förankrad textruta ryms på försättsbladet', resultat.enSida)
   e2e.kolla('högerställt tabbstopp och vald ledare i förteckningen', resultat.tabb)

@@ -19,6 +19,7 @@ export function kopplaVerktyg({ rot, modell, redigerare, påÄndring = () => {},
   const storlekMindre = rot.querySelector('#storlek-mindre')
   const storlekStorre = rot.querySelector('#storlek-storre')
   const rensaFormat = rot.querySelector('#rensa-format')
+  const ensamRad = rot.querySelector('#ensam-rad')
   const hållIhop = rot.querySelector('#hall-ihop')
   const radavstand = rot.querySelector('#radavstand')
   const formatMålareKnapp = rot.querySelector('#format-malare')
@@ -144,6 +145,10 @@ export function kopplaVerktyg({ rot, modell, redigerare, påÄndring = () => {},
       }
       knapp.setAttribute('aria-pressed', String(aktiv))
     }
+    if (ensamRad) {
+      ensamRad.disabled = block?.typ !== 'stycke'
+      ensamRad.setAttribute('aria-pressed', String(block?.skyddaEnstakaRader === false))
+    }
     if (hållIhop) {
       hållIhop.disabled = !['stycke', 'rubrik'].includes(block?.typ)
       hållIhop.setAttribute('aria-pressed', String(block?.hallIhopMedNasta ?? block?.typ === 'rubrik'))
@@ -183,6 +188,13 @@ export function kopplaVerktyg({ rot, modell, redigerare, påÄndring = () => {},
       lista(läge === 'nummer' ? true : läge === 'checklista' ? 'checklista' : false)
     })
   }
+  ensamRad?.addEventListener('click', () => {
+    const nu = redigerare.aktuell()
+    if (!nu || nu.cell || !modell.växlaEnsamRad(nu.blockIndex)) return
+    redigerare.rita()
+    redigerare.fokusera(nu.blockIndex, null, nu.start)
+    efterStrukturell()
+  })
   hållIhop?.addEventListener('click', () => {
     const nu = redigerare.aktuell()
     if (!nu || nu.cell || !modell.växlaHållIhop(nu.blockIndex)) return

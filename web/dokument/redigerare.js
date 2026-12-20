@@ -343,7 +343,9 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       const ny = kopia(block)
       const cell = ny.rader?.[info.cell.rad]?.[info.cell.kol]
       if (!cell) return null
-      cell.block = [{
+      // Textredigering får inte ersätta cellens inbäddade bilder.
+      const bilder = cell.block.filter(del => del.typ === 'bild')
+      cell.block = [...bilder, {
         typ: 'stycke',
         stil: 'Normal',
         justering: 'vanster',
@@ -706,6 +708,14 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
         if (stil.farg) el.style.color = stil.farg
       }
 
+      // Word räknar proportionellt radavstånd från typsnittets enkla
+      // rad, CSS från graden. 1,13 em uppskattar Arial/Liberation Sans.
+      // Låt blandade grader och tomrader behålla sina egna mått.
+      if (data.sida?.docxLayout && block.typ === 'stycke' && block.radavstand > 1 &&
+          stil?.teckensnitt === 'Arial' && block.runs?.some(run => run.text?.trim()) &&
+          block.runs.every(run => !run.teckensnitt && !run.storlek)) {
+        el.style.lineHeight = String(block.radavstand * 1.13)
+      }
       if (block.stycketeckenGrad) {
         el.classList.add('dok-egen-grad')
         el.style.setProperty('--stycketecken-grad', `${block.stycketeckenGrad}pt`)
@@ -817,8 +827,19 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
           td.dataset.cell = `${radIndex},${kolIndex}`
 
           const runs = []
-          for (const [delIndex, del] of (cell.block ?? []).entries()) {
-            if (delIndex) runs.push({ text: '\n' })
+          for (const del of cell.block ?? []) {
+            if (del.typ === 'bild') {
+              const bild = document.createElement('img')
+              bild.src = `/api/drive/objekt/${del.fil}/innehall`
+              bild.alt = del.alt || del.text || ''
+              bild.width = del.bredd
+              bild.height = del.hojd
+              bild.contentEditable = 'false'
+              sättLuft(bild, del)
+              td.append(bild)
+              continue
+            }
+            if (runs.length) runs.push({ text: '\n' })
             runs.push(...(del.runs ?? []))
           }
           // Cellens egen justering ur Word: sifferkolumner är ofta
@@ -827,6 +848,10 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
           if (cellJust && cellJust !== 'vanster') td.style.textAlign = cssJustering(cellJust)
           if (cell.lodratt === 'mitt') td.style.verticalAlign = 'middle'
           else if (cell.lodratt === 'botten') td.style.verticalAlign = 'bottom'
+          // Annars ger cellens ärvda grad även små bildtexter en stor radbox.
+          if (runs.length && runs.every(run => run.storlek)) {
+            td.style.fontSize = runs.reduce((grad, run) => Math.max(grad, run.storlek), 0) + 'pt'
+          }
           läggRuns(td, runs)
           registrera(td, index, null, { rad: radIndex, kol: kolIndex })
           tr.append(td)
@@ -835,6 +860,8 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       }
       const wrapper = document.createElement('div')
       wrapper.className = 'dok-tabell-block'
+      // Ingen extra hel styckemarginal på båda sidor om en Word-tabell.
+      if (data.sida?.docxLayout) wrapper.style.marginBlock = '0.35rem'
       sättLuft(wrapper, block)
       wrapper.append(tabell)
       return wrapper
@@ -852,6 +879,10 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       // Ett ankrat objekt i Word med textomflöde flyter vid sidan av texten.
       if (block.flyt === 'vanster' || block.flyt === 'hoger') {
         figur.dataset.flyt = block.flyt
+      }
+      if (data.sida?.docxLayout) {
+        figur.style.marginBlock = '0'
+        if (block.flyt) figur.style.marginInline = '0'
       }
       sättLuft(figur, block)
       const bild = document.createElement('img')
@@ -1011,7 +1042,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
 
   let notankare = []
   function ritaNoter() {
-    rot.querySelector('.dok-noter')?.remove()
+    for (const lista of rot.querySelectorAll('.dok-noter')) lista.remove()
     const lista = document.createElement('ol')
     lista.className = 'dok-noter'
     lista.setAttribute('aria-label', 'Fotnoter och slutnoter')

@@ -769,6 +769,12 @@ function läsTabell(tbl, ctx, djup = 0) {
         if (namn === 'p') {
           const info = läsParagraph(del, ctx)
           if (info.runs.length || !info.bilder.length) cell.push(info.block)
+          // Ett rent bildstycke saknar separat textblock som kan bära
+          // styckets avstånd. Räkna det bara en gång även vid flera bilder.
+          if (!info.runs.length && info.bilder.length) {
+            if (info.block.luftFore) info.bilder[0].luftFore = info.block.luftFore
+            if (info.block.luftEfter) info.bilder.at(-1).luftEfter = info.block.luftEfter
+          }
           cell.push(...info.bilder)
         } else if (namn === 'tbl' && djup < 1) {
           const under = läsTabell(del, ctx, djup + 1)
@@ -1005,7 +1011,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
   // tvärs över papperet eller en vanlig ruta i spalten.
   const allaSect = hittaAlla(body, 'sectPr')
   const sect = allaSect.length ? allaSect[allaSect.length - 1] : null
-  const sida = läsSida(sect)
+  const sida = { ...läsSida(sect), docxLayout: true }
   const textbredd = sida.bredd - sida.marginal.vanster - sida.marginal.hoger
   ctx.textbredd = textbredd
 

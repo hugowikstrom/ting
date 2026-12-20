@@ -57,6 +57,7 @@ test('formatering.docx bevarar fet, kursiv, understrykning, färg och rubrik', a
 
 test('listor, tabell och bild läses', async () => {
   const dok = await läs('lista_tabell_bild.docx')
+  assert.equal(dok.sida.docxLayout, true)
   const listor = dok.block.filter((block) => block.typ === 'lista')
   assert.equal(listor.length, 2)
   assert.equal(listor[0].ordnad, false)

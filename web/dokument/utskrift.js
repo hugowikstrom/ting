@@ -27,8 +27,11 @@ function samlaNoter(rot) {
   const global = rot.querySelector(':scope > .dok-noter')
   if (!global) return null
   // Tidigare utdelade noter tas hem igen så att pagineringen kan räknas om.
+  // Sista sidans noter ligger redan kvar i global. Lägg tidigare sidors
+  // noter framför dem i sidordning även när layouten räknas om flera gånger.
+  const sistaSidansFörsta = global.firstChild
   for (const lista of rot.querySelectorAll('.dok-sidspacer .dok-noter')) {
-    global.append(...lista.children)
+    while (lista.firstChild) global.insertBefore(lista.firstChild, sistaSidansFörsta)
     lista.remove()
   }
   const poster = [...global.children]
@@ -172,19 +175,22 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
   // så sidans verkliga botten är den av de två som ligger lägst.
   let flytSlut = 0
 
+  function läggNoter(spacer) {
+    if (!sidnoter.length) return
+    const lista = noter.global.cloneNode(false)
+    lista.classList.add('dok-noter-sida')
+    lista.append(...sidnoter)
+    spacer.append(lista)
+    sidnoter = []
+  }
+
   const lägg = (före) => {
     const spacer = document.createElement('div')
     spacer.className = 'dok-sidspacer'
     spacer.setAttribute('aria-hidden', 'true')
     const reserv = noter ? notHöjd(noter.global, sidnoter, z) : 0
     spacer.style.height = `${Math.max(0, tillgänglig - Math.max(kursor, flytSlut) - reserv)}px`
-    if (sidnoter.length) {
-      const lista = document.createElement('ol')
-      lista.className = `${noter.global.className} dok-noter-sida`
-      lista.style.cssText = noter.global.style.cssText
-      lista.append(...sidnoter)
-      spacer.append(lista)
-    }
+    läggNoter(spacer)
     rot.insertBefore(spacer, före)
     kursor = 0
     flytSlut = 0
@@ -224,22 +230,31 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       while (sista.dataset.hallIhop && sista.nextElementSibling && höjd <= tillgänglig) {
         sista = sista.nextElementSibling
         if (sista.matches('.dok-sidbrytning, .dok-noter')) break
-        höjd += höjdMedMarginal(sista, z)
+        // Rubriken behöver inledningen av nästa stycke på samma sida.
+        // Mät enskilda rader först när hela stycket inte får plats.
+        const hel = höjdMedMarginal(sista, z)
+        if (kursor + höjd + hel + reserv > tillgänglig && sista.matches('.dok-stycke') &&
+            !sista.dataset.hallIhop && !sista.querySelector('br, [data-fotnot]') && flytSlut <= kursor) {
+          const rader = mätRader(sista, z)
+          const min = sista.dataset.ensamRad ? 1 : 2
+          höjd += rader.length >= 2 * min ? rader[min].höjd : hel
+        } else höjd += hel
       }
       if (höjd <= tillgänglig && kursor + höjd + reserv > tillgänglig) lägg(barn)
     }
 
-    // Mät och dela text med bibehållna format. Noter och flytande
-    // objekt behöver sina egna sidreserver och hanteras som hela block.
-    if (barn.matches('.dok-stycke') && kursor + blockHöjd > tillgänglig &&
-        !sidnoter.length && !egnaNoter.length && flytSlut <= kursor && !barn.querySelector('br')) {
+    // Mät och dela text med bibehållna format. En tidigare fotnot
+    // tar bara plats på den första sidan av ett delat stycke.
+    if (barn.matches('.dok-stycke') && kursor + blockHöjd + reserv > tillgänglig &&
+        !egnaNoter.length && flytSlut <= kursor && !barn.querySelector('br')) {
       const rader = mätRader(barn, z)
       const min = barn.dataset.ensamRad ? 1 : 2
       let start = 0
       let efter = barn
-      while (rader.length - start >= 2 * min && kursor + blockHöjd - rader[start].höjd > tillgänglig) {
+      const utrymme = () => tillgänglig - (sidnoter.length ? reserv : 0)
+      while (rader.length - start >= 2 * min && kursor + blockHöjd - rader[start].höjd > utrymme()) {
         let slut = start + min
-        const ryms = i => kursor + rader[i].höjd - rader[start].höjd <= tillgänglig + 0.1
+        const ryms = i => kursor + rader[i].höjd - rader[start].höjd <= utrymme() + 0.1
         if (!ryms(slut)) {
           if (!kursor) break
           lägg(barn)
@@ -250,6 +265,13 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
         markör.dataset.radstart = String(radstart(barn, rader[slut].y))
         markör.style.position = 'relative'
         markör.style.top = `${rader[slut].höjd - blockHöjd}px`
+        // Skärmstycket är odelat. Lägg dess notlista under texten
+        // så att den inte täcker de sista redigerbara raderna.
+        if (sidnoter.length) {
+          markör.style.top = '0'
+          markör.style.height = reserv + 'px'
+          läggNoter(markör)
+        }
         efter.after(markör)
         efter = markör
         start = slut
@@ -398,7 +420,7 @@ export function skrivUt(sida = null) {
       while (markör?.dataset.radstart) {
         const slut = Number(markör.dataset.radstart)
         yield styckedel(el, start, slut)
-        yield 'sidbrytning'
+        yield markör
         start = slut
         markör = markör.nextElementSibling
       }
@@ -445,6 +467,7 @@ export function skrivUt(sida = null) {
     }
     for (const del of enheter(barn)) {
       if (del === 'sidbrytning') nySida(null)
+      else if (del.dataset.radstart) nySida(del)
       else sidor[sidor.length - 1].innehåll.push(del)
     }
   }

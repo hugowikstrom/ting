@@ -386,6 +386,13 @@ tr.dok-sidspacer td {
   line-height: 1.05;
 }
 
+.dok-tabell td > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
 .dok-tabell td:focus {
   background: color-mix(in srgb, var(--accent-mjuk) 45%, transparent);
 }

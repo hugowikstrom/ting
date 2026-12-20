@@ -763,6 +763,15 @@ export function skapaModell(dokument) {
     }, { grupp: 'bildstorlek' })
   }
 
+  function växlaEnsamRad(index) {
+    return ändra((d) => {
+      const block = d.block[index]
+      if (block?.typ !== 'stycke') return null
+      block.skyddaEnstakaRader = block.skyddaEnstakaRader === false
+      return true
+    }, { grupp: 'ensamRad' })
+  }
+
   function växlaHållIhop(index) {
     return ändra((d) => {
       const block = d.block[index]
@@ -1043,6 +1052,7 @@ export function skapaModell(dokument) {
     sättJustering,
     sättLista,
     växlaBockad,
+    växlaEnsamRad,
     växlaHållIhop,
     sättRadavstand,
     sättBildstorlek,
