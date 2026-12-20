@@ -502,7 +502,12 @@ async function kontaktkort(page, bas, suffix) {
   })).json()).kontakt
   const a = await skapa('a' + suffix + '@example.org', { anteckning: 'Första raden', grupp: 'Vänner' })
   const b = await skapa('b' + suffix + '@example.org', { anteckning: 'Andra raden', grupp: 'Arbete' })
-  await page.goto(bas + '/kontakter?person=' + a.id)
+  await page.goto(bas + '/kontakter')
+  await page.click('[data-typ="dubbletter"]')
+  await page.waitForSelector('.katalog-rad[data-id="' + a.id + '"]')
+  await page.waitForSelector('.katalog-rad[data-id="' + b.id + '"]')
+  if (await page.locator('.katalog-rad:has-text("Nora Nilsson")').count()) throw Error('Ensam kontakt bland dubbletter')
+  await page.click('.katalog-rad[data-id="' + a.id + '"]')
   await page.click('.detalj-knappar button:has-text("Redigera")')
   await page.fill('#person-etiketter', 'Övrigt\nKund' + suffix)
   await page.click('#person-spara')
@@ -623,6 +628,29 @@ async function main() {
         await page.setViewportSize({ width, height: 844 })
         page.setDefaultTimeout(5000)
         await kontaktkort(page, server.bas, String(width))
+      })
+      await prova('vCard med foto, delord och grupputskick vid ' + width + ' px', async () => {
+        await page.goto(server.bas + '/kontakter')
+        const grupp = 'Skärgård' + width
+        const kort = ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Äppelgren ' + width,
+          'EMAIL:apple' + width + '@example.org', 'CATEGORIES:' + grupp,
+          'PHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'END:VCARD', 'BEGIN:VCARD', 'FN:Öst', 'CATEGORIES:Hem,' + grupp, 'EMAIL:ost' + width + '@example.org',
+          'END:VCARD', 'BEGIN:VCARD', 'FN:Telefon', 'CATEGORIES:' + grupp, 'END:VCARD'].join('\r\n')
+        await page.setInputFiles('#importfil', { name: 'grupp.vcf', mimeType: 'text/vcard', buffer: Buffer.from(kort) })
+        await page.click('#import-bekrafta')
+        await page.click('#grupp-filter button:has-text("' + grupp + '")')
+        await page.fill('#sok', 'pelgr')
+        await page.waitForFunction(() => document.querySelectorAll('.katalog-rad').length === 1)
+        await page.click('.katalog-rad:has-text("Äppelgren")')
+        await page.waitForSelector('.avatar-stor img')
+        if (width === 390) await page.click('#mobil-bak')
+        await page.click('#mejla-grupp')
+        await page.waitForSelector('#bekraftelsedialog[open]')
+        if (!(await page.textContent('#bekraftelsedialog')).includes('1 utan e-post')) return false
+        await page.click('#bekraftelsedialog button[value="ok"]')
+        await page.waitForSelector('#skriv-till .personchip')
+        return (await page.locator('#skriv-till .personchip').count()) === 2
       })
       await prova(`kontakt utan e-post i Kontakter, Kalender och Mail vid ${width} px`, async () => {
         const namn = 'Åsa Ö ☎ ' + width

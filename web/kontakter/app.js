@@ -101,10 +101,43 @@ function ritaGruppfilter() {
     knapp.addEventListener('click', () => {
       aktivGrupp = aktivGrupp === grupp ? '' : grupp
       ritaGruppfilter()
-      gruppFilter.children[grupper.indexOf(grupp)]?.focus()
+      gruppFilter.querySelectorAll(".nav-val")[grupper.indexOf(grupp)]?.focus()
       ladda()
     })
     gruppFilter.append(knapp)
+  }
+  if (aktivGrupp) {
+    const knapp = el('button', 'knapp-liten', 'Mejla gruppen')
+    knapp.id = 'mejla-grupp'
+    knapp.addEventListener('click', () => mejlaGrupp(aktivGrupp, knapp))
+    gruppFilter.prepend(knapp)
+  }
+}
+
+async function mejlaGrupp(grupp, knapp) {
+  knapp.disabled = true
+  try {
+    // Alla i gruppen, även om listan är filtrerad eller bara första sidan syns.
+    const { svar, data } = await api('/api/kontakter')
+    if (!svar.ok) return besked.visa(felmeddelande(svar, data))
+    if (!knapp.isConnected) return
+    const alla = data.kontakter.filter(p => p.grupp === grupp || p.etiketter?.includes(grupp))
+    const till = alla.filter(p => p.epost).map(({ id, namn, epost, typ }) => ({ id, namn, epost, typ }))
+    if (!till.length) return besked.visa('Ingen i gruppen har e-postadress.')
+    if (till.length > 50) return besked.visa('Mail kan ha högst 50 mottagare. Dela upp gruppen.')
+    const ok = await bekräfta({
+      titel: 'Mejla hela gruppen ' + grupp,
+      text: till.length + ' mottagare i Till. Alla ser varandras adresser. ' +
+        (alla.length > till.length ? (alla.length - till.length) + ' utan e-post hoppas över.' : ''),
+      bekräftaText: 'Öppna Mail',
+    })
+    if (!ok) return
+    sessionStorage.setItem('ting-grupputskick', JSON.stringify(till))
+    location.assign('/mail?grupputskick=1')
+  } catch {
+    besked.visa('Kunde inte öppna gruppen i Mail.')
+  } finally {
+    knapp.disabled = false
   }
 }
 
@@ -119,7 +152,30 @@ function avatar(person, storlek = '') {
   const nod = el('span', `avatar ${storlek}`.trim(), person.initialer ?? '?')
   nod.style.setProperty('--avatar-farg', person.farg ?? STANDARDFÄRG)
   nod.setAttribute('aria-hidden', 'true')
+  if (person.harFoto && !person.borttagen && storlek === 'avatar-stor') visaFoto(person.id, nod)
   return nod
+}
+
+// Läs bara inbäddade rasterbilder. En importerad webbadress ska aldrig
+// få webbläsaren att kontakta en extern server när kortet öppnas.
+async function visaFoto(id, nod) {
+  try {
+    const svar = await fetch('/api/kontakter/' + id + '/vcard')
+    if (!svar.ok || !nod.isConnected) return
+    const text = (await svar.text()).replace(/\r\n /g, '')
+    const foto = /^(?:[\w-]+\.)?PHOTO(?:;[^:\r\n]*)?:(?:data:image\/(?:jpeg|png|gif|webp);base64,)?([a-z0-9+/]+=*)\r?$/im.exec(text)
+    if (!foto) return
+    const typ = [['iVBOR', 'png'], ['/9j/', 'jpeg'], ['R0lG', 'gif'], ['UklG', 'webp']]
+      .find(([start]) => foto[1].startsWith(start))?.[1]
+    if (!typ) return
+    const bild = new Image()
+    bild.alt = ''
+    bild.src = 'data:image/' + typ + ';base64,' + foto[1]
+    await bild.decode()
+    nod.replaceChildren(bild)
+  } catch {
+    // Initialerna står kvar om bilden är trasig eller inte går att läsa.
+  }
 }
 
 function stjärnKnapp(person) {
@@ -233,7 +289,9 @@ function ritaLista() {
     ? `${synliga.length} av ${totalt} personer`
     : `${synliga.length} ${synliga.length === 1 ? 'person' : 'personer'}`
   if (!synliga.length) {
-    if (aktivTyp === 'papperskorg' && !sokText) {
+    if (aktivTyp === 'dubbletter' && !sokText) {
+      visaTomt(lista, 'Inga möjliga dubbletter', 'Här visas kontakter med samma namn eller telefonnummer.')
+    } else if (aktivTyp === 'papperskorg' && !sokText) {
       visaTomt(lista, 'Papperskorgen är tom', 'Här kan du återställa borttagna kontakter.')
     } else if (födelsedagar && !sokText) {
       visaTomt(

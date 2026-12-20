@@ -70,11 +70,18 @@ export function publikAnvandare(anvandare) {
 
 export function publikKontakt(kontakt) {
   if (!kontakt) return null
-  return {
-    ...kontakt,
+  const { vcard, ...fält } = kontakt
+  const publik = {
+    ...fält,
     initialer: initialer(kontakt.namn),
     farg: kontakt.farg || personfarg(kontakt.epost || kontakt.id),
   }
+  // Exporten läser originalet, men låt inte foton följa varje söksvar.
+  if (vcard) {
+    Object.defineProperty(publik, 'vcard', { value: vcard })
+    publik.harFoto = vcard.rader.some(rad => fältnamn(rad) === 'PHOTO')
+  }
+  return publik
 }
 
 export function publikPerson(person) {
@@ -313,6 +320,7 @@ export async function sparaKontakt(dataDir, id, indata) {
         favorit: befintlig.favorit,
       },
     )
+    if (befintlig.vcard) uppdaterad.vcard = befintlig.vcard
     await skrivJson(join(kontaktMapp(dataDir), `${id}.json`), uppdaterad)
     return uppdaterad
   })
@@ -426,6 +434,26 @@ export async function lasPerson(dataDir, id) {
   return kontakt ? publikKontakt(kontakt) : null
 }
 
+// Samma villkor som jämförelsedialogen. Indexera före sidindelning och
+// räkna inte ett kort som sin egen dubblett när numret finns två gånger.
+function möjligaDubbletter(kontakter) {
+  const första = new Map()
+  const träffar = new Set()
+  for (const p of kontakter) {
+    if (p.agent) continue
+    const nummer = [p.telefon, p.telefonExtra].map(t => String(t ?? '').replace(/\D/g, ''))
+    for (const nyckel of ['namn:' + p.namn.toLowerCase(), ...nummer.filter(t => t.length >= 5)]) {
+      const annan = första.get(nyckel)
+      if (annan && annan !== p.id) {
+        träffar.add(annan)
+        träffar.add(p.id)
+      }
+      första.set(nyckel, p.id)
+    }
+  }
+  return träffar
+}
+
 export async function sökPersoner(dataDir, {
   q = '', typ = '', grupp = '', foretag = '', offset = 0, limit = 50,
 } = {}) {
@@ -441,7 +469,9 @@ export async function sökPersoner(dataDir, {
   // Företagsnamn jämförs utan hänsyn till versaler: "Nattviken AB" och
   // "nattviken ab" är samma arbetsplats i en importerad katalog.
   const söktFöretag = saneraEnkelText(foretag, 120).toLowerCase()
+  const dubbletter = typ === 'dubbletter' ? möjligaDubbletter(kontakter) : null
   const träffar = alla.filter((post) => {
+    if (dubbletter && !dubbletter.has(post.id)) return false
     if (söktFöretag && String(post.foretag ?? '').toLowerCase() !== söktFöretag) return false
     if (grupp && !gruppnamn(post).includes(grupp)) return false
     if (!text) return true
@@ -584,12 +614,57 @@ function vCardRad(etikett, värde) {
   return `${etikett}:${vCardEscape(värde)}\r\n`
 }
 
+function fältnamn(rad) {
+  return rad.split(/[;:]/, 1)[0].split('.').pop().toUpperCase()
+}
+
+// Vik vid 75 oktetter utan att dela ett UTF-8-tecken.
+function vikRad(rad) {
+  if (Buffer.byteLength(rad) <= 75) return rad
+  let text = '', antal = 0
+  for (const tecken of rad) {
+    const längd = Buffer.byteLength(tecken)
+    if (antal + längd > 75) {
+      text += '\r\n '
+      antal = 1
+    }
+    text += tecken
+    antal += längd
+  }
+  return text
+}
+
 export function genereraVCard(person) {
+  if (!person) return ''
+  const nya = standardkort(person)
+  let rader = nya
+  if (person.vcard) {
+    // Oredigerade fält behåller parametrar, ordning och eventuella extra
+    // värden från avsändaren. Ersätt bara de fält ting faktiskt har ändrat.
+    const { rader: original, standard } = person.vcard
+    const ändrade = new Set([...nya, ...standard].filter(rad => !nya.includes(rad) || !standard.includes(rad)).map(fältnamn))
+    if (ändrade.has('FN')) ändrade.add('N')
+    const antal = new Map()
+    rader = original.filter(rad => {
+      const namn = fältnamn(rad)
+      if (!ändrade.has(namn)) return true
+      antal.set(namn, (antal.get(namn) ?? 0) + 1)
+      if (namn === 'CATEGORIES' || namn === 'N') return false
+      return antal.get(namn) > (namn === 'TEL' ? 2 : 1)
+    })
+    if (!rader.some(rad => fältnamn(rad) === 'VERSION')) rader.unshift('VERSION:3.0')
+    // Primär adress och telefon ska fortsatt ligga före eventuella extra.
+    rader.splice(1, 0, ...nya.filter(rad => ändrade.has(fältnamn(rad))))
+  }
+  return ['BEGIN:VCARD', ...rader.map(vikRad), 'END:VCARD', ''].join('\r\n')
+}
+
+function standardkort(person) {
   if (!person) return ''
   const namndelar = String(person.namn ?? '').trim().split(/\s+/)
   const efternamn = namndelar.length > 1 ? namndelar.pop() : ''
   const förnamn = namndelar.join(' ')
-  let kort = 'BEGIN:VCARD\r\nVERSION:3.0\r\n'
+  let kort = 'VERSION:3.0\r\n'
   kort += vCardRad('FN', person.namn)
   kort += `N:${vCardEscape(efternamn)};${vCardEscape(förnamn)};;;\r\n`
   kort += vCardRad('EMAIL;TYPE=INTERNET', person.epost)
@@ -604,8 +679,7 @@ export function genereraVCard(person) {
   kort += vCardRad('TITLE', person.titel)
   kort += vCardRad('ORG', person.typ === 'kontakt' ? person.foretag : person.avdelning)
   kort += vCardRad('NOTE', person.anteckning)
-  kort += 'END:VCARD\r\n'
-  return kort
+  return kort.trimEnd().split('\r\n')
 }
 
 export function genereraVCardKatalog(personer) {
@@ -616,10 +690,12 @@ export function genereraVCardKatalog(personer) {
 // hör ihop med föregående rad) innan korten tolkas till enkla fält-rader.
 function tolkaVCardText(text) {
   const avfoldad = String(text ?? '').replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '')
-  const kort = avfoldad.split(/BEGIN:VCARD/i).slice(1)
+  const kort = avfoldad.replace(/^\uFEFF/, '').split(/^BEGIN:VCARD[ \t]*\r?$/im).slice(1)
   return kort.map((block) => {
-    const rader = block.split(/\r?\n/)
-    const post = {}
+    const rader = block.split(/^END:VCARD[ \t]*\r?$/im, 1)[0].split(/\r?\n/)
+      .filter(rad => /^[\w.-]+[;:]/.test(rad) && !/[\r\0]/.test(rad) && !['BEGIN', 'END'].includes(fältnamn(rad)))
+    const post = { rader }
+    let reservnamn
     for (const rad of rader) {
       const skilje = rad.indexOf(':')
       if (skilje < 0) continue
@@ -629,7 +705,7 @@ function tolkaVCardText(text) {
       if (nyckel === 'FN' && !post.namn) post.namn = vCardUnescape(rå)
       else if (nyckel === 'N' && !post.namn) {
         const [efter, för] = delaVCardStruktur(rå)
-        post.namn = [för, efter].filter(Boolean).join(' ').trim()
+        reservnamn = [för, efter].filter(Boolean).join(' ').trim()
       } else if (nyckel === 'EMAIL' && !post.epost) post.epost = vCardUnescape(rå)
       else if (nyckel === 'TEL' && !post.telefon) post.telefon = vCardUnescape(rå)
       else if (nyckel === 'TEL' && !post.telefonExtra) post.telefonExtra = vCardUnescape(rå)
@@ -649,6 +725,7 @@ function tolkaVCardText(text) {
       else if (nyckel === 'ORG' && !post.foretag) post.foretag = delaVCardStruktur(rå)[0] ?? ''
       else if (nyckel === 'TITLE' && !post.titel) post.titel = vCardUnescape(rå)
     }
+    post.namn ||= reservnamn
     return post
   }).filter((post) => post.namn || post.epost)
 }
@@ -778,6 +855,7 @@ export async function importeraPersoner(dataDir, poster, { förhandsgranska = fa
         etiketter: rad.etiketter,
         anteckning: rad.anteckning ?? '',
       }, { id: skapaId(), version: 1, skapad: nu, andrad: nu, favorit: false })
+      if (rad.rader) kontakt.vcard = { rader: rad.rader, standard: standardkort(kontakt) }
       await skrivJson(join(kontaktMapp(dataDir), `${kontakt.id}.json`), kontakt)
       upptagna.add(epost)
       påRad?.(index, 'Importerad')

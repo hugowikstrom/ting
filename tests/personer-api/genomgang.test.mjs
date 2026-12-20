@@ -312,3 +312,26 @@ test('telefonkontakter kan sparas, importeras och redigeras men kan inte ta emot
   assert.equal(brev.svar.status, 400)
   assert.match(JSON.stringify(brev.data), /saknar e-postadress/)
 })
+
+test('vCard bevarar foto, fältparametrar och extrafält efter redigering utan att återinföra ersatta värden', async t => {
+  const { s, headers, importera } = await inloggad()
+  t.after(s.stäng)
+  const rader = ['VERSION:4.0', 'N:Ek;Åsa;;;', 'FN:Åsa Ek 🦊', 'EMAIL:ek@example.org',
+    'item2.EMAIL;TYPE=home:extra@example.org', 'TEL:1', 'TEL:2', 'TEL:3',
+    'PHOTO:data:image/png;base64,' + 'YQ==', 'X-TEST:BEGIN:VCARD', 'URL:https://example.org']
+  const kort = ['BEGIN:VCARD', ...rader, 'TITLE:Gammal', 'END:VCARD', 'URL:utanför'].join('\r\n')
+  assert.equal((await importera(kort, 'ek.vcf')).data.skapade, 1)
+  const { data: { personer: [p] } } = await s.json('/api/personer?q=Ek', { headers })
+  assert.equal(p.namn, 'Åsa Ek 🦊')
+  assert.equal(p.vcard, undefined)
+  const ändring = await s.json('/api/kontakter/' + p.id, {
+    method: 'PUT', headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ version: p.version, titel: 'Ny', vcard: ['X-OÖNSKAD:ej giltig'] }),
+  })
+  assert.equal(ändring.svar.status, 200)
+  for (const stig of ['/api/kontakter/' + p.id + '/vcard', '/api/personer/vcard']) {
+    const text = (await (await fetch(s.bas + stig, { headers })).text()).replace(/\r\n /g, '')
+    for (const rad of [...rader, 'TITLE:Ny']) assert.ok(text.includes(rad + '\r\n'), rad)
+    assert.doesNotMatch(text, /Gammal|utanför|OÖNSKAD/)
+  }
+})

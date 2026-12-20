@@ -1790,6 +1790,14 @@ if (paramTill) {
     namn: new URLSearchParams(window.location.search).get('tillNamn') || paramTill,
     epost: paramTill.toLowerCase(),
   }])
+} else if (new URLSearchParams(location.search).has('grupputskick')) {
+  const till = JSON.parse(sessionStorage.getItem('ting-grupputskick') || '[]')
+  sessionStorage.removeItem('ting-grupputskick')
+  history.replaceState(null, '', '/mail')
+  if (till.length) {
+    öppnaSkriv()
+    tillVäljare.sätt(till)
+  }
 }
 
 ladda()
