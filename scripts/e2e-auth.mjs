@@ -194,7 +194,7 @@ async function main() {
     e2e.kolla('kontomenyn leder till säkerhetssidan',
       await pk.locator('#ting-skal .skal-konto a[href="/sakerhet"]').count() === 1)
     await pk.click('#ting-skal .skal-konto a[href="/sakerhet"]')
-    await pk.waitForURL(/\/sakerhet\.html/)
+    await pk.waitForURL(/\/sakerhet$/)
     await pk.waitForSelector('#passkeyTom:not([hidden])')
     e2e.kolla('säkerhetssidan börjar utan passkeys',
       await pk.isHidden('#passkeyVarning') && !(await pk.locator('#passkeyLista li').count()))
