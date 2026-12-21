@@ -1,4 +1,4 @@
-import { kontrolleraNamn, provaTangentbord, provaMötesval } from './e2e/appkontroller.mjs'
+import { kontrolleraNamn, provaTangentbord, provaMötesval, provaRadmeny } from './e2e/appkontroller.mjs'
 // E2E för responsiva ytor: ingen horisontell överflödning och synliga
 // primära åtgärder på mobil och surfplatta.
 
@@ -142,6 +142,7 @@ async function main() {
           await page.waitForSelector('#temaknapp')
           await kontrollera(page, namn, mobil)
           if (!mobil) await page.setViewportSize({ width: 1440, height: 900 })
+          if (app === 'drive') await provaRadmeny(page, e2e.kolla)
           if (mobil && app === 'drive') {
             const mer = page.getByRole('button', { name: 'Mer', exact: true })
             await mer.click()

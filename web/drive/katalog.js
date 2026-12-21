@@ -218,6 +218,7 @@ export function skapaKatalog({
       knapp.dataset.atgard = åtgärd.id
       knapp.addEventListener('click', (händelse) => {
         händelse.stopPropagation()
+        if (händelse.detail === 0) summary.focus()
         meny.open = false
         påÅtgärd(åtgärd.id, post)
       })
@@ -308,13 +309,28 @@ export function skapaKatalog({
     stängRadmenyer(händelse.target.closest?.('.radmeny') ?? null)
   })
 
-  element.addEventListener('keydown', (händelse) => {
-    if (händelse.key !== 'Escape') return
-    const öppen = händelse.target.closest?.('.radmeny[open]')
-    if (!öppen) return
+  element.addEventListener('focusout', händelse => {
+    const meny = händelse.target.closest('.radmeny[open]')
+    if (meny && !meny.contains(händelse.relatedTarget)) meny.open = false
+  })
+
+  element.addEventListener('keydown', händelse => {
+    const meny = händelse.target.closest('.radmeny')
+    const tangent = händelse.key
+    if (!meny || händelse.ctrlKey || händelse.altKey || händelse.metaKey) return
+    if (tangent === 'Escape' && meny.open) {
+      meny.querySelector('summary').focus()
+      meny.open = false
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(tangent)) {
+      meny.open = true
+      const val = [...meny.querySelectorAll('button:enabled')]
+      const i = val.indexOf(händelse.target)
+      if (tangent === 'Home') val[0]?.focus()
+      else if (tangent === 'End') val.at(-1)?.focus()
+      else if (tangent === 'ArrowUp') val[i <= 0 ? val.length - 1 : i - 1]?.focus()
+      else val[(i + 1) % val.length]?.focus()
+    } else return
     händelse.preventDefault()
-    öppen.open = false
-    öppen.querySelector('summary').focus()
   })
 
   // Tangentbordsnavigering: pil upp/ner flyttar fokus mellan rader, Delete

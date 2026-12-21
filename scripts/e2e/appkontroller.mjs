@@ -81,3 +81,20 @@ export async function provaMötesval(page, kolla) {
       el === document.activeElement && el.getAttribute('aria-expanded') === 'false'))
   }
 }
+
+export async function provaRadmeny(page, kolla) {
+  const meny = page.locator('.radmeny').first()
+  await meny.locator('summary').press('Enter')
+  await page.keyboard.press('Tab')
+  const knappar = meny.locator('button')
+  await page.keyboard.press('End')
+  kolla('End når sista åtgärden', await knappar.last().evaluate(el => el === document.activeElement))
+  await knappar.last().press('Tab')
+  kolla('Tab ut ur filens åtgärder stänger menyn', !await meny.evaluate(el => el.open))
+  if (!await meny.evaluate(el => el.open)) await meny.locator('summary').press('Enter')
+  await meny.locator('[data-atgard="byt-namn"]').press('Enter')
+  await page.waitForSelector('#textdialog[open]')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#textdialog', { state: 'hidden' })
+  kolla('Escape efter Byt namn återgår till åtgärderna', await meny.locator('summary').evaluate(el => el === document.activeElement))
+}
