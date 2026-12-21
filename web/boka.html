@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <script src="/teman.js"></script>
+    <link rel="stylesheet" href="/teman.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Boka en tid · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <meta name="theme-color" content="#06605b" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/boka/boka.css" />
+  </head>
+  <body class="kontor-app boka-sida">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till ting" aria-label="ting">t<span class="logga-i">i</span>ng</a>
+      <span class="sidtitel">Boka en tid</span>
+    </header>
+
+    <main class="boka-ram">
+      <p id="laddar" class="boka-status" role="status">Laddar…</p>
+
+      <section id="fel" class="boka-kort" hidden>
+        <h1 id="fel-rubrik">Länken fungerar inte</h1>
+        <p id="fel-text" class="boka-damp">Länken är ogiltig eller har stängts av.</p>
+      </section>
+
+      <section id="valj" class="boka-kort boka-brett" hidden>
+        <div class="boka-topp">
+          <div class="boka-rubrikrad">
+            <h1 id="titel"></h1>
+            <p id="vardar" class="boka-damp"></p>
+            <p id="fakta" class="boka-fakta"></p>
+            <p id="beskrivning" class="boka-beskrivning"></p>
+          </div>
+          <div class="boka-zonval">
+            <label for="tidszon">Tidszon</label>
+            <select id="tidszon" class="falt-liten"></select>
+            <p id="zonbesked" class="boka-damp"></p>
+          </div>
+        </div>
+
+        <div class="boka-vaxla">
+          <button id="tidigare" type="button" class="knapp-liten" aria-label="Tidigare dagar">‹</button>
+          <span id="period" class="boka-period" role="status"></span>
+          <button id="senare" type="button" class="knapp-liten" aria-label="Senare dagar">›</button>
+        </div>
+
+        <div id="dagar" class="boka-dagar" role="list"></div>
+        <p id="inga-tider" class="boka-damp" hidden>Inga lediga tider i den här perioden. Prova en senare period.</p>
+
+        <div id="tider-ram" class="boka-tider-ram" hidden>
+          <h2 id="tider-rubrik" class="boka-underrubrik"></h2>
+          <div id="tider" class="boka-tider" role="group" aria-labelledby="tider-rubrik"></div>
+        </div>
+      </section>
+
+      <section id="uppgifter-ram" class="boka-kort" hidden>
+        <h2 class="boka-underrubrik">Dina uppgifter</h2>
+        <p id="vald-tid" class="boka-vald" role="status"></p>
+        <form id="uppgifter" class="boka-form">
+          <div class="faltrad">
+            <label for="namn">Namn</label>
+            <input id="namn" type="text" maxlength="80" required autocomplete="name" />
+          </div>
+          <div class="faltrad">
+            <label for="epost">E-post</label>
+            <input id="epost" type="email" maxlength="200" required autocomplete="email" />
+          </div>
+          <div class="faltrad">
+            <label for="meddelande">Meddelande</label>
+            <textarea id="meddelande" rows="3" maxlength="2000"></textarea>
+          </div>
+          <p id="form-fel" class="dialog-fel" role="alert" hidden></p>
+          <div class="boka-knappar">
+            <button id="avbryt" type="button" class="knapp-liten">Välj en annan tid</button>
+            <button id="bekrafta" type="submit" class="knapp">Bekräfta bokningen</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="klart" class="boka-kort" hidden>
+        <h1 id="klart-rubrik">Tiden är bokad</h1>
+        <p id="klart-tid" class="boka-vald"></p>
+        <p id="klart-text" class="boka-damp"></p>
+        <div class="boka-knappar">
+          <a id="ics" class="knapp-liten" download="bokning.ics">Lägg till i din kalender</a>
+          <button id="boka-om" type="button" class="knapp-liten">Boka om</button>
+          <button id="avboka" type="button" class="knapp-liten knapp-fara">Avboka</button>
+        </div>
+        <p id="klart-lank" class="boka-damp"></p>
+        <p id="klart-fel" class="dialog-fel" role="alert" hidden></p>
+      </section>
+    </main>
+
+    <div id="besked" class="besked" hidden></div>
+
+    <script type="module" src="/boka/app.js"></script>
+  </body>
+</html>

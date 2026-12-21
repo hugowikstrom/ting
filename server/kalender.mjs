@@ -1151,6 +1151,28 @@ function icsRRule(upprepning, heldag) {
   return rad
 }
 
+// En bokningslänk skickar samma möte till båda parter, så att det hamnar
+// rätt även i Outlook eller Google Kalender. Arrangören är kalenderns ägare
+// och gästen den som bokat; en bokning är alltid arrangörens eget möte och
+// behöver därför inte mötesfil():s regler för svar på en inbjudan. Samma
+// vikning, escaping och UID som resten av ics-utbytet, så att en avbokning
+// (METHOD:CANCEL med en högre SEQUENCE) tar bort rätt post hos mottagaren.
+export function bokningsfil(handelse, { metod = 'REQUEST', arrangor = null, gaster = [], sekvens = 0 } = {}) {
+  if (!handelse) return ''
+  const arrangörsadress = adress(arrangor)
+  const rader = [
+    `UID:${handelse.id}@ting`,
+    `SEQUENCE:${Number.isInteger(sekvens) && sekvens >= 0 ? sekvens : 0}`,
+    ...(arrangörsadress ? [`ORGANIZER:mailto:${arrangörsadress}`] : []),
+    ...[...new Set(gaster.map(adress).filter(Boolean))].map((e) => `ATTENDEE;RSVP=FALSE:mailto:${e}`),
+    ...(metod === 'CANCEL' ? ['STATUS:CANCELLED'] : []),
+  ]
+  const kort = genereraICS({ ...handelse, paminnelseMinuter: handelse.paminnelseMinuter ?? null })
+    .replace(/^UID:.*$/m, () => rader.map(vikRad).join('\r\n'))
+  return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ting//kalender//SV\r\nCALSCALE:GREGORIAN\r\nMETHOD:' +
+    metod + '\r\n' + kort + 'END:VCALENDAR\r\n'
+}
+
 export function genereraICSKatalog(handelser) {
   return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ting//kalender//SV\r\nCALSCALE:GREGORIAN\r\n' +
     handelser.map(genereraICS).join('') +

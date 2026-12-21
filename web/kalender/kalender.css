@@ -1111,3 +1111,285 @@
   overflow-wrap: anywhere;
   font-size: .9rem;
 }
+
+/* --- Bokningslänkar och arbetsgrupper ---------------------------------
+   Dialogernas innehåll. Alla färger kommer ur temavariablerna, så listorna
+   följer ljust och mörkt läge och alla teman. */
+
+.bokningslista {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bokningsrad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: var(--linjebredd) solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface-2);
+}
+
+.bokningsrad-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bokningsrad-namn {
+  font-weight: 600;
+}
+
+.bokningsrad-fakta {
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-status);
+  overflow-wrap: anywhere;
+}
+
+.bokningsrad-lank {
+  color: var(--g-primary);
+  font-size: var(--g-font-size-status);
+  overflow-wrap: anywhere;
+}
+
+.bokningsrad-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bokningstider {
+  display: grid;
+  gap: 4px;
+}
+
+.bokningstid-rad {
+  display: grid;
+  grid-template-columns: auto 3.2rem repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.bokningstid-namn {
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-status);
+}
+
+.bokningstid-falt {
+  min-width: 0;
+  padding: 4px 6px;
+  border: var(--linjebredd) solid var(--g-border);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+  color: var(--g-text);
+  font: inherit;
+  font-size: var(--g-font-size-status);
+}
+
+.bokningsresurser {
+  display: grid;
+  gap: 6px;
+}
+
+.bokningsresurs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface-2);
+}
+
+.bokningsresurs-namn {
+  flex: 1;
+  min-width: 0;
+}
+
+.bokningsresurs-valfri {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-status);
+}
+
+.bokningsprofil {
+  padding: 12px;
+  margin-bottom: 16px;
+  border: var(--linjebredd) solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface-2);
+}
+
+.bokningsprofil h3 {
+  margin: 0 0 8px;
+}
+
+.grupplista {
+  display: grid;
+  gap: 12px;
+}
+
+.gruppkort {
+  padding: 12px;
+  border: var(--linjebredd) solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+}
+
+.gruppkort-topp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gruppkort-namn {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.gruppmedlemmar {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gruppmedlem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.gruppmedlem-fakta {
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-status);
+}
+
+.gruppsvar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: var(--linjebredd) solid var(--g-divider);
+}
+
+.gruppsvar .kryssrad {
+  flex: 1 1 100%;
+}
+
+.gruppvy-vaxla {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.gruppvy-vaxla .kalender-period {
+  flex: 1;
+  text-align: center;
+}
+
+.gruppvy {
+  display: grid;
+  grid-template-columns: 3.4rem repeat(var(--gruppvy-kolumner, 1), minmax(80px, 1fr));
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.gruppvy-timmar {
+  display: grid;
+  grid-template-rows: repeat(13, minmax(28px, 1fr));
+  margin-top: 1.6rem;
+}
+
+.gruppvy-timme {
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-status);
+  text-align: right;
+  padding-right: 4px;
+}
+
+.gruppvy-kolumn {
+  display: grid;
+  grid-template-rows: 1.6rem 1fr;
+  min-width: 0;
+}
+
+.gruppvy-namn {
+  font-size: var(--g-font-size-status);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gruppvy-yta {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(13, minmax(28px, 1fr));
+  border: var(--linjebredd) solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+}
+
+.gruppvy-rad {
+  border-bottom: var(--linjebredd) solid var(--g-divider);
+}
+
+.gruppvy-rad:last-child {
+  border-bottom: 0;
+}
+
+.gruppvy-block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--g-primary-container);
+  color: var(--g-text);
+  font-size: var(--g-font-size-status);
+  overflow: hidden;
+}
+
+.gruppvy-block-upptagen {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--g-surface-3),
+    var(--g-surface-3) 5px,
+    var(--g-surface-2) 5px,
+    var(--g-surface-2) 10px
+  );
+}
+
+@media (max-width: 640px) {
+  .bokningstid-rad {
+    grid-template-columns: auto 3.2rem repeat(2, minmax(0, 1fr));
+  }
+
+  .bokningsrad {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Dialogernas .faltrad sträcker ut alla fält till full bredd. Kryssrutorna
+   i bokningslistorna ska behålla sin egen storlek. */
+.bokningsresurs input[type='checkbox'],
+.bokningstid-rad input[type='checkbox'],
+.gruppsvar input[type='checkbox'],
+.bokningsprofil .kryssrad input[type='checkbox'] {
+  width: auto;
+  min-width: 0;
+  flex: 0 0 auto;
+  margin: 0;
+}

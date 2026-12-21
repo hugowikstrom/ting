@@ -195,6 +195,23 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         }
       }
 
+      // Bokningslänkar. Den publika bokningssidan nås utan inloggning —
+      // den enda ytan utöver Drives delningslänkar som gör det, och därför
+      // hanterad här, före autentiseringen. Ursprungsskyddet ovan gäller
+      // oförändrat: sidan ligger på ting:s egen adress, så dess egna
+      // skrivningar bär rätt Origin medan ett formulär på en främmande
+      // sajt fortfarande avvisas. Se server/bokning.mjs.
+      if (stig === '/boka' || stig.startsWith('/boka/') || stig.startsWith('/api/boka/')) {
+        const { hanteraPublikBokning } = await import('./bokning-rutter.mjs')
+        if (await hanteraPublikBokning({ req, res, stig, url, dataDir: data })) return
+        if (stig.startsWith('/api/')) return svara(res, 404, { fel: 'Hittades inte' })
+        if (req.method !== 'GET' && req.method !== 'HEAD') return svara(res, 405, { fel: 'Metoden stöds inte' })
+        // /boka/<token> är en klientsida; tillgångarna under /boka/ har en
+        // filändelse i sista sökvägsdelen och serveras som de är.
+        const sista = stig.split('/').pop() ?? ''
+        return await tjanaStatisk(res, req, webb, sista.includes('.') ? stig : '/boka.html')
+      }
+
       let aktuell = { id: 'system', namn: 'ting', roll: 'admin' }
       if (auth) {
         const offentlig = await auth.hanteraOffentlig(req, res, url, stig)
@@ -1331,6 +1348,11 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         }
 
         return svara(res, 405, { fel: 'Metoden stöds inte' })
+      }
+
+      if (stig.startsWith('/api/bokning/') || stig.startsWith('/api/arbetsgrupper')) {
+        const { hanteraBokning } = await import('./bokning-rutter.mjs')
+        if (await hanteraBokning({ req, res, stig, url, dataDir: data, anvandare: aktuell })) return
       }
 
       if (await hanteraKontor({

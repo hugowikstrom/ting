@@ -1,6 +1,41 @@
 [
   {
     "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Dela en länk och låt andra boka dina lediga tider",
+    "text": "I Kalender skapar du en bokningstyp med längd, öppettider, framförhållning och paus mellan möten, och får en länk att dela. Den som öppnar länken behöver inget konto, ser dina lediga tider i sin egen tidszon, väljer en och skriver namn och e-post. Mötet hamnar i din kalender och båda får en kalenderfil. Tider där du redan har något erbjuds aldrig."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Den som bokat kan avboka och boka om själv",
+    "text": "Bekräftelsen innehåller en egen länk till bokningen. Där går det att välja en ny tid eller avboka, utan att höra av sig. Den gamla tiden blir ledig igen direkt, och en avbokning tar bort mötet ur kalendern. Länken bär en hemlig nyckel som bara gäller den enskilda bokningen."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "Arbetsgrupper visar varandras upptagna tider",
+    "text": "Skapa en arbetsgrupp och bjud in dina närmaste. De svarar själva. Som standard ser gruppen bara att en tid är tagen, aldrig vad det gäller. Den som vill dela mötestitlar och deltagare väljer det själv, och kan ta tillbaka valet. I gruppens kalender står medlemmarna sida vid sida, en dag i taget, så att det syns var alla är lediga samtidigt."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kalender",
+    "rubrik": "En bokningslänk kan gälla flera personer",
+    "text": "En bokningslänk kan ha fler än en person som resurs. Då erbjuds bara tider där alla är lediga, och mötet hamnar hos alla. En resurs kan också vara valfri, och då räcker det att någon av dem är ledig. Ingen kan läggas till utan att själv ha slagit på att få bokas."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "jamforelse",
+    "app": "kalender",
+    "rubrik": "Bokningslänkarna jämförda med Calendly, Cal.com och Microsoft Bookings",
+    "text": "ting klarar nu det vanligaste: flera bokningstyper, egna öppettider, framförhållning, horisont, paus, tidszon hos besökaren, avbokning, ombokning och gemensamma tider för flera personer. Det som fortfarande saknas är bekräftelser och påminnelser med e-post, betalning, frågor i bokningsformuläret och rundgång mellan medarbetare efter arbetsbelastning."
+  },
+  {
+    "datum": "2026-12-21",
     "typ": "rattning",
     "app": "dokument",
     "rubrik": "Innehållsförteckningen bryter sidan som i originalet",
