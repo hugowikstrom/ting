@@ -3,6 +3,37 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 23 · Stora arbetsytor och lokal AI
+
+### Drive
+
+- [x] P1 Behåll länkar efter läsfel, kontrollera synliga versioner vid massval och läs metadata i begränsade omgångar.
+- [x] P2 Markera eller avmarkera en sida i taget.
+- [ ] P1 Upptäck även utbytta objekt på osedda sidor före massåtgärder. Visa ändringarna och låt användaren bekräfta ett nytt urval.
+- [ ] P2 Erbjud sparade kombinationer av etiketter, mappar och datum med en lista över nytillkomna filer sedan senaste besöket. [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/tr/files/tagging.html) kan filtrera filer på etikett.
+
+### Skrivaren
+
+- [x] P1 Stoppa dubbla skapanden, visa läsfel och tillåt nytt försök. Håll långa filnamn inom mobilens bredd.
+- [x] P2 Filtrera och sortera titlar. Sammanfatta, föreslå uppgifter och skapa redigerbara presentationsutkast.
+- [ ] P1 Visa hur mycket av långa dokument som ryms i modellens indata. Erbjud kapitelval och visa varifrån varje påstående kommer. [ONLYOFFICE](https://helpcenter.onlyoffice.com/ai/userguides/ai-in-the-document-editor) sammanfattar textavsnitt.
+- [ ] P2 Låt användaren jämföra ett lokalt AI-utkast med en presentation direkt från rubrikerna som i [Writer](https://help.libreoffice.org/latest/si/text/swriter/01/01160100.html). Markera rubriker som modellen har hoppat över.
+
+### Kalkylark
+
+- [x] P1 Återanvänd nummerformat vid sökning, minska temporära kopior och stoppa dubbla skapanden.
+- [x] P2 Filtrera på titel och sortera med svensk talordning.
+- [ ] P1 Dela upp sökning och stor omräkning så att de går att avbryta. Mät särskilt 400 000 celler, inklistring och sparning med två samtidiga skribenter.
+- [ ] P2 Utgå från [Calcs namngivna områden](https://help.libreoffice.org/latest/ug/text/scalc/guide/value_with_name.html) och tings namnruta. Visa hur ett månadsbokslut påverkas av ändrade indata med en tillfällig beräkning före sparning.
+
+### Mail, Meet, Uppgifter och Presentationer
+
+- [x] P1 Anropa den lokala modellen direkt. Nya kanaler börjar i manuellt läge. Läs aktuell chatt när panelen öppnas igen.
+- [x] P2 Sammanfatta tråden, redigera svarsutkast och överför valda rader från mötet till Uppgifter. [Gemini i Gmail](https://support.google.com/a/users/answer/9260550?hl=en) hjälper med trådar och svar.
+- [ ] P1 Varna om ett svarsutkast innehåller ett nytt löfte eller om en uppgift bygger på en fråga. Visa källmeningen bredvid varje redigerbar rad.
+- [ ] P2 Välj lista, ansvarig och datum per uppgift. Erbjud ångra för hela gruppen och säkert återförsök efter delvis sparning.
+- [ ] P2 [Copilot i PowerPoint](https://support.microsoft.com/en-us/microsoft-365-copilot/prepare-your-presentation-with-microsoft-365-copilot) kan ta med bilder och talaranteckningar. Föreslå illustrationer från det öppna dokumentet och koppla varje bild till ett stycke som går att återbesöka.
+
 ## Varv 22 · Från plan till uppföljning
 
 ### Projekt

@@ -200,6 +200,14 @@ export function skapaSökindex(data, drive) {
     bevakade.get(dirname(sökväg))?.add(sökväg)
   })
   async function sök(app, fråga, dagar) {
+    if (app === 'alla') {
+      // Återanvänd samma behörighetsfilter som vid en enskild sökning.
+      const appar = [...Object.keys(källor), 'drive', 'mail']
+      const svar = await Promise.allSettled(appar.map(id => sök(id, fråga, dagar)))
+      return svar.map((del, i) => del.status === 'fulfilled'
+        ? { app: appar[i], träffar: del.value }
+        : { app: appar[i], fel: true })
+    }
     if (!Object.hasOwn(källor, app) && !['drive', 'mail'].includes(app)) {
       throw Object.assign(new Error('Okänd app'), { status: 400 })
     }
@@ -216,9 +224,9 @@ export function skapaSökindex(data, drive) {
         delar: [{ text: b.text.normalize() }] }, ord[0])).filter(Boolean)
     }
     if (app === 'drive') {
-      const objekt = await drive.sökFilnamn(ord, sedan)
+      const objekt = await drive.sökFiler(ord, sedan)
       return objekt.slice(0, 11).map(p => utdrag({ titel: p.namn,
-        väg: '/api/drive/objekt/' + p.id + '/innehall', delar: [{ text: p.namn.normalize() }] }, ord[0]))
+        väg: '/api/drive/objekt/' + p.id + '/innehall', delar: [{ text: p.namn.normalize() }, { text: p.text, plats: 'Textfil' }] }, ord[0]))
     }
     const native = ['dokument', 'ark', 'presentation'].includes(app)
     if (native) await drive.init()

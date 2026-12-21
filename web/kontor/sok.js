@@ -49,7 +49,7 @@ export function monteraSökning(rad, konto) {
   dialog.innerHTML = `
     <div><h2 id="kontorsrubrik">Sök i ting</h2><button type="button">Stäng</button></div>
     <form role="search">
-      <input type="search" aria-label="Sök i ting" placeholder="Namn eller sökord" maxlength="100" autofocus required>
+      <input type="search" aria-label="Sök i ting" placeholder="Sök i namn och innehåll" maxlength="100" autofocus required>
       <button>Sök</button>
     </form>
     <div class="sokfilter">
@@ -59,6 +59,7 @@ export function monteraSökning(rad, konto) {
         <option value="30">Senaste 30 dagarna</option><option value="365">Senaste året</option>
       </select>
     </div>
+    <small>Bläddra med ↑ och ↓. Öppna med Enter.</small>
     <p role="status"></p>
     <section aria-label="Sökresultat"></section>`
   document.body.append(dialog)
@@ -71,8 +72,10 @@ export function monteraSökning(rad, konto) {
   app.onchange = tid.onchange = () => {
     if (fält.value.trim()) dialog.querySelector('form').requestSubmit()
   }
+  let väntetid
   let pågående
   function rensa() {
+    clearTimeout(väntetid)
     pågående?.abort()
     resultat.replaceChildren()
     status.textContent = ''
@@ -91,8 +94,29 @@ export function monteraSökning(rad, konto) {
     fält.value = ''
     knapp.focus()
   }
-  dialog.onkeydown = event => event.stopPropagation()
-  fält.oninput = rensa
+  dialog.onkeydown = event => {
+    event.stopPropagation()
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return
+    const länk = resultat.contains(event.target)
+    if (!länk && event.target !== fält) return
+    const länkar = [...resultat.querySelectorAll('a')]
+    if (!länkar.length) return
+    const i = länkar.indexOf(event.target)
+    let mål
+    if (event.key === 'ArrowDown') mål = länkar[i + 1] ?? fält
+    if (event.key === 'ArrowUp') mål = i === 0 ? fält : länkar[i - 1] ?? länkar.at(-1)
+    if (länk && event.key === 'Home') mål = länkar[0]
+    if (länk && event.key === 'End') mål = länkar.at(-1)
+    if (!mål) return
+    event.preventDefault()
+    mål.focus()
+  }
+  fält.oninput = event => {
+    rensa()
+    if (!window.lokalBas && !event.isComposing && fält.value.trim().length >= 2) {
+      väntetid = setTimeout(() => dialog.querySelector('form').requestSubmit(), 300)
+    }
+  }
   dialog.querySelector('form').onsubmit = async event => {
     event.preventDefault()
     rensa()
@@ -107,17 +131,33 @@ export function monteraSökning(rad, konto) {
     const fel = []
     let antal = 0
     let begränsat = false
-    const urval = window.lokalBas ? källor(fråga) : sökappar
-      .filter(([id]) => !app.value || app.value === id)
-      .map(([id, namn]) => [namn, '/api/sok/' + id + '?' + new URLSearchParams({ q: fråga, dagar: tid.value }),
-        data => data.träffar.map(t => [t.titel, t.väg, t])])
-    await Promise.all(urval.map(async ([namn, adress, välj]) => {
+    const parametrar = new URLSearchParams({ q: fråga, dagar: tid.value })
+    async function hämta(adress) {
+      const svar = await fetch(adress, { signal })
+      if (!svar.ok) throw new Error()
+      return svar.json()
+    }
+    let samlat
+    if (!window.lokalBas && !app.value) {
+      try {
+        samlat = (await hämta('/api/sok/alla?' + parametrar)).träffar
+      } catch {
+        // Vid ett tillfälligt avbrott kan enskilda appar fortfarande svara.
+        if (signal.aborted) return
+      }
+    }
+    const urval = window.lokalBas
+      ? källor(fråga).map(([namn, adress, välj]) => [namn, async () => välj(await hämta(adress))])
+      : sökappar.filter(([id]) => !app.value || app.value === id).map(([id, namn]) => [namn, async () => {
+        const grupp = samlat ? samlat.find(g => g.app === id) : await hämta('/api/sok/' + id + '?' + parametrar)
+        if (!grupp || grupp.fel) throw new Error()
+        return grupp.träffar.map(t => [t.titel, t.väg, t])
+      }])
+    await Promise.all(urval.map(async ([namn, välj]) => {
       const grupp = document.createElement('div')
       resultat.append(grupp)
       try {
-        const svar = await fetch(adress, { signal })
-        if (!svar.ok) throw new Error()
-        const träffar = välj(await svar.json())
+        const träffar = await välj()
         if (!träffar.length || signal.aborted) return
         const rubrik = document.createElement('h3')
         rubrik.textContent = namn
