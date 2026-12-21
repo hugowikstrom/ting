@@ -887,7 +887,8 @@ function läsFormer(nod, ctx, sidbredd, iText = false) {
       : 0
     let ruta = null
     if (iText && bredd > 0 && bredd < sidbredd &&
-        ['wrapSquare', 'wrapTight', 'wrapThrough'].some(namn => forsta(ankare, namn))) {
+        ['wrapSquare', 'wrapTight', 'wrapThrough', 'wrapNone']
+          .some(namn => forsta(ankare, namn))) {
       const placering = forsta(ankare, 'positionH')
       const justering = forsta(placering, 'align')?.text?.trim()
       const x = tal(forsta(placering, 'posOffset')?.text, 0) / EMU_PER_PX
@@ -898,6 +899,10 @@ function läsFormer(nod, ctx, sidbredd, iText = false) {
         hojd: Math.round(tal(attribut(extent, 'cy'), 0) / EMU_PER_PX),
         avstand: Math.round(tal(attribut(ankare, höger ? 'distL' : 'distR'), 114300) / EMU_PER_PX),
       }
+      // En form med wrapNone ligger bakom eller framför texten och tar
+      // ingen höjd i Words flöde. Räknas dess stycken som vanliga block blir
+      // sidan för full och innehållet knuffas till nästa sida.
+      if (forsta(ankare, 'wrapNone')) ruta.utanSvep = true
     }
     for (const p of barn(txbx, 'p')) {
       const info = läsParagraph(p, ctx)
@@ -1127,6 +1132,12 @@ export function lasDocx(buffer, { titel = '' } = {}) {
       // efter — som i Word.
       if (info.sidbrytningFöre) blocks.push({ typ: 'sidbrytning' })
       if (info.runs.length || info.bilder.length === 0) blocks.push(info.block)
+      // Ett rent bildstycke saknar textblock som kan bära styckets avstånd,
+      // så bilden bär det i stället. Räkna det en gång även vid flera bilder.
+      if (!info.runs.length && info.bilder.length) {
+        if (info.block.luftFore) info.bilder[0].luftFore = info.block.luftFore
+        if (info.block.luftEfter) info.bilder.at(-1).luftEfter = info.block.luftEfter
+      }
       blocks.push(...info.bilder)
       if (info.sidbrytning && !info.sidbrytningFöre) blocks.push({ typ: 'sidbrytning' })
     } else if (namn === 'tbl') {

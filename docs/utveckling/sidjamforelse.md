@@ -188,16 +188,97 @@ den **26 av 51**: de tre adressraderna i flödet är i dag just det som knuffar
 rätt antal rader till sidan 2, så förteckningens tre sidor faller när de
 försvinner. Den hör alltså ihop med resten av modellen och togs tillbaka.
 
+## Varv: modellen är intagen trots att måttet gick ned
+
+**29 av 51 före, 22 av 51 efter. Måttet gick alltså NED med sju sidor, och
+det är avsiktligt.** Sidantalet är oförändrat 51. `node --test` 733 gröna,
+`npm run e2e:dokument` 136 gröna.
+
+Läs inte 22 som en försämring. De 29 vilade på att Skrivaren räknade fel på
+två håll samtidigt: den summerade styckeluft som förlagan kollapsar, och den
+gjorde rubriker, tomma rader, bilder och fotnoter för korta. Felen tog ut
+varandra på 29 sidor och gick isär på 22. Nu räknar varje del rätt för sig,
+och blockens lägen följer förlagans rader i stället för att råka hamna rätt.
+
+Mätt belägg, alla sex delarna påslagna:
+
+- **Sidorna 5–22 stämmer i en följd** (tidigare 5–26, men med fel mått i
+  botten), plus 25, 26, 46 och 51.
+- `var/sid/plats.mjs 5`: rubriken står på 0 mot förlagans 0,7, nästa stycke
+  på 32,1 mot 32,7, sedan 84 mot 84,7, 167,1 mot 168, 217,1 mot 217,7,
+  281,8 mot 282 och 375,9 mot 375,3 — under en bildpunkt hela vägen.
+- `var/sid/plats.mjs 2`: försättsbladet lämnar nu ifrån sig precis en tom rad
+  till sidan 2, som förlagan. Rubriken Contents har bläckkant på 27,3 mot
+  förlagans 27,1, den mindre rubriken på 90,4 mot 88,8.
+- Förut låg sidan 20 29,7 px för högt, exakt summan av en saknad tom rad och
+  fyra för korta.
+- Sidan 27 skiljer två ord, sidan 23 en rad, sidorna 2–4 en rad i
+  förteckningen. Närheten på de tre förteckningssidorna är 0,93–0,96.
+
+Delarna kan inte tas in var för sig — det är mätt, inte antaget:
+
+| Steg | Exakta |
+| --- | --- |
+| Före varvet | 29 av 51 |
+| Bara kollapsande styckeluft | 20 av 51 |
+| + bildens luft och radruta | 20 av 51 |
+| + radfaktor på rubriker och tomma rader | 18 av 51 |
+| + noternas radhöjd | 22 av 51 |
+| Radfaktor och noter utan kollapsen | 20 av **52** |
+| Bara `wrapNone`-formen | 26 av 51 |
+| **Alla sex** | **22 av 51** |
+
+### Delarna
+
+1. **Luften mellan två block är den största av det förras luft efter och det
+   nästas luft före, inte summan.** CSS kollapsar redan så; det var bara
+   pagineringen i `web/dokument/utskrift.js` som summerade. Den drar nu av
+   `Math.min(blockets luft före, föregående blocks luft efter)`. Belägg:
+   sidan 28 ger 17,7 pt mellan ett stycke med 8 pt efter och en Rubrik 1 med
+   18 pt före (summan vore 26), sidan 24 ger 7,95 pt mellan 8 och 6 pt.
+2. **Ett rent bildstycke bär styckets luft.** Bildstyckena anger 120 twips
+   före och efter. Läsaren förde bara över dem inne i tabellceller, inte i
+   brödtexten.
+3. **En infogad bild står i en radruta** och får 2,7 px över och 4,8 px
+   under: radens halva radmellanrum och nedhänget i brödtextens grad. Mätt på
+   sidan 27.
+4. **Rubriker och tomma rader räknas om mot snittets radhöjd**, precis som
+   stycken. Omräkningen gällde förut bara `typ === 'stycke'` med text, så en
+   Rubrik 1 på 16 pt blev 25,6 px mot förlagans 28,1 och en tom rad på 11 pt
+   blev 16,9 px mot 19,3.
+5. **Noternas rad mäts ur notstilen.** `footnote text` i filen är Arial
+   7,5 pt med enkelt radavstånd, alltså 11,5 px per rad. `.dok-noter` i CSS
+   ger `line-height: 1.25` och Skrivaren satte 14,4 px, så notblocket blev
+   21 px för högt och stal en rad på varje sida med noter.
+6. **En form förankrad med `wrapNone` tar ingen höjd i flödet.** Den ligger
+   bakom eller framför texten och hör till sidan den är förankrad i.
+   `läsFormer` gav förut bara former med `wrapSquare`, `wrapTight` eller
+   `wrapThrough` ett ankare, så försättsbladets adressform blev tre vanliga
+   stycken mitt i flödet. Nu märks formen med `utanSvep`, saneringen släpper
+   igenom flaggan, textrutan får `data-flyt="form"` och pagineringen hoppar
+   över den helt: den får varken ta höjd eller bryta sidan, till skillnad
+   från en flytande bild.
+
 ### Ordningen för nästa varv
 
-1. Ta in alla sex delarna i ett steg — luftmodellens fem plus
-   `wrapNone`-formen — och mät. Delarna håller varandra uppe: var och en för
-   sig mäter sämre, vilket är belagt ovan.
-2. Räkna ut hur många tomma rader förlagan lämnar till sidan 2. Rubriken
-   Contents har sin bläckkant på 92,3 px där, vilket svarar mot omkring fyra
-   tomma rader. Stämmer det inte med Skrivarens 42 tomma stycken på
-   försättsbladet är de tomma radernas grad fel läst: kontrollera
-   `stycketeckenGrad` mot `w:rPr` i styckets `w:pPr` för blocken 0–16 mot
-   20–47.
-3. Sidan 23 saknar en rad och sidan 27 två ord med hela modellen påslagen.
-   Det är finjustering av bildens radruta, inte en ny orsak.
+1. **Förteckningens sidor 2–4 saknar en rad var.** Alla tre är nu nära
+   (0,93–0,96) och felet är detsamma: förteckningen börjar 4,4 px för långt
+   ned på sidan 2, så den trettiofjärde raden inte ryms. Orsaken ligger i den
+   mindre rubriken Contents (block 49: stil Normal, egen grad 16 pt Calibri,
+   `w:line="259"`, alltså radavstånd 1,08). Skrivaren ger den
+   16 pt × 1,08 × 1,2207 = 28,1 px; i förlagan tar den omkring 25,3 px
+   (bläckkant 88,8 px, förteckningens första rad 112,7 px med 1,27 px
+   bläckmarginal). Antingen gäller Calibris radfaktor inte vid `lineRule`
+   under 1,15, eller också bär elementet fel grad. Mät med
+   `var/sid/plats.mjs 2` innan någon faktor ändras: 34 rader behöver 746 px
+   och sidan har 752,6 px om förteckningen börjar på 111,4 px.
+2. **Sidan 23 saknar en rad** och **sidan 27 två ord** ("clears an"). Det är
+   finjustering av bildens radruta (2,7 px över och 4,8 px under), inte en ny
+   orsak. Jämför blockens lägen med `var/sid/plats.mjs 23 27` mot förlagan
+   innan måtten ändras.
+3. **Sidan 5 bryter stycket Circularity efter fyra rader** fast alla fem
+   ryms: 658 px + 5 × 19,3 = 754,5 px och noterna börjar först på 768 px.
+   Pagineringens `reserv` för notlistan räknas med `notHöjd`, som troligen
+   ännu inte känner till notstilens radhöjd från del 5.
+4. Kvar därefter: sidorna 31–45 och 48–50, de två största blocken. De ligger
+   mellan hårda sidbrytningar och kan tas var för sig.

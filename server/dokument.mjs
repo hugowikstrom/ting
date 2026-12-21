@@ -317,6 +317,7 @@ function saneraBlock(block, djup = 0) {
     yta.ankare = {
       id: ruta.id, sida: ruta.sida, bredd: heltal(ruta.bredd, 1, 2000, 100),
       hojd: heltal(ruta.hojd, 0, 2000, 0), avstand: heltal(ruta.avstand, 0, 200, 12),
+      ...(ruta.utanSvep === true ? { utanSvep: true } : {}),
     }
   }
   if (block.typ === 'stycke') {

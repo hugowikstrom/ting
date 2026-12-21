@@ -11,6 +11,14 @@ function px(pt) {
   return Number(pt) * PT_I_PX
 }
 
+// Luften mellan två block är den största av det förras luft efter och det
+// nästas luft före, inte summan: så lägger både Word och webbläsaren ut dem.
+// Pagineringen måste räkna likadant, annars bryter den sidan tidigare än den
+// ritade sidan faktiskt tar slut.
+function styckeluft(element, kant) {
+  return Number.parseFloat(getComputedStyle(element)[kant]) || 0
+}
+
 function höjdMedMarginal(element, z) {
   const rekt = element.getBoundingClientRect()
   const stil = getComputedStyle(element)
@@ -178,6 +186,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
   if (!Number.isFinite(tillgänglig) || tillgänglig <= 100) return 1
 
   let kursor = 0
+  let föregåendeBotten = 0
   let sidnoter = []
   // Hur långt ned på sidan en flytande bild når. Texten löper bredvid den,
   // så sidans verkliga botten är den av de två som ligger lägst.
@@ -202,6 +211,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     rot.insertBefore(spacer, före)
     kursor = 0
     flytSlut = 0
+    föregåendeBotten = 0
     sidnoter = []
   }
 
@@ -221,12 +231,17 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     // flödet; räknas den som ett block blir sidan för tidigt full. Den
     // måste ändå rymmas på sidan, annars sticker den ut under sidfoten.
     if (barn.dataset?.flyt) {
+      // En form utan textsvep är ritad över sidan på sin egen plats. Den
+      // hör till sidan den är förankrad i och får varken ta höjd i flödet
+      // eller bryta sidan, till skillnad från en flytande bild.
+      if (barn.dataset.flyt === 'form') continue
       const flytHöjd = höjdMedMarginal(barn, z)
       if (kursor > 0 && kursor + flytHöjd > tillgänglig) lägg(barn)
       flytSlut = Math.max(flytSlut, kursor + flytHöjd)
       continue
     }
-    const blockHöjd = höjdMedMarginal(barn, z)
+    const blockHöjd = höjdMedMarginal(barn, z) -
+      Math.min(styckeluft(barn, 'marginTop'), föregåendeBotten)
     const egnaNoter = noter?.perBlock.get(barn) ?? []
     const reserv = noter ? notHöjd(noter.global, [...sidnoter, ...egnaNoter], z) : 0
 
@@ -291,6 +306,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       if (start) {
         sidnoter.push(...egnaNoter)
         kursor = blockHöjd - rader[start].höjd
+        föregåendeBotten = styckeluft(barn, 'marginBottom')
         continue
       }
     }
@@ -335,6 +351,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
         påSidan += 1
       }
       sidnoter.push(...egnaNoter)
+      föregåendeBotten = styckeluft(barn, 'marginBottom')
       continue
     }
 
@@ -344,6 +361,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     }
 
     kursor += blockHöjd
+    föregåendeBotten = styckeluft(barn, 'marginBottom')
     sidnoter.push(...egnaNoter)
   }
 
