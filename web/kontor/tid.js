@@ -106,12 +106,15 @@ export function veckodagsnamn(varde, { kort = false } = {}) {
   return (kort ? VECKODAGAR_KORTA : VECKODAGAR)[dag - 1]
 }
 
+let kortDatum, långtDatum
+
 export function formateraDatum(varde, { kort = false, veckodag: medVeckodag = false } = {}) {
   const datum = frånDatumsträng(varde)
   if (!datum) return ''
-  const text = new Intl.DateTimeFormat('sv-SE', kort
-    ? { day: 'numeric', month: 'short' }
-    : { day: 'numeric', month: 'long', year: 'numeric' }).format(datum)
+  const format = kort
+    ? (kortDatum ??= new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short' }))
+    : (långtDatum ??= new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }))
+  const text = format.format(datum)
   return medVeckodag ? `${veckodagsnamn(varde, { kort: true })} ${text}` : text
 }
 

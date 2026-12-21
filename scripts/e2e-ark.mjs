@@ -1,3 +1,4 @@
+import { testaTitellista } from './e2e/titellista.mjs'
 import { testaSamredigering } from './e2e/ark-samtidigt.mjs'
 import { testaOds } from './e2e-ods.mjs'
 import { testaArkMeny, testaUtskrift } from './e2e/ark-meny.mjs'
@@ -580,6 +581,7 @@ async function main() {
   const fel = []
 
   try {
+    await testaTitellista(browser, bas, 'ark')
     await testaOds(browser, bas)
     await testaSamredigering(browser, bas)
     await provaAnalys(browser, bas)

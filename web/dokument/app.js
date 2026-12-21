@@ -1,3 +1,4 @@
+import { skapaTitellista } from '../kontor/titellista.js'
 import '../film.js'
 import { api, jsonKropp, kvitteraKopia } from '../kontor/api.js'
 import { initieraAI } from '../kontor/ai.js'
@@ -19,6 +20,7 @@ initieraAI({ app: 'dokument' })
 
 const startvy = document.querySelector('#startvy')
 const dokumentlista = document.querySelector('#dokumentlista')
+const visaTitlar = skapaTitellista(dokumentlista, skapaDokumentrad, 'Inga dokument än.')
 const nyttKnapp = document.querySelector('#nytt-dokument')
 const redigerareEl = document.querySelector('#redigerare')
 const titelFalt = document.querySelector('#titel')
@@ -341,72 +343,73 @@ function påÄndring(typ = 'text') {
 // --- Startvyn -------------------------------------------------------
 
 async function visaStart() {
+  visaTitlar(null)
   startvy.hidden = false
   redigerareEl.hidden = true
   verktygsrad.hidden = true
   titelFalt.hidden = true
   document.title = 'Dokument · ting'
 
-  const { svar, data } = await api('/api/dokument')
-  if (!svar.ok) {
-    dokumentlista.replaceChildren(Object.assign(document.createElement('p'), {
-      className: 'tom-lista',
-      textContent: 'Kunde inte läsa dokumentlistan.',
-    }))
+  dokumentlista.textContent = 'Läser dokument…'
+  const { svar, data } = await api('/api/dokument').catch(() => ({}))
+  if (!svar?.ok || !Array.isArray(data?.dokument)) {
+    const igen = document.createElement('button')
+    igen.type = 'button'
+    igen.className = 'knapp'
+    igen.textContent = 'Försök igen'
+    igen.addEventListener('click', visaStart)
+    dokumentlista.replaceChildren('Kunde inte läsa dokumentlistan. ', igen)
     return
   }
-  ritaDokumentlista(data.dokument ?? [])
+  visaTitlar(data.dokument)
 }
 
-function ritaDokumentlista(lista) {
-  dokumentlista.replaceChildren()
-  if (!lista.length) {
-    dokumentlista.append(Object.assign(document.createElement('p'), {
-      className: 'tom-lista',
-      textContent: 'Inga dokument än.',
-    }))
-    return
-  }
+function skapaDokumentrad(post) {
+  const rad = document.createElement('div')
+  rad.className = 'dokumentrad'
 
-  for (const post of lista) {
-    const rad = document.createElement('div')
-    rad.className = 'dokumentrad'
+  const namn = document.createElement('button')
+  namn.type = 'button'
+  namn.className = 'dokumentrad-namn'
+  namn.textContent = post.titel || 'Namnlös'
+  namn.addEventListener('click', () => {
+    window.location.href = `/dokument?id=${encodeURIComponent(post.id)}`
+  })
 
-    const namn = document.createElement('button')
-    namn.type = 'button'
-    namn.className = 'dokumentrad-namn'
-    namn.textContent = post.titel || 'Namnlös'
-    namn.addEventListener('click', () => {
-      window.location.href = `/dokument?id=${encodeURIComponent(post.id)}`
-    })
+  const tid = document.createElement('span')
+  tid.className = 'dokumentrad-tid'
+  tid.textContent = datum(post.andrad)
 
-    const tid = document.createElement('span')
-    tid.className = 'dokumentrad-tid'
-    tid.textContent = datum(post.andrad)
+  const bort = document.createElement('button')
+  bort.type = 'button'
+  bort.className = 'knapp-liten farlig'
+  bort.textContent = 'Ta bort'
+  bort.addEventListener('click', async () => {
+    const ok = await bekräfta({ titel: 'Ta bort dokument', text: `Ta bort "${post.titel || 'Namnlös'}"?` })
+    if (!ok) return
+    bort.disabled = true
+    const resultat = await api(`/api/dokument/${post.id}`, { method: 'DELETE' }).catch(() => ({}))
+    if (!resultat.svar?.ok) {
+      bort.disabled = false
+      besked.visa(resultat.data?.fel ?? 'Kunde inte ta bort dokumentet.')
+      return
+    }
+    await visaStart()
+  })
 
-    const bort = document.createElement('button')
-    bort.type = 'button'
-    bort.className = 'knapp-liten farlig'
-    bort.textContent = 'Ta bort'
-    bort.addEventListener('click', async () => {
-      const ok = await bekräfta({ titel: 'Ta bort dokument', text: `Ta bort "${post.titel || 'Namnlös'}"?` })
-      if (!ok) return
-      const resultat = await api(`/api/dokument/${post.id}`, { method: 'DELETE' })
-      if (!resultat.svar.ok) {
-        besked.visa(resultat.data?.fel ?? 'Kunde inte ta bort dokumentet.')
-        return
-      }
-      await visaStart()
-    })
-
-    rad.append(namn, tid, bort)
-    dokumentlista.append(rad)
-  }
+  rad.append(namn, tid, bort)
+  return rad
 }
+
+let skapar = false
+window.addEventListener('pageshow', () => { skapar = false })
 
 async function nyttDokument() {
-  const { svar, data } = await api('/api/dokument', jsonKropp({ titel: '' }, 'POST'))
-  if (!svar.ok) {
+  if (skapar) return
+  skapar = true
+  const { svar, data } = await api('/api/dokument', jsonKropp({ titel: '' }, 'POST')).catch(() => ({}))
+  if (!svar?.ok || !data?.id) {
+    skapar = false
     besked.visa(data?.fel ?? 'Kunde inte skapa dokumentet.')
     return
   }

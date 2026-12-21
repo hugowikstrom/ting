@@ -220,6 +220,12 @@
   gap: 2px;
 }
 
+/* Behåll alla knappar i tabbordningen men vänta med layout utanför vyn. */
+.uppgiftslista:has(> :nth-child(100)) > .uppgift-rad {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 44px;
+}
+
 .uppgift-rad {
   display: flex;
   align-items: flex-start;

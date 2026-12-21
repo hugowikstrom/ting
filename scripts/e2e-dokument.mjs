@@ -1,3 +1,4 @@
+import { testaTitellista } from './e2e/titellista.mjs'
 // E2E för skrivarens kärna: skriva, rubrik, lista, fet, justering,
 // ångra/gör om, spara, ladda om, Drive-länk och versionskonflikt.
 //
@@ -35,6 +36,7 @@ async function main() {
   const { page } = await e2e.nySida(browser)
 
   try {
+    await testaTitellista(browser, server.bas, 'dokument')
     await page.goto(`${server.bas}/dokument`)
     await page.waitForSelector('#nytt-dokument')
     e2e.kolla('startvyn visas', (await page.textContent('#startvy h1')).trim() === 'Skrivaren')

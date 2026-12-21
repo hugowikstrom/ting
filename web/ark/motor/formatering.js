@@ -141,12 +141,22 @@ function valutaSuffixAv(karna) {
   return ut.trim()
 }
 
+// Samma talformat används ofta för hela kolumner, även vid sökning.
+const talformat = new Map()
+
 function svensktTal(varde, minDecimaler, maxDecimaler, gruppering) {
-  return new Intl.NumberFormat('sv-SE', {
-    minimumFractionDigits: minDecimaler,
-    maximumFractionDigits: maxDecimaler,
-    useGrouping: gruppering,
-  }).format(varde)
+  const nyckel = `${minDecimaler}/${maxDecimaler}/${gruppering}`
+  let format = talformat.get(nyckel)
+  if (!format) {
+    format = new Intl.NumberFormat('sv-SE', {
+      minimumFractionDigits: minDecimaler,
+      maximumFractionDigits: maxDecimaler,
+      useGrouping: gruppering,
+    })
+    if (talformat.size >= 64) talformat.delete(talformat.keys().next().value)
+    talformat.set(nyckel, format)
+  }
+  return format.format(varde)
 }
 
 function formateraVaraktighet(serie, format) {

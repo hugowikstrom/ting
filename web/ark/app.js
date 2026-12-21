@@ -1,3 +1,4 @@
+import { skapaTitellista } from '../kontor/titellista.js'
 import { förenaBöcker } from './struktur.js'
 import { skapaNärvaro } from './narvaro.js'
 import { cellskillnader, jämförCeller, uppdateraBlad } from './sammanfoga.js'
@@ -21,6 +22,7 @@ const rutnatRot = document.querySelector('#rutnat')
 const formelradEl = document.querySelector('.formelrad')
 const startvy = document.querySelector('#startvy')
 const arklista = document.querySelector('#arklista')
+const visaTitlar = skapaTitellista(arklista, skapaArkrad, 'Inga kalkylark än.')
 const titelFalt = document.querySelector('#titel')
 const sparatFalt = document.querySelector('#sparat')
 const urvalsstatus = document.querySelector('#urvalsstatus')
@@ -124,6 +126,7 @@ function visaBesked(text) {
 // --- Startvyn -------------------------------------------------------
 
 async function visaStart() {
+  visaTitlar(null)
   startvy.hidden = false
   rutnatRot.hidden = true
   titelFalt.value = ''
@@ -138,49 +141,45 @@ async function visaStart() {
     arklista.replaceChildren('Kunde inte läsa listan över kalkylark. ', igen)
     return
   }
-  ritaArklista(data.ark)
+  visaTitlar(data.ark)
 }
 
-function ritaArklista(ark) {
-  arklista.replaceChildren()
-  if (!ark.length) {
-    const tom = document.createElement('p')
-    tom.className = 'tom-lista'
-    tom.textContent = 'Inga kalkylark än.'
-    arklista.append(tom)
-    return
-  }
+function skapaArkrad(ettArk) {
+  const rad = document.createElement('div')
+  rad.className = 'arkrad'
 
-  for (const ettArk of ark) {
-    const rad = document.createElement('div')
-    rad.className = 'arkrad'
+  const namn = document.createElement('button')
+  namn.type = 'button'
+  namn.className = 'arkrad-namn'
+  namn.textContent = ettArk.titel || 'Namnlös'
+  namn.addEventListener('click', () => {
+    window.location.href = `/ark?id=${encodeURIComponent(ettArk.id)}`
+  })
 
-    const namn = document.createElement('button')
-    namn.type = 'button'
-    namn.className = 'arkrad-namn'
-    namn.textContent = ettArk.titel || 'Namnlös'
-    namn.addEventListener('click', () => {
-      window.location.href = `/ark?id=${encodeURIComponent(ettArk.id)}`
-    })
+  const tid = document.createElement('span')
+  tid.className = 'arkrad-tid'
+  tid.textContent = klockslag(ettArk.andrad)
 
-    const tid = document.createElement('span')
-    tid.className = 'arkrad-tid'
-    tid.textContent = klockslag(ettArk.andrad)
+  const bort = document.createElement('button')
+  bort.type = 'button'
+  bort.className = 'arkrad-bort'
+  bort.textContent = 'Ta bort'
+  bort.addEventListener('click', async () => {
+    const ok = await bekräfta({ titel: 'Ta bort kalkylark', text: `Ta bort "${ettArk.titel || 'Namnlös'}"?` })
+    if (!ok) return
+    bort.disabled = true
+    const { svar, data } = await api(`/api/ark/${ettArk.id}`, { method: 'DELETE' }).catch(() => ({}))
+    if (!svar?.ok) {
+      bort.disabled = false
+      visaBesked(data?.fel ?? 'Kunde inte ta bort kalkylarket.')
+      return
+    }
+    document.querySelector('#importfel').hidden = true
+    await visaStart()
+  })
 
-    const bort = document.createElement('button')
-    bort.type = 'button'
-    bort.className = 'arkrad-bort'
-    bort.textContent = 'Ta bort'
-    bort.addEventListener('click', async () => {
-      const ok = await bekräfta({ titel: 'Ta bort kalkylark', text: `Ta bort "${ettArk.titel || 'Namnlös'}"?` })
-      if (!ok) return
-      await api(`/api/ark/${ettArk.id}`, { method: 'DELETE' })
-      visaStart()
-    })
-
-    rad.append(namn, tid, bort)
-    arklista.append(rad)
-  }
+  rad.append(namn, tid, bort)
+  return rad
 }
 
 // --- Kalkylarket ----------------------------------------------------
@@ -542,13 +541,19 @@ window.addEventListener('online', öppnaStröm)
 window.addEventListener('pageshow', e => { if (e.persisted) öppnaStröm() })
 window.addEventListener('pagehide', () => es?.close())
 
+let skapar = false
+window.addEventListener('pageshow', () => { skapar = false })
+
 async function skapaTomt() {
+  if (skapar) return
+  skapar = true
   const { svar, data } = await api('/api/ark', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ titel: '' }),
-  })
-  if (!svar.ok) {
+  }).catch(() => ({}))
+  if (!svar?.ok || !data?.id) {
+    skapar = false
     visaBesked('Kunde inte skapa kalkylarket.')
     return
   }
