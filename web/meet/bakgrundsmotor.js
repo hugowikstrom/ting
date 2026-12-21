@@ -131,8 +131,6 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     if (fanns) return fanns
     const bild = new Image()
     bild.decoding = 'async'
-    // Bilden ligger bakom sessionen, så den måste hämtas med kakan.
-    bild.crossOrigin = 'use-credentials'
     bild.addEventListener('error', () => {
       // En borttagen eller nekad bild ska inte låsa rutan i enfärgat grått
       // för alltid. Säg till, och låt läget falla tillbaka på oskärpa.
