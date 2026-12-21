@@ -325,6 +325,36 @@ snitt som finns installerat, så att bläckkanterna går att jämföra.
 **Bildjämförelsen är det nya verktyget att använda** när `plats.mjs` inte
 räcker: den är oberoende av snittmetrik och visar drift över en hel sida.
 
+## Varv: luften före sidans första block faller också bort
+
+**27 av 51 före, 29 av 51 efter.** Sidantalet är oförändrat 51.
+`node --test` 733 gröna, `npm run e2e:dokument` 136 gröna.
+
+Träffar: **2–26 i en följd**, plus 46, 47, 48 och 51. Måttet är nu lika högt
+som före hela omläggningen, men med rätt orsaker och med 25 sidor i följd i
+stället för utspridda träffar.
+
+Samma regel som för luften efter sidans sista block gäller åt andra hållet:
+Word låter inte ett styckes avstånd före skjuta ned texten från sidans
+överkant. Sidan 47 visade det tydligt. Rubriken "Cashflow illustrated" bär
+24 px luft före sig, och pagineringen räknade in den trots att sidan börjar
+där. Utfyllnaden före bildtexten "Accumulated cash flow forecast…" blev
+därför 9,76 px i stället för 33,8 px, och bildtexten knuffades till sidan 48
+fast den rymdes med 14 px till godo. Förlagan har den på sidan 47, med
+bläckkant på 831,3 px.
+
+Rättningen är tvådelad:
+
+- Pagineringen drar av blockets egen luft före när blocket är sidans
+  första, och utfyllnaden krymper med samma mått, så det ritade blocket
+  börjar där pagineringen räknar med att det börjar.
+- Höjden räknas om på nytt efter en sidbrytning i samma varv. Utan det
+  ändrade första delen ingenting: rubriken bär `keepNext`, så sidbrytningen
+  sker i `hallIhop`-grenen **efter** att höjden redan räknats ut, och den
+  gamla höjden med luften kvar användes ändå. Det kostade två mätningar att
+  hitta — båda gav 27 av 51 — och syntes bara på utfyllnadens höjd i
+  `var/sid/<namn>/dom`.
+
 ### Arials radfaktor: provad igen, fortfarande blockerad
 
 `RADFAKTOR.Arial` står på 1,145 men snittets sanna värde är

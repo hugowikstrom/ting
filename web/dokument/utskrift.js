@@ -187,6 +187,11 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
 
   let kursor = 0
   let föregåendeBotten = 0
+  // Luften före sidans första block faller bort, precis som luften efter
+  // dess sista: Word låter inte ett styckes avstånd skjuta ned texten från
+  // sidans överkant. Utfyllnaden krymper med samma mått, så det ritade
+  // blocket börjar där pagineringen räknar med att det börjar.
+  let förstPåSidan = true
   let sidnoter = []
   // Hur långt ned på sidan en flytande bild når. Texten löper bredvid den,
   // så sidans verkliga botten är den av de två som ligger lägst.
@@ -206,12 +211,16 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
     spacer.className = 'dok-sidspacer'
     spacer.setAttribute('aria-hidden', 'true')
     const reserv = noter ? notHöjd(noter.global, sidnoter, z) : 0
-    spacer.style.height = `${Math.max(0, tillgänglig - Math.max(kursor, flytSlut) - reserv)}px`
+    const toppluft = före && !före.classList.contains('dok-sidbrytning')
+      ? styckeluft(före, 'marginTop') : 0
+    spacer.style.height =
+      `${Math.max(0, tillgänglig - Math.max(kursor, flytSlut) - reserv - toppluft)}px`
     läggNoter(spacer)
     rot.insertBefore(spacer, före)
     kursor = 0
     flytSlut = 0
     föregåendeBotten = 0
+    förstPåSidan = true
     sidnoter = []
   }
 
@@ -225,6 +234,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       if (kursor > 0 || flytSlut > 0 || sidnoter.length) lägg(barn)
       kursor = 0
       flytSlut = 0
+      förstPåSidan = true
       continue
     }
     // En flytande bild ligger bredvid texten och tar ingen egen höjd i
@@ -240,8 +250,12 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       flytSlut = Math.max(flytSlut, kursor + flytHöjd)
       continue
     }
-    const blockHöjd = höjdMedMarginal(barn, z) -
-      Math.min(styckeluft(barn, 'marginTop'), föregåendeBotten)
+    const egenTopp = styckeluft(barn, 'marginTop')
+    // Räknas om på nytt efter en sidbrytning i samma varv: blocket blir då
+    // sidans första och tappar sin luft före.
+    const höjdHär = () => höjdMedMarginal(barn, z) -
+      (förstPåSidan ? egenTopp : Math.min(egenTopp, föregåendeBotten))
+    const blockHöjd = höjdHär()
     const egnaNoter = noter?.perBlock.get(barn) ?? []
     const reserv = noter ? notHöjd(noter.global, [...sidnoter, ...egnaNoter], z) : 0
 
@@ -307,6 +321,7 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
         sidnoter.push(...egnaNoter)
         kursor = blockHöjd - rader[start].höjd
         föregåendeBotten = styckeluft(barn, 'marginBottom')
+        förstPåSidan = false
         continue
       }
     }
@@ -355,20 +370,22 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       }
       sidnoter.push(...egnaNoter)
       föregåendeBotten = styckeluft(barn, 'marginBottom')
+      förstPåSidan = false
       continue
     }
 
     // Luften efter sidans sista block klipps av sidkanten: den knuffar
     // ingenting till nästa sida. Word räknar likadant, så ett stycke som
     // slutar precis vid textytans nederkant stannar kvar på sidan.
-    const utanEgenBotten = blockHöjd - styckeluft(barn, 'marginBottom')
+    const utanEgenBotten = höjdHär() - styckeluft(barn, 'marginBottom')
     const botten = Math.max(kursor + utanEgenBotten, flytSlut) + reserv
     if (kursor > 0 && botten > tillgänglig && utanEgenBotten <= tillgänglig) {
       lägg(barn)
     }
 
-    kursor += blockHöjd
+    kursor += höjdHär()
     föregåendeBotten = styckeluft(barn, 'marginBottom')
+    förstPåSidan = false
     sidnoter.push(...egnaNoter)
   }
 
