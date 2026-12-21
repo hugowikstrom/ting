@@ -49,13 +49,29 @@ function b64u(buf) {
 
 // Skapar en autentiserare för en viss webbplats. `rpId` och `origin` måste
 // stämma med vad servern väntar sig, precis som i en riktig webbläsare.
-export function skapaAutentiserare({ rpId = 'localhost', origin = 'http://localhost' } = {}) {
-  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+// `alg` är ES256 (det telefoner och säkerhetsnycklar använder) eller RS256
+// (äldre TPM-baserade Windows Hello). Båda ska gå att verifiera.
+export function skapaAutentiserare({
+  rpId = 'localhost',
+  origin = 'http://localhost',
+  alg = 'ES256',
+} = {}) {
+  const { privateKey, publicKey } = alg === 'RS256'
+    ? generateKeyPairSync('rsa', { modulusLength: 2048 })
+    : generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
   const jwk = publicKey.export({ format: 'jwk' })
   const credId = randomBytes(32)
   let räknare = 0
 
   function coseNyckel() {
+    if (alg === 'RS256') {
+      return kodaCbor(new Map([
+        [1, 3],
+        [3, -257],
+        [-1, Buffer.from(jwk.n, 'base64url')],
+        [-2, Buffer.from(jwk.e, 'base64url')],
+      ]))
+    }
     return kodaCbor(new Map([
       [1, 2],
       [3, -7],
@@ -119,10 +135,10 @@ export function skapaAutentiserare({ rpId = 'localhost', origin = 'http://localh
       if (höjRäknare) räknare += 1
       const data = authData({ medNyckel: false, flaggor, egetRpId })
       const klient = klientdata('webauthn.get', challenge, egetOrigin)
-      const signatur = sign('sha256', Buffer.concat([data, sha256(klient)]), {
-        key: privateKey,
-        dsaEncoding: 'der',
-      })
+      const underlag = Buffer.concat([data, sha256(klient)])
+      const signatur = alg === 'RS256'
+        ? sign('sha256', underlag, privateKey)
+        : sign('sha256', underlag, { key: privateKey, dsaEncoding: 'der' })
       return {
         id: b64u(credId),
         svar: {

@@ -491,6 +491,14 @@ export function skapaAuth({
     return { origin: url.origin, rpId: url.hostname }
   }
 
+  // Går passkeys alls att använda på den adress webbläsaren står på?
+  // Webbläsare kräver https, och godtar därutöver localhost — men inte en
+  // IP-adress, eftersom rpId måste vara ett domännamn.
+  function passkeyMöjligtHär(req) {
+    const värd = String(req.headers.host ?? '').split(':')[0]
+    return ärSäker(req) || värd === 'localhost'
+  }
+
   async function läsKroppJson(req, res, max = 64 * 1024) {
     try {
       return { data: JSON.parse(await lasKropp(req, max) || '{}') }
@@ -519,6 +527,7 @@ export function skapaAuth({
           // till telefonen kräver att någon har registrerat en enhet, och
           // SMS kräver en inställd leverantör — annars visas de inte.
           vagar: {
+            passkey: passkeyMöjligtHär(req),
             godkannande: await vagar.finnsNågonEnhet(),
             sms: smsVäg.påslaget,
           },
@@ -1288,7 +1297,7 @@ export function skapaAuth({
             maskerat: nummer ? maskeraNummer(nummer.nummer) : '',
             verifierad: nummer?.verifierad ?? null,
           },
-          passkeyMöjligt: Boolean(passkeyUrsprung(req) ?? MEJL.publikUrl?.startsWith('https://')),
+          passkeyMöjligt: passkeyMöjligtHär(req),
         }),
       }
     }

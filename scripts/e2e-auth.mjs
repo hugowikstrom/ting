@@ -69,6 +69,14 @@ async function main() {
       'inloggningsformuläret syns',
       await page.locator('#inloggningsform').isVisible(),
     )
+    // På en IP-adress vägrar webbläsaren passkeys, så vägen ska inte
+    // erbjudas där. Samma sida på localhost provas längre ner.
+    e2e.kolla(
+      'passkey erbjuds inte på en adress där den inte går, men sms gör det',
+      await page.isHidden('#passkeyKnapp') &&
+        await page.locator('#smsKnapp').isVisible() &&
+        await page.isHidden('#godkannKnapp'),
+    )
 
     await page.setViewportSize({ width: 390, height: 844 })
     e2e.kolla('telefonens båda inloggningsval har egna förklaringar',

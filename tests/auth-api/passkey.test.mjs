@@ -102,6 +102,35 @@ describe('passkeys', () => {
     assert.ok(efter.data.passkeys[0].senast > 0)
   })
 
+  // Chromes virtuella autentiserare gör bara ES256, så RS256 — äldre
+  // TPM-baserade Windows Hello — provas här mot API:et i stället.
+  test('en RS256-nyckel registreras och loggar in', async () => {
+    const { cookie, anvandare } = await loggaIn()
+    const enhet = skapaAutentiserare({ rpId: 'localhost', origin, alg: 'RS256' })
+    const skapad = await registrera(cookie, enhet, 'Windows Hello')
+    assert.equal(skapad.svar.status, 201, JSON.stringify(skapad.data))
+
+    const start = await anrop('/api/autentisering/passkey/start')
+    const inne = await anrop('/api/autentisering/passkey/logga-in', {
+      kropp: enhet.loggaIn(start.data.challenge, { anvandareId: anvandare.id }),
+    })
+    assert.equal(inne.svar.status, 200, JSON.stringify(inne.data))
+    assert.equal(inne.data.anvandare.epost, 'test-hugo@example.org')
+
+    // Och en förfalskad signatur avvisas även med RSA.
+    const annan = skapaAutentiserare({ rpId: 'localhost', origin, alg: 'RS256' })
+    const nästa = await anrop('/api/autentisering/passkey/start')
+    const äkta = enhet.loggaIn(nästa.data.challenge)
+    const falsk = annan.loggaIn(nästa.data.challenge)
+    const blandad = await anrop('/api/autentisering/passkey/logga-in', {
+      kropp: { id: äkta.id, svar: { ...äkta.svar, signature: falsk.svar.signature } },
+    })
+    assert.equal(blandad.svar.status, 400)
+    assert.match(blandad.data.fel, /Signaturen stämmer inte/)
+
+    await anrop('/api/autentisering/passkey/ta-bort', { cookie, kropp: { id: enhet.id } })
+  })
+
   test('challenge går bara att använda en gång', async () => {
     const { cookie } = await loggaIn()
     const enhet = skapaAutentiserare({ rpId: 'localhost', origin })

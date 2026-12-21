@@ -303,11 +303,12 @@ async function loggaInMedSms() {
 }
 
 function visaVagar(vagar) {
-  if (stödjerPasskey()) {
-    passkeyKnapp.hidden = false
-    passkeyHjalp.hidden = false
-    passkeyEller.hidden = false
-  }
+  // Passkey kräver både en webbläsare som kan och en adress där den går:
+  // https, eller localhost under utveckling. Servern svarar på det senare.
+  const passkey = stödjerPasskey() && Boolean(vagar?.passkey)
+  passkeyKnapp.hidden = !passkey
+  passkeyHjalp.hidden = !passkey
+  passkeyEller.hidden = !passkey
   const godkann = Boolean(vagar?.godkannande)
   const sms = Boolean(vagar?.sms)
   godkannKnapp.hidden = !godkann
@@ -518,9 +519,5 @@ async function lösInLänk() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js').catch(() => {})
 }
-
-// Passkey-knappen beror bara på webbläsaren, så den visas direkt. De andra
-// två vägarna avgörs av servern och fylls i av redanInloggad.
-visaVagar(null)
 
 lösInLänk().then((inne) => { if (!inne) redanInloggad() })
