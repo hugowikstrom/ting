@@ -61,7 +61,7 @@ function saneraUtUrl(varde) {
 
 function saneraKanalInställning(indata) {
   return {
-    lage: saneraEnum(indata?.lage, LÄGEN, 'forslag'),
+    lage: saneraEnum(indata?.lage, LÄGEN, 'manuellt'),
     utUrl: saneraUtUrl(indata?.utUrl),
     ...(indata?.autoAv && typeof indata.autoAv === 'object' ? { autoAv: indata.autoAv } : {}),
   }

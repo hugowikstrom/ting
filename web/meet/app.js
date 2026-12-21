@@ -2039,4 +2039,15 @@ ritaBakgrundsval()
 // Webbläsartesterna läser motorns mätvärden härifrån.
 window.tingBakgrundsmotor = bakgrundsmotor
 lobbyVal(start)()
-initieraAI({ app: 'meet' })
+const öppnaAI = initieraAI({
+  app: 'meet',
+  hämtaAnteckningar: () => rum ? {
+    id: rum.id,
+    text: synligaMeddelanden()
+      .map(post => `${post.av?.namn ?? 'Deltagare'} · ${post.text ?? ''}`).join('\n'),
+  } : null,
+})
+const uppgifterFrånChatt = el('button', 'knapp-liten', 'Uppgifter med lokal AI')
+uppgifterFrånChatt.type = 'button'
+uppgifterFrånChatt.addEventListener('click', öppnaAI)
+sparaChatt.after(uppgifterFrånChatt)

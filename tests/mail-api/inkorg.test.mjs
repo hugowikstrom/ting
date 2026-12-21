@@ -210,3 +210,20 @@ test('bara admin får sätta utgående adress, och exempel rankas efter likhet',
   ], { anvandare: 'a', kanal: 'sms', fran: '+4670', text: 'lunch igen på torsdag?' }, 1)
   assert.equal(valda[0].svar, '2')
 })
+
+test('inkommande brev utan vald AI-inställning anropar inte modellen', async () => {
+  const ai = stubbe()
+  const s = await startaAuth({ ai })
+  try {
+    const headers = await inloggad(s)
+    const svar = await s.json('/api/mail/inkommande', {
+      ...jsonInit({ kanal: 'messenger', fran: { namn: 'Lisa', handtag: 'abc' }, text: 'Hej' }, 'POST'),
+      headers,
+    })
+    assert.equal(svar.svar.status, 201)
+    await s.json('/api/mail/tradar?mapp=inkorg', { headers })
+    assert.equal(ai.anrop.length, 0)
+  } finally {
+    await s.stäng()
+  }
+})

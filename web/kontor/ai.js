@@ -87,28 +87,36 @@ function urlFör(resultat) {
   return `/dokument?id=${encodeURIComponent(resultat.id)}`
 }
 
-export function initieraAI({ app = 'dokument' } = {}) {
+export function initieraAI({ app = 'dokument', hämtaTråd = null, hämtaAnteckningar = null } = {}) {
   if (document.querySelector('.ai-orb')) return
   const etikett = ETIKETTER[app] ?? 'ting'
 
   const orb = document.createElement('button')
   orb.type = 'button'
   orb.className = 'ai-orb'
-  orb.setAttribute('aria-label', `Skapa i ${etikett} med rösten`)
+  orb.setAttribute('aria-label', `Lokal AI i ${etikett}, förslag och röst`)
   orb.innerHTML = `${MIKROFON}<span class="ai-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`
 
   const panel = document.createElement('section')
   panel.className = 'ai-panel'
   panel.hidden = true
-  panel.setAttribute('aria-label', 'Skapa med röst eller text')
+  panel.setAttribute('aria-label', 'Lokal AI')
   panel.innerHTML = `
     <header class="ai-topp">
       <div>
-        <strong>Skapa med röst</strong>
+        <strong>Lokal AI</strong>
         <span class="ai-under">till ${etikett}</span>
       </div>
       <button type="button" class="ai-stang" aria-label="Stäng">×</button>
     </header>
+    <select class="ai-val" aria-label="AI-åtgärd">
+      <option value="">Skapa direkt med röst eller text</option>
+      <option value="sammanfatta">Sammanfatta</option>
+      ${hämtaTråd ? '<option value="svar">Föreslå svar</option>' : ''}
+      <option value="uppgifter">Plocka ut uppgifter</option>
+      <option value="presentation">Gör ett presentationsutkast</option>
+    </select>
+    <div class="ai-direkt">
     <p class="ai-hjalp">Tala in en uppgift — eller klistra in ett mötestranskript. Resultatet öppnas i rätt app.</p>
     <select class="ai-mall" aria-label="Lägg till textmall">
       <option value="">Lägg till textmall…</option>
@@ -122,6 +130,15 @@ export function initieraAI({ app = 'dokument' } = {}) {
     </select>
     <select class="ai-historik" aria-label="Tidigare frågor" hidden></select>
     <textarea aria-label="Uppgift till AI" class="ai-text" rows="4" placeholder="T.ex. skapa en hushållsbudget för fyra personer i Härnösand, tre vuxna och en ungdom"></textarea>
+    </div>
+    <div class="ai-granska" hidden>
+      <p class="ai-hjalp">Granska eller klistra in underlaget. Bara texten i rutan går till den lokala modellen när du ber om ett förslag.</p>
+      <textarea class="ai-underlag" rows="6" aria-label="Underlag för förslag"></textarea>
+      <div class="ai-utkast" hidden>
+        <p class="ai-hjalp"></p>
+        <textarea class="ai-forslag" rows="7" aria-label="Redigera förslag"></textarea>
+      </div>
+    </div>
     <div class="ai-knappar">
       <button type="button" class="ai-mik">${MIKROFON}<span>Spela in</span></button>
       <button type="button" class="ai-skapa">Skapa</button>
@@ -146,6 +163,82 @@ export function initieraAI({ app = 'dokument' } = {}) {
     mall.value = ''
     textFält.focus()
   })
+
+  const val = panel.querySelector('.ai-val')
+  const underlag = panel.querySelector('.ai-underlag')
+  const utkast = panel.querySelector('.ai-utkast')
+  const förslag = panel.querySelector('.ai-forslag')
+  const åtgärder = {
+    sammanfatta: ['Spara nytt dokument', 'Granska sammanfattningen. Originalet lämnas kvar.'],
+    svar: ['Öppna i Svara', 'Granska svaret. Du skickar det själv i Mail.'],
+    uppgifter: ['Lägg i Uppgifter', 'En uppgift per rad. Ta bort rader du inte vill ha.'],
+    presentation: ['Spara presentation', 'En bild per rad. Skriv rubrik och text med | emellan.'],
+  }
+  const hämtaKälla = hämtaTråd ?? hämtaAnteckningar
+  let källa
+  val.addEventListener('change', () => {
+    const granskar = Boolean(val.value)
+    panel.querySelector('.ai-direkt').hidden = granskar
+    panel.querySelector('.ai-granska').hidden = !granskar
+    mikKnapp.hidden = granskar
+    utkast.hidden = true
+    underlag.readOnly = false
+    skapaKnapp.textContent = granskar ? 'Föreslå lokalt' : 'Skapa'
+    status('')
+    if (!granskar) return
+    källa = hämtaKälla?.()
+    const dokument = app === 'dokument' && document.querySelector('#redigerare:not([hidden])')
+    underlag.value = dokument ? dokument.querySelector('#dok-innehall').innerText
+      : källa?.text ?? textFält.value
+    underlag.focus()
+  })
+
+  async function granska() {
+    const sparar = !utkast.hidden
+    const text = (sparar ? förslag : underlag).value.trim()
+    if (!text || text.length > 50000) return status('Ange mellan 1 och 50 000 tecken.', 'fel')
+    if (val.value === 'svar') {
+      if (!källa) return status('Öppna en brevtråd och välj Föreslå svar igen.', 'fel')
+      if (sparar) {
+        if (!källa.svara(text)) return status('Kontrollera att rätt tråd är öppen och stäng andra utkast.', 'fel')
+        val.value = ''
+        val.dispatchEvent(new Event('change'))
+        stängPanel()
+        return
+      }
+    }
+    const kontroll = new AbortController()
+    abort = kontroll
+    sättLäge('tanker')
+    status(sparar ? 'Sparar…' : 'Läser underlaget lokalt…')
+    try {
+      const svar = await fetch(sparar ? '/api/ai/godkann' : '/api/ai/forslag', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ val: val.value, text }),
+        signal: kontroll.signal,
+      })
+      if (sparar) return await tolkaSvar(svar, kontroll.signal)
+      const data = await svar.json()
+      if (kontroll.signal.aborted) return
+      sättLäge('')
+      if (!svar.ok) return status(data.fel || 'Kunde inte skapa förslaget.', 'fel')
+      const [knapp, råd] = åtgärder[val.value]
+      utkast.querySelector('p').textContent = råd
+      skapaKnapp.textContent = knapp
+      utkast.hidden = false
+      underlag.readOnly = true
+      förslag.value = data.text
+      förslag.focus()
+      status('Förslag. Inget har sparats.')
+    } catch {
+      if (kontroll.signal.aborted) return
+      sättLäge('')
+      status(sparar ? 'Kontrollera om innehållet sparades innan du försöker igen.' : 'Kunde inte nå modellen.', 'fel')
+    } finally {
+      if (abort === kontroll) abort = null
+    }
+  }
 
   let historik = läsHistorik()
 
@@ -208,6 +301,8 @@ export function initieraAI({ app = 'dokument' } = {}) {
 
   function sättLäge(nytt) {
     läge = nytt
+    val.disabled = förslag.readOnly = Boolean(nytt)
+    underlag.readOnly = Boolean(nytt) || !utkast.hidden
     orb.classList.toggle('spelar', nytt === 'spelar')
     orb.classList.toggle('tanker', nytt === 'tanker')
     orb.innerHTML = nytt === 'spelar'
@@ -338,6 +433,19 @@ export function initieraAI({ app = 'dokument' } = {}) {
       minnsFråga(data.transkript)
     }
     const mål = MÅL_ETIKETT[data?.app] ?? 'skrivaren'
+    // Ett förslag kan komma från ett pågående möte eller osparad text.
+    if (val.value) {
+      status('Sparat. ', 'klar')
+      const länk = document.createElement('a')
+      länk.textContent = `Öppna i ${mål} i en ny flik`
+      länk.href = urlFör(data)
+      länk.target = '_blank'
+      länk.rel = 'noopener'
+      statusFält.append(länk)
+      sättLäge('klar')
+      länk.focus()
+      return
+    }
     status(`Klart: ${data.titel || 'Namnlös'} — öppnar ${mål}…`, 'klar')
     sättLäge('klar')
     navigering = setTimeout(() => {
@@ -398,9 +506,19 @@ export function initieraAI({ app = 'dokument' } = {}) {
   }
 
   function öppnaPanel() {
+    // Byt alltid underlag vid nytt möte eller ny tråd. Inom samma
+    // samtal bevaras egna ändringar och påbörjade förslag.
+    if (!läge && val.value && hämtaKälla) {
+      const aktuell = hämtaKälla()
+      if (aktuell?.id !== källa?.id ||
+          (utkast.hidden && underlag.value === källa?.text && aktuell?.text !== källa.text)) {
+        val.dispatchEvent(new Event('change'))
+      }
+    }
     panel.hidden = false
     orb.setAttribute('aria-expanded', 'true')
-    textFält.focus()
+    if (val.value) (utkast.hidden ? underlag : förslag).focus()
+    else textFält.focus()
   }
 
   function stängPanel() {
@@ -409,6 +527,10 @@ export function initieraAI({ app = 'dokument' } = {}) {
     begäran = null
     clearTimeout(navigering)
     status('')
+    if (läge === 'klar' && val.value) {
+      val.value = ''
+      val.dispatchEvent(new Event('change'))
+    }
     if (läge === 'klar' || läge === 'väntar') sättLäge('')
     if (läge === 'stoppar') kastaInspelning = true
     if (läge === 'spelar') {
@@ -439,7 +561,7 @@ export function initieraAI({ app = 'dokument' } = {}) {
     else if (läge !== 'tanker') börjaSpelaIn()
   })
 
-  skapaKnapp.addEventListener('click', skickaText)
+  skapaKnapp.addEventListener('click', () => val.value ? granska() : skickaText())
   stängKnapp.addEventListener('click', stängPanel)
   panel.addEventListener('keydown', (händelse) => {
     if (händelse.key === 'Escape') stängPanel()
@@ -447,4 +569,13 @@ export function initieraAI({ app = 'dokument' } = {}) {
   document.addEventListener('keydown', (händelse) => {
     if (händelse.key === 'Escape' && !panel.hidden) stängPanel()
   })
+
+  // Mobilvyn döljer mikrofonen när en tråd eller ett möte är öppet.
+  return () => {
+    öppnaPanel()
+    if (!läge && !val.value) {
+      val.value = hämtaTråd ? 'sammanfatta' : 'uppgifter'
+      val.dispatchEvent(new Event('change'))
+    }
+  }
 }

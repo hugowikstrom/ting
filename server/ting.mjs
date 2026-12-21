@@ -87,6 +87,7 @@ import {
   skrivProjektHeartbeat,
 } from './projekt.mjs'
 import { skrivPptx } from './pptx/skriv.mjs'
+import { föreslå, sparaFörslag } from './ai-forslag.mjs'
 import { AI_MÅL, tolkaOchSkapa, transkribera } from './ai.mjs'
 import { hanteraKontor } from './kontor.mjs'
 import { nyckelStämmer, taEmot } from './inkorg.mjs'
@@ -637,6 +638,18 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         }
 
         return svara(res, 405, { fel: 'Metoden stöds inte' })
+      }
+
+      if (req.method === 'POST' && ['/api/ai/forslag', '/api/ai/godkann'].includes(stig)) {
+        const kropp = tolkaJson(await lasKropp(req))
+        try {
+          if (stig === '/api/ai/forslag') return svara(res, 200, await föreslå(kropp, ai.chatta))
+          const resultat = await sparaFörslag(data, kropp, aktuell)
+          await synkaDrive()
+          return svara(res, 201, resultat)
+        } catch (fel) {
+          return svaraAiFel(res, fel)
+        }
       }
 
       // AI: tala eller klistra in, få ett nytt ting-objekt i rätt app.
