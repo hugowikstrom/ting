@@ -378,7 +378,7 @@ Mätt på sidan 32 med bildjämförelse: radavståndet i presentationstexten är
 
 `RADFAKTOR.Arial` står på 1,145 men snittets sanna värde är
 1,1499 ((1854 + 434 + 67) / 2048). Provad på nytt efter rättningarna ovan:
-**27 av 51 blir 24 av 51**, och förteckningens tre sidor faller igen.
+**29 av 51 blir 26 av 51** (och tidigare i varvet 27 av 51 → 24 av 51), och förteckningens tre sidor faller igen.
 Orsaken är försättsbladet och den är räknad: dess 42 tomma stycken är
 Title 12 pt och Normal 11 pt, alla Arial. Med 1,145 fyller 40 Title-rader
 842,8 px och nästa rad hamnar på 861,4 px — innanför textytans 864 px, så
@@ -391,6 +391,37 @@ Faktorn kan inte tas in förrän försättsbladets radhöjder är belagda med
 oberoende mätning. Bläckkanterna duger inte: försättsbladet har ingen
 utvinnbar text i förlagan, och rubrikerna på sidan 2 är satta i Calibri,
 som inte finns installerat här.
+
+### Sidorna 27–45: förlagans radbrytning, inte vår layout
+
+Sidan 27 skiljer två ord ("clears an") och sidan 49 ett ("land"). Båda
+undersöktes med bildjämförelse, och båda har **samma radantal och samma
+radlägen** som förlagan: sidan 49 ligger inom 0–3 px på alla 38 textrader,
+sidan 27 inom 2 px. Det är alltså inte sidhöjden som skiljer utan var raden
+bryts inne i ett stycke.
+
+Mätt på det stycke som delas mellan sidorna 27 och 28, rad 4:
+
+- Förlagan: 15 ord, 502 px bläck, raden spänner 121–757 px. Mellanrummen blir
+  9,6 px, alltså 2,35 gånger ett vanligt mellanslag (4,08 px på Arial 11 pt).
+- Skrivaren: 16 ord, 555 px bläck, samma 121–757 px. Mellanrummen blir
+  5,4 px, 1,3 gånger.
+
+De femton gemensamma ordens bläck är 502 px mot 505 px — **0,6 % isär**, så
+teckenbredderna stämmer. Skillnaden är att förlagan bryter raden före
+"channel." trots att ordet ryms: med det ordet är radens naturliga bredd
+613 px mot textytans 637 px. Förlagan sträcker i stället mellanrummen.
+
+Det är inte ett undantag. Mellanrummens sträckning på förlagans sidor 26 och
+27, rad för rad, ligger mellan 0,89 och 7,51 gånger ett vanligt mellanslag.
+Google Dokument bryter alltså genomgående tidigare än en rak radfyllare, och
+det går inte att efterlikna utan samma radbrytare.
+
+Att sidorna 5–26 ändå stämmer beror på att måttet jämför **ordmängden per
+sida**: bryts sidan mellan två stycken spelar det ingen roll var raderna
+inne i styckena går. Felet syns först när ett stycke delas av en sidbrytning,
+som mellan sidorna 27 och 28. Därifrån förskjuts resten av blocket fram till
+nästa hårda sidbrytning.
 
 ### Ordningen för nästa varv
 
