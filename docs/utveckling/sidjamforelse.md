@@ -325,6 +325,24 @@ snitt som finns installerat, så att bläckkanterna går att jämföra.
 **Bildjämförelsen är det nya verktyget att använda** när `plats.mjs` inte
 räcker: den är oberoende av snittmetrik och visar drift över en hel sida.
 
+### Arials radfaktor: provad igen, fortfarande blockerad
+
+`RADFAKTOR.Arial` står på 1,145 men snittets sanna värde är
+1,1499 ((1854 + 434 + 67) / 2048). Provad på nytt efter rättningarna ovan:
+**27 av 51 blir 24 av 51**, och förteckningens tre sidor faller igen.
+Orsaken är försättsbladet och den är räknad: dess 42 tomma stycken är
+Title 12 pt och Normal 11 pt, alla Arial. Med 1,145 fyller 40 Title-rader
+842,8 px och nästa rad hamnar på 861,4 px — innanför textytans 864 px, så
+precis en tom rad rinner över till sidan 2. Med 1,1499 blir samma rader
+846,4 px och nästa hamnar på 865,8 px, alltså 1,8 px utanför: två tomma
+rader rinner över, förteckningen börjar 21 px för lågt och sidorna 2–4
+faller. Marginalen är alltså under två bildpunkter på 42 rader.
+
+Faktorn kan inte tas in förrän försättsbladets radhöjder är belagda med
+oberoende mätning. Bläckkanterna duger inte: försättsbladet har ingen
+utvinnbar text i förlagan, och rubrikerna på sidan 2 är satta i Calibri,
+som inte finns installerat här.
+
 ### Ordningen för nästa varv
 
 1. **Förteckningens sidor 2–4 saknar en rad var.** Alla tre är nu nära
