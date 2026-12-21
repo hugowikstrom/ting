@@ -275,13 +275,21 @@ export function skapaKantfilter(val = {}) {
       else harFörra = false
       return alfa
     },
-    // Skriver masken som vit bild med alfa, redo för putImageData.
-    tillRGBA(ut) {
-      for (let i = 0, k = 0; i < alfa.length; i++, k += 4) {
+    // Fyller de tre färgkanalerna med vitt. Behöver bara göras en gång per
+    // buffert: masken bor i alfakanalen, och färgen ändrar sig aldrig.
+    fyllVitt(ut) {
+      for (let k = 0; k < ut.length; k += 4) {
         ut[k] = 255
         ut[k + 1] = 255
         ut[k + 2] = 255
-        ut[k + 3] = alfa[i] * 255
+      }
+      return ut
+    },
+    // Skriver masken till alfakanalen, redo för putImageData. Färgkanalerna
+    // lämnas orörda - fyllVitt har redan satt dem.
+    tillRGBA(ut) {
+      for (let i = 0, k = 3; i < alfa.length; i++, k += 4) {
+        ut[k] = alfa[i] * 255
       }
       return ut
     },

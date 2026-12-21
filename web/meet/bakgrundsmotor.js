@@ -28,6 +28,23 @@ export const BILDER = {
   skog: '/meet/bakgrunder/skog.svg',
 }
 
+// En egen uppladdad bakgrund har läget 'egen:<id>' och hämtas från ägarens
+// egen adress. Servern svarar bara den som äger bilden.
+export const EGEN_PREFIX = 'egen:'
+
+export function ärEgen(läge) {
+  return typeof läge === 'string' && läge.startsWith(EGEN_PREFIX)
+}
+
+export function egenAdress(läge) {
+  return '/api/meet/bakgrunder/' + encodeURIComponent(läge.slice(EGEN_PREFIX.length))
+}
+
+// Lägena som ritar en bild bakom personen, de egna inräknade.
+export function ärBildläge(läge) {
+  return Boolean(BILDER[läge]) || ärEgen(läge)
+}
+
 export const OSKÄRPOR = [
   { id: 'latt', namn: 'Lätt', radie: 8 },
   { id: 'mellan', namn: 'Mellan', radie: 16 },
@@ -40,9 +57,9 @@ export const OSKÄRPOR = [
 // en svag maskin alltid har något billigare att falla tillbaka på innan
 // effekten stängs av.
 const TRAPPA = [
-  { maskbredd: 160, utbredd: 1280, kantbredd: 480 },
-  { maskbredd: 160, utbredd: 960, kantbredd: 480 },
-  { maskbredd: 112, utbredd: 640, kantbredd: 336 },
+  { maskbredd: 160, utbredd: 1280, kantbredd: 320 },
+  { maskbredd: 160, utbredd: 960, kantbredd: 320 },
+  { maskbredd: 112, utbredd: 640, kantbredd: 224 },
   { maskbredd: 80, utbredd: 480, kantbredd: 0 },
 ]
 
@@ -92,6 +109,10 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
   let plattform = false
   let bilder = new Map()
   let sagtOm = ''
+  // Kantförfiningen går att stänga av. Trappan gör det själv på en svag
+  // maskin, och prestandamätningen gör det för att kunna jämföra med och utan
+  // på samma maskin.
+  let förfining = true
 
   const mätning = { rutor: 0, tid: 0, mask: 0, kant: 0, start: 0, fps: 0, maskMs: 0, kantMs: 0, rutMs: 0 }
   let trögaRutor = 0
@@ -104,14 +125,33 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
   }
 
   function hämtaBild(id) {
-    if (!BILDER[id]) return null
+    const adress = BILDER[id] ?? (ärEgen(id) ? egenAdress(id) : null)
+    if (!adress) return null
     const fanns = bilder.get(id)
     if (fanns) return fanns
     const bild = new Image()
     bild.decoding = 'async'
-    bild.src = BILDER[id]
+    // Bilden ligger bakom sessionen, så den måste hämtas med kakan.
+    bild.crossOrigin = 'use-credentials'
+    bild.addEventListener('error', () => {
+      // En borttagen eller nekad bild ska inte låsa rutan i enfärgat grått
+      // för alltid. Säg till, och låt läget falla tillbaka på oskärpa.
+      bilder.delete(id)
+      if (läge === id) {
+        läge = 'oskarp'
+        påBesked('Den egna bakgrunden gick inte att hämta. Bakgrunden suddas i stället.')
+        rapportera()
+      }
+    }, { once: true })
+    bild.src = adress
     bilder.set(id, bild)
     return bild
+  }
+
+  // En bild som tagits bort ska sluta visas direkt, inte först nästa gång
+  // sidan laddas om.
+  function glömBild(id) {
+    bilder.delete(id)
   }
 
   function sättStorlek() {
@@ -147,7 +187,7 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
   // förfinas masken direkt i dukens egen upplösning.
   function sättKantstorlek(m) {
     const mål = TRAPPA[Math.min(steg, TRAPPA.length - 1)]
-    if (!mål.kantbredd) {
+    if (!mål.kantbredd || !förfining) {
       kantfilter = null
       kantBild = null
       return
@@ -165,6 +205,7 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     kantDuk.height = höjd
     kantBild = kantDukCtx.createImageData(bredd, höjd)
     if (!kantfilter) kantfilter = skapaKantfilter()
+    kantfilter.fyllVitt(kantBild.data)
     kantfilter.sättStorlek(m.bredd, m.höjd, bredd, höjd)
     kantfilter.glöm()
   }
@@ -506,6 +547,14 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     stoppa,
     sättLäge,
     sättOskärpa,
+    glömBild,
+    // Av och på för kantförfiningen. Används av prestandamätningen.
+    sättFörfining(på) {
+      if (förfining === Boolean(på)) return
+      förfining = Boolean(på)
+      if (urskiljning) sättKantstorlek({ bredd: urskiljning.bredd, höjd: urskiljning.höjd })
+    },
+    get förfining() { return Boolean(kantfilter) },
     lärRum,
     glömRum,
     get läge() { return läge },

@@ -7,7 +7,8 @@ import {
   kanVäljaHögtalare, läsEnhetsval, skapaEnhetsval, sparaEnhetsval, öppnaMedValdaEnheter,
 } from './enheter.js'
 import { skapaOmröstningar } from './omrostning.js'
-import { BAKGRUNDER, OSKÄRPOR, skapaBakgrundsmotor } from './bakgrundsmotor.js'
+import { BAKGRUNDER, EGEN_PREFIX, OSKÄRPOR, skapaBakgrundsmotor, ärEgen } from './bakgrundsmotor.js'
+import { skapaEgnaBakgrunder } from './egnabakgrunder.js'
 
 const lobby = document.querySelector('#lobby')
 const rumVy = document.querySelector('#rum')
@@ -58,6 +59,9 @@ const bakgrundLasRum = document.querySelector('#bakgrund-las-rum')
 const bakgrundStatus = document.querySelector('#bakgrund-status')
 const lobbyBakgrund = document.querySelector('#lobby-bakgrund')
 const lobbyBakgrundStatus = document.querySelector('#lobby-bakgrund-status')
+const bakgrundEgna = document.querySelector('#bakgrund-egna')
+const bakgrundFil = document.querySelector('#bakgrund-fil')
+const lobbyBakgrundEgna = document.querySelector('#lobby-bakgrund-egna')
 const besked = skapaBesked(document.querySelector('#besked'))
 
 function sättAktiv(el, på) {
@@ -1142,7 +1146,9 @@ let bakgrundsläget = null
 function läsBakgrundsval() {
   try {
     const sparat = JSON.parse(localStorage.getItem(BAKGRUNDSNYCKEL) ?? '{}')
-    if (BAKGRUNDER.some((b) => b.id === sparat.läge)) bakgrundLäge = sparat.läge
+    if (BAKGRUNDER.some((b) => b.id === sparat.läge) || ärEgen(sparat.läge)) {
+      bakgrundLäge = sparat.läge
+    }
     if (OSKÄRPOR.some((o) => o.id === sparat.oskärpa)) bakgrundOskärpa = sparat.oskärpa
   } catch {
     // Lagringen kan vara spärrad. Då gäller standardvalet den här gången.
@@ -1202,10 +1208,102 @@ function bakgrundstext() {
   return grund
 }
 
+// Egna bakgrunder. Bilderna ligger hos servern i användarens eget utrymme;
+// här finns bara listan över dem, så att knapparna går att rita.
+const egnaBakgrunder = skapaEgnaBakgrunder()
+
+// En knapp per egen bakgrund, med en liten förhandsbild och ett kryss för att
+// ta bort. Samma uppsättning ritas i mötet och i lobbyn, men med olika
+// data-attribut, eftersom de två lyssnarna skiljer på dem.
+// ritaBakgrundsval kallas varje mätperiod, så knapparna får bara byggas om
+// när listan faktiskt har ändrat sig. Annars skulle miniatyrerna hämtas om
+// gång på gång och tangentbordsfokus hoppa ur panelen.
+const ritadeEgna = new WeakMap()
+
+function ritaEgnaKnappar(behållare, attribut) {
+  if (!behållare) return
+  const lista = egnaBakgrunder.lista
+  const avtryck = lista.map((b) => b.id + ':' + b.namn).join('|')
+  behållare.hidden = lista.length === 0
+  if (ritadeEgna.get(behållare) === avtryck) return
+  ritadeEgna.set(behållare, avtryck)
+  if (!lista.length) {
+    behållare.replaceChildren()
+    return
+  }
+  const nya = []
+  for (const bild of lista) {
+    const läge = EGEN_PREFIX + bild.id
+    const grupp = document.createElement('span')
+    grupp.className = 'bakgrund-egen'
+
+    const knapp = document.createElement('button')
+    knapp.type = 'button'
+    knapp.dataset[attribut] = läge
+    knapp.setAttribute('aria-pressed', 'false')
+    const miniatyr = document.createElement('img')
+    miniatyr.src = '/api/meet/bakgrunder/' + encodeURIComponent(bild.id)
+    miniatyr.alt = ''
+    miniatyr.loading = 'lazy'
+    knapp.append(miniatyr, document.createTextNode(bild.namn))
+    grupp.append(knapp)
+
+    const bort = document.createElement('button')
+    bort.type = 'button'
+    bort.className = 'bakgrund-egen-bort'
+    bort.dataset.taBort = bild.id
+    bort.title = `Ta bort ${bild.namn}`
+    bort.setAttribute('aria-label', `Ta bort ${bild.namn}`)
+    bort.textContent = '\u00d7'
+    grupp.append(bort)
+
+    nya.push(grupp)
+  }
+  behållare.replaceChildren(...nya)
+}
+
+async function laddaEgnaBakgrunder({ tvinga = false } = {}) {
+  await egnaBakgrunder.hämta({ tvinga })
+  ritaBakgrundsval()
+}
+
+// Tar bort en egen bakgrund. Används den just nu faller läget tillbaka på
+// ingen bakgrund, så att rutan inte blir stående tom.
+async function taBortEgen(id) {
+  const läge = EGEN_PREFIX + id
+  try {
+    await egnaBakgrunder.taBort(id)
+  } catch (orsak) {
+    besked.visa(orsak.message)
+    return
+  }
+  bakgrundsmotor.glömBild(läge)
+  besked.visa('Bakgrunden är borttagen.')
+  if (bakgrundLäge === läge) await väljBakgrund('av')
+  else ritaBakgrundsval()
+}
+
+async function laddaUppEgen(fil) {
+  if (!fil) return
+  let post
+  try {
+    post = await egnaBakgrunder.laddaUpp(fil)
+  } catch (orsak) {
+    besked.visa(orsak.message)
+    return
+  }
+  besked.visa(`${post.namn} är sparad som egen bakgrund.`)
+  await väljBakgrund(EGEN_PREFIX + post.id)
+}
+
 function ritaBakgrundsval() {
   const text = bakgrundstext()
   if (bakgrundStatus) bakgrundStatus.textContent = text
   if (lobbyBakgrundStatus) lobbyBakgrundStatus.textContent = text
+  // Knapparna först, markeringen sedan: looparna nedan ska träffa även de
+  // egna bakgrundernas knappar.
+  ritaEgnaKnappar(bakgrundEgna, 'bakgrund')
+  ritaEgnaKnappar(lobbyBakgrundEgna, 'lobbybakgrund')
   for (const knapp of bakgrundval.querySelectorAll('[data-bakgrund]')) {
     knapp.setAttribute('aria-pressed', String(knapp.dataset.bakgrund === bakgrundLäge))
   }
@@ -1388,6 +1486,13 @@ document.addEventListener('click', e => {
 })
 
 bakgrundval.addEventListener('click', async (händelse) => {
+  // Krysset ligger bredvid bakgrundsknappen, inte i den, men fånga det ändå
+  // först: en felklickad borttagning ska inte också byta bakgrund.
+  const bort = händelse.target.closest('[data-ta-bort]')
+  if (bort) {
+    await taBortEgen(bort.dataset.taBort)
+    return
+  }
   const val = händelse.target.closest('[data-bakgrund]')
   if (val) {
     stängVal(bakgrundval, true)
@@ -1406,8 +1511,21 @@ bakgrundval.addEventListener('click', async (händelse) => {
 })
 
 lobbyBakgrund.addEventListener('click', async (händelse) => {
+  const bort = händelse.target.closest('[data-ta-bort]')
+  if (bort) {
+    await taBortEgen(bort.dataset.taBort)
+    return
+  }
   const knapp = händelse.target.closest('[data-lobbybakgrund]')
   if (knapp) await väljBakgrund(knapp.dataset.lobbybakgrund)
+})
+
+// Uppladdning av egen bild. Fältet nollställs efteråt, annars går det inte
+// att välja samma fil igen efter att den tagits bort.
+bakgrundFil?.addEventListener('change', async () => {
+  const fil = bakgrundFil.files?.[0]
+  bakgrundFil.value = ''
+  await laddaUppEgen(fil)
 })
 
 kontrollSkarm.addEventListener('click', async () => {
@@ -2036,6 +2154,9 @@ async function start() {
 
 läsBakgrundsval()
 ritaBakgrundsval()
+// Hämta de egna bakgrunderna i bakgrunden. Går det inte - ingen session, en
+// äldre server - fungerar allt annat precis som förut.
+laddaEgnaBakgrunder().catch(() => {})
 // Webbläsartesterna läser motorns mätvärden härifrån.
 window.tingBakgrundsmotor = bakgrundsmotor
 lobbyVal(start)()

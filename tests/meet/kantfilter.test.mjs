@@ -188,6 +188,7 @@ test('tillRGBA ger vit bild med masken som alfa', () => {
   filter.läsMask(rgbaFrånLuma(grå(4, 4, () => 0.5)))
   filter.förfina(new Uint8ClampedArray(16).fill(255), { utjämna: false })
   const ut = new Uint8ClampedArray(64)
+  filter.fyllVitt(ut)
   filter.tillRGBA(ut)
   assert.equal(ut[0], 255)
   assert.equal(ut[1], 255)
