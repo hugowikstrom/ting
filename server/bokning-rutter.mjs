@@ -78,6 +78,11 @@ function nyckelUr(data) {
 
 export async function hanteraPublikBokning({ req, res, stig, url, dataDir }) {
   if (!stig.startsWith('/api/boka/')) return false
+  // Inget svar på den publika vägen får cachas. 404 och 410 är
+  // heuristiskt cachningsbara enligt HTTP, så en besökare som öppnade en
+  // avstängd länk skulle annars fortsätta se "avstängd" långt efter att
+  // ägaren slagit på den igen. Lediga tider ändras dessutom hela tiden.
+  res.setHeader('Cache-Control', 'no-store')
   const ip = klientadress(req)
 
   const bokningsväg = stig.match(/^\/api\/boka\/bokning\/([^/]+)\/(visa|tider|avboka|boka-om)$/)

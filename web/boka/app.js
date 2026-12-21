@@ -101,9 +101,11 @@ function visaFel(rubrik, text) {
 }
 
 async function anrop(stig, data = null) {
+  // cache: 'no-store' utöver serverns huvud: lediga tider ändras hela
+  // tiden, och ett cachat 410 skulle överleva att länken slås på igen.
   const svar = await fetch(stig, data
-    ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }
-    : {})
+    ? { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }
+    : { cache: 'no-store' })
   let kropp = null
   try {
     kropp = await svar.json()

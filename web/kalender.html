@@ -44,6 +44,8 @@
         <button id="importera-ics-knapp" type="button" class="knapp-liten" title="Importera en .ics-fil">Importera…</button>
         <input id="importera-ics-falt" type="file" accept=".ics,text/calendar" hidden />
         <button id="kalendrar-knapp" type="button" class="knapp-liten" title="Välj vilka kalendrar som visas">Kalendrar</button>
+        <button id="bokningslankar-knapp" type="button" class="knapp-liten" title="Dela en länk där andra bokar lediga tider">Bokningslänkar</button>
+        <button id="arbetsgrupper-knapp" type="button" class="knapp-liten" title="Arbetsgrupper och delade kalendrar">Arbetsgrupper</button>
         <button id="skriv-ut" type="button" class="knapp-liten" title="Skriv ut den visade perioden">Skriv ut</button>
       </div>
 
@@ -72,6 +74,10 @@
         <div class="kalender-sektion">
           <span class="kalender-etikett">Fil och utskrift</span>
           <div id="kalender-filverktyg" class="kalender-filverktyg"></div>
+        </div>
+        <div class="kalender-sektion">
+          <span class="kalender-etikett">Bokning och grupper</span>
+          <div id="kalender-bokningsverktyg" class="kalender-filverktyg"></div>
         </div>
       </aside>
 
@@ -297,9 +303,205 @@
       </form>
     </dialog>
 
+    <dialog id="bokningar-dialog" class="dialog dialog-bred" aria-labelledby="bokningar-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="bokningar-rubrik">Bokningslänkar</h2>
+        <p class="upprepning-info">Dela en länk. Den som öppnar den ser bara lediga tider, aldrig vad du gör, och behöver inget konto.</p>
+        <div id="bokningslista" class="bokningslista"></div>
+        <p id="bokningar-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <button id="ny-bokningstyp" type="button" class="knapp-liten">Ny bokningstyp</button>
+          <button type="button" class="knapp" data-stang-dialog>Klar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="bokningstyp-dialog" class="dialog dialog-bred" aria-labelledby="bokningstyp-rubrik">
+      <form id="bokningstyp-form" class="dialog-innehall" method="dialog">
+        <h2 id="bokningstyp-rubrik">Ny bokningstyp</h2>
+        <input id="bokningstyp-id" type="hidden" />
+
+        <div class="faltrad">
+          <label for="bokningstyp-namn">Namn</label>
+          <input id="bokningstyp-namn" type="text" maxlength="80" required autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="bokningstyp-beskrivning">Beskrivning</label>
+          <textarea id="bokningstyp-beskrivning" rows="2" maxlength="2000"></textarea>
+        </div>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="bokningstyp-langd">Längd</label>
+            <select id="bokningstyp-langd">
+              <option value="15">15 minuter</option>
+              <option value="30" selected>30 minuter</option>
+              <option value="45">45 minuter</option>
+              <option value="60">60 minuter</option>
+              <option value="eget">Egen längd</option>
+            </select>
+          </div>
+          <div class="faltrad" id="bokningstyp-egen-rad" hidden>
+            <label for="bokningstyp-egen">Minuter</label>
+            <input id="bokningstyp-egen" type="number" min="5" max="480" step="5" value="30" />
+          </div>
+        </div>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="bokningstyp-plats">Plats</label>
+            <input id="bokningstyp-plats" type="text" maxlength="200" autocomplete="off" />
+          </div>
+          <div class="faltrad">
+            <label for="bokningstyp-kalender">Kalender</label>
+            <select id="bokningstyp-kalender"></select>
+          </div>
+        </div>
+
+        <label class="kryssrad">
+          <input id="bokningstyp-meet" type="checkbox" />
+          <span>Skapa ett Meet-rum för varje bokning</span>
+        </label>
+        <label class="kryssrad">
+          <input id="bokningstyp-aktiv" type="checkbox" checked />
+          <span>Länken är öppen för bokning</span>
+        </label>
+
+        <div class="faltrad">
+          <span class="faltetikett" id="bokningstyp-tider-etikett">Öppettider</span>
+          <div id="bokningstyp-tider" class="bokningstider" role="group" aria-labelledby="bokningstyp-tider-etikett"></div>
+        </div>
+
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="bokningstyp-framforhallning">Framförhållning (timmar)</label>
+            <input id="bokningstyp-framforhallning" type="number" min="0" max="720" value="4" />
+          </div>
+          <div class="faltrad">
+            <label for="bokningstyp-horisont">Går att boka (dagar framåt)</label>
+            <input id="bokningstyp-horisont" type="number" min="1" max="365" value="30" />
+          </div>
+        </div>
+        <div class="faltrad-sida">
+          <div class="faltrad">
+            <label for="bokningstyp-paus">Paus mellan möten (minuter)</label>
+            <input id="bokningstyp-paus" type="number" min="0" max="120" step="5" value="0" />
+          </div>
+          <div class="faltrad">
+            <label for="bokningstyp-maxperdag">Högst per dag (tomt för ingen gräns)</label>
+            <input id="bokningstyp-maxperdag" type="number" min="1" max="50" />
+          </div>
+        </div>
+
+        <div class="faltrad">
+          <span class="faltetikett" id="bokningstyp-resurser-etikett">Fler personer</span>
+          <p class="upprepning-info">Bara tider där alla är lediga erbjuds. En valfri person räknas som ett alternativ: det räcker att någon av dem är ledig.</p>
+          <div id="bokningstyp-resurser" class="bokningsresurser" role="group" aria-labelledby="bokningstyp-resurser-etikett"></div>
+        </div>
+
+        <p id="bokningstyp-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <button id="bokningstyp-ta-bort" type="button" class="knapp-liten knapp-fara" hidden>Ta bort</button>
+          <button type="button" class="knapp-liten" data-stang-dialog>Avbryt</button>
+          <button id="bokningstyp-spara" type="submit" class="knapp">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="bokningar-lista-dialog" class="dialog dialog-bred" aria-labelledby="bokningar-lista-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="bokningar-lista-rubrik">Bokningar</h2>
+        <p class="upprepning-info">Namn och e-postadress har lämnats av den som bokat och visas bara för dig.</p>
+        <div id="bokningar-lista" class="bokningslista"></div>
+        <div class="dialog-knappar">
+          <button type="button" class="knapp" data-stang-dialog>Klar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="arbetsgrupper-dialog" class="dialog dialog-bred" aria-labelledby="arbetsgrupper-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="arbetsgrupper-rubrik">Arbetsgrupper</h2>
+        <p class="upprepning-info">Medlemmarna ser varandras upptagna tider. Titlar och deltagare visas bara för den som själv väljer det.</p>
+
+        <section class="bokningsprofil">
+          <h3 class="faltetikett">Så kan andra boka mig</h3>
+          <label class="kryssrad">
+            <input id="profil-bokningsbar" type="checkbox" />
+            <span>Jag får läggas till i andras bokningslänkar</span>
+          </label>
+          <div class="faltrad-sida">
+            <div class="faltrad">
+              <label for="profil-framforhallning">Min framförhållning (timmar)</label>
+              <input id="profil-framforhallning" type="number" min="0" max="720" value="4" />
+            </div>
+            <div class="faltrad">
+              <label for="profil-paus">Min paus (minuter)</label>
+              <input id="profil-paus" type="number" min="0" max="120" step="5" value="0" />
+            </div>
+          </div>
+          <div class="faltrad">
+            <span class="faltetikett" id="profil-tider-etikett">Mina öppettider</span>
+            <div id="profil-tider" class="bokningstider" role="group" aria-labelledby="profil-tider-etikett"></div>
+          </div>
+          <button id="profil-spara" type="button" class="knapp-liten">Spara mina inställningar</button>
+        </section>
+
+        <div id="grupplista" class="grupplista"></div>
+        <p id="arbetsgrupper-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <button id="ny-arbetsgrupp" type="button" class="knapp-liten">Ny arbetsgrupp</button>
+          <button type="button" class="knapp" data-stang-dialog>Klar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="arbetsgrupp-dialog" class="dialog" aria-labelledby="arbetsgrupp-rubrik">
+      <form id="arbetsgrupp-form" class="dialog-innehall" method="dialog">
+        <h2 id="arbetsgrupp-rubrik">Ny arbetsgrupp</h2>
+        <input id="arbetsgrupp-id" type="hidden" />
+        <div class="faltrad">
+          <label for="arbetsgrupp-namn">Namn</label>
+          <input id="arbetsgrupp-namn" type="text" maxlength="60" required autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <label for="arbetsgrupp-beskrivning">Beskrivning</label>
+          <input id="arbetsgrupp-beskrivning" type="text" maxlength="300" autocomplete="off" />
+        </div>
+        <div class="faltrad">
+          <span class="faltetikett" id="arbetsgrupp-medlemmar-etikett">Medlemmar</span>
+          <p class="upprepning-info">De du bjuder in svarar själva. Ingen blir medlem utan att säga ja.</p>
+          <div id="arbetsgrupp-medlemmar" class="bokningsresurser" role="group" aria-labelledby="arbetsgrupp-medlemmar-etikett"></div>
+        </div>
+        <p id="arbetsgrupp-fel" class="dialog-fel" role="alert" hidden></p>
+        <div class="dialog-knappar">
+          <button id="arbetsgrupp-ta-bort" type="button" class="knapp-liten knapp-fara" hidden>Ta bort</button>
+          <button type="button" class="knapp-liten" data-stang-dialog>Avbryt</button>
+          <button id="arbetsgrupp-spara" type="submit" class="knapp">Spara</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="gruppvy-dialog" class="dialog dialog-bred" aria-labelledby="gruppvy-rubrik">
+      <div class="dialog-innehall">
+        <h2 id="gruppvy-rubrik">Gruppens kalender</h2>
+        <div class="gruppvy-vaxla">
+          <button id="gruppvy-foregaende" type="button" class="knapp-liten" aria-label="Föregående dag">‹</button>
+          <span id="gruppvy-dag" class="kalender-period" role="status"></span>
+          <button id="gruppvy-nasta" type="button" class="knapp-liten" aria-label="Nästa dag">›</button>
+        </div>
+        <div id="gruppvy" class="gruppvy"></div>
+        <p class="upprepning-info">En tonad ruta betyder upptagen tid. Titlar visas bara för den som har valt att dela dem.</p>
+        <div class="dialog-knappar">
+          <button type="button" class="knapp" data-stang-dialog>Klar</button>
+        </div>
+      </div>
+    </dialog>
+
     <div id="besked" class="besked" hidden></div>
 
     <script type="module" src="/kalender/app.js"></script>
+    <script type="module" src="/kalender/bokning.js"></script>
     <script type="module" src="/kontor/skal.js"></script>
   </body>
 </html>
