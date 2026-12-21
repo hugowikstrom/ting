@@ -145,7 +145,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
   }
 
   const tillåtetUrsprung = auth?.kontrolleraOrigin ?? kontrolleraOrigin
-  const sökindex = skapaSökindex(data, driv)
+  const sökindex = skapaSökindex(data, driv, { ai })
   const server = createServer(async (req, res) => {
     try {
       if (!tillåtetUrsprung(req)) return svara(res, 403, { fel: 'Ogiltig origin' })
@@ -221,6 +221,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       if (stig.startsWith('/api/sok/') && req.method === 'GET') {
         const app = stig.slice('/api/sok/'.length)
+        // Den samlade sökningen väger ihop apparna och webben, och frågar
+        // modellen bara när ai=1. Se server/sok.mjs.
+        if (app === 'alla') return svara(res, 200, await sökindex.sökAlla(url.searchParams))
         const träffar = await sökindex.sök(app, url.searchParams.get('q') ?? '', Number(url.searchParams.get('dagar')))
         return svara(res, 200, { träffar })
       }
@@ -1338,6 +1341,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         dataDir: data,
         anvandare: aktuell,
         ai,
+        drive: driv,
       })) {
         return
       }

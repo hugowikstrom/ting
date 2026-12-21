@@ -36,6 +36,7 @@ import {
   taBortHändelse,
 } from './kalender.mjs'
 import { randomUUID } from 'node:crypto'
+import { byggTidslinje, sidaAvTidslinje } from './personvy.mjs'
 import {
   föreslåSvar,
   glömLärande,
@@ -160,7 +161,7 @@ function nekaFulltKonto(res, konto) {
   return true
 }
 
-export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, ai = {} }) {
+export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, ai = {}, drive = null }) {
   try {
     // --- Personer (användare + kontakter) ---------------------------
     if (stig === '/api/personer' && req.method === 'GET') {
@@ -230,38 +231,31 @@ export async function hanteraKontor({ req, res, stig, url, dataDir, anvandare, a
         .slice(0, 10)
         .map((h) => ({ id: h.id, titel: h.titel, startDatum: h.startDatum, startTid: h.startTid, helaDagen: h.helaDagen }))
 
-      // Tidslinje: det som faktiskt hänt mellan oss, senast först. Brev och
-      // möten blandas i samma lista så att historiken går att läsa i ett
-      // svep i stället för app för app.
-      const tidslinje = []
-      for (const m of meddelanden) {
-        const frånMig = m.fran?.id === anvandare.id &&
-          (innehåller(m.till, id) || innehåller(m.kopia, id))
-        const tillMig = m.fran?.id === id &&
-          (innehåller(m.till, anvandare.id) || innehåller(m.kopia, anvandare.id))
-        if (!frånMig && !tillMig) continue
-        tidslinje.push({
-          // Tråden, inte brevet: det är tråden Mail kan öppna via adressen.
-          typ: frånMig ? 'brev-ut' : 'brev-in',
-          id: m.trad ?? m.id,
-          titel: m.amne || '(utan ämne)',
-          datum: m.datum,
+      // Tidslinje: allt som hänt mellan oss, senast först — brev, möten,
+      // dokument, delade filer, möteschatt, uppgifter och projektkort i
+      // samma lista, med filter per slag. Behörighetsreglerna står överst i
+      // server/personvy.mjs; läs dem innan något fält läggs till.
+      const person = await lasPerson(dataDir, id)
+      const arkiveradeListor = new Set(
+        (await listaListor(dataDir)).filter((l) => l.arkiverad).map((l) => l.id),
+      )
+      const poster = person
+        ? await byggTidslinje(dataDir, {
+          jag: anvandare,
+          person,
+          drive,
+          meddelanden,
+          händelser,
+          arkiveradeListor,
         })
-      }
-      for (const h of händelser) {
-        if (!innehåller(h.deltagare, id) || !innehåller(h.deltagare, anvandare.id)) continue
-        tidslinje.push({
-          typ: 'mote',
-          id: h.id,
-          startDatum: h.startDatum,
-          titel: h.titel,
-          datum: h.startTid ? `${h.startDatum}T${h.startTid}` : h.startDatum,
-          helaDagen: Boolean(h.helaDagen),
-        })
-      }
-      tidslinje.sort((a, b) => String(b.datum).localeCompare(String(a.datum)))
+        : []
+      const sida = sidaAvTidslinje(poster, {
+        slag: url.searchParams.get('slag') ?? '',
+        offset: Number(url.searchParams.get('offset')) || 0,
+        limit: Number(url.searchParams.get('limit')) || 25,
+      })
 
-      svara(res, 200, { senastKontaktad, gemensammaMöten, tidslinje: tidslinje.slice(0, 20) })
+      svara(res, 200, { senastKontaktad, gemensammaMöten, ...sida })
       return true
     }
 

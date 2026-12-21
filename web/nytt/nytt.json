@@ -3,6 +3,41 @@
     "datum": "2026-12-21",
     "typ": "funktion",
     "app": "ting",
+    "rubrik": "Sök med en hel fråga, inte bara med sökord",
+    "text": "Sökrutan förstår frågor skrivna som man talar. Frågeord och småord plockas bort, månadsnamn och uttryck som i höstas blir ett tidsintervall, och namn på personer i katalogen känns igen. Finns inte alla ord i samma träff rankas resultatet efter hur många av orden varje träff bär. En rad under sökfältet berättar hur frågan lästes."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Webbträffar vid sidan av kontorets egna",
+    "text": "Sökningen kan väga in träffar från webben och visar dem som en egen grupp sist, efter kontorets elva appar. Webbträffar öppnas i en egen flik. Sökmotorn väljs av den som driver servern, och är ingen inställd hoppas webbdelen över helt. Bara själva frågan lämnar servern, aldrig vem som sökte."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Fråga ting om ett svar på sökningen",
+    "text": "Knappen Fråga ting låter den lokala språkmodellen tolka frågan och sammanfatta träffarna. Varje påstående i svaret pekar på en numrerad källa, och källistan länkar till träffen den bygger på. Modellen rörs bara när knappen trycks: en vanlig sökning skickar ingenting dit."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Allt om en person på ett ställe",
+    "text": "Personkortets tidslinje visar nu brev, möten, dokument, kalkylark, presentationer, ritningar, delade Drive-filer, möteschatt, uppgifter och projektkort. Listan går att filtrera per slag och att bläddra i, i stället för att kapas vid tjugo poster. Det ni båda har arbetat i märks ut."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "kontakter",
+    "rubrik": "Tidslinjen vet inte vem som skapade ett dokument",
+    "text": "ting sparar namnet på den som sparade senast och på den som skrev en kommentar, men inte på den som skapade en bok. Ett dokument som ingen har sparat om sedan det skapades syns därför inte i någons tidslinje. Samma sak gäller en som satt tyst i ett möte: chatten är det enda spåret av vem som var med."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
     "rubrik": "Logga in med fingeravtryck eller ansikte",
     "text": "ting tar nu emot passkeys. Under Säkerhet i kontomenyn lägger du till en passkey på telefonen eller datorn, och sedan räcker fingeravtryck, ansikte eller skärmlås för att komma in. Inget lösenord behövs och ingen kod skickas. Du kan ha flera passkeys, ge dem namn, se när de senast användes och ta bort en som du inte vill ha kvar."
   },
