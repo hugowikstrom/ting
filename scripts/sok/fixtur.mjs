@@ -169,6 +169,18 @@ export async function byggKontor(dataDir) {
   }, { anvandare: jag })
   await skickaMeddelande(dataDir, svar.id, { version: svar.version, anvandare: jag })
 
+  // Några vardagsbrev till, så att tidslinjen blir längre än en sida och
+  // bläddringen går att pröva.
+  for (let i = 1; i <= 10; i++) {
+    const från = i % 2 ? anna : jag
+    await skapaMeddelande(dataDir, {
+      amne: `Veckoavstämning ${i}`,
+      text: `Kort avstämning nummer ${i}.`,
+      till: [(från === jag ? anna : jag).id],
+      mapp: från === jag ? 'skickat' : 'inkorg',
+    }, { anvandare: från })
+  }
+
   const frånErik = await skapaMeddelande(dataDir, {
     amne: 'Lokalhyran',
     text: 'Hyresvärden höjer med fyra procent från mars.',
