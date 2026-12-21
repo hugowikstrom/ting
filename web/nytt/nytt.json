@@ -1,6 +1,97 @@
 [
   {
     "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Från projektplan till veckobrev",
+    "text": "Öppna Uppföljning för att läsa lägesrapporten. Där ser du avvikelser från baslinjen, vilka arbeten som styr slutdatumet och hur mycket tid de andra har till godo. Skriv ut rapporten eller öppna den i Mail, redigera och välj mottagare."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Se krockar och veckans ändringar",
+    "text": "Om samma person har flera öppna arbeten på samma datum i projektet kan du öppna dem direkt från Uppföljning. Där ser du också de 30 senaste ändringarna av uppgifter under sju dygn. Historiken börjar samlas in när du använder den nya versionen."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Vad blir möjligt när jag är klar?",
+    "text": "Öppna en uppgift och välj frågan under beroenden. Du ser vilka uppgifter som då kan börja och vilka som fortfarande väntar på något annat."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Flytta uppgifter med piltangenterna",
+    "text": "Välj Egen ordning och rensa eventuella filter. När uppgiftens namn har fokus kan du hålla ned Alt och trycka pil upp eller ned för att flytta raden."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Se vem som rapporterar till vem",
+    "text": "Fyll i företag och avdelning på kontaktkortet och välj en chef på samma företag. Välj Visa organisation för att öppna trädet och följ en länk till en kollegas kort."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Välj hela avdelningen",
+    "text": "Sök efter avdelningen i Mail, Kalender eller Projekt och välj Hela avdelningen. Du kan ta bort enskilda personer efteråt. Mail talar om hur många som saknar adress och därför hoppats över."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Samma mottagare bara en gång",
+    "text": "En adress kunde hamna två gånger i mottagarlistan om du först skrev in den och sedan valde personen från katalogen. Nu räcker det med ett av valen."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Rätt datum även efter midnatt",
+    "text": "En ny uppgift kunde få gårdagens startdatum efter midnatt. Ett klardatum kunde också försvinna när projektet sparades från en äldre version av ting."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Hitta tillbaka efter ett menyval",
+    "text": "När du öppnar Ny mapp eller Byt namn med tangentbordet och trycker Escape kommer du tillbaka till rätt meny i Drive. Med Tab kan du lämna menyn utan att den ligger kvar över arbetet."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Välj reaktion och bakgrund med tangentbordet",
+    "text": "Öppna valen och bläddra med pilarna. Escape tar dig tillbaka till knappen och skärmläsaren får rätt besked om att valen är öppna eller stängda."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Filvalet väntar på importen",
+    "text": "På en långsam anslutning kunde ett tidigt tryck på Välj filer bli utan resultat. Nu blir knappen tillgänglig när sidan är redo att läsa filerna."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "projekt",
+    "rubrik": "Samma dag kan rymma flera arbeten",
+    "text": "Två arbeten kan krocka i schemat även om ett görs på förmiddagen och det andra på eftermiddagen. Kontrollera tiderna med den ansvariga innan du flyttar något. Välj Jämför med andra projekt för att se fler bokningar. Uppgifterna från andra projekt följer inte med i rapporten."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från översikt till nästa beslut",
+    "text": "Microsoft Project visar överbelastning och ONLYOFFICE samlar arbeten per person. I ting kan du nu gå direkt från en krock till uppgifterna. Precis som i Nextcloud kan du följa chefsrelationer i ett organisationsträd."
+  },
+  {
+    "datum": "2026-12-21",
     "typ": "rattning",
     "app": "meet",
     "rubrik": "Bilden följer med när du byter bakgrund",
