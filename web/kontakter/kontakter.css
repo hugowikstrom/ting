@@ -767,13 +767,79 @@ a.detalj-varde {
 
 .tidslinje-post {
   display: grid;
-  grid-template-columns: 66px minmax(0, 1fr) auto;
+  grid-template-columns: 86px minmax(0, 1fr) auto auto;
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 3px 0;
   border-bottom: var(--linjebredd, 1px) solid var(--g-border-ljus, rgb(0 0 0 / 0.06));
   font-size: 12px;
 }
+
+/* Varje del har sin egen ruta, så att raden ser likadan ut vare sig
+   utdraget och märket finns eller inte. */
+.tidslinje-slag { grid-area: 1 / 1; }
+.tidslinje-titel { grid-area: 1 / 2; }
+.tidslinje-bada { grid-area: 1 / 3; }
+.tidslinje-tid { grid-area: 1 / 4; }
+.tidslinje-utdrag { grid-area: 2 / 2 / 3 / -1; }
+
+.tidslinje-bada {
+  padding: 0 6px;
+  border: var(--linjebredd, 1px) solid currentColor;
+  border-radius: 999px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tidslinje-utdrag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11.5px;
+}
+
+/* Filterknapparna över listan. Det valda slaget markeras med både färg och
+   ram, så att det syns utan färgseende. */
+.tidslinje-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+
+.tidslinje-filterknapp {
+  padding: 3px 10px;
+  min-height: 28px;
+  border: var(--linjebredd, 1px) solid var(--g-border, var(--linje, rgb(0 0 0 / 0.18)));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.tidslinje-filterknapp:hover { background: var(--g-hover, rgb(0 0 0 / 0.04)); }
+
+.tidslinje-filterknapp[aria-pressed="true"] {
+  border-color: var(--g-primary, var(--accent, #1a73e8));
+  background: var(--g-primary, var(--accent, #1a73e8));
+  color: var(--ark, #fff);
+  font-weight: 600;
+}
+
+.tidslinje-besked {
+  margin: 6px 0 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 11.5px;
+}
+
+.tidslinje-mer[hidden] { display: none; }
+.tidslinje-mer { margin-top: 4px; }
 
 /* Riktningen står i ord, inte i en färg eller en pil. */
 .tidslinje-slag {
@@ -802,9 +868,11 @@ a.detalj-varde {
   .tidslinje-post {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .tidslinje-slag {
-    grid-column: 1 / -1;
-  }
+  .tidslinje-slag { grid-area: 1 / 1 / 2 / -1; }
+  .tidslinje-titel { grid-area: 2 / 1; }
+  .tidslinje-bada { grid-area: 2 / 2; }
+  .tidslinje-tid { grid-area: 3 / 1 / 4 / -1; }
+  .tidslinje-utdrag { grid-area: 4 / 1 / 5 / -1; }
 }
 
 .avatar-stor img {

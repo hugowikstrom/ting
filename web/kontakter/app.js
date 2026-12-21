@@ -4,6 +4,7 @@ import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
 import { bekräfta, fråga as frågaDialog } from '../kontor/bekraftelse.js'
 import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
+import { monteraTidslinje } from './tidslinje.js'
 
 const lista = document.querySelector('#katalog-lista')
 const azSkena = document.querySelector('#az-skena')
@@ -678,27 +679,10 @@ async function laddaAktivitet(person, profil) {
     sektion.append(el('span', 'detalj-etikett', 'Gemensamma kommande möten'), lista)
   }
 
-  // Tidslinjen: brev och möten i en följd, senast först. Riktningen står i
-  // ord, så att den syns utan färg och utan ikon.
-  if (data.tidslinje?.length) {
-    const rader = el('ol', 'detalj-tidslinje')
-    for (const post of data.tidslinje) {
-      const rad = el('li', `tidslinje-post tidslinje-${post.typ}`)
-      const ord = { 'brev-ut': 'Skickat', 'brev-in': 'Mottaget', mote: 'Möte' }[post.typ]
-      rad.append(el('span', 'tidslinje-slag', ord))
-      const länk = el('a', 'tidslinje-titel', post.titel)
-      // Kalendern öppnas på mötets dag, Mail på brevets tråd.
-      länk.href = post.typ === 'mote'
-        ? `/kalender?vy=dag&datum=${encodeURIComponent(post.startDatum)}`
-        : `/mail?trad=${encodeURIComponent(post.id)}`
-      rad.append(länk)
-      const tid = new Date(post.datum)
-      rad.append(el('span', 'tidslinje-tid',
-        Number.isNaN(tid.getTime()) ? '' : AKTIVITET_DATUM.format(tid)))
-      rader.append(rad)
-    }
-    sektion.append(el('span', 'detalj-etikett', 'Tidslinje'), rader)
-  }
+  // Tidslinjen: allt som hänt mellan er — brev, möten, dokument, delade
+  // filer, möteschatt, uppgifter och projektkort — med filter per slag och
+  // bläddring. Vad som får synas avgörs av servern (server/personvy.mjs).
+  monteraTidslinje(sektion, person.id, data, () => valdId === person.id)
 
   detalj.append(sektion)
 }

@@ -61,3 +61,33 @@ dialog.kontorssok {
 .kontorssok a:hover { text-decoration: underline; }
 .kontorssok a span { display: block; color: var(--bleck); font-size: .92em; font-weight: 400; }
 .kontorssok mark { color: var(--ark); background: var(--bleck); }
+
+/* Den samlade sökningen: hur frågan lästes, modellens svar och webbgruppen. */
+.kontorssok small {
+  display: block;
+  margin: -.35rem 0 .6rem;
+  color: var(--damp);
+  font-size: .8rem;
+}
+.kontorssok .sok-ai { flex: none; white-space: nowrap; }
+.kontorssok .sok-ai:disabled { opacity: .6; cursor: default; }
+.kontorssok .soktolkning:not([hidden]) {
+  margin: 0 0 .6rem;
+  color: var(--damp);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.kontorssok .soksvar:not([hidden]) {
+  margin-bottom: .8rem;
+  padding: .7rem .8rem;
+  border: 1px solid var(--linje);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--knappradie);
+  background: var(--papper);
+}
+.kontorssok .soksvar p { margin: 0; }
+.kontorssok .soksvar ol { margin: .5rem 0 0; padding-left: 1.5rem; font-size: .9rem; }
+.kontorssok .soksvar li { margin-bottom: .15rem; }
+.kontorssok .soksvar a { display: inline; padding-block: 0; }
+.kontorssok section > div + div h3 { margin-top: 1.1rem; }
+.kontorssok a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
