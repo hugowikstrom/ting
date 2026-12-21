@@ -972,15 +972,38 @@ function samlaChecklistor(blocks) {
   }
 }
 
-function läsTabbstopp(nod, toc, ctx) {
+// Förteckningens rader är ofta direktformaterade: Word skriver varken
+// pStyle eller stilnamn i fältet. Då syns nivån bara på indraget, 220 twips
+// per nivå. Raderna bär också sin egen luft och sitt radavstånd — luften
+// efter en rad skiljer mellan nivåerna och avgör hur många rader som ryms
+// på sidan.
+function läsFörteckningsrad(nod, toc, ctx) {
+  if (toc?.typ !== 'innehallsforteckning') return
   const pPr = forsta(nod, 'pPr')
   const id = attribut(forsta(pPr, 'pStyle'), 'val')
   const stil = ctx.stilar.karta.get(id)
-  const tabb = läsStyckemått(pPr).tabb ?? stil?.stycke.tabb
-  if (tabb && toc?.typ === 'innehallsforteckning') {
-    const nivå = /([1-6])$/.exec(id)?.[1] ?? /([1-6])$/.exec(stil?.namn)?.[1] ?? '1'
+  // Fältet avslutas med ett stycke utan egna mått. Det hör inte till någon
+  // nivå och får inte skriva över den första nivåns luft.
+  if (!id && !forsta(pPr, 'spacing') && !forsta(pPr, 'ind')) return
+  const mått = läsStyckemått(pPr)
+  const indrag = Number(attribut(forsta(pPr, 'ind'), 'left'))
+  const nivå = /([1-6])$/.exec(id ?? '')?.[1]
+    ?? /([1-6])$/.exec(stil?.namn ?? '')?.[1]
+    ?? (Number.isFinite(indrag) ? String(Math.min(6, Math.round(indrag / 220) + 1)) : '1')
+  const tabb = mått.tabb ?? stil?.stycke?.tabb
+  if (tabb) {
     toc.tabbar ??= {}
     toc.tabbar[nivå] = tabb
+  }
+  const luftEfter = mått.luftEfter ?? stil?.stycke?.luftEfter
+  const radavstand = mått.radavstand ?? stil?.stycke?.radavstand
+    ?? ctx.stilar.standard?.stycke?.radavstand
+  const rad = {}
+  if (Number.isFinite(luftEfter)) rad.luftEfter = luftEfter
+  if (Number.isFinite(radavstand)) rad.radavstand = radavstand
+  if (Object.keys(rad).length) {
+    toc.nivaer ??= {}
+    toc.nivaer[nivå] = rad
   }
 }
 
@@ -1029,7 +1052,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
     if (nod.förteckning) {
       lista = stängLista(blocks, lista)
       const toc = { typ: 'innehallsforteckning', utanRubrik: true }
-      for (const p of hittaAlla(nod.förteckning, 'p')) läsTabbstopp(p, toc, ctx)
+      for (const p of hittaAlla(nod.förteckning, 'p')) läsFörteckningsrad(p, toc, ctx)
       blocks.push(toc)
       continue
     }
@@ -1051,7 +1074,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
             blocks.push({ typ: 'innehallsforteckning', utanRubrik: true })
           }
         }
-        läsTabbstopp(nod, blocks.at(-1), ctx)
+        läsFörteckningsrad(nod, blocks.at(-1), ctx)
         förteckningsdjup = djup
         continue
       }

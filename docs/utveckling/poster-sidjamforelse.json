@@ -1,0 +1,23 @@
+[
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Innehållsförteckningen bryter sidan som i originalet",
+    "text": "En förteckning som följer med ett Word-dokument fick förut samma radhöjd på alla rader och ingen luft mellan dem. Nu läses radavstånd och luft per nivå ur filen, och raderna sätts i dokumentets brödtext. I ett provdokument på 51 sidor stämmer förteckningens tre sidor nu rad för rad med originalet."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Tomma rubriker syns inte i förteckningen",
+    "text": "En rubrik utan text gav raden (tom rubrik) i innehållsförteckningen. Nu hoppas den över, som i Word. Rubriken finns kvar i dokumentet och i översikten."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "dokument",
+    "rubrik": "Luften mellan stycken kan bli för stor i importerade dokument",
+    "text": "Skrivaren lägger ihop luften efter ett stycke och luften före nästa. Google Dokument och Word tar i stället det största av de två måtten. Skillnaden syns mest före rubriker och kring bilder, där en sida kan rymma en rad för lite. Kontrollera utskriften innan du hänvisar till en viss sida."
+  }
+]

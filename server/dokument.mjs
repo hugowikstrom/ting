@@ -444,6 +444,9 @@ function saneraBlock(block, djup = 0) {
   // egen ("Contents") strax före fältet. Då ska ting inte lägga till en till.
   if (block.typ === 'innehallsforteckning') {
     const tabbar = {}
+    // Raderna bär sitt eget radavstånd och sin egen luft per nivå; det
+    // avgör hur många rader som ryms på en sida.
+    const nivaer = {}
     for (let nivå = 1; nivå <= 6; nivå++) {
       const tabb = block.tabbar?.[nivå]
       if (Number.isFinite(tabb?.position) && tabb.position > 0 && tabb.position <= 3000) {
@@ -451,10 +454,20 @@ function saneraBlock(block, djup = 0) {
           ? tabb.ledare : 'none'
         tabbar[nivå] = { position: tabb.position, ledare }
       }
+      const post = block.nivaer?.[nivå]
+      const mått = {}
+      if (Number.isFinite(post?.luftEfter) && post.luftEfter >= 0 && post.luftEfter <= 200) {
+        mått.luftEfter = post.luftEfter
+      }
+      if (Number.isFinite(post?.radavstand) && post.radavstand >= 1 && post.radavstand <= 3) {
+        mått.radavstand = post.radavstand
+      }
+      if (Object.keys(mått).length) nivaer[nivå] = mått
     }
     return {
       typ: 'innehallsforteckning',
       ...(Object.keys(tabbar).length ? { tabbar } : {}),
+      ...(Object.keys(nivaer).length ? { nivaer } : {}),
       ...(block.utanRubrik === true ? { utanRubrik: true } : {}),
     }
   }
