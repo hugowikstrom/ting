@@ -722,7 +722,9 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       // bär både eget snitt och egen gemensam grad. Mätt mot förlagan:
       // med omräkning också vid avvikande grad i samma snitt blev
       // sidbrytningen sämre.
-      if (data.sida?.docxLayout && block.radavstand > 1) {
+      // Också enkelt radavstånd kommer ur snittets radhöjd: Words "single"
+      // är en rad hög i snittet, inte en teckengrad hög.
+      if (data.sida?.docxLayout && block.radavstand >= 1) {
         const text = block.runs?.filter(run => run.text?.trim() && !run.upphöjd && !run.nedsänkt)
         const snitt = text?.[0]?.teckensnitt || stil?.teckensnitt
         const grad = text?.[0]?.storlek

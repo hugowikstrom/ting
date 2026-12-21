@@ -355,6 +355,25 @@ Rättningen är tvådelad:
   hitta — båda gav 27 av 51 — och syntes bara på utfyllnadens höjd i
   `var/sid/<namn>/dom`.
 
+## Varv: enkelt radavstånd mäts också ur snittet
+
+**29 av 51 före, 29 av 51 efter.** Måttet står still, men lägena går mot
+förlagan: summan av närheten över alla 51 sidor går från 43,27 till 43,38,
+och sidorna 33, 34 och 35 förbättras (0,776 → 0,802, 0,525 → 0,597,
+0,491 → 0,504). Inga sidor blir sämre. Sidantalet är oförändrat 51.
+`node --test` 733 gröna, `npm run e2e:dokument` 136 gröna.
+
+Omräkningen gällde bara stycken med radavstånd **över** 1. Ett stycke med
+Words "single" fick `line-height: 1`, alltså 14,67 px på 11 pt, men Words
+enkla radavstånd är en rad hög i snittet: 11 pt × 1,1499 = 16,86 px. Felet
+syntes inte på ensamma rader, eftersom `.dok-stycke` har `min-height:
+1.15em`, men varje flerradigt stycke med enkelt radavstånd blev 2,2 px för
+kort per rad. Det gäller en stor del av dokumentet: ledningsgruppens
+presentationer, tabellerna och listorna.
+
+Mätt på sidan 32 med bildjämförelse: radavståndet i presentationstexten är nu
+17 px, samma som förlagans 295 → 312 → 329, mot 14,7 px förut.
+
 ### Arials radfaktor: provad igen, fortfarande blockerad
 
 `RADFAKTOR.Arial` står på 1,145 men snittets sanna värde är
