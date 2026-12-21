@@ -355,8 +355,12 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       continue
     }
 
-    const botten = Math.max(kursor + blockHöjd, flytSlut) + reserv
-    if (kursor > 0 && botten > tillgänglig && blockHöjd <= tillgänglig) {
+    // Luften efter sidans sista block klipps av sidkanten: den knuffar
+    // ingenting till nästa sida. Word räknar likadant, så ett stycke som
+    // slutar precis vid textytans nederkant stannar kvar på sidan.
+    const utanEgenBotten = blockHöjd - styckeluft(barn, 'marginBottom')
+    const botten = Math.max(kursor + utanEgenBotten, flytSlut) + reserv
+    if (kursor > 0 && botten > tillgänglig && utanEgenBotten <= tillgänglig) {
       lägg(barn)
     }
 

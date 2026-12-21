@@ -259,6 +259,31 @@ Delarna kan inte tas in var för sig — det är mätt, inte antaget:
    över den helt: den får varken ta höjd eller bryta sidan, till skillnad
    från en flytande bild.
 
+## Varv: luften efter sidans sista block klipps av sidkanten
+
+**22 av 51 före, 24 av 51 efter.** Sidantalet är oförändrat 51.
+`node --test` 733 gröna, `npm run e2e:dokument` 136 gröna.
+
+Träffar: **5–26 i en följd**, plus 46 och 51. Sidorna 23 och 24 kom tillbaka.
+
+Pagineringen lät ett blocks egen luft efter sig knuffa blocket till nästa
+sida. Word gör inte det: luften efter sidans sista block klipps av sidkanten.
+Felet var på tiondelar. På sidan 5 slutar stycket "Circularity…" på 754,5 px
+och notlistan börjar på 768 px, men styckets 6 px luft efter sig lade
+754,5 + 6 + 104 = 864,5 mot textytans 864, så stycket bröts efter fyra av
+fem rader. Nu jämförs blockets höjd **utan** sin egen understa marginal mot
+sidans botten, medan `kursor` räknas vidare med den.
+
+Det var inte `notHöjd` som räknade fel, som varvet innan gissade:
+`notHöjd` kopierar notlistans inline-stil (`prov.style.cssText =
+global.style.cssText`) och fick alltså del 5:s radhöjd med sig. Reserven
+stämde; det var marginalen under stycket som trängde undan den.
+
+Lägena kontrollerade efter steget: sidan 5 har nu stycket på fem rader med
+14,5 px radavstånd, samma som förlagans 655,6 / 670,1 / 684,7 / 699,3 /
+713,9. Sidan 2 är oförändrad — försättsbladet lämnar fortfarande ifrån sig
+precis en tom rad och förteckningen börjar på 115,8 px.
+
 ### Ordningen för nästa varv
 
 1. **Förteckningens sidor 2–4 saknar en rad var.** Alla tre är nu nära
