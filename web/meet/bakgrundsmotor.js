@@ -199,15 +199,22 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       kantfilter.sättStorlek(m.bredd, m.höjd, bredd, höjd)
       return
     }
-    kant.width = bredd
-    kant.height = höjd
-    kantDuk.width = bredd
-    kantDuk.height = höjd
-    kantBild = kantDukCtx.createImageData(bredd, höjd)
-    if (!kantfilter) kantfilter = skapaKantfilter()
-    kantfilter.fyllVitt(kantBild.data)
-    kantfilter.sättStorlek(m.bredd, m.höjd, bredd, höjd)
-    kantfilter.glöm()
+    // Går förfiningen inte att förbereda ritas masken rakt upp i stället.
+    // En effekt utan skarp kant är alltid bättre än ingen bild alls.
+    try {
+      kant.width = bredd
+      kant.height = höjd
+      kantDuk.width = bredd
+      kantDuk.height = höjd
+      kantBild = kantDukCtx.createImageData(bredd, höjd)
+      if (!kantfilter) kantfilter = skapaKantfilter()
+      kantfilter.fyllVitt(kantBild.data)
+      kantfilter.sättStorlek(m.bredd, m.höjd, bredd, höjd)
+      kantfilter.glöm()
+    } catch {
+      kantfilter = null
+      kantBild = null
+    }
   }
 
   function ritaBakgrund() {
