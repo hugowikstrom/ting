@@ -165,6 +165,12 @@ async function main() {
     })
     e2e.kolla('nekad sökning upprepas inte i varje app', nekade === 1, nekade)
     await page.unroute('**/api/sok/**')
+    // Vi nekade med flit, och webbläsaren skriver alltid ut ett 401-svar i
+    // konsolen. Ta bort just det, annars faller kontrollen av sidfel på slutet
+    // för något provet självt orsakade.
+    for (let i = e2e.sidfel.length - 1; i >= 0; i--) {
+      if (/401/.test(e2e.sidfel[i])) e2e.sidfel.splice(i, 1)
+    }
     await page.keyboard.press('Escape')
 
     const sökanrop = []

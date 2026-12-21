@@ -96,6 +96,14 @@ export function monteraSökning(rad, konto) {
   }
   dialog.onkeydown = event => {
     event.stopPropagation()
+    // Escape i ett sökfält tas av webbläsaren, som tömmer fältet i stället för
+    // att stänga rutan. Stäng den själva, så gör tangenten samma sak oavsett
+    // var markören står.
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      dialog.close()
+      return
+    }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return
     const länk = resultat.contains(event.target)
     if (!länk && event.target !== fält) return
@@ -134,21 +142,26 @@ export function monteraSökning(rad, konto) {
     const parametrar = new URLSearchParams({ q: fråga, dagar: tid.value })
     async function hämta(adress) {
       const svar = await fetch(adress, { signal })
-      if (!svar.ok) throw new Error()
+      if (!svar.ok) throw Object.assign(new Error(), { status: svar.status })
       return svar.json()
     }
     let samlat
+    let nekat = false
     if (!window.lokalBas && !app.value) {
       try {
         samlat = (await hämta('/api/sok/alla?' + parametrar)).träffar
-      } catch {
-        // Vid ett tillfälligt avbrott kan enskilda appar fortfarande svara.
+      } catch (avbrott) {
         if (signal.aborted) return
+        // Är vi utloggade svarar varje app likadant. Fråga då inte elva gånger
+        // till. Vid ett tillfälligt avbrott kan enskilda appar fortfarande
+        // svara, och då är det värt att försöka.
+        nekat = avbrott?.status === 401 || avbrott?.status === 403
       }
     }
     const urval = window.lokalBas
       ? källor(fråga).map(([namn, adress, välj]) => [namn, async () => välj(await hämta(adress))])
       : sökappar.filter(([id]) => !app.value || app.value === id).map(([id, namn]) => [namn, async () => {
+        if (nekat) throw new Error()
         const grupp = samlat ? samlat.find(g => g.app === id) : await hämta('/api/sok/' + id + '?' + parametrar)
         if (!grupp || grupp.fel) throw new Error()
         return grupp.träffar.map(t => [t.titel, t.väg, t])
