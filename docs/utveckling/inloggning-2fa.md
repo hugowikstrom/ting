@@ -257,13 +257,14 @@ privat nyckel och aldrig något lösenord.
 
 ## Vad som provats
 
-**Mot API:et** (`node --test`, 782/782 gröna, 42 nya):
+**Mot API:et** (`node --test`, 784/784 gröna, 44 nya):
 
-- `tests/auth-api/passkey.test.mjs` (10) — registrering, listning, inloggning,
+- `tests/auth-api/passkey.test.mjs` (12) — registrering, listning, inloggning,
   `senast` som fylls i, RS256, engångs-challenge, fel origin, fel rpId, ingen
   användarnärvaro, förfalskad signatur, räknare som står still, främmande
-  `userHandle`, att bara ägaren byter namn eller tar bort, främmande `Origin`,
-  och att ingenting hemligt hamnar i filen.
+  `userHandle`, att bara ägaren byter namn eller tar bort, att vägen inte alls
+  erbjuds på en IP-adress, att säkerhetssidan ligger bakom inloggningen,
+  främmande `Origin`, och att ingenting hemligt hamnar i filen.
 - `tests/auth-api/godkannande.test.mjs` (7) — hela flödet med riktig
   kryptering och en egen pushmottagare, VAPID-huvudet, att `id` inte går via
   pushen, nekande som spärrar, att ingen annan kan läsa eller svara, okänd

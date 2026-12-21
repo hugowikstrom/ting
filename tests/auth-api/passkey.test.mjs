@@ -245,6 +245,29 @@ describe('passkeys', () => {
     assert.equal(igen.svar.status, 404)
   })
 
+  test('på en ren IP-adress erbjuds passkeys inte', async () => {
+    // Webbläsare vägrar WebAuthn på en IP-adress, eftersom rpId måste vara
+    // ett domännamn. Servern ska säga det i stället för att svara med en
+    // challenge som ändå inte går att använda.
+    const status = await fetch(`${miljö.bas}/api/autentisering/status`)
+    assert.equal((await status.json()).vagar.passkey, false)
+    const svar = await fetch(`${miljö.bas}/api/autentisering/passkey/start`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: miljö.bas },
+      body: '{}',
+    })
+    assert.equal(svar.status, 400)
+    assert.match((await svar.json()).fel, /https/)
+  })
+
+  test('säkerhetssidan ligger bakom inloggningen', async () => {
+    const svar = await fetch(`${bas}/sakerhet.html`, { redirect: 'manual' })
+    assert.equal(svar.status, 302)
+    assert.equal(svar.headers.get('location'), '/inloggning?nasta=%2Fsakerhet.html')
+    const api = await fetch(`${bas}/api/autentisering/sakerhet`)
+    assert.equal(api.status, 401)
+  })
+
   test('främmande Origin avvisas på de nya rutterna', async () => {
     const svar = await anrop('/api/autentisering/passkey/start', {
       egetOrigin: 'https://angripare.example',
