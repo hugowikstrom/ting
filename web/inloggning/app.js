@@ -55,9 +55,280 @@ losenord.addEventListener('input', döljFel)
 
 function visaFormulär() {
   skickad.hidden = true
+  godkannVantar.hidden = true
+  smsSteg.hidden = true
+  stoppaPollning()
   form.hidden = false
   rubrik.textContent = RUBRIK
 }
+
+// ——— de tre nya vägarna ————————————————————————————————————————
+//
+// Passkey behöver varken adress eller lösenord: webbläsaren vet själv vilka
+// nycklar den har för ting. Frågan till telefonen och sms utgår från
+// e-postadressen i fältet ovan, och visas bara när servern säger att de går.
+
+const passkeyKnapp = document.querySelector('#passkeyKnapp')
+const passkeyHjalp = document.querySelector('#passkeyhjalp')
+const passkeyEller = document.querySelector('#passkeyEller')
+const andraVagar = document.querySelector('#andraVagar')
+const godkannKnapp = document.querySelector('#godkannKnapp')
+const godkannHjalp = document.querySelector('#godkannhjalp')
+const smsKnapp = document.querySelector('#smsKnapp')
+const smsHjalp = document.querySelector('#smshjalp')
+const godkannVantar = document.querySelector('#godkannVantar')
+const godkannKod = document.querySelector('#godkannKod')
+const godkannTid = document.querySelector('#godkannTid')
+const godkannFel = document.querySelector('#godkannFel')
+const smsSteg = document.querySelector('#smsSteg')
+const smsAdress = document.querySelector('#smsAdress')
+const smsKodFält = document.querySelector('#smsKod')
+const smsSkicka = document.querySelector('#smsSkicka')
+const smsFel = document.querySelector('#smsFel')
+
+let pollning = null
+let nedräkning = null
+let smsId = null
+
+function tillBytes(text) {
+  const rå = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'))
+  const ut = new Uint8Array(rå.length)
+  for (let i = 0; i < rå.length; i += 1) ut[i] = rå.charCodeAt(i)
+  return ut
+}
+
+function frånBytes(buffert) {
+  const byten = new Uint8Array(buffert)
+  let text = ''
+  for (const byte of byten) text += String.fromCharCode(byte)
+  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function hamta(stig, kropp) {
+  const svar = await fetch(stig, {
+    method: kropp ? 'POST' : 'GET',
+    headers: { ...(kropp ? { 'content-type': 'application/json' } : {}), accept: 'application/json' },
+    ...(kropp ? { body: JSON.stringify(kropp) } : {}),
+  })
+  const data = await svar.json().catch(() => null)
+  return { svar, data }
+}
+
+function stoppaPollning() {
+  clearInterval(pollning)
+  clearInterval(nedräkning)
+  pollning = null
+  nedräkning = null
+}
+
+function stödjerPasskey() {
+  return Boolean(window.PublicKeyCredential && navigator.credentials?.get)
+}
+
+async function loggaInMedPasskey() {
+  döljFel()
+  passkeyKnapp.disabled = true
+  const text = passkeyKnapp.innerHTML
+  passkeyKnapp.textContent = 'Väntar på enheten…'
+  try {
+    const start = await hamta('/api/autentisering/passkey/start', {})
+    if (!start.svar.ok) {
+      visaFel(start.data?.fel ?? 'Passkeys går inte att använda här.')
+      return
+    }
+    const uppgift = await navigator.credentials.get({
+      publicKey: {
+        challenge: tillBytes(start.data.challenge),
+        rpId: start.data.rpId,
+        userVerification: 'preferred',
+        timeout: 60_000,
+      },
+    })
+    if (!uppgift) {
+      visaFel('Ingen passkey valdes.')
+      return
+    }
+    const inne = await hamta('/api/autentisering/passkey/logga-in', {
+      id: uppgift.id,
+      svar: {
+        clientDataJSON: frånBytes(uppgift.response.clientDataJSON),
+        authenticatorData: frånBytes(uppgift.response.authenticatorData),
+        signature: frånBytes(uppgift.response.signature),
+        ...(uppgift.response.userHandle ? { userHandle: frånBytes(uppgift.response.userHandle) } : {}),
+      },
+    })
+    if (!inne.svar.ok) {
+      visaFel(inne.data?.fel ?? 'Passkeyn godtogs inte.')
+      return
+    }
+    window.location.replace(nastaSida())
+  } catch (fel) {
+    // Avbryter man dialogen i webbläsaren är det inget fel att visa.
+    if (fel?.name !== 'NotAllowedError' && fel?.name !== 'AbortError') {
+      visaFel('Passkeyn kunde inte användas på den här enheten.')
+    }
+  } finally {
+    passkeyKnapp.disabled = false
+    passkeyKnapp.innerHTML = text
+  }
+}
+
+function giltigAdress() {
+  const adress = epost.value.trim()
+  if (!adress || !epost.checkValidity()) {
+    visaFel('Skriv en e-postadress i formatet namn@exempel.se.', epost)
+    return null
+  }
+  return adress
+}
+
+function visaKvarTid(utgang) {
+  function skriv() {
+    const kvar = Math.max(0, Math.round((utgang - Date.now()) / 1000))
+    godkannTid.textContent = kvar
+      ? `Frågan gäller i ${Math.floor(kvar / 60)}.${String(kvar % 60).padStart(2, '0')} till.`
+      : 'Frågan gick ut.'
+  }
+  skriv()
+  nedräkning = setInterval(skriv, 1000)
+}
+
+async function begarGodkannande() {
+  döljFel()
+  const adress = giltigAdress()
+  if (!adress) return
+  godkannKnapp.disabled = true
+  try {
+    const { svar, data } = await hamta('/api/autentisering/godkannande/begar', { epost: adress })
+    if (!svar.ok) {
+      visaFel(data?.fel ?? 'Kunde inte fråga dina enheter.')
+      return
+    }
+    if (!data.finns) {
+      visaFel('Den adressen har ingen enhet som kan svara. Lägg till en under Säkerhet när du är inloggad.')
+      return
+    }
+    form.hidden = true
+    godkannFel.hidden = true
+    godkannVantar.hidden = false
+    rubrik.textContent = 'Godkänn inloggningen'
+    godkannKod.textContent = data.kontrollkod
+    godkannVantar.querySelector('h2').focus()
+    visaKvarTid(data.utgang)
+    pollning = setInterval(() => kollaGodkannande(data.id), 2000)
+    kollaGodkannande(data.id)
+  } catch {
+    visaFel('Kunde inte nå servern. Försök igen.')
+  } finally {
+    godkannKnapp.disabled = false
+  }
+}
+
+async function kollaGodkannande(id) {
+  let data
+  try {
+    ({ data } = await hamta(`/api/autentisering/godkannande/status?id=${encodeURIComponent(id)}`))
+  } catch {
+    return
+  }
+  if (!data || data.status === 'vantar') return
+  stoppaPollning()
+  if (data.status === 'godkand') {
+    window.location.replace(nastaSida())
+    return
+  }
+  godkannFel.textContent = data.status === 'nekad'
+    ? 'Inloggningen nekades på telefonen. Var det inte du som frågade är kontot orört.'
+    : 'Frågan gick ut. Försök igen.'
+  godkannFel.hidden = false
+}
+
+async function begarSms() {
+  döljFel()
+  const adress = giltigAdress()
+  if (!adress) return
+  smsKnapp.disabled = true
+  try {
+    const { svar, data } = await hamta('/api/autentisering/sms/begar', { epost: adress })
+    if (!svar.ok) {
+      visaFel(data?.fel ?? 'Kunde inte skicka något sms.')
+      return
+    }
+    if (!data.finns) {
+      visaFel('Den adressen har inget kopplat telefonnummer. Lägg till ett under Säkerhet när du är inloggad.')
+      return
+    }
+    smsId = data.id
+    smsAdress.textContent = data.maskerat
+    smsKodFält.value = ''
+    smsFel.hidden = true
+    form.hidden = true
+    smsSteg.hidden = false
+    rubrik.textContent = 'Logga in med sms'
+    smsSteg.querySelector('h2').focus()
+  } catch {
+    visaFel('Kunde inte nå servern. Försök igen.')
+  } finally {
+    smsKnapp.disabled = false
+  }
+}
+
+async function loggaInMedSms() {
+  smsFel.hidden = true
+  const kod = smsKodFält.value.trim()
+  if (!/^\d{6}$/.test(kod)) {
+    smsFel.textContent = 'Koden är sex siffror.'
+    smsFel.hidden = false
+    smsKodFält.focus()
+    return
+  }
+  smsSkicka.disabled = true
+  smsSkicka.textContent = 'Loggar in…'
+  try {
+    const { svar, data } = await hamta('/api/autentisering/sms/logga-in', { id: smsId, kod })
+    if (!svar.ok) {
+      smsFel.textContent = data?.fel ?? 'Koden godtogs inte.'
+      smsFel.hidden = false
+      smsKodFält.select()
+      return
+    }
+    window.location.replace(nastaSida())
+  } catch {
+    smsFel.textContent = 'Kunde inte nå servern. Försök igen.'
+    smsFel.hidden = false
+  } finally {
+    smsSkicka.disabled = false
+    smsSkicka.textContent = 'Logga in'
+  }
+}
+
+function visaVagar(vagar) {
+  if (stödjerPasskey()) {
+    passkeyKnapp.hidden = false
+    passkeyHjalp.hidden = false
+    passkeyEller.hidden = false
+  }
+  const godkann = Boolean(vagar?.godkannande)
+  const sms = Boolean(vagar?.sms)
+  godkannKnapp.hidden = !godkann
+  godkannHjalp.hidden = !godkann
+  smsKnapp.hidden = !sms
+  smsHjalp.hidden = !sms
+  andraVagar.hidden = !godkann && !sms
+}
+
+passkeyKnapp.addEventListener('click', loggaInMedPasskey)
+godkannKnapp.addEventListener('click', begarGodkannande)
+smsKnapp.addEventListener('click', begarSms)
+smsSkicka.addEventListener('click', loggaInMedSms)
+smsKodFält.addEventListener('keydown', (händelse) => {
+  if (händelse.key === 'Enter') {
+    händelse.preventDefault()
+    loggaInMedSms()
+  }
+})
+document.querySelector('#godkannAvbryt').addEventListener('click', visaFormulär)
+document.querySelector('#smsAvbryt').addEventListener('click', visaFormulär)
 
 
 async function redanInloggad() {
@@ -66,6 +337,7 @@ async function redanInloggad() {
     if (!svar.ok) return
     const data = await svar.json()
     if (data.inloggad) window.location.replace(nastaSida())
+    visaVagar(data.vagar)
     if (data.demo) {
       demokonton.hidden = false
       demokonton.textContent = 'Demokonton: hugo@example.org, anna@example.org, erik@example.org, maria@example.org — lösenord demo1234.'
@@ -246,5 +518,9 @@ async function lösInLänk() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js').catch(() => {})
 }
+
+// Passkey-knappen beror bara på webbläsaren, så den visas direkt. De andra
+// två vägarna avgörs av servern och fylls i av redanInloggad.
+visaVagar(null)
 
 lösInLänk().then((inne) => { if (!inne) redanInloggad() })

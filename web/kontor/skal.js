@@ -252,13 +252,16 @@ async function start() {
   )
   const kontaktLänk = el('a', 'skal-kontolänk', 'Kontakter')
   kontaktLänk.href = '/kontakter'
+  // Passkeys, enheter som kan godkänna en inloggning och koden i sms.
+  const sakerhetLänk = el('a', 'skal-kontolänk', 'Säkerhet')
+  sakerhetLänk.href = '/sakerhet.html'
   const utKnapp = el('button', 'skal-ut', 'Logga ut')
   utKnapp.type = 'button'
   utKnapp.addEventListener('click', loggaUt)
   const variant = el('a', 'skal-kontolänk skal-variant',
     window.lokalBas ? 'Öppna webbvarianten' : 'Kör ting lokalt i webbläsaren')
   variant.href = window.webbAdress ?? '/lokalt/'
-  kontoPanel.append(kontaktLänk, variant)
+  kontoPanel.append(kontaktLänk, sakerhetLänk, variant)
   if (!window.lokalBas) {
     if (navigator.serviceWorker && window.caches) lokaltLäge(kontoPanel, anvandare.id).catch(() => {})
     kontoPanel.append(utKnapp)

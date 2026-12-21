@@ -267,3 +267,69 @@
 .lank-val .lank-knapp {
   min-height: 44px;
 }
+
+/* ——— Passkey, frågan till telefonen och sms ——————————————————— */
+
+.andra-vagar {
+  display: grid;
+  gap: 8px;
+}
+
+#passkeyKnapp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Fyra siffror som ska stämma med dem i frågan på telefonen. Stora, för att
+   de ska gå att jämföra på en armslängds avstånd. */
+.godkann-kodrubrik {
+  margin: 14px 0 0 !important;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.godkann-kod {
+  margin: 2px 0 12px !important;
+  font-size: 38px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-primary, var(--accent, #06605b));
+}
+
+.sms-etikett {
+  display: block;
+  margin: 14px 0 4px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sms-kod {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: var(--linjebredd) solid var(--damp);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sms-kod:focus {
+  outline: none;
+  border-color: var(--g-primary, var(--accent, #06605b));
+  box-shadow: 0 0 0 3px var(--accent-mjuk);
+}
+
+#godkannVantar .inloggningsfel,
+#smsSteg .inloggningsfel {
+  text-align: left;
+}
