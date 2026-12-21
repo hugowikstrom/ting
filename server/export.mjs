@@ -30,7 +30,13 @@ export async function hanteraExport(req, res, url, data, aktuell, driv) {
     })
     return res.end(eml)
   }
-  const paket = await driv.exporteraKontor({ app, kopia: app === 'alla' && aktuell.roll === 'admin' })
+  const paket = await driv.exporteraKontor({
+    app,
+    kopia: app === 'alla' && aktuell.roll === 'admin',
+    // Egna mötesbakgrunder tillhör den som laddade upp dem, inte kontoret.
+    // Exporten ska ta med den egna, aldrig någon annans.
+    agare: aktuell.id,
+  })
   res.writeHead(200, {
     ...SÄKERHETS_HUVUDEN, 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store',
     'Content-Disposition': 'attachment; filename="ting-' + app + '.zip"', 'Content-Length': paket.data.length,
@@ -51,7 +57,7 @@ async function lista(dir) {
 
 // Endast i Drives köade arbetstråd. Tillåtna mappar anges uttryckligen.
 // Spara aldrig konton, autentiseringsuppgifter eller delningslänkar.
-export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { app, kopia } }) {
+export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { app, kopia, agare = null } }) {
   const val = a => app === 'alla' || app === a
   const poster = new Map()
   const original = {}
@@ -152,7 +158,15 @@ export async function paketera(driv, { dataDir, zipIndex, zipTak, exportval: { a
       poster.set('Mail.mbox', delar.join(''))
     } else if (typ === 'uppgifter') lägg('Uppgifter.json', json({ format: 1, listor: await läs('uppgifter/listor'), uppgifter: alla }))
     else if (typ === 'projekt') lägg('Projekt.json', json({ format: 1, projekt: alla }))
-    else if (typ === 'meet') lägg('Meet.json', json({ format: 1, rum: alla.map(publiktRum) }))
+    else if (typ === 'meet') {
+      lägg('Meet.json', json({ format: 1, rum: alla.map(publiktRum) }))
+      // Egna bakgrundsbilder: användarens egen data, som en vanlig fil.
+      const { bakgrunderFörExport } = await import('./motesbakgrunder.mjs')
+      for (const bild of await bakgrunderFörExport(dataDir, agare)) {
+        lägg('Meet/bakgrunder/' + kort(bild.namn) + '-' + bild.id + '.' +
+          (bild.mime.split('/')[1] === 'jpeg' ? 'jpg' : bild.mime.split('/')[1]), bild.data)
+      }
+    }
     else {
       const vägar = new Map(zipIndex.filter(p => p.mal?.typ === typ).map(p => [p.mal.id, sökväg(p)]))
       for (const p of alla) {

@@ -30,6 +30,14 @@ const MASK_BREDD = 160
 const MASK_HÖJD = 90
 const UT_HÖJD = Math.round(UT_BREDD * MASK_HÖJD / MASK_BREDD)
 
+// Inställningar går att skruva på från kommandoraden, så att en avvägning
+// mellan skärpa och flimmer går att mäta i stället för att gissas.
+const INSTÄLLNING = {}
+for (const nyckel of ['radie', 'eps', 'brant', 'tidsvikt', 'tidströskel']) {
+  const i = process.argv.indexOf('--' + nyckel)
+  if (i !== -1) INSTÄLLNING[nyckel] = Number(process.argv[i + 1])
+}
+
 // Rak linjär uppskalning - samma matematik som canvas gör med
 // imageSmoothingEnabled, så att jämförelsen blir rättvis.
 function skalaRakt(mask, mb, mh, ut, ub, uh) {
@@ -159,72 +167,88 @@ console.log(`mask ${MASK_BREDD}×${MASK_HÖJD}  →  ut ${UT_BREDD}×${UT_HÖJD}
   `${RUTOR} mätta rutor per scen\n`)
 console.log('scen / metod        IoU%  kantband%   absfel%  flimmer%    ms/ruta')
 
-const totalt = { rak: tomtResultat(), filter: tomtResultat() }
+// Tre metoder, så att kantfiltret och tidsutjämningen går att se var för sig.
+// "bara filter" är samma förfining utan minne av föregående ruta: skillnaden
+// mellan den och "filter + tid" är precis vad tidsutjämningen gör.
+const METODER = ['rak', 'bara filter', 'filter + tid']
+const totalt = Object.fromEntries(METODER.map((m) => [m, tomtResultat()]))
 
 for (const scennamn of namn) {
   const liten = skapaScen(scennamn, { bredd: MASK_BREDD, höjd: MASK_HÖJD })
   const stor = skapaScen(scennamn, { bredd: UT_BREDD, höjd: UT_HÖJD })
   const urskiljning = skapaUrskiljning({ bredd: MASK_BREDD, höjd: MASK_HÖJD })
-  const filter = skapaKantfilter()
-  filter.sättStorlek(MASK_BREDD, MASK_HÖJD, UT_BREDD, UT_HÖJD)
+  // Två filter med samma inställningar: det ena utan tidsminne. De räknar
+  // samma koefficienter, så kostnaden mäts bara på det ena.
+  const utanTid = skapaKantfilter(INSTÄLLNING)
+  const medTid = skapaKantfilter(INSTÄLLNING)
+  for (const f of [utanTid, medTid]) f.sättStorlek(MASK_BREDD, MASK_HÖJD, UT_BREDD, UT_HÖJD)
 
   const rakAlfa = new Float32Array(UT_BREDD * UT_HÖJD)
-  const summa = { rak: tomtResultat(), filter: tomtResultat() }
-  let förraRak = null
-  let förraFilter = null
+  const summa = Object.fromEntries(METODER.map((m) => [m, tomtResultat()]))
+  const förra = Object.fromEntries(METODER.map((m) => [m, null]))
 
   for (let t = 0; t < UPPVÄRMNING + RUTOR; t++) {
-    const { rgba, sanning } = liten.ruta(t)
+    const { rgba } = liten.ruta(t)
     const mask = urskiljning.mata(rgba)
     const stort = stor.ruta(t)
 
     skalaRakt(mask, MASK_BREDD, MASK_HÖJD, rakAlfa, UT_BREDD, UT_HÖJD)
 
     // Ledningen i utupplösning, maskens egen bild i maskupplösning.
-    filter.läsLedning(stort.rgba)
-    filter.läsMask(rgba)
+    utanTid.läsLedning(stort.rgba)
+    utanTid.läsMask(rgba)
+    const utan = Float32Array.from(utanTid.förfina(mask, { utjämna: false }))
+
+    medTid.läsLedning(stort.rgba)
+    medTid.läsMask(rgba)
     const t0 = performance.now()
-    const filterAlfa = filter.förfina(mask)
+    const med = medTid.förfina(mask)
     const ms = performance.now() - t0
 
     if (t < UPPVÄRMNING) continue
     const band = kantband(stort.sanning, UT_BREDD, UT_HÖJD)
-    lägg(summa.rak, mät(rakAlfa, stort.sanning, band))
-    lägg(summa.filter, mät(filterAlfa, stort.sanning, band))
-    summa.filter.ms += ms
-    if (förraRak) {
-      let a = 0
-      let b = 0
-      for (let i = 0; i < rakAlfa.length; i++) {
-        a += Math.abs(rakAlfa[i] - förraRak[i])
-        b += Math.abs(filterAlfa[i] - förraFilter[i])
+    const alfa = { rak: rakAlfa, 'bara filter': utan, 'filter + tid': med }
+    for (const metod of METODER) {
+      lägg(summa[metod], mät(alfa[metod], stort.sanning, band))
+      if (förra[metod]) {
+        let d = 0
+        const a = alfa[metod]
+        const f = förra[metod]
+        for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - f[i])
+        summa[metod].flimmer += d / a.length
       }
-      summa.rak.flimmer += a / rakAlfa.length
-      summa.filter.flimmer += b / rakAlfa.length
+      förra[metod] = Float32Array.from(alfa[metod])
     }
-    förraRak = Float32Array.from(rakAlfa)
-    förraFilter = Float32Array.from(filterAlfa)
+    summa['filter + tid'].ms += ms
   }
 
-  const rakt = snitta(summa.rak)
-  const filtrerat = snitta(summa.filter)
-  console.log(rad(scennamn, rakt))
-  console.log(rad('  + kantfilter', filtrerat))
+  console.log(rad(scennamn, snitta(summa.rak)))
+  for (const metod of ['bara filter', 'filter + tid']) {
+    console.log(rad('  ' + metod, snitta(summa[metod])))
+    for (const nyckel of ['iou', 'bandRätt', 'absfel', 'flimmer', 'rutor', 'ms']) {
+      totalt[metod][nyckel] += summa[metod][nyckel]
+    }
+  }
   for (const nyckel of ['iou', 'bandRätt', 'absfel', 'flimmer', 'rutor', 'ms']) {
     totalt.rak[nyckel] += summa.rak[nyckel]
-    totalt.filter[nyckel] += summa.filter[nyckel]
   }
 }
 
 const rakt = snitta(totalt.rak)
-const filtrerat = snitta(totalt.filter)
+const utanTid = snitta(totalt['bara filter'])
+const filtrerat = snitta(totalt['filter + tid'])
 console.log('—')
 console.log(rad('alla, rak', rakt))
-console.log(rad('alla, kantfilter', filtrerat))
+console.log(rad('alla, bara filter', utanTid))
+console.log(rad('alla, filter + tid', filtrerat))
 console.log('—')
 console.log(`kantbandet: ${(rakt.bandRätt * 100).toFixed(1)} % → ` +
   `${(filtrerat.bandRätt * 100).toFixed(1)} % rätt ` +
   `(${((filtrerat.bandRätt - rakt.bandRätt) * 100).toFixed(1)} enheter)`)
-console.log(`flimmer: ${(rakt.flimmer * 100).toFixed(3)} % → ` +
-  `${(filtrerat.flimmer * 100).toFixed(3)} % per bildpunkt och ruta`)
+console.log(`absfel: ${(rakt.absfel * 100).toFixed(2)} % → ` +
+  `${(filtrerat.absfel * 100).toFixed(2)} % per bildpunkt`)
+console.log(`flimmer: rak ${(rakt.flimmer * 100).toFixed(3)} %, ` +
+  `bara filter ${(utanTid.flimmer * 100).toFixed(3)} %, ` +
+  `med tidsutjämning ${(filtrerat.flimmer * 100).toFixed(3)} % ` +
+  'per bildpunkt och ruta')
 console.log(`kostnad: ${filtrerat.ms.toFixed(2)} ms per ruta i ${UT_BREDD}×${UT_HÖJD}`)

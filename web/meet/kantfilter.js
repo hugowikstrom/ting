@@ -28,12 +28,15 @@
 // sig snabbt, så takten höjs där masken ändrar sig mycket: små ändringar
 // (flimmer) dämpas, stora ändringar (rörelse) släpps igenom direkt.
 
+// Värdena är framsökta med tests/meet/kantmatning.mjs mot provsekvenserna.
+// Större radie och mindre eps ger en skarpare kant men mer flimmer och något
+// högre kostnad; de här ligger på knäet av den kurvan.
 export const KANTVAL = {
   radie: 3, // fönsterradie i maskupplösning
-  eps: 0.004, // hur hårt masken får följa ljuset; i kvadrerad luma 0-1
+  eps: 0.002, // hur hårt masken får följa ljuset; i kvadrerad luma 0-1
   brant: 1.6, // hur brant kanten görs till sist, 1 = orörd
-  tidsvikt: 0.35, // minsta andel ny ruta i utjämningen
-  tidströskel: 0.30, // maskändring som räknas som full rörelse
+  tidsvikt: 0.28, // minsta andel ny ruta i utjämningen
+  tidströskel: 0.25, // maskändring som räknas som full rörelse
 }
 
 // Luma ur en RGBA-buffert, skalad till 0-1. Samma vikter som urskiljningen

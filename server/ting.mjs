@@ -1330,6 +1330,47 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return svara(res, 405, { fel: 'Metoden stöds inte' })
       }
 
+      // Meets egna bakgrundsbilder. Varje bild ligger under sin ägares egen
+      // katalog och hämtas alltid med aktuell.id som ägare, aldrig med ett id
+      // ur adressen: en deltagare kan därför inte be om någon annans bild.
+      if (stig === '/api/meet/bakgrunder' || stig.startsWith('/api/meet/bakgrunder/')) {
+        const { lasBakgrund, listaBakgrunder, sparaBakgrund, taBortBakgrund, TAK_BYTE } =
+          await import('./motesbakgrunder.mjs')
+        const svans = stig.slice('/api/meet/bakgrunder'.length).replace(/^\//, '')
+        if (!svans) {
+          if (req.method === 'GET') {
+            return svara(res, 200, { bakgrunder: await listaBakgrunder(data, aktuell.id) })
+          }
+          if (req.method === 'POST') {
+            const bytes = await lasRakropp(req, TAK_BYTE)
+            return svara(res, 201, await sparaBakgrund(data, aktuell.id, {
+              namn: url.searchParams.get('namn') ?? '',
+              data: bytes,
+            }))
+          }
+          return svara(res, 405, { fel: 'Metoden stöds inte' })
+        }
+        if (svans.includes('/')) return svara(res, 404, { fel: 'Hittades inte' })
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          const läst = await lasBakgrund(data, aktuell.id, svans)
+          if (!läst) return svara(res, 404, { fel: 'Bakgrunden hittades inte' })
+          res.writeHead(200, {
+            ...SÄKERHETS_HUVUDEN,
+            'Content-Type': läst.mime,
+            'Content-Length': läst.data.length,
+            'Cache-Control': 'private, max-age=300',
+            'Content-Disposition': dispositionHuvud('inline', läst.post.namn),
+          })
+          return res.end(req.method === 'HEAD' ? undefined : läst.data)
+        }
+        if (req.method === 'DELETE') {
+          const borta = await taBortBakgrund(data, aktuell.id, svans)
+          if (!borta) return svara(res, 404, { fel: 'Bakgrunden hittades inte' })
+          return svara(res, 200, { borttagen: svans })
+        }
+        return svara(res, 405, { fel: 'Metoden stöds inte' })
+      }
+
       if (await hanteraKontor({
         req,
         res,
