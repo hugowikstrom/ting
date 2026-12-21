@@ -282,3 +282,13 @@ Delarna kan inte tas in var för sig — det är mätt, inte antaget:
    ännu inte känner till notstilens radhöjd från del 5.
 4. Kvar därefter: sidorna 31–45 och 48–50, de två största blocken. De ligger
    mellan hårda sidbrytningar och kan tas var för sig.
+
+**Varning: försättsbladet ligger på en knivsegg.** Dess 42 tomma stycken
+fyller 855 av textytans 864 px, så varje tiondels bildpunkt i radfaktorn
+avgör om en eller två tomma rader rinner över till sidan 2 — och därmed var
+förteckningen börjar. Arials sanna radfaktor är 1,1499 ((1854 + 434 + 67) /
+2048), men `RADFAKTOR.Arial` står kvar på 1,145: med 1,1499 rinner en andra
+tom rad över, förteckningen börjar på 137 px i stället för 115,8 och sidorna
+2–4 blir sämre (mätt till samma 22 av 51, men med sämre lägen). Innan
+faktorn rättas måste de tomma radernas grad kontrolleras — se punkt 1 — så
+att försättsbladet inte hänger på avrundningen.
