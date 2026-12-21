@@ -536,7 +536,7 @@ async function skrivArk(dataDir, bok) {
   await mkdir(arkMapp(dataDir), { recursive: true })
   const fil = arkVag(dataDir, bok.id)
   const tmp = `${fil}.${randomUUID()}.tmp`
-  await writeFile(tmp, JSON.stringify(bok, null, 2), 'utf8')
+  await writeFile(tmp, JSON.stringify(bok), 'utf8')
   await rename(tmp, fil)
   filÄndrad(fil)
 }

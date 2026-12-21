@@ -221,9 +221,12 @@ skapar ett nytt dokument i rätt app. Inget öppet dokument skrivs över.
 
 - **Rösten stannar lokalt.** Ljudet går till STT-routern på
   `127.0.0.1:8084` (whisper.cpp, `kb-sv`). Ingen molnröst används.
-- **Texten går genom LLM-gatewayen** på `127.0.0.1:4000` med tings egen
-  appnyckel (`~/.config/llm-gateway/ting.key`). Standardnivån är `standard`;
-  sätt `TING_LLM_MODELL` (t.ex. `lokal`) om texten inte får lämna maskinen.
+- **Textförslag körs lokalt.** Servern anropar `qwen3-8b` via llama-swap på
+  `127.0.0.1:8080`. Port 4000 kan växla till en extern leverantör och används
+  därför inte. Om modellen saknas avbryts anropet. Inga omdirigeringar följs.
+- **Granska först.** Välj sammanfattning, uppgifter, svar eller presentation
+  där alternativet finns. Kontrollera underlaget före ”Föreslå lokalt”.
+  Redigera eller stryk rader innan du sparar. Svar öppnas som utkast i Mail.
 - **Servern äger saneringen.** Modellen väljer mål (`ark`, `dokument`,
   `presentation`), men allt som sparas går genom samma whitelist och
   storlekstak som vanlig redigering.
@@ -790,8 +793,8 @@ LibreOffice räknades 6 014 celler om med 99,6 % träff; de kvarvarande fallen �
   men innehållet ska granskas innan det används skarpt.
 - Transkriberingen kan höra fel på namn och ortnamn; texten går att rätta i
   panelen innan den skickas.
-- Textprompten skickas till den valda leverantören via gatewayen. Välj
-  `lokal` som `TING_LLM_MODELL` för helt lokal textväg.
+- Kontrollera löften i svarsutkast och jämför uppgifterna med originalet.
+  Modellen kan både missa uppdrag och tolka frågor som beslut.
 - Mikrofonen kräver HTTPS eller localhost; annars används inklistrad text.
 
 **Presentationer**

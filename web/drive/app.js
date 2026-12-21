@@ -88,6 +88,9 @@ async function allaVal() {
     const { svar, data } = await api(stig)
     if (lista !== start) return
     if (!svar.ok || data?.val?.length !== start.totalt) throw new Error()
+    const versioner = new Map(data.val.map(post => [post.id, post.version]))
+    if (versioner.size !== start.totalt || poster.some(post =>
+      !versioner.has(post.id) || versioner.get(post.id) !== post.version)) throw new Error()
     return data.val
   } catch {
     besked.visa('Kunde inte markera hela listan. Läs om och försök igen.')

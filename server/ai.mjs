@@ -1,15 +1,5 @@
-// AI-vägen: tala eller klistra in en uppgift, få ett färdigt ting-dokument.
-//
-// Ljudet går till STT-routern på 8084 (whisper.cpp, lokalt). Texten går till
-// LLM-gatewayen på 4000 med tings egen appnyckel, precis som husets andra
-// appar. Svaret är JSON med ett mål (ark, dokument eller presentation) och
-// skapas genom samma sanering som allt annat — modellen får aldrig skriva
-// förbi servervalideringen.
-
-import { readFileSync, writeFileSync, mkdirSync, existsSync, chmodSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join, dirname, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+// Port 4000 kan växla till en extern leverantör även för modellen lokal.
+// Anropa därför samma Qwen direkt på serverns llama-swap, utan reservväg.
 import { randomUUID } from 'node:crypto'
 import { skapaDokument } from './dokument.mjs'
 import { skapaArk, sparaArk } from './ark.mjs'
@@ -21,105 +11,23 @@ import { skapaMeddelande } from './mail.mjs'
 import { skapaKontakt } from './personer.mjs'
 import { skapaProjekt } from './projekt.mjs'
 
-const HEMLIGHETER = '/home/hugo/aiserver/.env'
-export const LLM_BAS = process.env.TING_LLM_URL || process.env.LLM_BASE_URL || 'http://127.0.0.1:4000'
-export const STT_BAS = process.env.TING_STT_URL || process.env.STT_URL || 'http://127.0.0.1:8084'
-export const LLM_MODELL = process.env.TING_LLM_MODELL || 'standard'
-
-function appnamn() {
-  const p = resolve(fileURLToPath(import.meta.url))
-  const rel = relative(homedir(), p)
-  if (rel.startsWith('..')) return 'ting'
-  let delar = rel.split('/')
-  if (delar[0] === 'git' && delar[1] === 'hugowikstrom') delar = delar.slice(2)
-  return delar[0] || 'ting'
-}
-
-function masterNyckel() {
-  for (const namn of ['LITELLM_MASTER_KEY', 'LLM_API_KEY']) {
-    if (process.env[namn]) return process.env[namn]
-  }
-  try {
-    for (const rad of readFileSync(HEMLIGHETER, 'utf8').split('\n')) {
-      const i = rad.indexOf('=')
-      if (i < 0) continue
-      const namn = rad.slice(0, i).trim()
-      if (namn !== 'LLM_API_KEY' && namn !== 'LITELLM_MASTER_KEY') continue
-      const varde = rad.slice(i + 1).trim().replace(/^["']|["']$/g, '')
-      if (varde) return varde
-    }
-  } catch {
-    // Ingen fil, ingen nyckel.
-  }
-  return null
-}
-
-let cachadNyckel = null
-
-export async function gatewayNyckel() {
-  if (cachadNyckel) return cachadNyckel
-  if (process.env.TING_LLM_NYCKEL) return (cachadNyckel = process.env.TING_LLM_NYCKEL)
-
-  const app = appnamn()
-  const fil = join(homedir(), '.config', 'llm-gateway', `${app}.key`)
-  if (existsSync(fil)) {
-    const sparad = readFileSync(fil, 'utf8').trim()
-    if (sparad) return (cachadNyckel = sparad)
-  }
-
-  const master = masterNyckel()
-  if (!master) return null
-
-  const skapa = async () => {
-    const r = await fetch(`${LLM_BAS}/key/generate`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${master}` },
-      body: JSON.stringify({ key_alias: `app-${app}`, metadata: { app } }),
-      signal: AbortSignal.timeout(15_000),
-    })
-    return { status: r.status, kropp: await r.json().catch(() => ({})) }
-  }
-
-  try {
-    let { status, kropp } = await skapa()
-    if (status === 400 && /already exists/i.test(JSON.stringify(kropp))) {
-      await fetch(`${LLM_BAS}/key/delete`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${master}` },
-        body: JSON.stringify({ key_aliases: [`app-${app}`] }),
-        signal: AbortSignal.timeout(15_000),
-      })
-      ;({ status, kropp } = await skapa())
-    }
-    const ny = kropp?.key
-    if (!ny) {
-      console.warn(`[ting] Fick ingen egen gatewaynyckel (${status}) — använder master_key.`)
-      return (cachadNyckel = master)
-    }
-    mkdirSync(dirname(fil), { recursive: true })
-    writeFileSync(fil, ny)
-    chmodSync(fil, 0o600)
-    return (cachadNyckel = ny)
-  } catch (fel) {
-    console.warn(`[ting] Gatewaynyckeln gick inte att hämta (${fel.message}) — använder master_key.`)
-    return (cachadNyckel = master)
-  }
-}
+const LLM_BAS = 'http://127.0.0.1:8080'
+const LLM_MODELL = 'qwen3-8b'
+const STT_BAS = 'http://127.0.0.1:8084'
 
 export async function chatta({ meddelanden, tak = 6000, format = null, tid = 120_000 }) {
-  const nyckel = await gatewayNyckel()
-  if (!nyckel) throw new Error('Ingen LLM-nyckel — gatewayen är inte nåbar')
-
   const kropp = {
     model: LLM_MODELL,
     messages: meddelanden,
-    max_completion_tokens: tak,
+    max_tokens: tak,
+    chat_template_kwargs: { enable_thinking: false },
   }
   if (format) kropp.response_format = format
 
   const r = await fetch(`${LLM_BAS}/v1/chat/completions`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${nyckel}` },
+    redirect: 'error',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify(kropp),
     signal: AbortSignal.timeout(tid),
   })
@@ -134,7 +42,7 @@ export async function chatta({ meddelanden, tak = 6000, format = null, tid = 120
   const data = await r.json()
   return {
     text: data?.choices?.[0]?.message?.content ?? '',
-    modell: r.headers.get('x-litellm-model-name') || data?.model || LLM_MODELL,
+    modell: data?.model || LLM_MODELL,
     slut: data?.choices?.[0]?.finish_reason ?? null,
   }
 }
@@ -149,6 +57,7 @@ export async function transkribera(buffer, { mime = 'audio/webm', namn = 'tal.we
 
   const r = await fetch(`${STT_BAS}/v1/audio/transcriptions`, {
     method: 'POST',
+    redirect: 'error',
     body: form,
     signal: AbortSignal.timeout(180_000),
   })
@@ -385,7 +294,7 @@ async function skapaUppgifterFran(dataDir, titel, uppgifterData, { användare } 
     ? uppgifterData.todos
     : [{ titel }]
   const önskatNamn = typeof uppgifterData?.lista === 'string' ? uppgifterData.lista.trim() : ''
-  const befintliga = await listaListor(dataDir)
+  const befintliga = (await listaListor(dataDir)).filter(lista => !lista.arkiverad)
   let lista = önskatNamn
     ? befintliga.find((l) => l.namn.toLowerCase() === önskatNamn.toLowerCase())
     : befintliga[0]

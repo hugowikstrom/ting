@@ -183,3 +183,44 @@ test('äldre klienter bevarar uppgiftskopplingen och null tar bort den', async (
   const ändrat = await saneraProjekt('', { uppgifter: [{ ...kort, uppgiftId: null }] }, {}, tidigare)
   assert.equal(ändrat.uppgifter[0].uppgiftId, null)
 })
+
+test('även status härledd från framsteg får klardatum och äldre klienter bevarar utfallet', async () => {
+  const { uppgifter: [klar] } = await saneraProjekt('', { uppgifter: [{ titel: 'Mål', framsteg: 100 }] })
+  assert.equal(klar.status, 'klar')
+  assert.match(klar.klardatum, /^\d{4}-\d{2}-\d{2}$/)
+  const tidigare = new Map([[klar.id, klar]])
+  const ny = await saneraProjekt('', { uppgifter: [{ ...klar, klardatum: undefined }] }, {}, tidigare)
+  assert.equal(ny.uppgifter[0].klardatum, klar.klardatum)
+})
+
+test('veckohistoriken räknas av servern och sparar inga raderade titlar', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-projekt-vecka-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  const p = await skapaProjekt(dataDir)
+  const { projekt: ny } = await sparaProjekt(dataDir, p.id, {
+    version: 1, uppgifter: [{ titel: 'Återblick' }], historik: [{ text: 'Fel' }],
+  })
+  const { projekt: tom } = await sparaProjekt(dataDir, p.id, { version: 2, uppgifter: [] })
+  assert.deepEqual(tom.historik.map(h => h.text), ['Borttagen', 'Tillagd'])
+  assert.ok(tom.historik.every(h => h.id === ny.uppgifter[0].id))
+  assert.ok(!JSON.stringify(tom.historik).includes('Återblick'))
+})
+
+test('konflikter omfattar inneslutna arbeten och gemensam slutdag men inte nästa dag', async () => {
+  const { krockar } = await import('../../web/projekt/uppfoljning.js')
+  const jobb = [['01','08'], ['02','03'], ['08','08'], ['09','10']].map(([start, slut]) => ({ start, slut }))
+  assert.deepEqual(krockar(jobb), jobb.slice(0, 3))
+})
+
+test('nytt arbete utan datum börjar på samma lokala dag som utfallet', async t => {
+  const zon = process.env.TZ
+  process.env.TZ = 'Europe/Stockholm'
+  t.after(() => {
+    if (zon === undefined) delete process.env.TZ
+    else process.env.TZ = zon
+  })
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T23:30:00Z') })
+  const { uppgifter: [u] } = await saneraProjekt('', { uppgifter: [{ titel: 'Nattpass', status: 'klar' }] })
+  assert.equal(u.start, '2026-12-21')
+  assert.equal(u.start, u.klardatum)
+})

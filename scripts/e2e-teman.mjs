@@ -1,4 +1,4 @@
-import { testaTillgänglighet } from './e2e/tillganglighet.mjs'
+import { testaTillgänglighet, testaSkal } from './e2e/tillganglighet.mjs'
 import { testaInnehåll, testaKontorssök, testaFilsök, testaVäxlare, testaStartfel } from './e2e/start.mjs'
 import { loggaInSida, skapaDataKatalog, skapaE2E, skapaWebbläsare, startaServer } from './e2e/hjalp.mjs'
 
@@ -146,6 +146,7 @@ try {
   const felprov = await page.context().newPage()
   await testaStartfel(felprov, server.bas, e2e.kolla)
   await felprov.close()
+  await testaSkal(page, server.bas, teman, e2e.kolla)
   await page.goto(server.bas + '/mail')
   await kontrolleraAllaLoggor(page, 'appskal')
   e2e.kolla('inga sidfel', !e2e.sidfel.length, e2e.sidfel.join(' | '))

@@ -84,3 +84,17 @@ test('formatering ger läsbar svensk text', () => {
   assert.match(formateraDatum('2026-11-05', { veckodag: true }), /tor/)
   assert.equal(formateraDatum('inte-ett-datum'), '')
 })
+
+test('en lång lista återanvänder datumformaten för kort och långt datum', t => {
+  const format = Intl.DateTimeFormat
+  let antal = 0
+  t.mock.method(Intl, 'DateTimeFormat', function (...argument) {
+    antal++
+    return new format(...argument)
+  })
+  for (let i = 0; i < 100; i++) {
+    assert.match(formateraDatum('2026-03-20', { kort: true }), /^20 mar/)
+    assert.equal(formateraDatum('2026-03-20'), '20 mars 2026')
+  }
+  assert.ok(antal <= 2, `${antal} format skapades`)
+})

@@ -170,7 +170,9 @@ export function skapaModell(indata, {
 
   // Äldre importer kunde sakna likhetstecken framför formeln.
   for (const ettBlad of data.blad) {
-    for (const cell of Object.values(ettBlad.celler)) {
+    for (const ref in ettBlad.celler) {
+      if (!Object.hasOwn(ettBlad.celler, ref)) continue
+      const cell = ettBlad.celler[ref]
       if (typeof cell.f === 'string' && cell.f.trim() && !cell.f.trim().startsWith('=')) {
         cell.f = `=${cell.f.trim()}`
       }

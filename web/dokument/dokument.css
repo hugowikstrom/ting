@@ -571,6 +571,7 @@ tr.dok-sidspacer td {
 }
 
 .dokumentlista {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 0.15rem;
   margin-top: 1.2rem;

@@ -25,6 +25,7 @@ export async function testaVäxlare(sida) {
 
 export async function testaStartfel(sida, bas, kolla) {
   let försök = 0
+  await sida.route('**/api/sok/alla?*', anrop => anrop.fulfill({ status: 503 }))
   await sida.route('**/api/sok/dokument?*', anrop => anrop.fulfill({ status: 503 }))
   await sida.route('**/api/dokument', async anrop => {
     if (anrop.request().method() === 'POST') försök++
@@ -81,7 +82,7 @@ export async function testaKontorssök(sida, bas) {
   await skapa('kontakter', { namn: titel, epost: 'sok@example.org' })
   await skapa('mail/meddelanden', { amne: titel, text: 'Sökprov' })
   await skapa('kalender', { titel, startDatum: '2026-12-20', helaDagen: true })
-  await skapa('drive/filer?namn=' + encodeURIComponent(titel + '.txt'), Buffer.from('prov'))
+  await skapa('drive/filer?namn=' + encodeURIComponent(titel + '.txt'), Buffer.from('Äppelplockning 🍎'))
   await skapa('moten', { namn: titel })
   for (const typ of ['ritningar', 'projekt']) await skapa(typ, { titel })
   await sida.reload()
@@ -116,6 +117,19 @@ export async function testaKontorssök(sida, bas) {
     assert.deepEqual(appar, ['Skrivaren', 'Kalkylark', 'Presentationer', 'Rita', 'Projekt',
       'Drive', 'Kalender', 'Uppgifter', 'Kontakter', 'Mail', 'Meet'])
     assert.ok(await sida.locator('.kontorssok').evaluate(el => el.scrollWidth <= el.clientWidth))
+    const länkar = sida.locator('.kontorssok a')
+    await fält.press('ArrowDown')
+    assert.ok(await länkar.first().evaluate(el => el === document.activeElement))
+    await sida.keyboard.press('End')
+    assert.ok(await länkar.last().evaluate(el => el === document.activeElement))
+    await sida.keyboard.press('Home')
+    await sida.keyboard.press('ArrowUp')
+    assert.ok(await fält.evaluate(el => el === document.activeElement))
+    const svar = sida.waitForResponse(r => r.url().includes('/api/sok/alla?'), { timeout: 5000 })
+    await fält.fill('Äppelplockning')
+    assert.ok((await svar).ok())
+    await sida.waitForSelector('.kontorssok mark:text("Äppelplockning")')
+    assert.equal(await sida.locator('.kontorssok h3').innerText(), 'Drive')
     await sida.press('.kontorssok button', 'Escape')
     await sida.waitForSelector('.skal-sok:focus')
   }

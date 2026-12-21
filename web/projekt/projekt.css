@@ -1223,3 +1223,33 @@ body.gantt-drar {
   font-size: 13px;
   text-decoration: underline;
 }
+
+.rapport-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#rapport-text, #rapport-utskrift {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+#rapport-fel:empty { display: none; }
+
+@media print {
+  html:has(#uppfoljning[open]), body:has(#uppfoljning[open]) {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+  body:has(#uppfoljning[open]) > :not(#rapport-utskrift) { display: none !important; }
+  body:has(#uppfoljning[open]) > #rapport-utskrift {
+    display: block !important;
+    color: black;
+    font: 11pt/1.5 system-ui, sans-serif;
+  }
+  #rapport-utskrift::first-line { font-size: 15pt; font-weight: bold; }
+}

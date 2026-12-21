@@ -735,6 +735,35 @@ async function varvKontroller(browser, server, page) {
       await mobil.reload()
       await mobil.click('#visa-uppfoljning')
       e2e.kolla('milstolpens utfall jämförs med baslinjen', (await mobil.textContent('#avvikelser')).includes('−1 dag'))
+      const krockar = await mobil.locator('#konflikter button').allTextContents()
+      e2e.kolla('konflikter pekar ut båda arbetena utan milstolpen', krockar.length === 2 &&
+        krockar.some(r => r.includes('Bygg')) && krockar.some(r => r.includes('Granska')))
+      const annat = await skapa({ titel: 'Andra projektet', uppgifter: [
+        { titel: 'Montera', start: isoPlus(5), slut: isoPlus(9), tilldelad },
+        { titel: 'Färdigt', start: isoPlus(5), slut: isoPlus(9), status: 'klar', tilldelad },
+      ] })
+      await mobil.press('#jamfor-projekt', 'Enter')
+      const andra = mobil.locator('#andra-bokningar a', { hasText: 'Montera' })
+      await andra.waitFor({ timeout: 5000 })
+      e2e.kolla('samma person i ett annat projekt, bara öppna arbeten',
+        await andra.getAttribute('href') === '/projekt?id=' + annat.id &&
+        !(await mobil.textContent('#andra-bokningar')).includes('Färdigt') &&
+        !(await mobil.textContent('#rapport-text')).includes('Montera'))
+      const vecka = await mobil.textContent('#aterblick')
+      e2e.kolla('återblicken minns flytt och avslut', vecka.includes('Bygg · Flyttad') && vecka.includes('Leverans · Klar'), vecka)
+      await mobil.evaluate(() => { window.print = () => { window.utskriven = true } })
+      await mobil.press('#skriv-rapport', 'Enter')
+      await mobil.emulateMedia({ media: 'print' })
+      const rapport = await mobil.textContent('#rapport-utskrift')
+      e2e.kolla('utskriften visar bara rapporten med kritisk linje och marginal', await mobil.evaluate(() => window.utskriven) &&
+        await mobil.isVisible('#rapport-utskrift') && !await mobil.isVisible('#uppfoljning') &&
+        rapport.includes('Kritisk linje') && rapport.includes('Marginal') && rapport.includes('−1 dag'), rapport)
+      await mobil.emulateMedia({ media: 'screen' })
+      await mobil.press('#brev-rapport', 'Enter')
+      await mobil.waitForSelector('#skriv-text')
+      e2e.kolla('brevet går att granska i Mail', (await mobil.inputValue('#skriv-amne')).startsWith('Lägesrapport') &&
+        (await mobil.innerText('#skriv-text')).includes('🚀 Åsa Örn') && (await mobil.innerText('#skriv-text')).includes('−1 dag'))
+
     } finally {
       await mobil.close()
     }

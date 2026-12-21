@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" href="/ikon-180.png" />
     <link rel="stylesheet" href="/stil.css" />
     <link rel="stylesheet" href="/granssnitt.css" />
-    <link rel="stylesheet" href="/inloggning/inloggning.css?v=20261220k" />
+    <link rel="stylesheet" href="/inloggning/inloggning.css?v=20261221a" />
   </head>
   <body class="inloggning-sida">
     <main class="inloggningskort">
@@ -37,6 +37,16 @@
       </header>
 
       <form id="inloggningsform" class="inloggningsform" autocomplete="on" novalidate>
+        <!-- Passkey först: den behöver varken adress eller lösenord. Knappen
+             visas bara i webbläsare som kan hantera passkeys. -->
+        <button id="passkeyKnapp" aria-describedby="passkeyhjalp" type="button" class="knapp inloggningsknapp" hidden>
+          <span aria-hidden="true">⚿</span> Logga in med passkey
+        </button>
+        <p class="lank-forklaring" id="passkeyhjalp" hidden>
+          Fingeravtryck, ansikte eller skärmlås på den här enheten. Inget lösenord behövs.
+        </p>
+        <p class="eller" id="passkeyEller" hidden><span>eller</span></p>
+
         <label for="epost">Din e-post</label>
         <input id="epost" name="epost" type="email" autocomplete="email" placeholder="namn@exempel.se" required autofocus />
 
@@ -55,6 +65,21 @@
         <input id="losenord" name="losenord" type="password" autocomplete="off" />
         <button id="inloggningsknapp" aria-describedby="losenhjalp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar">Logga in med lösenord</button>
         <p class="lank-forklaring" id="losenhjalp">Använd din e-postadress ovan och kontorets gemensamma lösenord. Inget mejl skickas.</p>
+
+        <!-- Andra faktorn mot telefonen. Vägarna visas bara när servern
+             säger att de går: frågan kräver en registrerad enhet och sms
+             kräver en inställd leverantör. -->
+        <div id="andraVagar" class="andra-vagar" hidden>
+          <p class="eller"><span>eller med telefonen</span></p>
+          <button id="godkannKnapp" aria-describedby="godkannhjalp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar" hidden>
+            <span aria-hidden="true">✓</span> Godkänn i ting på telefonen
+          </button>
+          <p class="lank-forklaring" id="godkannhjalp" hidden>Vi frågar dina enheter. Du svarar där.</p>
+          <button id="smsKnapp" aria-describedby="smshjalp" type="button" class="knapp inloggningsknapp inloggningsknapp-sekundar" hidden>
+            <span aria-hidden="true">✆</span> Skicka en kod med sms
+          </button>
+          <p class="lank-forklaring" id="smshjalp" hidden>Koden går till numret du kopplat till kontot.</p>
+        </div>
       </form>
 
       <section id="lankSkickad" class="lank-skickad" aria-live="polite" hidden>
@@ -75,10 +100,38 @@
         </div>
       </section>
 
+      <section id="godkannVantar" class="lank-skickad" aria-live="polite" hidden>
+        <p class="lank-ikon" aria-hidden="true">✓</p>
+        <h2 tabindex="-1" aria-describedby="godkannText">Svara i ting på telefonen</h2>
+        <p id="godkannText">Vi har frågat dina enheter. Öppna ting där och godkänn.</p>
+        <p class="godkann-kodrubrik">Kontrollera att samma siffror visas där</p>
+        <p id="godkannKod" class="godkann-kod"></p>
+        <p class="lank-not" id="godkannTid">Frågan gäller i två minuter.</p>
+        <p id="godkannFel" class="inloggningsfel" role="alert" hidden></p>
+        <div class="lank-val">
+          <button id="godkannAvbryt" type="button" class="lank-knapp">Avbryt</button>
+        </div>
+      </section>
+
+      <section id="smsSteg" class="lank-skickad" aria-live="polite" hidden>
+        <p class="lank-ikon" aria-hidden="true">✆</p>
+        <h2 tabindex="-1" aria-describedby="smsAdress">Skriv koden från sms</h2>
+        <p>Vi har skickat en kod till</p>
+        <p id="smsAdress" class="lank-adress"></p>
+        <label class="sms-etikett" for="smsKod">Kod</label>
+        <input id="smsKod" class="sms-kod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+        <button id="smsSkicka" type="button" class="knapp inloggningsknapp">Logga in</button>
+        <p class="lank-not">Koden gäller i fem minuter och fungerar en gång.</p>
+        <p id="smsFel" class="inloggningsfel" role="alert" hidden></p>
+        <div class="lank-val">
+          <button id="smsAvbryt" type="button" class="lank-knapp">Avbryt</button>
+        </div>
+      </section>
+
       <a class="lank-knapp" href="/lokalt/">Kör ting lokalt i webbläsaren</a>
       <p id="demokonton" class="demokonton" hidden></p>
     </main>
 
-    <script type="module" src="/inloggning/app.js?v=20261220k"></script>
+    <script type="module" src="/inloggning/app.js?v=20261221a"></script>
   </body>
 </html>

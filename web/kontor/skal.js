@@ -158,10 +158,25 @@ async function start() {
     return
   }
 
-  const innehåll = document.querySelector('#huvudinnehall')
+  // När dialogrubriken byts (t.ex. Skapa/Byt namn) följer namnet med.
+  for (const dialog of document.querySelectorAll('dialog[id]:not([aria-labelledby], [aria-label])')) {
+    const rubrik = dialog.querySelector('h2, h3')
+    if (!rubrik) continue
+    rubrik.id ||= dialog.id + '-dialogrubrik'
+    dialog.setAttribute('aria-labelledby', rubrik.id)
+  }
+
+  const innehåll = document.querySelector('main')
   if (innehåll) {
     const hoppa = el('a', 'skal-hoppa', 'Hoppa till innehållet')
+    innehåll.id ||= 'huvudinnehall'
+    innehåll.tabIndex = -1
     hoppa.href = '#' + innehåll.id
+    // Behåll appens adress och bakåthistorik även vid upprepade hopp.
+    hoppa.addEventListener('click', händelse => {
+      händelse.preventDefault()
+      innehåll.focus()
+    })
     document.body.prepend(hoppa)
   }
 
@@ -237,13 +252,16 @@ async function start() {
   )
   const kontaktLänk = el('a', 'skal-kontolänk', 'Kontakter')
   kontaktLänk.href = '/kontakter'
+  // Passkeys, enheter som kan godkänna en inloggning och koden i sms.
+  const sakerhetLänk = el('a', 'skal-kontolänk', 'Säkerhet')
+  sakerhetLänk.href = '/sakerhet'
   const utKnapp = el('button', 'skal-ut', 'Logga ut')
   utKnapp.type = 'button'
   utKnapp.addEventListener('click', loggaUt)
   const variant = el('a', 'skal-kontolänk skal-variant',
     window.lokalBas ? 'Öppna webbvarianten' : 'Kör ting lokalt i webbläsaren')
   variant.href = window.webbAdress ?? '/lokalt/'
-  kontoPanel.append(kontaktLänk, variant)
+  kontoPanel.append(kontaktLänk, sakerhetLänk, variant)
   if (!window.lokalBas) {
     if (navigator.serviceWorker && window.caches) lokaltLäge(kontoPanel, anvandare.id).catch(() => {})
     kontoPanel.append(utKnapp)

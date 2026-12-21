@@ -156,6 +156,7 @@ export function skapaKatalog({
       if (markering.checked) valda.set(post.id, post)
       else valda.delete(post.id)
       rad.classList.toggle('vald', markering.checked)
+      visaSidval()
       påVal()
     })
     rad.classList.toggle('vald', markering.checked)
@@ -218,6 +219,7 @@ export function skapaKatalog({
       knapp.dataset.atgard = åtgärd.id
       knapp.addEventListener('click', (händelse) => {
         händelse.stopPropagation()
+        if (händelse.detail === 0) summary.focus()
         meny.open = false
         påÅtgärd(åtgärd.id, post)
       })
@@ -245,6 +247,7 @@ export function skapaKatalog({
 
   const perSida = 100
   const sidor = document.querySelector('#drivesidor')
+  const sidval = document.querySelector('#drive-sidval')
   const välj = document.querySelector('#drivesida')
   const förra = document.querySelector('#drive-forra')
   const nästa = document.querySelector('#drive-nasta')
@@ -257,6 +260,24 @@ export function skapaKatalog({
     välj.value = String(sida)
     if (lyckades && fokus) element[fokus]?.focus()
   }
+
+  function helaSidanVald() {
+    return [...postKarta.keys()].every(id => valda.has(id))
+  }
+
+  function visaSidval() {
+    sidval.textContent = helaSidanVald() ? 'Avmarkera sidan' : 'Markera sidan'
+  }
+
+  sidval.addEventListener('click', () => {
+    valSerie++
+    const rensa = helaSidanVald()
+    for (const [id, post] of postKarta) {
+      if (rensa) valda.delete(id)
+      else valda.set(id, post)
+    }
+    visaVal()
+  })
 
   välj.addEventListener('change', () => visaSida(Number(välj.value)))
   förra.addEventListener('click', () => visaSida(sida - 1))
@@ -279,6 +300,7 @@ export function skapaKatalog({
     välj.value = String(sida)
     förra.disabled = sida === 0
     nästa.disabled = (sida + 1) * perSida >= totalt
+    visaSidval()
     element.replaceChildren(...poster.map(skapaObjekt))
   }
 
@@ -288,9 +310,15 @@ export function skapaKatalog({
     if (!alla || min !== valSerie) return
     valda.clear()
     for (const post of alla) valda.set(post.id, post)
+    visaVal()
+  }
+
+  function visaVal() {
+    visaSidval()
     for (const rad of element.querySelectorAll('.objekt')) {
-      rad.classList.add('vald')
-      rad.querySelector('.objekt-val').checked = true
+      const vald = valda.has(rad.dataset.id)
+      rad.classList.toggle('vald', vald)
+      rad.querySelector('.objekt-val').checked = vald
     }
     påVal()
   }
@@ -308,13 +336,28 @@ export function skapaKatalog({
     stängRadmenyer(händelse.target.closest?.('.radmeny') ?? null)
   })
 
-  element.addEventListener('keydown', (händelse) => {
-    if (händelse.key !== 'Escape') return
-    const öppen = händelse.target.closest?.('.radmeny[open]')
-    if (!öppen) return
+  element.addEventListener('focusout', händelse => {
+    const meny = händelse.target.closest('.radmeny[open]')
+    if (meny && !meny.contains(händelse.relatedTarget)) meny.open = false
+  })
+
+  element.addEventListener('keydown', händelse => {
+    const meny = händelse.target.closest('.radmeny')
+    const tangent = händelse.key
+    if (!meny || händelse.ctrlKey || händelse.altKey || händelse.metaKey) return
+    if (tangent === 'Escape' && meny.open) {
+      meny.querySelector('summary').focus()
+      meny.open = false
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(tangent)) {
+      meny.open = true
+      const val = [...meny.querySelectorAll('button:enabled')]
+      const i = val.indexOf(händelse.target)
+      if (tangent === 'Home') val[0]?.focus()
+      else if (tangent === 'End') val.at(-1)?.focus()
+      else if (tangent === 'ArrowUp') val[i <= 0 ? val.length - 1 : i - 1]?.focus()
+      else val[(i + 1) % val.length]?.focus()
+    } else return
     händelse.preventDefault()
-    öppen.open = false
-    öppen.querySelector('summary').focus()
   })
 
   // Tangentbordsnavigering: pil upp/ner flyttar fokus mellan rader, Delete

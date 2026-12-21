@@ -109,3 +109,4 @@ for (const [knapp, id] of [['valj', 'filer'], ['katalog', 'mapp']]) {
 }
 spara.onclick = () => behandla()
 rensa.onclick = töm
+fält.disabled = false

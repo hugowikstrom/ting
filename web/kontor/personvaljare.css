@@ -151,3 +151,10 @@
 .personvaljare-rad[aria-disabled=true] {
   cursor: not-allowed;
 }
+
+.personvaljare-rad .personvaljare-text {
+  overflow-wrap: anywhere;
+}
+.personvaljare-rad .personvaljare-epost {
+  white-space: normal;
+}

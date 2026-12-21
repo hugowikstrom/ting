@@ -217,6 +217,7 @@ export function skapaDrive({
   const innehallMapp = join(dataDir, 'drive', 'innehall')
   const objekt = new Map()
   const nativeNycklar = new Map()
+  let söktexterÄndrade = true
   let oläsbara = 0
   let använt = 0
   // Arbetstråden läser en ögonblicksbild och får aldrig synka eller ändra indexet.
@@ -281,6 +282,7 @@ export function skapaDrive({
     const tmp = `${fil}.${randomUUID()}.tmp`
     await writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
     await rename(tmp, fil)
+    söktexterÄndrade = true
   }
 
   async function skrivBlob(blob, data) {
@@ -473,12 +475,28 @@ export function skapaDrive({
       skapade += 1
     }
 
+    // En ofullständig lista bevisar inte att målet är borta. Behåll även
+    // mapp, namn och papperskorgsstatus när filen inte gick att tolka.
+    const mappar = new Map([['ark', 'ark'], ['dokument', 'dokument'], ['presentation', 'presentationer']])
+    const kvar = new Map()
     for (const [nyckel, länkId] of [...nativeNycklar]) {
       if (sedda.has(nyckel)) continue
       const länk = objekt.get(länkId)
       if (!länk) {
         nativeNycklar.delete(nyckel)
         continue
+      }
+      const mapp = mappar.get(länk.mal.typ)
+      if (mapp) {
+        if (!kvar.has(mapp)) {
+          try {
+            kvar.set(mapp, new Set(await readdir(join(dataDir, mapp))))
+          } catch (fel) {
+            kvar.set(mapp, fel.code === 'ENOENT' ? new Set() : null)
+          }
+        }
+        const filer = kvar.get(mapp)
+        if (!filer || filer.has(länk.mal.id + '.json')) continue
       }
       await rm(objektVag(länk.id), { force: true })
       objekt.delete(länk.id)
@@ -500,20 +518,25 @@ export function skapaDrive({
       if (felLäs.code !== 'ENOENT') throw felLäs
     }
 
-    for (const fil of filer) {
-      if (!fil.endsWith('.json')) continue
-      try {
+    // Läs parallellt med begränsat antal öppna filer. Registrera i samma
+    // ordning som förut även när en senare läsning blir klar först.
+    const metadata = filer.filter(fil => fil.endsWith('.json'))
+    for (let i = 0; i < metadata.length; i += 16) {
+      const grupp = metadata.slice(i, i + 16)
+      const svar = await Promise.allSettled(grupp.map(async fil => {
         const data = JSON.parse(await readFile(join(objektMapp, fil), 'utf8'))
-        if (!giltigtObjekt(data) || fil !== data.id + '.json') {
+        if (!giltigtObjekt(data) || fil !== data.id + '.json') return null
+        return { data, bytes: versionsStorlek(data) }
+      }))
+      for (const { value } of svar) {
+        if (!value) {
           oläsbara++
           continue
         }
-        const bytes = versionsStorlek(data)
+        const { data, bytes } = value
         registrera(data)
         if (data.blob) använt += Number(data.storlek) || 0
         använt += bytes
-      } catch {
-        oläsbara++
       }
     }
 
@@ -1476,6 +1499,7 @@ export function skapaDrive({
       }
       await rm(objektVag(objektId), { force: true })
       objekt.delete(objektId)
+      söktexterÄndrade = true
       if (aktuell.mal?.typ && aktuell.mal?.id) {
         nativeNycklar.delete(`${aktuell.mal.typ}:${aktuell.mal.id}`)
       }
@@ -1492,6 +1516,52 @@ export function skapaDrive({
       .filter((post) => post.namn.toLocaleLowerCase('sv').includes(text) && !iKorgen(post))
     if (fråga?.has('sida')) return katalogsida({ objekt: poster }, fråga)
     return { objekt: poster.sort((a, b) => jämförNamn(a.namn, b.namn)).slice(0, 200) }
+  }
+
+  // Håll söktexten utanför objekt som skickas till klienter. Versionsbyte
+  // ger ny blobnyckel. Begränsa även minnet om alla filer är ren text.
+  const söktexter = new Map()
+  let byggerIndex
+  async function fyllSöktexter() {
+    söktexterÄndrade = false
+    const urval = [...objekt.values()].filter(p => p.slag === 'binar' && p.mime === MIME.text &&
+      p.storlek <= 16384 && giltigtUuid(p.blob) && !iKorgen(p))
+      .sort((a, b) => b.andrad.localeCompare(a.andrad)).slice(0, 2000)
+    const aktuella = new Set(urval.map(p => p.blob))
+    for (const id of söktexter.keys()) if (!aktuella.has(id)) söktexter.delete(id)
+    const saknas = [...aktuella].filter(id => !söktexter.has(id))
+    for (let i = 0; i < saknas.length; i += 16) {
+      await Promise.all(saknas.slice(i, i + 16).map(async id => {
+        try {
+          const text = (await readFile(blobVag(id), 'utf8')).normalize().replace(/\s+/gu, ' ')
+          söktexter.set(id, { text, gemener: text.toLowerCase() })
+        } catch (fel) {
+          if (fel.code !== 'ENOENT') throw fel
+        }
+      }))
+    }
+  }
+
+  async function sökFiler(ord, sedan) {
+    await säkerställ()
+    while (söktexterÄndrade || byggerIndex) {
+      byggerIndex ??= fyllSöktexter().catch(fel => {
+        söktexterÄndrade = true
+        throw fel
+      }).finally(() => { byggerIndex = null })
+      await byggerIndex
+    }
+    // Läs aktuell version och kontrollera synligheten efter sista await.
+    const träffar = []
+    for (const p of objekt.values()) {
+      if (p.slag !== 'binar' || p.andrad < sedan) continue
+      const del = söktexter.get(p.blob)
+      const namn = p.namn.normalize().toLowerCase()
+      if (ord.every(o => namn.includes(o) || del?.gemener.includes(o)) && !iKorgen(p)) {
+        träffar.push({ id: p.id, namn: p.namn, andrad: p.andrad, text: del?.text ?? '' })
+      }
+    }
+    return träffar.sort((a, b) => b.andrad.localeCompare(a.andrad)).slice(0, 11)
   }
 
   async function senaste(antal = 100, fråga) {
@@ -1522,13 +1592,7 @@ export function skapaDrive({
       const länk = objekt.get(nativeNycklar.get(typ + ':' + id))
       return !länk || !iKorgen(länk)
     },
-    async sökFilnamn(ord, sedan) {
-      await säkerställ()
-      return [...objekt.values()].filter(p => p.slag === 'binar' && p.andrad >= sedan &&
-        ord.every(o => p.namn.normalize().toLowerCase().includes(o)) && !iKorgen(p))
-        .sort((a, b) => b.andrad.localeCompare(a.andrad)).slice(0, 11)
-        .map(({ id, namn }) => ({ id, namn }))
-    },
+    sökFiler,
     synkaNative: iTur(synkaNative),
     lista,
     senaste,

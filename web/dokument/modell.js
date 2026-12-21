@@ -1001,6 +1001,13 @@ export function skapaModell(dokument) {
     for (const text of texter) {
       if (text.trim()) stycken += 1
       ord += (text.match(/\S+/g) ?? []).length
+      // Tryckbar ASCII och latinska bokstäver i Latin-1 bildar alltid
+      // egna grafem. Låt Segmenter hantera övriga texter, även CRLF.
+      if (!/[^ -~À-ÿ]/u.test(text)) {
+        tecken += text.length
+        teckenUtanBlanksteg += text.replaceAll(' ', '').length
+        continue
+      }
       for (const { segment } of TECKENDELARE.segment(text)) {
         tecken += 1
         if (/\S/u.test(segment)) teckenUtanBlanksteg += 1

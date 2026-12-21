@@ -169,7 +169,7 @@ export function byggSnabbsvar({ trad, senaste, besked, efterSkickat }) {
 
   // I manuellt läge hämtas inget förrän man ber om det.
   hämtaLägen().then((data) => {
-    const läge = data?.installningar?.kanaler?.[kanal]?.lage ?? 'forslag'
+    const läge = data?.installningar?.kanaler?.[kanal]?.lage ?? 'manuellt'
     if (läge !== 'manuellt') hämta()
   })
 
@@ -204,7 +204,7 @@ export function kopplaInkorgDialog({ dialog, besked, efterÄndring }) {
     ärAdmin = data.arAdmin === true
     kanalLista.replaceChildren()
     for (const kanal of KANALER) {
-      const inst = data.installningar.kanaler[kanal.id] ?? { lage: 'forslag', utUrl: '' }
+      const inst = data.installningar.kanaler[kanal.id] ?? { lage: 'manuellt', utUrl: '' }
       const rad = el('div', 'inkorg-kanal-rad')
       rad.dataset.kanal = kanal.id
       const namn = el('span', 'inkorg-kanal-namn')

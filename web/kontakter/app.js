@@ -4,6 +4,7 @@ import { initieraAI } from '../kontor/ai.js'
 import { skapaBesked } from '../kontor/besked.js'
 import { bekräfta, fråga as frågaDialog } from '../kontor/bekraftelse.js'
 import { visaLaddning, visaTomt, visaFel } from '../kontor/tillstand.js'
+import { monteraTidslinje } from './tidslinje.js'
 
 const lista = document.querySelector('#katalog-lista')
 const azSkena = document.querySelector('#az-skena')
@@ -32,6 +33,7 @@ const fält = {
   titel: document.querySelector('#person-titel'),
   adress: document.querySelector('#person-adress'),
   fodelsedag: document.querySelector('#person-fodelsedag'),
+  chef: document.querySelector('#person-chef'),
   foretag: document.querySelector('#person-foretag'),
   grupp: document.querySelector('#person-grupp'),
   etiketter: document.querySelector('#person-etiketter'),
@@ -262,6 +264,47 @@ function ritaForetagslista() {
   }
 }
 
+async function läsOrganisation() {
+  const { svar, data } = await api('/api/kontakter?organisation=1')
+  if (!svar.ok) throw new Error(felmeddelande(svar, data))
+  return data.kontakter
+}
+
+let trädNr = 0
+
+async function visaOrganisation(företag) {
+  const ruta = document.querySelector('#organisation')
+  const innehåll = document.querySelector('#organisation-innehall')
+  const nr = ++trädNr
+  document.querySelector('#organisation-titel').textContent = företag
+  innehåll.textContent = 'Hämtar organisationen…'
+  ruta.showModal()
+  try {
+    const alla = await läsOrganisation()
+    if (!ruta.open || trädNr !== nr) return
+    const kollegor = alla.filter(p => p.foretag?.toLowerCase() === företag.toLowerCase())
+    const grenar = new Map(kollegor.map(p => [p.id, el('ul')]))
+    const träd = el('ul')
+    for (const p of kollegor) {
+      const rad = el('li')
+      const länk = el('a', '', p.namn)
+      länk.href = '/kontakter?person=' + encodeURIComponent(p.id)
+      rad.append(länk, el('span', '', [p.titel, p.avdelning].filter(Boolean).join(' · ')), grenar.get(p.id))
+      const gren = grenar.get(p.chefId)
+      if (!gren && p.chefId) rad.append(el('small', '', 'Chef saknas på företaget'))
+      const förälder = gren ?? träd
+      förälder.append(rad)
+    }
+    innehåll.replaceChildren(träd)
+    if (!kollegor.length) innehåll.textContent = 'Inga kontakter kvar på företaget.'
+    else if (!kollegor.some(p => p.chefId)) {
+      innehåll.prepend(el('p', '', 'Välj chef på ett kontaktkort för att visa vem som rapporterar till vem.'))
+    }
+  } catch {
+    if (nr === trädNr) innehåll.textContent = 'Kunde inte hämta organisationen. Stäng och försök igen.'
+  }
+}
+
 function ritaForetagshuvud() {
   const huvud = el('div', 'foretag-huvud')
   const tillbaka = el('button', 'knapp-liten', '← Alla företag')
@@ -271,7 +314,10 @@ function ritaForetagshuvud() {
     valj(null, { historik: 'ersätt' })
     ladda()
   })
-  huvud.append(tillbaka, el('span', 'foretag-namn', valtForetag))
+  const organisation = el('button', 'knapp-liten', 'Organisation')
+  organisation.type = 'button'
+  organisation.addEventListener('click', () => visaOrganisation(valtForetag))
+  huvud.append(tillbaka, el('span', 'foretag-namn', valtForetag), organisation)
   lista.prepend(huvud)
 }
 
@@ -552,6 +598,11 @@ function ritaDetalj() {
   }
 
   const profil = el('div', 'detalj-profil')
+  if (person.foretag && !person.borttagen) {
+    const knapp = el('button', 'knapp-liten', 'Visa organisation')
+    knapp.addEventListener('click', () => visaOrganisation(person.foretag))
+    profil.append(knapp)
+  }
   profil.append(el('p', 'detalj-sektion', 'Kontaktuppgifter'), kontaktuppgifter(person))
   detalj.append(topp, profil)
   if (person.id !== jag?.id) laddaAktivitet(person, profil)
@@ -572,6 +623,7 @@ function kontaktuppgifter(person) {
   if (person.typ === 'kontakt') {
     uppgifter.append(
       fältRad('Företag', person.foretag),
+      fältRad('Avdelning', person.avdelning),
       fältRad('Grupp', person.grupp),
       fältRad('Etiketter', person.etiketter?.join(' · ')),
       fältRad('Anteckning', person.anteckning),
@@ -627,27 +679,10 @@ async function laddaAktivitet(person, profil) {
     sektion.append(el('span', 'detalj-etikett', 'Gemensamma kommande möten'), lista)
   }
 
-  // Tidslinjen: brev och möten i en följd, senast först. Riktningen står i
-  // ord, så att den syns utan färg och utan ikon.
-  if (data.tidslinje?.length) {
-    const rader = el('ol', 'detalj-tidslinje')
-    for (const post of data.tidslinje) {
-      const rad = el('li', `tidslinje-post tidslinje-${post.typ}`)
-      const ord = { 'brev-ut': 'Skickat', 'brev-in': 'Mottaget', mote: 'Möte' }[post.typ]
-      rad.append(el('span', 'tidslinje-slag', ord))
-      const länk = el('a', 'tidslinje-titel', post.titel)
-      // Kalendern öppnas på mötets dag, Mail på brevets tråd.
-      länk.href = post.typ === 'mote'
-        ? `/kalender?vy=dag&datum=${encodeURIComponent(post.startDatum)}`
-        : `/mail?trad=${encodeURIComponent(post.id)}`
-      rad.append(länk)
-      const tid = new Date(post.datum)
-      rad.append(el('span', 'tidslinje-tid',
-        Number.isNaN(tid.getTime()) ? '' : AKTIVITET_DATUM.format(tid)))
-      rader.append(rad)
-    }
-    sektion.append(el('span', 'detalj-etikett', 'Tidslinje'), rader)
-  }
+  // Tidslinjen: allt som hänt mellan er — brev, möten, dokument, delade
+  // filer, möteschatt, uppgifter och projektkort — med filter per slag och
+  // bläddring. Vad som får synas avgörs av servern (server/personvy.mjs).
+  monteraTidslinje(sektion, person.id, data, () => valdId === person.id)
 
   detalj.append(sektion)
 }
@@ -779,10 +814,10 @@ urvalAlla.addEventListener('click', () => {
 
 urvalCsv.addEventListener('click', () => {
   const rader = [['Namn', 'E-post', 'Telefon', 'Telefon extra', 'Företag', 'Titel',
-    'Grupp', 'Adress', 'Födelsedag', 'Anteckning']]
+    'Grupp', 'Adress', 'Födelsedag', 'Anteckning', 'Avdelning']]
   for (const p of markerbara()) {
     if (urval.has(p.id)) rader.push([p.namn, p.epost, p.telefon, p.telefonExtra, p.foretag,
-      p.titel, p.grupp, p.adress, p.fodelsedag, p.anteckning])
+      p.titel, p.grupp, p.adress, p.fodelsedag, p.anteckning, p.avdelning])
   }
   const csv = rader.map(rad => rad.map(csvFält).join(',')).join('\r\n')
   const länk = document.createElement('a')
@@ -938,6 +973,36 @@ function rensaAdressfel() {
 
 fält.epost.addEventListener('input', rensaAdressfel)
 
+let chefNr = 0
+let chefskandidater = []
+
+function visaChefer(vald) {
+  const företag = fält.foretag.value.trim().toLowerCase()
+  const möjliga = chefskandidater.filter(p => företag && p.id !== fält.id.value && p.foretag?.toLowerCase() === företag)
+  fält.chef.replaceChildren(new Option('Ingen chef', ''))
+  for (const p of möjliga) fält.chef.add(new Option([p.namn, p.avdelning, p.epost].filter(Boolean).join(' · '), p.id))
+  if (vald && !möjliga.some(p => p.id === vald)) fält.chef.add(new Option('Tidigare chef saknas på företaget', vald))
+  fält.chef.value = vald
+}
+
+fält.foretag.addEventListener('input', () => visaChefer(fält.chef.value))
+
+async function laddaChefer(vald) {
+  const nr = ++chefNr
+  chefskandidater = []
+  fält.chef.disabled = true
+  fält.chef.replaceChildren(new Option('Hämtar chefer…', vald))
+  try {
+    const alla = await läsOrganisation()
+    if (nr !== chefNr) return
+    chefskandidater = alla
+    visaChefer(vald)
+    fält.chef.disabled = false
+  } catch {
+    if (nr === chefNr) fält.chef.replaceChildren(new Option('Kunde inte läsa chefer', vald))
+  }
+}
+
 function öppnaForm(typ, person = null) {
   rensaAdressfel()
   dialogFel.hidden = true
@@ -958,6 +1023,7 @@ function öppnaForm(typ, person = null) {
   fält.adress.value = person?.adress ?? ''
   fält.fodelsedag.value = person?.fodelsedag ?? ''
   fält.foretag.value = person?.foretag ?? ''
+  if (typ === 'kontakt') laddaChefer(person?.chefId ?? '')
   fält.grupp.value = person?.grupp ?? ''
   fält.etiketter.value = person?.etiketter?.join('\n') ?? ''
   fält.avdelning.value = person?.avdelning ?? ''
@@ -1014,6 +1080,8 @@ form.addEventListener('submit', async (händelse) => {
     ...(typ === 'kontakt'
       ? {
         foretag: fält.foretag.value.trim(),
+        avdelning: fält.avdelning.value.trim(),
+        chefId: fält.chef.value,
         grupp: fält.grupp.value.trim(),
         etiketter: fält.etiketter.value.split('\n'),
         anteckning: fält.anteckning.value.trim(),
@@ -1344,7 +1412,7 @@ function skrivUt(poster) {
     kort.append(el('h2', '', post.namn))
     // I Födelsedagar bär raden ett eget födelsedagsobjekt. Posten själv har
     // inte fälten, så den får inte skickas vidare som om den vore det.
-    const fält = [post.titel, post.foretag || post.avdelning, post.epost, post.telefon,
+    const fält = [post.titel, post.foretag, post.avdelning, post.epost, post.telefon,
       post.telefonExtra, post.adress, post.födelsedag && födelsedagsrad(post.födelsedag)]
     kort.append(el('p', '', fält.filter(Boolean).join(' · ')))
     utskrift.append(kort)

@@ -187,8 +187,8 @@
           <button id="kontroll-mikrofon" aria-keyshortcuts="Control+D Meta+D" title="Mikrofon (Ctrl+D eller Cmd+D)" class="kontroll aktiv" type="button" aria-pressed="true">Mikrofon</button>
           <button id="kontroll-kamera" aria-keyshortcuts="Control+E Meta+E" title="Kamera (Ctrl+E eller Cmd+E)" class="kontroll aktiv" type="button" aria-pressed="true">Kamera</button>
           <div class="kontroll-popover-grupp">
-            <button id="kontroll-bakgrund" class="kontroll" type="button" aria-expanded="false">Bakgrund</button>
-            <div id="bakgrundval" class="kontroll-popover bakgrundval" hidden role="menu">
+            <button id="kontroll-bakgrund" aria-controls="bakgrundval" class="kontroll" type="button" aria-expanded="false">Bakgrund</button>
+            <div id="bakgrundval" class="kontroll-popover bakgrundval" hidden role="group" aria-labelledby="kontroll-bakgrund">
               <div class="bakgrund-lagen">
                 <button type="button" data-bakgrund="av">Ingen</button>
                 <button type="button" data-bakgrund="oskarp">Oskarp</button>
@@ -212,13 +212,13 @@
           <button id="kontroll-skarm" class="kontroll" type="button" aria-pressed="false">Dela skärm</button>
           <button id="kontroll-hand" title="Räck upp eller sänk handen (Ctrl/Cmd+Skift+H)" aria-keyshortcuts="Control+Shift+H Meta+Shift+H" class="kontroll" type="button" aria-pressed="false">Räck upp handen</button>
           <div class="kontroll-popover-grupp">
-            <button id="kontroll-reaktion" class="kontroll" type="button" aria-expanded="false">Reagera</button>
-            <div id="reaktionval" class="kontroll-popover" hidden role="menu">
-              <button type="button" data-emoji="👍">👍</button>
-              <button type="button" data-emoji="❤️">❤️</button>
-              <button type="button" data-emoji="😂">😂</button>
-              <button type="button" data-emoji="👏">👏</button>
-              <button type="button" data-emoji="🎉">🎉</button>
+            <button id="kontroll-reaktion" aria-controls="reaktionval" class="kontroll" type="button" aria-expanded="false">Reagera</button>
+            <div id="reaktionval" class="kontroll-popover" hidden role="group" aria-labelledby="kontroll-reaktion">
+              <button type="button" data-emoji="👍" aria-label="Tummen upp">👍</button>
+              <button type="button" data-emoji="❤️" aria-label="Hjärta">❤️</button>
+              <button type="button" data-emoji="😂" aria-label="Skratt">😂</button>
+              <button type="button" data-emoji="👏" aria-label="Applåd">👏</button>
+              <button type="button" data-emoji="🎉" aria-label="Fira">🎉</button>
             </div>
           </div>
           <button id="kontroll-omrostning" class="kontroll" type="button" aria-pressed="false">Omröstning</button>

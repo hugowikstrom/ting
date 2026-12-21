@@ -15,11 +15,18 @@ export function kopplaMeny(rot = document) {
     }
   })
 
+  rot.addEventListener('focusin', händelse => {
+    for (const meny of rot.querySelectorAll('details.meny[open]')) {
+      if (!meny.contains(händelse.target)) meny.open = false
+    }
+  })
+
   // Före redigeringsytans egna kortkommandon.
   rot.addEventListener('keydown', (händelse) => {
     const { key, target } = händelse
     if (händelse.altKey || händelse.ctrlKey || händelse.metaKey || händelse.isComposing) return
     const meny = target.closest?.('details.meny')
+    if (händelse.shiftKey && key.startsWith('Arrow')) return
     if (key === 'Escape') {
       const öppen = rot.querySelector('details.meny[open]')
       if (!öppen) return
@@ -60,7 +67,11 @@ export function kopplaMeny(rot = document) {
 
   for (const meny of rot.querySelectorAll('details.meny')) {
     meny.addEventListener('click', (händelse) => {
-      if (händelse.target.closest('.meny-lista button')) meny.open = false
-    })
+      if (!händelse.target.closest('.meny-lista button')) return
+      // En dialog behöver en synlig öppnare att lämna tillbaka fokus till.
+      // Efter ett pekval ska piltangenterna fortfarande styra ritade objekt.
+      if (händelse.detail === 0 && meny.contains(document.activeElement)) meny.querySelector('summary').focus()
+      meny.open = false
+    }, true)
   }
 }

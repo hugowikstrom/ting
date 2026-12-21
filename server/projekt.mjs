@@ -187,6 +187,7 @@ function idagIso() {
 
 function saneraKlardatum(uppgift, tidigare) {
   if (uppgift?.status !== 'klar') return null
+  if (uppgift.klardatum === undefined && tidigare?.status === 'klar') return tidigare.klardatum ?? null
   if (arDatum(uppgift?.klardatum)) return uppgift.klardatum
   return tidigare && tidigare.status === 'klar' ? null : idagIso()
 }
@@ -195,8 +196,9 @@ async function saneraUppgift(dataDir, uppgift, giltigaId, fasId, tidigare = null
   const titel = saneraEnkelText(uppgift?.titel, 200)
   if (!titel) return null
   const uppgiftId = uppgift.uppgiftId === undefined ? tidigare?.uppgiftId : uppgift.uppgiftId
+  const status = saneraEnum(uppgift?.status, STATUSAR, uppgift?.framsteg >= 100 ? 'klar' : 'ej-paborjad')
   const typ = saneraEnum(uppgift?.typ, TYPER, 'uppgift')
-  const start = arDatum(uppgift?.start) ? uppgift.start : nuIso().slice(0, 10)
+  const start = arDatum(uppgift?.start) ? uppgift.start : idagIso()
   // En milstolpe har per definition ingen varaktighet — slut låses till
   // start oavsett vad klienten skickar, så den aldrig kan rita en stapel.
   const slut = typ === 'milstolpe'
@@ -212,13 +214,13 @@ async function saneraUppgift(dataDir, uppgift, giltigaId, fasId, tidigare = null
     // Servern stämplar klardatum när en uppgift blir klar, så att
     // jämförelsen mot baslinjen har ett verkligt slutdatum att räkna på.
     // En uppgift som redan var klar utan datum får inget påhittat.
-    klardatum: saneraKlardatum(uppgift, tidigare),
+    klardatum: saneraKlardatum({ status, klardatum: uppgift.klardatum }, tidigare),
     framsteg: heltal(uppgift?.framsteg, 0, 100, 0),
     fas: fasId.has(uppgift?.fas) ? uppgift.fas : null,
     tilldelad: await lösTilldelade(dataDir, uppgift?.tilldelad),
     uppgiftId: giltigtId(uppgiftId) ? uppgiftId : null,
     beroenden: saneraBeroenden(uppgift?.beroenden, giltigaId),
-    status: saneraEnum(uppgift?.status, STATUSAR, uppgift?.framsteg >= 100 ? 'klar' : 'ej-paborjad'),
+    status,
     farg: uppgift?.farg ? saneraFarg(uppgift.farg, null) : null,
   }
 }
@@ -298,6 +300,7 @@ export async function lasProjekt(dataDir, id) {
     const data = JSON.parse(await readFile(vag(dataDir, id), 'utf8'))
     return {
       ...data,
+      ...(data.historik && { historik: senasteVeckan(data.historik) }),
       typ: 'projekt',
       version: Number.isInteger(data.version) ? data.version : 1,
     }
@@ -307,7 +310,7 @@ export async function lasProjekt(dataDir, id) {
   }
 }
 
-export async function listaProjekt(dataDir) {
+export async function listaProjekt(dataDir, { bokningar = false } = {}) {
   let filer = []
   try {
     filer = await readdir(mapp(dataDir))
@@ -329,12 +332,22 @@ export async function listaProjekt(dataDir) {
         skapad: projekt.skapad,
         andrad: projekt.andrad,
         antalUppgifter: projekt.uppgifter.length,
+        ...(bokningar && {
+          bokningar: projekt.uppgifter
+            .filter(u => u.status !== 'klar' && u.typ !== 'milstolpe' && u.tilldelad?.length)
+            .map(({ titel, start, slut, tilldelad, uppgiftId }) => ({
+              titel, start, slut, uppgiftId,
+              personer: tilldelad.map(p => p.epost?.toLowerCase() || p.id),
+            })),
+        }),
         klara: läge.klara,
         framsteg: läge.framsteg,
         forsenade: läge.forsenade,
         slut: läge.slut,
       })
-    } catch {
+    } catch (fel) {
+      // Visa aldrig en ofullständig jämförelse som om alla var lediga.
+      if (bokningar) throw fel
       // En trasig fil stoppar inte listan.
     }
   }
@@ -361,6 +374,39 @@ export async function skapaProjekt(dataDir, indata = {}, { författare = null } 
   }
   await skriv(dataDir, projekt)
   return projekt
+}
+
+// Spara bara tid, id och ändringens art. Raderade texter och personuppgifter
+// ska inte ligga kvar i historiken. Veckan räknas vid både läsning och skrivning.
+function senasteVeckan(poster = []) {
+  const gräns = Date.now() - 7 * 86400000
+  return poster.filter(post => Date.parse(post.tid) >= gräns)
+}
+
+function veckohistorik(före, efter) {
+  const poster = []
+  const gamla = new Map(före.uppgifter.map(u => [u.id, u]))
+  function läggTill(id, text) {
+    poster.push({ tid: efter.andrad, id, text })
+  }
+  for (const u of efter.uppgifter) {
+    const från = gamla.get(u.id)
+    gamla.delete(u.id)
+    if (!från) {
+      läggTill(u.id, 'Tillagd')
+      continue
+    }
+    const delar = []
+    if (från.status !== u.status) delar.push(u.status === 'klar' ? 'Klar' : från.status === 'klar' ? 'Återöppnad' : 'Ändrat läge')
+    if (från.start !== u.start || från.slut !== u.slut) delar.push('Flyttad till ' + u.start + ' – ' + u.slut)
+    if (från.framsteg !== u.framsteg) delar.push(u.framsteg + ' %')
+    if (från.fas !== u.fas) delar.push('Ändrad fas')
+    if (JSON.stringify(från.tilldelad) !== JSON.stringify(u.tilldelad)) delar.push('Ändrad tilldelning')
+    if (!delar.length && JSON.stringify(från) !== JSON.stringify(u)) delar.push('Redigerad')
+    if (delar.length) läggTill(u.id, delar.join(', '))
+  }
+  for (const id of gamla.keys()) läggTill(id, 'Borttagen')
+  return [...poster, ...(före.historik ?? [])].slice(0, 1000)
 }
 
 export function sparaProjekt(dataDir, id, indata = {}, { författare = null } = {}) {
@@ -394,6 +440,7 @@ export function sparaProjekt(dataDir, id, indata = {}, { författare = null } = 
       version: befintlig.version + 1,
       andrad: nuIso(),
     }
+    projekt.historik = veckohistorik(befintlig, projekt)
     await skriv(dataDir, projekt)
     return { projekt }
   })

@@ -1,3 +1,4 @@
+import { testaFörslag } from './e2e/ai-forslag.mjs'
 // E2E för den flytande AI-knappen. Själva AI-svaret mockas i webbläsaren —
 // den riktiga LLM- och STT-vägen provas separat — men panel, textväg,
 // navigering och att knappen finns i alla appar testas här.
@@ -251,6 +252,7 @@ async function main() {
     await page.click('.kommentarspanel-form button')
     e2e.kolla('behåller utkast utan öppet ark', await page.inputValue('.kommentarspanel textarea') === 'Öppna först')
     await page.fill('.kommentarspanel textarea', '')
+    await testaFörslag(page, server.bas, e2e)
     const oönskadeFel = e2e.sidfel.filter((text) => !/Failed to load resource/.test(text))
     e2e.kolla('inga sidfel', oönskadeFel.length === 0, oönskadeFel.join(' | '))
   } finally {

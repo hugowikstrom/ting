@@ -1,6 +1,237 @@
 [
   {
     "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Sök med en hel fråga, inte bara med sökord",
+    "text": "Sökrutan förstår frågor skrivna som man talar. Frågeord och småord plockas bort, månadsnamn och uttryck som i höstas blir ett tidsintervall, och namn på personer i katalogen känns igen. Finns inte alla ord i samma träff rankas resultatet efter hur många av orden varje träff bär. En rad under sökfältet berättar hur frågan lästes."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Webbträffar vid sidan av kontorets egna",
+    "text": "Sökningen kan väga in träffar från webben och visar dem som en egen grupp sist, efter kontorets elva appar. Webbträffar öppnas i en egen flik. Sökmotorn väljs av den som driver servern, och är ingen inställd hoppas webbdelen över helt. Bara själva frågan lämnar servern, aldrig vem som sökte."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Fråga ting om ett svar på sökningen",
+    "text": "Knappen Fråga ting låter den lokala språkmodellen tolka frågan och sammanfatta träffarna. Varje påstående i svaret pekar på en numrerad källa, och källistan länkar till träffen den bygger på. Modellen rörs bara när knappen trycks: en vanlig sökning skickar ingenting dit."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Allt om en person på ett ställe",
+    "text": "Personkortets tidslinje visar nu brev, möten, dokument, kalkylark, presentationer, ritningar, delade Drive-filer, möteschatt, uppgifter och projektkort. Listan går att filtrera per slag och att bläddra i, i stället för att kapas vid tjugo poster. Det ni båda har arbetat i märks ut."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "kontakter",
+    "rubrik": "Tidslinjen vet inte vem som skapade ett dokument",
+    "text": "ting sparar namnet på den som sparade senast och på den som skrev en kommentar, men inte på den som skapade en bok. Ett dokument som ingen har sparat om sedan det skapades syns därför inte i någons tidslinje. Samma sak gäller en som satt tyst i ett möte: chatten är det enda spåret av vem som var med."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Logga in med fingeravtryck eller ansikte",
+    "text": "ting tar nu emot passkeys. Under Säkerhet i kontomenyn lägger du till en passkey på telefonen eller datorn, och sedan räcker fingeravtryck, ansikte eller skärmlås för att komma in. Inget lösenord behövs och ingen kod skickas. Du kan ha flera passkeys, ge dem namn, se när de senast användes och ta bort en som du inte vill ha kvar."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Godkänn inloggningen i ting på telefonen",
+    "text": "Loggar du in på en annan dator kan du låta ting på telefonen släppa in dig. Frågan \"Logga in på ting nu?\" kommer som en avisering med var ifrån, vilken webbläsare och när, och med fyra siffror som ska vara samma som på skärmen där du loggar in. Du godkänner eller nekar på telefonen. Frågan gäller i två minuter, och ett nekande stoppar just det försöket. Slå på det under Säkerhet på den enhet som ska kunna svara."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Kod med sms som reservväg",
+    "text": "Du kan koppla ett telefonnummer till kontot och få en engångskod med sms när du loggar in. Koden gäller i fem minuter och fungerar en gång. Numret visas bara med de fyra sista siffrorna, och det följer med när du hämtar hem vad ting sparar om din inloggning. Vägen visas bara om servern har en sms-tjänst inställd. Den som kan välja bör välja passkey eller frågan till telefonen i stället: ett nummer kan tas över."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Se vad ting sparar om din inloggning",
+    "text": "Under Säkerhet finns allt om hur du loggar in samlat: dina passkeys, vilka enheter som kan godkänna en inloggning och vilket nummer som får koder. Där går det också att hämta hem det som en fil. Arbetsytans vanliga export tar aldrig med konton eller inloggningsuppgifter, så det här är stället att titta på."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Från dokument till presentationsutkast",
+    "text": "Välj ett presentationsutkast i AI-panelen och kontrollera underlaget. Du kan ändra rubriker, stryka bilder och flytta rader innan du sparar en ny presentation. Du kan också spara en kort sammanfattning som eget dokument."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "mail",
+    "rubrik": "Sammanfatta tråden eller förbered ett svar",
+    "text": "Öppna ett brev och välj Lokal AI. Du kan korta underlaget innan du ber om ett förslag och ändra svaret innan du öppnar det i Svara. Du skickar själv."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Gör en uppgiftslista av anteckningarna",
+    "text": "Välj Plocka ut uppgifter i AI-panelen eller öppna hjälpen i möteschatten. Ändra texten och stryk överflödiga rader. När du godkänner blir varje rad en uppgift."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "drive",
+    "rubrik": "Markera en sida i taget",
+    "text": "Du kan välja alla filer på den aktuella sidan i en lång lista. Avmarkera sidan behåller dina val på andra sidor."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ark",
+    "rubrik": "Hitta rätt kalkylark bland liknande namn",
+    "text": "Filtrera listan på delar av titeln och välj namnordning eller senast ändrad. År 2 kommer före År 10 när du sorterar från A till Ö."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "dokument",
+    "rubrik": "Filtrera och sortera dokument",
+    "text": "Skriv en del av titeln på Skrivarens startsida. Du kan växla mellan namnordning och senast ändrad utan att förlora filtret."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Ett dubbelklick skapar en fil",
+    "text": "Ett snabbt dubbelklick kunde skapa två nya kalkylark eller dokument. Nu får du en fil och kan försöka igen om anslutningen bryts."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "drive",
+    "rubrik": "Filer behåller sin plats vid läsfel",
+    "text": "Ett skadat kalkylark kunde göra att länkar i Drive försvann vid omstart. Nu behåller Drive länkarna när filerna ligger kvar."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "ark",
+    "rubrik": "Kortare väntan vid sökning i stora blad",
+    "text": "I ett prov med 100 000 celler tog det tidigare drygt två och en halv sekund att hitta text på sista raden. Nu tog det omkring en tredjedels sekund."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "ting",
+    "rubrik": "Läs igenom löften och beslut",
+    "text": "I vårt prov tolkade den lokala modellen en fråga som en uppgift och ville tacka ja till ett möte. Kontrollera särskilt sådant som andra kan uppfatta som ett löfte."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från underlag till ett förslag du kan ändra",
+    "text": "Vi jämförde trådsammanfattningar i Gemini för Gmail och presentationsutkast i Microsoft Copilot. I ting kan du välja vilken text den lokala modellen får läsa och redigera förslaget innan du sparar. Bilder och talaranteckningar får du lägga till själv."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Från projektplan till veckobrev",
+    "text": "Öppna Uppföljning för att läsa lägesrapporten. Där ser du avvikelser från baslinjen, vilka arbeten som styr slutdatumet och hur mycket tid de andra har till godo. Skriv ut rapporten eller öppna den i Mail, redigera och välj mottagare."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "projekt",
+    "rubrik": "Se krockar och veckans ändringar",
+    "text": "Om samma person har flera öppna arbeten på samma datum i projektet kan du öppna dem direkt från Uppföljning. Där ser du också de 30 senaste ändringarna av uppgifter under sju dygn. Historiken börjar samlas in när du använder den nya versionen."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Vad blir möjligt när jag är klar?",
+    "text": "Öppna en uppgift och välj frågan under beroenden. Du ser vilka uppgifter som då kan börja och vilka som fortfarande väntar på något annat."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "uppgifter",
+    "rubrik": "Flytta uppgifter med piltangenterna",
+    "text": "Välj Egen ordning och rensa eventuella filter. När uppgiftens namn har fokus kan du hålla ned Alt och trycka pil upp eller ned för att flytta raden."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Se vem som rapporterar till vem",
+    "text": "Fyll i företag och avdelning på kontaktkortet och välj en chef på samma företag. Välj Visa organisation för att öppna trädet och följ en länk till en kollegas kort."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "kontakter",
+    "rubrik": "Välj hela avdelningen",
+    "text": "Sök efter avdelningen i Mail, Kalender eller Projekt och välj Hela avdelningen. Du kan ta bort enskilda personer efteråt. Mail talar om hur många som saknar adress och därför hoppats över."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "kontakter",
+    "rubrik": "Samma mottagare bara en gång",
+    "text": "En adress kunde hamna två gånger i mottagarlistan om du först skrev in den och sedan valde personen från katalogen. Nu räcker det med ett av valen."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "projekt",
+    "rubrik": "Rätt datum även efter midnatt",
+    "text": "En ny uppgift kunde få gårdagens startdatum efter midnatt. Ett klardatum kunde också försvinna när projektet sparades från en äldre version av ting."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Hitta tillbaka efter ett menyval",
+    "text": "När du öppnar Ny mapp eller Byt namn med tangentbordet och trycker Escape kommer du tillbaka till rätt meny i Drive. Med Tab kan du lämna menyn utan att den ligger kvar över arbetet."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "meet",
+    "rubrik": "Välj reaktion och bakgrund med tangentbordet",
+    "text": "Öppna valen och bläddra med pilarna. Escape tar dig tillbaka till knappen och skärmläsaren får rätt besked om att valen är öppna eller stängda."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "ting",
+    "rubrik": "Filvalet väntar på importen",
+    "text": "På en långsam anslutning kunde ett tidigt tryck på Välj filer bli utan resultat. Nu blir knappen tillgänglig när sidan är redo att läsa filerna."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "projekt",
+    "rubrik": "Samma dag kan rymma flera arbeten",
+    "text": "Två arbeten kan krocka i schemat även om ett görs på förmiddagen och det andra på eftermiddagen. Kontrollera tiderna med den ansvariga innan du flyttar något. Välj Jämför med andra projekt för att se fler bokningar. Uppgifterna från andra projekt följer inte med i rapporten."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "jamforelse",
+    "app": "ting",
+    "rubrik": "Från översikt till nästa beslut",
+    "text": "Microsoft Project visar överbelastning och ONLYOFFICE samlar arbeten per person. I ting kan du nu gå direkt från en krock till uppgifterna. Precis som i Nextcloud kan du följa chefsrelationer i ett organisationsträd."
+  },
+  {
+    "datum": "2026-12-21",
     "typ": "rattning",
     "app": "meet",
     "rubrik": "Bilden följer med när du byter bakgrund",

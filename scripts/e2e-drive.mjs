@@ -572,6 +572,18 @@ async function återhämtning(browser) {
       await page.locator('.objekt:focus').getByText('Fil 99', { exact: true }).waitFor()
       e2e.kolla('pil upp hittar föregående sida med markering',
         await page.textContent('.objekt:focus .objekt-namn') === 'Fil 99' && await page.locator('.objekt-val').first().isChecked())
+      // Ett utbytt objekt ger fortfarande samma antal, men får inte väljas i smyg.
+      await page.route('**/api/drive/sok?*markera=1', async route => {
+        const { val } = await (await route.fetch()).json()
+        const synlig = await page.locator('.objekt').first().getAttribute('data-id')
+        val.find(post => post.id === synlig).id = 'ersatt'
+        await route.fulfill({ json: { val } })
+      }, { times: 1 })
+      await page.click('#markera-alla')
+      await page.locator('#besked', { hasText: 'Kunde inte markera' }).waitFor({ timeout: 2000 })
+      e2e.kolla('utbytt fil avbryter massval och bevarar tidigare val',
+        await page.textContent('#bulk-antal') === '1 markerade')
+      await page.locator('.objekt').first().focus()
       await page.keyboard.press('Control+a')
       await page.getByText('205 markerade').waitFor()
       await page.click('#vaxla-lage')
@@ -579,6 +591,12 @@ async function återhämtning(browser) {
       await page.getByText('Fil 204', { exact: true }).waitFor()
       e2e.kolla('markera alla omfattar sista sidan i rutnät',
         await page.textContent('#bulk-antal') === '205 markerade' && await page.locator('.rutnat .vald').count() === 5)
+      await page.click('#drive-sidval')
+      e2e.kolla('avmarkera sidan behåller val på övriga sidor',
+        await page.textContent('#bulk-antal') === '200 markerade' && await page.locator('.vald.objekt').count() === 0)
+      await page.press('#drive-sidval', 'Enter')
+      e2e.kolla('markera sidan med tangentbordet väljer de fem igen',
+        await page.textContent('#bulk-antal') === '205 markerade' && await page.locator('.objekt-val:checked').count() === 5)
       const brister = []
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 844 })

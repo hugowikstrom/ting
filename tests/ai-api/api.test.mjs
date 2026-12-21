@@ -166,3 +166,34 @@ test('ett valt mål skickas vidare och ogiltiga mål ignoreras', async t => {
   assert.equal(ljud.status, 201)
   assert.equal(sedda.at(-1), 'uppgifter')
 })
+
+test('lokal förhandsgranskning skapar inget och sparar bara det redigerade förslaget', async () => {
+  const anrop = []
+  const s = await starta({ chatta: async fråga => {
+    anrop.push(fråga)
+    return { text: 'Ring Åsa\nHitta på fakta' }
+  } })
+  try {
+    const post = (väg, data) => fetch(s.bas + '/api/ai/' + väg, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
+    })
+    const svar = await post('forslag', { val: 'uppgifter', text: 'Ring Åsa och boka möte' })
+    assert.equal(svar.status, 200)
+    assert.equal((await svar.json()).text, 'Ring Åsa')
+    assert.equal((await post('forslag', { val: 'annat', text: 'abc' })).status, 400)
+    assert.equal((await post('godkann', { val: 'uppgifter', text: 'abc\n'.repeat(21) })).status, 400)
+    assert.equal((await post('godkann', { val: 'uppgifter', text: 'Boka rum\nRing Eva' })).status, 201)
+    const lista = await (await fetch(s.bas + '/api/uppgifter')).json()
+    assert.deepEqual(lista.uppgifter.map(u => u.titel).sort(), ['Boka rum', 'Ring Eva'])
+    assert.equal(anrop.length, 1)
+  } finally {
+    await s.stäng()
+  }
+})
+
+test('presentationsutkast från modellen visas utan Markdown-markeringar', async () => {
+  const { föreslå } = await import('../../server/ai-forslag.mjs')
+  const svar = await föreslå({ val: 'presentation', text: 'Möte i Åmål' },
+    async () => ({ text: '**Möte | Åmål**  \n**Tid** | **Maj**' }))
+  assert.equal(svar.text, 'Möte | Åmål\nTid | Maj')
+})

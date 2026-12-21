@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <script src="/teman.js"></script>
+    <link rel="stylesheet" href="/teman.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Säkerhet · ting</title>
+    <link rel="icon" href="/ikon-192.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#06605b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <link rel="stylesheet" href="/stil.css" />
+    <link rel="stylesheet" href="/kontor/kontor.css" />
+    <link rel="stylesheet" href="/kontor/skal.css" />
+    <link rel="stylesheet" href="/granssnitt.css" />
+    <link rel="stylesheet" href="/kontor/mobil.css" />
+    <link rel="stylesheet" href="/sakerhet/sakerhet.css?v=20261221a" />
+  </head>
+  <body class="kontor-app sakerhet-app">
+    <header class="topprad">
+      <a class="logga" href="/" title="Till skrivbordet" aria-label="ting">t<span class="logga-i">i</span>ng</a>
+      <span class="sidtitel">Säkerhet</span>
+      <div id="ting-skal"></div>
+    </header>
+
+    <main id="huvudinnehall" class="sakerhet-ram" tabindex="-1">
+      <div class="sakerhet-spalt">
+        <header class="sakerhet-topp">
+          <h1>Säkerhet</h1>
+          <p>Hur du loggar in i ting, och vilka enheter som kan släppa in dig.</p>
+        </header>
+
+        <!-- En obesvarad fråga från en inloggning någon annanstans. Fylls i
+             av app.js och ligger överst, eftersom den har bråttom. -->
+        <section id="fragor" class="sakerhet-fragor" aria-live="assertive" hidden>
+          <h2>Någon loggar in nu</h2>
+          <div id="fragorLista" class="sakerhet-fragelista"></div>
+        </section>
+
+        <section class="sakerhet-del" aria-labelledby="passkeyRubrik">
+          <h2 id="passkeyRubrik">Passkeys</h2>
+          <p class="sakerhet-under">
+            En passkey ersätter lösenordet helt. Enheten visar fingeravtryck,
+            ansikte eller skärmlås, och nyckeln lämnar aldrig enheten.
+          </p>
+          <p id="passkeyVarning" class="sakerhet-notis" hidden></p>
+          <ul id="passkeyLista" class="sakerhet-lista"></ul>
+          <p id="passkeyTom" class="sakerhet-tom" hidden>Inga passkeys än.</p>
+          <div class="sakerhet-knappar">
+            <button id="passkeyNy" type="button" class="knapp-liten knapp-primar">Lägg till en passkey</button>
+          </div>
+        </section>
+
+        <section class="sakerhet-del" aria-labelledby="enhetRubrik">
+          <h2 id="enhetRubrik">Godkänn inloggningar på den här enheten</h2>
+          <p class="sakerhet-under">
+            Loggar du in någon annanstans kommer frågan hit. Du ser var ifrån
+            och godkänner eller nekar. Frågan gäller i två minuter.
+          </p>
+          <p id="enhetVarning" class="sakerhet-notis" hidden></p>
+          <ul id="enhetLista" class="sakerhet-lista"></ul>
+          <p id="enhetTom" class="sakerhet-tom" hidden>Ingen enhet kan svara än.</p>
+          <div class="sakerhet-knappar">
+            <button id="enhetNy" type="button" class="knapp-liten knapp-primar">Tillåt aviseringar här</button>
+          </div>
+        </section>
+
+        <section id="smsDel" class="sakerhet-del" aria-labelledby="smsRubrik" hidden>
+          <h2 id="smsRubrik">Kod med sms</h2>
+          <p class="sakerhet-under">
+            Reservvägen. Ett sms kan fångas upp av den som tar över numret, så
+            använd hellre en passkey eller frågan till telefonen.
+          </p>
+          <p id="smsNu" class="sakerhet-rad" hidden></p>
+          <div id="smsFormular" class="sakerhet-smsform">
+            <label class="sakerhet-etikett" for="smsNummer">Telefonnummer med landskod</label>
+            <input id="smsNummer" type="tel" inputmode="tel" autocomplete="tel" placeholder="+46701234567" />
+            <button id="smsBegar" type="button" class="knapp-liten knapp-primar">Skicka en kod</button>
+          </div>
+          <div id="smsKodSteg" class="sakerhet-smsform" hidden>
+            <label class="sakerhet-etikett" for="smsKod">Koden i sms:et</label>
+            <input id="smsKod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+            <button id="smsBekrafta" type="button" class="knapp-liten knapp-primar">Bekräfta numret</button>
+            <button id="smsAvbryt" type="button" class="knapp-liten">Avbryt</button>
+          </div>
+          <div class="sakerhet-knappar">
+            <button id="smsTaBort" type="button" class="knapp-liten" hidden>Ta bort numret</button>
+          </div>
+        </section>
+
+        <section class="sakerhet-del" aria-labelledby="exportRubrik">
+          <h2 id="exportRubrik">Vad ting sparar om din inloggning</h2>
+          <p class="sakerhet-under">
+            Nyckel-id och publika nycklar, namn och tider, pushadresser och
+            ditt telefonnummer. Aldrig något lösenord och aldrig någon privat
+            nyckel. Arbetsytans vanliga export tar aldrig med det här.
+          </p>
+          <div class="sakerhet-knappar">
+            <a id="exportLank" class="knapp-liten" href="/api/autentisering/sakerhet/export" download="ting-inloggning.json">Hämta som fil</a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <p id="besked" class="besked" hidden></p>
+
+    <script type="module" src="/sakerhet/app.js?v=20261221a"></script>
+    <script type="module" src="/kontor/skal.js"></script>
+  </body>
+</html>

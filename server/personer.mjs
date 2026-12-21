@@ -146,6 +146,8 @@ function saneraKontakt(indata, { id, version, skapad, andrad, favorit }) {
     adress: saneraEnkelText(indata?.adress, 200),
     fodelsedag: saneraFodelsedag(indata?.fodelsedag),
     foretag: saneraEnkelText(indata?.foretag, 120),
+    avdelning: saneraEnkelText(indata?.avdelning, 120),
+    chefId: indata?.chefId || '',
     titel: saneraEnkelText(indata?.titel, 120),
     grupp,
     etiketter: gruppnamn(indata).filter(namn => namn !== grupp),
@@ -282,6 +284,24 @@ export async function sättLosenordHash(dataDir, id, losenordHash) {
   })
 }
 
+// Anropas inuti kontaktkön. Två samtidiga redigeringar får inte
+// tillsammans skapa en cirkel. Även vilande länkar i papperskorgen räknas.
+async function kontrolleraChef(dataDir, kontakt) {
+  const sedda = new Set([kontakt.id])
+  let id = kontakt.chefId
+  while (id) {
+    if (sedda.has(id)) fel(400, 'En person kan inte vara sin egen chef, direkt eller indirekt.')
+    sedda.add(id)
+    let chef = await lasKontakt(dataDir, id)
+    if (id === kontakt.chefId) {
+      if (!chef || !kontakt.foretag || chef.foretag?.toLowerCase() !== kontakt.foretag.toLowerCase()) {
+        fel(400, 'Välj en chef på samma företag eller ta bort chefskopplingen.')
+      }
+    } else if (!chef) chef = await lasKontakt(dataDir, id, { papperskorg: true })
+    id = chef?.chefId
+  }
+}
+
 export async function skapaKontakt(dataDir, indata) {
   return serialisera(kontaktMapp(dataDir), async () => {
     const epost = kontaktadress(indata?.epost)
@@ -295,6 +315,7 @@ export async function skapaKontakt(dataDir, indata) {
       andrad: nu,
       favorit: false,
     })
+    await kontrolleraChef(dataDir, kontakt)
     await skrivJson(join(kontaktMapp(dataDir), `${kontakt.id}.json`), kontakt)
     return kontakt
   })
@@ -324,6 +345,10 @@ export async function sparaKontakt(dataDir, id, indata) {
         favorit: befintlig.favorit,
       },
     )
+    // Låt en oförändrad koppling vila om chefen ligger i papperskorgen.
+    if (uppdaterad.chefId !== befintlig.chefId || uppdaterad.foretag !== befintlig.foretag) {
+      await kontrolleraChef(dataDir, uppdaterad)
+    }
     if (befintlig.vcard) uppdaterad.vcard = befintlig.vcard
     await skrivJson(join(kontaktMapp(dataDir), `${id}.json`), uppdaterad)
     return uppdaterad
@@ -388,7 +413,7 @@ function kombinera(a, b) {
   if (a.agent || b.agent) fel(400, 'Agentkontakter kan inte slås ihop.')
   const resultat = { ...a, favorit: a.favorit || b.favorit }
   const extra = []
-  const fält = { namn: 'Namn', epost: 'E-post', adress: 'Adress', foretag: 'Företag',
+  const fält = { namn: 'Namn', epost: 'E-post', adress: 'Adress', foretag: 'Företag', avdelning: 'Avdelning',
     titel: 'Titel', fodelsedag: 'Födelsedag', projekt: 'Projekt' }
   for (const [nyckel, etikett] of Object.entries(fält)) {
     if (!a[nyckel]) resultat[nyckel] = b[nyckel] || ''
@@ -458,8 +483,19 @@ function möjligaDubbletter(kontakter) {
   return träffar
 }
 
+function avdelningsförslag(personer, text) {
+  const grupper = new Map()
+  for (const { id, typ, namn, epost, foretag = '', avdelning } of personer) {
+    if (!avdelning?.toLowerCase().includes(text) || (!foretag && typ === 'kontakt')) continue
+    const nyckel = JSON.stringify([typ, foretag.toLowerCase(), avdelning.toLowerCase()])
+    if (!grupper.has(nyckel)) grupper.set(nyckel, { foretag, avdelning, medlemmar: [] })
+    grupper.get(nyckel).medlemmar.push({ id, typ, namn, epost })
+  }
+  return [...grupper.values()].filter(g => g.medlemmar.length > 1).slice(0, 8)
+}
+
 export async function sökPersoner(dataDir, {
-  q = '', typ = '', grupp = '', foretag = '', offset = 0, limit = 50,
+  q = '', typ = '', grupp = '', foretag = '', avdelningar = false, offset = 0, limit = 50,
 } = {}) {
   const text = saneraEnkelText(q, 100).toLowerCase()
   const siffror = /^[\d\s()+-]+$/.test(text) ? text.replace(/\D/g, '') : ''
@@ -496,6 +532,7 @@ export async function sökPersoner(dataDir, {
   const sida = träffar.slice(säkerOffset, säkerOffset + säkerLimit)
   return {
     personer: sida,
+    ...(avdelningar && text && !papperskorg ? { avdelningar: avdelningsförslag(träffar, text) } : {}),
     totalt: träffar.length,
     harFler: säkerOffset + säkerLimit < träffar.length,
   }
@@ -681,7 +718,9 @@ function standardkort(person) {
   const kategorier = gruppnamn(person)
   if (kategorier.length) kort += `CATEGORIES:${kategorier.map(vCardEscape).join(',')}\r\n`
   kort += vCardRad('TITLE', person.titel)
-  kort += vCardRad('ORG', person.typ === 'kontakt' ? person.foretag : person.avdelning)
+  if (person.typ === 'kontakt' && person.avdelning) {
+    kort += `ORG:${vCardEscape(person.foretag || '')};${vCardEscape(person.avdelning)}\r\n`
+  } else kort += vCardRad('ORG', person.typ === 'kontakt' ? person.foretag : person.avdelning)
   kort += vCardRad('NOTE', person.anteckning)
   return kort.trimEnd().split('\r\n')
 }
@@ -726,8 +765,11 @@ function tolkaVCardText(text) {
         post.etiketter ??= []
         for (const grupp of grupper) post.etiketter.push(grupp)
       } else if (nyckel === 'NOTE' && !post.anteckning) post.anteckning = vCardUnescape(rå)
-      else if (nyckel === 'ORG' && !post.foretag) post.foretag = delaVCardStruktur(rå)[0] ?? ''
-      else if (nyckel === 'TITLE' && !post.titel) post.titel = vCardUnescape(rå)
+      else if (nyckel === 'ORG' && !post.foretag) {
+        const [företag, avdelning] = delaVCardStruktur(rå)
+        post.foretag = företag
+        post.avdelning = avdelning ?? ''
+      } else if (nyckel === 'TITLE' && !post.titel) post.titel = vCardUnescape(rå)
     }
     post.namn ||= reservnamn
     return post
@@ -794,6 +836,7 @@ function tolkaCSVText(text) {
     epost: index(['epost', 'e-post', 'email', 'e-mail', 'mail', 'e-postadress', 'e-mail address', 'e-mail 1 - value']),
     telefon: index(['telefon', 'phone', 'tel', 'mobil', 'mobile phone', 'phone 1 - value']),
     telefonExtra: index(['telefon (extra)', 'telefon extra', 'telefonextra', 'phone 2 - value']),
+    avdelning: index(['avdelning', 'department']),
     foretag: index(['företag', 'foretag', 'company', 'org', 'organization', 'organization name']),
     titel: index(['titel', 'title', 'job title', 'organization title']),
     grupp: index(['grupp', 'group', 'kategori', 'categories', 'labels']),
@@ -853,6 +896,7 @@ export async function importeraPersoner(dataDir, poster, { förhandsgranska = fa
         adress: rad.adress ?? '',
         // En födelsedag som inte går att tolka ska inte stoppa hela raden.
         fodelsedag: giltigFodelsedag(rad.fodelsedag ?? '') ? rad.fodelsedag : '',
+        avdelning: rad.avdelning,
         foretag: rad.foretag ?? '',
         titel: rad.titel ?? '',
         grupp: rad.grupp ?? '',

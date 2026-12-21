@@ -436,7 +436,10 @@ function ritaRader(start) {
   }
 }
 
+let aiTråd = null
+
 function ritaLäsareTom() {
+  aiTråd = null
   läsareEl.classList.remove('öppen')
   läsareEl.replaceChildren()
   const tom = el('div', 'tillstand tillstand-tomt')
@@ -457,6 +460,20 @@ function ritaLäsare(meddelanden, { nya = 0 } = {}) {
   // Svar och vidarebefordran utgår från det senaste riktiga brevet, inte
   // från ett utkast som råkar ligga sist i tråden.
   const besvaras = [...meddelanden].reverse().find((post) => post.mapp !== 'utkast') ?? senaste
+  aiTråd = () => ({
+    id: besvaras.trad,
+    text: meddelanden.filter(post => post.mapp !== 'utkast')
+      .map(post => `${post.fran?.namn ?? ''} · ${post.amne}\n${renText(post.text)}`).join('\n\n'),
+    svara(text) {
+      if (skriv || valdTråd !== besvaras.trad || besvaras.mapp === 'utkast') return false
+      öppnaSkriv({ typ: 'svar', parent: besvaras })
+      const inledning = document.createElement('div')
+      inledning.innerText = text
+      skrivText.prepend(inledning)
+      schemaläggUtkast()
+      return true
+    },
+  })
   const topp = el('div', 'lasare-topp')
   const rubrik = el('h1', 'lasare-amne', besvaras.amne)
   const åtgärder = el('div', 'lasare-atgarder')
@@ -501,7 +518,10 @@ function ritaLäsare(meddelanden, { nya = 0 } = {}) {
   skräp.addEventListener('click', () => ['skrap', 'skam'].includes(mapp)
     ? återställTråd(meddelanden[0].trad)
     : flyttaTillSkräp(meddelanden[0].trad))
-  åtgärder.append(stjärna, svara, svaraAlla, vidare, olästKnapp, skrivUt)
+  const ai = el('button', 'knapp-liten', 'Lokal AI')
+  ai.type = 'button'
+  ai.addEventListener('click', öppnaAI)
+  åtgärder.append(stjärna, svara, svaraAlla, ai, vidare, olästKnapp, skrivUt)
   if (!['skrap', 'skam'].includes(mapp)) {
     const arkiv = el('button', 'knapp-liten', senaste.arkiverad ? 'Ta ur arkivet' : 'Arkivera')
     arkiv.type = 'button'
@@ -1794,6 +1814,16 @@ if (paramTill) {
     namn: new URLSearchParams(window.location.search).get('tillNamn') || paramTill,
     epost: paramTill.toLowerCase(),
   }])
+} else if (new URLSearchParams(location.search).has('rapport')) {
+  const rapport = sessionStorage.getItem('ting-rapport')
+  sessionStorage.removeItem('ting-rapport')
+  history.replaceState(null, '', '/mail')
+  if (rapport) {
+    öppnaSkriv()
+    skrivAmne.value = rapport.split('\n', 1)[0].slice(0, 300)
+    skrivText.innerText = rapport
+    schemaläggUtkast()
+  }
 } else if (new URLSearchParams(location.search).has('grupputskick')) {
   const till = JSON.parse(sessionStorage.getItem('ting-grupputskick') || '[]')
   sessionStorage.removeItem('ting-grupputskick')
@@ -1897,4 +1927,4 @@ const inkorgDialog = kopplaInkorgDialog({
 })
 document.querySelector('#inkorg-knapp')?.addEventListener('click', () => inkorgDialog.öppna())
 
-initieraAI({ app: 'mail' })
+const öppnaAI = initieraAI({ app: 'mail', hämtaTråd: () => aiTråd?.() })

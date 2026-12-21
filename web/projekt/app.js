@@ -74,6 +74,11 @@ const gantt = skapaGantt({
 })
 
 const ritaUppföljning = kopplaUppföljning({
+  historik: () => projekt.historik ?? [],
+  sparat: async () => {
+    await autosparning.vänta()
+    return !autosparning.harVäntande() && !autosparning.ärKonflikt()
+  },
   hämta: () => modell.data(),
   ändra: påÄndring,
   öppna: öppnaUppgiftDialog,
@@ -676,6 +681,7 @@ async function öppna(id) {
       } else if (status.typ === 'sparat') {
         modell.sättVersion(status.data.version)
         projekt = status.data
+        ritaUppföljning()
         if (!autosparning.harVäntande() && skillnad(modell.data(), projekt).length) visaPlan(projekt)
         setStatus(`Sparat ${klockslag(status.data.andrad)}`)
       } else if (status.typ === 'konflikt') {

@@ -87,6 +87,7 @@ import {
   skrivProjektHeartbeat,
 } from './projekt.mjs'
 import { skrivPptx } from './pptx/skriv.mjs'
+import { föreslå, sparaFörslag } from './ai-forslag.mjs'
 import { AI_MÅL, tolkaOchSkapa, transkribera } from './ai.mjs'
 import { hanteraKontor } from './kontor.mjs'
 import { nyckelStämmer, taEmot } from './inkorg.mjs'
@@ -144,7 +145,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
   }
 
   const tillåtetUrsprung = auth?.kontrolleraOrigin ?? kontrolleraOrigin
-  const sökindex = skapaSökindex(data, driv)
+  const sökindex = skapaSökindex(data, driv, { ai })
   const server = createServer(async (req, res) => {
     try {
       if (!tillåtetUrsprung(req)) return svara(res, 403, { fel: 'Ogiltig origin' })
@@ -220,6 +221,9 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       if (stig.startsWith('/api/sok/') && req.method === 'GET') {
         const app = stig.slice('/api/sok/'.length)
+        // Den samlade sökningen väger ihop apparna och webben, och frågar
+        // modellen bara när ai=1. Se server/sok.mjs.
+        if (app === 'alla') return svara(res, 200, await sökindex.sökAlla(url.searchParams))
         const träffar = await sökindex.sök(app, url.searchParams.get('q') ?? '', Number(url.searchParams.get('dagar')))
         return svara(res, 200, { träffar })
       }
@@ -639,6 +643,18 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         return svara(res, 405, { fel: 'Metoden stöds inte' })
       }
 
+      if (req.method === 'POST' && ['/api/ai/forslag', '/api/ai/godkann'].includes(stig)) {
+        const kropp = tolkaJson(await lasKropp(req))
+        try {
+          if (stig === '/api/ai/forslag') return svara(res, 200, await föreslå(kropp, ai.chatta))
+          const resultat = await sparaFörslag(data, kropp, aktuell)
+          await synkaDrive()
+          return svara(res, 201, resultat)
+        } catch (fel) {
+          return svaraAiFel(res, fel)
+        }
+      }
+
       // AI: tala eller klistra in, få ett nytt ting-objekt i rätt app.
       if (stig === '/api/ai/text' && req.method === 'POST') {
         const kropp = tolkaJson(await lasKropp(req))
@@ -945,7 +961,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
 
       // Projekt — projektplanering med gnattschema.
       if (stig === '/api/projekt' && req.method === 'GET') {
-        return svara(res, 200, { projekt: await listaProjekt(data) })
+        return svara(res, 200, { projekt: await listaProjekt(data, { bokningar: url.searchParams.get('bokningar') === '1' }) })
       }
 
       if (stig === '/api/projekt' && req.method === 'POST') {
@@ -1325,6 +1341,7 @@ export function skapaServer({ webDir, dataDir, drive = {}, ai = {}, auth = null 
         dataDir: data,
         anvandare: aktuell,
         ai,
+        drive: driv,
       })) {
         return
       }

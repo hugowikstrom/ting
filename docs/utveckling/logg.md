@@ -4,6 +4,10 @@ Turordningen är Drive, Skrivaren, Kalkylark, Presentationer, Rita, Mail, Meet, 
 
 ## Frågor till Hugo
 
+Varv 23. Inga nya beslut behövs. Delning, registrering, CardDAV, TURN, extern e-post och modellfilen i Meet är oförändrade.
+
+Varv 22. Inga nya beslut behövs. Delning, registrering, CardDAV, TURN, extern e-post och modellfilen i Meet är oförändrade.
+
 Varv 21. Inga nya frågor. Delning, registrering, CardDAV, TURN, extern e-post och modellfil är oförändrade.
 
 Varv 20. Inga nya frågor. Delning, registrering, CardDAV, TURN, extern e-post och modellfil i Meet är oförändrade.
@@ -29,6 +33,80 @@ Varv 11. Inga nya frågor. Delning, registreringspolicy och TURN ligger kvar hos
 Tidigare frågor från parallellvarvet gäller delning, permanent radering och hur länge papperskorg och versioner ska sparas. Se [idélistan](ideer.md#frågor-som-kräver-ägarens-beslut). Delningsmodell och registrering ligger kvar hos ägaren. Inga nya beslut behövs för varv 8.
 
 Ska Mail fortsätta vara en gemensam brevlåda även för utkast, eller ska det finnas privata brevlådor eller privata utkast? Varv 5 behöll den dokumenterade delningen. Privata brev kräver ett beslut också om befintliga brev och Drive-bilagor.
+
+## 2026-12-21 · Varv 23 · Drive, Skrivaren och Kalkylark
+
+**Nästa trio är Presentationer, Rita och Mail.** Börja med att öppna och redigera AI-utkast i Presentationer, prova långa rubriker, radbrytning och export. Granska stora ritningar och långsamma trådbyten med ett påbörjat svar. Se [idélistan](ideer.md).
+
+### Ändringar och kontroller
+
+- Utgångsläget var 8d6610d med påbörjade ändringar för både detta varv och parallellt sökarbete. Återanvände de relevanta delarna. Testkopian i `var/design-kontroll/v23` har grenens egna versioner av sökfilerna och testerna. Det separata sökarbetet i bland annat server/drive.mjs och de befintliga skärmbilderna är kvar utanför incheckningarna.
+- Drive läser metadata sexton åt gången med bibehållen ordning. Ett trasigt ark kunde radera länkar vid omstart. Nu kontrolleras att filen saknas. Massval kontrollerar antal, unika id och versioner på den öppna sidan. Markera sidan och Avmarkera sidan behåller andra sidors val. Kontroller med oläsbart ark, ersatt fil, 205 träffar och tangentbord.
+- Skrivaren och Kalkylark har titelfilter och sortering med svensk talordning. Dubbelklick kunde skapa två filer. Listorna visar fel vid avbruten borttagning och Skrivaren kan försöka läsa igen. Skrivaren räknar enkla latinska tecken direkt och använder grafem för bland annat emoji. Ark bygger färre mellanlistor, återanvänder högst 64 talformat och utelämnar indrag i sparad JSON. Äldre filer läses som förut.
+- Uppgifter väntar med layout av rader utanför vyn vid långa listor. Kalender och Uppgifter återanvänder datumformat. De nya proven för tal och datum gav 200 skapade formaterare vardera före ändring och högst två efteråt. Lagringen använder redan en fil per objekt och begränsade läsomgångar. Inget belägg för att byta lagringsformat. Hela arbetsboken skrivs fortfarande vid sparning. Skrivtid och belastning vid samtidiga ändringar behöver en egen mätning.
+- Chrome mot demokopia 8297 vid 390 och 1280 px i ljust och mörkt med Ting, Candy och Svartvit. Bland annat 5 MiB i Drive, tom sökning, långa namn, åäö och emoji, dubbelklick, ångra/gör om, direkt omladdning, andra fliken och bakåt. Separata titelprov med simulerade listor i 40 kombinationer per app. Demoprocessen stoppades. Syntetiska objekt kan finnas kvar i data-demo. Urval av flöden, ingen fullständig kombination av varje funktion och kantfall.
+- SVG identifierades rätt men tilläts tidigare i direktvisning. Rättat i varv 1 med bilaga vid direktöppning. Båda oförändrade Drive-proven ingår i slutkörningen. Svartvits färgprov redan rättade och verifierade i båda lägen. Elva poster på /nytt och cache v56.
+
+### Lastprov
+
+Median av tre före och tre efter i Chrome 158 utan fönster, 1440 × 900. Ny kontext per app, tjänstearbetare av, varmt brevindex, egen server per omgång. FCP är första målning med innehåll. Öppen mäts från navigering tills innehållsvillkoret uppfylls plus två bildrutor. Sökning mäts från inmatning av Norrsken till verifierad träff plus två bildrutor, inklusive eventuell fördröjning i sökfältet. JS är använd V8-heap före sökning i MiB. Processminne, DOM och grafik ingår inte. Blockering är medianen av längsta uppmätta arbete på huvudtråden under öppning och sökning. Noll betyder inget registrerat arbete på minst 50 ms.
+
+| App | FCP ms | Öppen ms | Sök ms | JS MiB | Blockering ms |
+|---|---:|---:|---:|---:|---:|
+| Drive | 116 → 100 | 1 831 → 844 | 309 → 302 | 3 → 3 | 0 → 0 |
+| Mail | 112 → 108 | 374 → 384 | 260 → 260 | 2 → 2 | 0 → 0 |
+| Kalkylark | 104 → 108 | 1 073 → 958 | 2 576 → 356 | 49 → 41 | 2 515 → 552 |
+| Skrivaren | 84 → 84 | 754 → 674 | 36 → 41 | 4 → 4 | 284 → 322 |
+| Kalender | 108 → 92 | 352 → 322 | 296 → 303 | 3 → 3 | 0 → 0 |
+| Uppgifter | 92 → 96 | 463 → 391 | 44 → 42 | 4 → 4 | 137 → 91 |
+| Kontakter | 80 → 80 | 200 → 201 | 277 → 268 | 3 → 3 | 0 → 0 |
+
+- 10 000 textfiler på cirka 4 KiB i 100 mappar, tio nivåer. Första 100 av 3 000 filer i djup mapp, första 50 brev respektive kontakter, arktitel, 200 räknade sidor, fylld kalender och alla uppgifter. 5 000 brev med Drive-bilagor, 2 000 händelser, 1 000 uppgifter och 500 kontakter utöver demofröet. Arket har 2 000 × 50 celler med 2 000 SUM-formler och träff i AW2000. Öppning i listapparna avser själva listan.
+- 42/42 klara. Under uppvärmning överskreds 15 s när växlingsutrymmet var fullt. Ingen permanent hängning i slutprovet. Tolka små skillnader försiktigt. Arkets söktid minskade 86 procent och Drives öppningstid 54 procent. Långa blockeringar kvar i Ark och Skrivaren. Mät även utan andra tunga jobb. Skript, instruktioner, rådata och isolerad lastkopia ligger lokalt i `var/last23/`, utanför Git.
+
+### AI-panelen
+
+- Port 4000 har en extern reservväg. Text går direkt till samma lokala Qwen på 127.0.0.1 port 8080. Omdirigering och extern reservväg saknas. Nya kanaler i Mail börjar manuellt. Tidigare aktiva val för kanaler och det äldre direktläget för röst och fritext finns kvar.
+- I de nya flödena visas underlaget före anrop och ett redigerbart förslag före sparning. Sammanfattning blir ett nytt dokument. Brevsvar öppnas osänt. Uppgifter hämtas ur dokument, inklistrade anteckningar eller synlig möteschatt. Endast rader från underlaget erbjuds automatiskt. Uppgifter läggs i första aktiva listan eller i en ny lista. En presentationsrad ger en bild med rubrik och text. Högst 50 000 tecken och 20 uppgifter eller bilder. Längre dokument kräver ett urval.
+- Lokal modell provad med syntetisk text för alla fyra åtgärder. Modellen tog med en fråga som uppgift och gjorde ett ogrundat åtagande. Instruktionerna skärptes. Träffsäkerheten är inte säkerställd. Chrome använde simulerade svar och riktig sparning. Omprov av återöppnad möteschatt gick från rött till grönt. Panelens tre dokumentförslag ryms i 40 kombinationer vardera. Svarsutkast och chatt provade på 390 px i mörkt läge.
+
+### Slutkontroll
+
+- Samtliga 21 webbläsarkommandon gröna. Drive 104/104, Skrivaren 136/136, Kalkylark 109/109, AI 93/93, teman 875/875, Nytt 74/74. Wasm klarade lokal omstart och 20 MiB. Testkopians 533 spårade kod- och testfiler jämfördes med incheckningen. Inga avvikelser.
+- Fyra nya kontroller återskapade felen på 8d6610d och gick igenom efter rättning. Första npm test gav 744/747 vid hög last. Välkomstmeddelandet i dokumentströmmen uteblev, ett kalenderanrop gav ECONNRESET och tidsgränsen för stora ICS-filer överskreds. Hela omprovet med `taskset -c 0 npm test` gav **747/747**, noll överhoppade, oförändrade krav. Loggar i `var/design-kontroll/v23/`.
+- Backlog default hade åtta öppna uppgifter, inga pågående, minnen eller dokument. Varvets beslut finns här och i idélistan. Ordinarie index är skrivskyddat även vid git reset. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v23/index" git status`. När ordinarie index är skrivbart igen, kontrollera först andra agenters ändringar och synka med `git reset HEAD -- .`. Inget under var/ incheckat, ingen push.
+
+## 2026-12-21 · Varv 22 · Projekt, Kontakter och startsidan med skalet och inloggningen
+
+**Nästa trio är Drive, Skrivaren och Kalkylark.** Börja med stora urval vid samtidiga ändringar och fokus efter omritning. Stäm av pågående sidjämförelse innan någon rör utskrift, redigerare eller DOCX. Den här genomgången omfattade också Uppgifter och tangentbord i alla elva appar.
+
+### Projekt och Uppgifter
+
+- Målet var att kunna planera och rapportera utan att skriva om planen. Under Uppföljning finns en lägesrapport med läge, baslinje, avvikelser, kritisk linje, marginal och klickbara krockar. Skriv ut eller öppna ett redigerbart utkast i Mail. Inget skickas automatiskt. Utskriften i Chrome innehöll första och sista av 200 provuppgifter i båda lägen. Öppna Uppföljning för att skriva ut.
+- Jämför med andra projekt hämtar på begäran öppna bokningar via den befintliga projektlistan. Vid läsfel avbryts jämförelsen. Länkarna går till respektive projekt. Uppgifter från andra projekt förs inte över till rapport eller brev. Samma kopplade uppgift räknas inte som en extern krock med sig själv. Överlapp räknas per datum inklusive änddagarna, inga milstolpar eller klara kort. Personer matchas på e-post, annars id. Ändrad adress kan därför påverka träffar.
+- Återblicken visar upp till 30 kortändringar på sju dygn. Servern beräknar ändringarna vid sparning, behåller högst 1 000 och filtrerar även vid läsning. Inga borttagna titlar eller namn lagras i historiken. Nuvarande titel används. Ingen äldre historik återskapas. Ett startdatum kunde hamna på gårdagen efter lokal midnatt. Härledd status vid 100 procent saknade klardatum och äldre klienter kunde radera utfallet. Röda prov före rättning.
+- Uppgifter visar vilka följduppgifter som blir möjliga och vad som fortfarande blockerar övriga. Alt + pil upp eller ned i Egen ordning använder samma omordning som dragning och behåller fokus. Val av en ensam ansvarig tappade fokus när sökfältet doldes. Förslagslistan saknade namn. Båda felen reproducerade i Chrome.
+
+### Kontakter
+
+- Visa organisation finns på kontaktkort och i företagsvyn. Avdelning följer med CSV och vCard. Chef är en lokal relation mellan kontakter på samma företag. Kontrollen av cirklar sker i serverns skrivkö. Vid sammanslagning eller byte av företag kan en chef behöva väljas på nytt. En saknad chef visas i trädet. Ett gruppbyte ska fortfarande fungera om chefen hamnat i papperskorgen.
+- Sök efter en avdelning i flerpersonsväljaren i Mail, Kalender eller Projekt. Hela avdelningen förutsätter minst två personer. Företag och arbetsytans konton hålls isär. Högst 50 personer per val, adresser som saknas redovisas i Mail. Samma adress kunde väljas två gånger när den först skrivits in manuellt. Kontrollen föll före rättning. Separat granskning av kontaktändringarna pekade på omkoppling vid sammanslagning som nästa förbättring.
+
+### Skalet och tangentbordet
+
+- Fokus till huvudinnehållet utan extra steg i bakåthistoriken. 31 dialoger får namn från rubriken. Tab ut stänger menyn. Efter Ny mapp och Escape hamnade fokus tidigare på sidans kropp. En första lösning fångade även pilar efter musklick i Rita. Felet upprepades vid separat körning. Återgång till menyrubriken gäller nu tangentbordsval och Skift + pilar lämnas till redigeraren.
+- Meet visade omvänt öppetläge för bakgrunder och reaktioner. Nu finns namngivna knappgrupper med pilar, Home, End, Escape och fokus tillbaka. I Kalkylark initieras etiketten för datavalidering redan när sidan startar. Fördröjd modulhämtning i Flytta återskapade en synlig men overksam filknapp. Filvalet är nu inaktivt tills lyssnarna finns.
+- Tillgänglighetsprovet i temakörningen mäter fokus i alla tio teman. Responsivitetstestet läser Chromes tillgänglighetsträd, går igenom 27 menyrubriker och provar dialogernas synliga kontroller med Tab, pilar och Escape. Radiogrupper har ett gemensamt tabbstopp. Dialoger öppnas även direkt för strukturprovet, så det täcker inte varje väg till dem eller alla dynamiska tillstånd. Fortsätt med skärmläsare, verklig zoom, pekskärm och tillfälliga paneler.
+- Drive-felen var redan rättade i varv 1. MIME identifieras från innehållet, SVG finns inte längre bland typerna för direktvisning. Testerna kräver fortfarande bilaga. Svartvits färgprov och föräldrarnas filter var redan rättade och verifierades i båda lägen. Cache v55 och tretton nya poster i Nytt i ting. Källor och prioriteringar finns i [idélistan](ideer.md).
+
+### Kontroller och leverans
+
+- Chrome på demokopian 8297 med två flikar, bakåt, omladdning, långa namn, åäö och emoji, tomma sökträffar och projektjämförelse vid 1440 och 390 px i ting, Candy och Svartvit, ljust och mörkt. Två skapade demoprojekt togs bort efter provet. Apparnas isolerade tester täcker också stora filer, snabba klick, ångra och gör om samt samtidiga ändringar. Ingen fullständig korsning av varje kantfall och tema. Demoprocessen stoppad.
+- Drives filmeny saknade pilar och End, låg kvar efter Tab ut och tappade fokus efter Byt namn. Sex röda kontroller vid 390 och 1440 px, sedan gröna. Rita 99/99 efter rättningen av menyraden. Drive 101/101, Projekt 146/146, Kontakter 58/58, startsidan 32/32, teman 875/875 och loggan 73/73. Ingen ändring av ordmärkets placering eller snitt.
+- Vid belastning läste Uppgifter-provet listan redan när konfliktbeskedet kom, innan det efterföljande nätanropet var klart. Omprov 246/246. Provet väntar nu in båda resultaten inom samma tidsgräns. Mail fick ett enstaka avvikande kontrastvärde för Schemalagt i mörkt ting. Samma kontroll gick igenom vid separat körning utan ändring. Följ upp färgövergångarna på föräldraelement om det återkommer.
+- Backlog default för ting avser huvudträdet. Åtta öppna uppgifter, inga pågående, minnen eller dokument. Varvets plan och beslut finns här och i idélistan. De öppna ägarfrågorna är oförändrade. Inget i de undantagna delarna av Skrivaren ändrat.
+- Alla 21 webbläsarkommandon i package.json gick igenom inklusive Wasm. Efter omprov Mail 104/104, Uppgifter 246/246 även med båda villkoren, responsivitet 441/441 och Nytt 74/74. Slutlig npm test 740/740, inklusive de båda Drive-proven. Loggar och lokala bilder i var/design-kontroll/v22. Genererade ändringar i spårade testbilder återställda.
+- Incheckat lokalt på design-lyft utan push. Ordinarie index är skrivskyddat även vid git reset. Kontrollera med `GIT_INDEX_FILE="$PWD/var/design-kontroll/v22/index" git status`. Ordinarie status kan visa omvända ändringar som är en följd av det gamla indexet. Kontrollera eventuella andra ändringar innan det synkas med `git reset HEAD -- .` när skrivskyddet har släppt.
 
 ## 2026-12-21 · Varv 21 · Meet, Kalender och Uppgifter
 

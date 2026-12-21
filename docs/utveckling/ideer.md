@@ -3,6 +3,65 @@
 P1 gäller fel och risk för dataförlust. P2 gäller förbättringar och nya funktioner.
 Öppna förslag behöver kontrolleras mot aktuell version innan de byggs.
 
+## Varv 23 · Stora arbetsytor och lokal AI
+
+### Drive
+
+- [x] P1 Behåll länkar efter läsfel, kontrollera synliga versioner vid massval och läs metadata i begränsade omgångar.
+- [x] P2 Markera eller avmarkera en sida i taget.
+- [ ] P1 Upptäck även utbytta objekt på osedda sidor före massåtgärder. Visa ändringarna och låt användaren bekräfta ett nytt urval.
+- [ ] P2 Erbjud sparade kombinationer av etiketter, mappar och datum med en lista över nytillkomna filer sedan senaste besöket. [Nextcloud](https://docs.nextcloud.com/server/stable/user_manual/tr/files/tagging.html) kan filtrera filer på etikett.
+
+### Skrivaren
+
+- [x] P1 Stoppa dubbla skapanden, visa läsfel och tillåt nytt försök. Håll långa filnamn inom mobilens bredd.
+- [x] P2 Filtrera och sortera titlar. Sammanfatta, föreslå uppgifter och skapa redigerbara presentationsutkast.
+- [ ] P1 Visa hur mycket av långa dokument som ryms i modellens indata. Erbjud kapitelval och visa varifrån varje påstående kommer. [ONLYOFFICE](https://helpcenter.onlyoffice.com/ai/userguides/ai-in-the-document-editor) sammanfattar textavsnitt.
+- [ ] P2 Låt användaren jämföra ett lokalt AI-utkast med en presentation direkt från rubrikerna som i [Writer](https://help.libreoffice.org/latest/si/text/swriter/01/01160100.html). Markera rubriker som modellen har hoppat över.
+
+### Kalkylark
+
+- [x] P1 Återanvänd nummerformat vid sökning, minska temporära kopior och stoppa dubbla skapanden.
+- [x] P2 Filtrera på titel och sortera med svensk talordning.
+- [ ] P1 Dela upp sökning och stor omräkning så att de går att avbryta. Mät särskilt 400 000 celler, inklistring och sparning med två samtidiga skribenter.
+- [ ] P2 Utgå från [Calcs namngivna områden](https://help.libreoffice.org/latest/ug/text/scalc/guide/value_with_name.html) och tings namnruta. Visa hur ett månadsbokslut påverkas av ändrade indata med en tillfällig beräkning före sparning.
+
+### Mail, Meet, Uppgifter och Presentationer
+
+- [x] P1 Anropa den lokala modellen direkt. Nya kanaler börjar i manuellt läge. Läs aktuell chatt när panelen öppnas igen.
+- [x] P2 Sammanfatta tråden, redigera svarsutkast och överför valda rader från mötet till Uppgifter. [Gemini i Gmail](https://support.google.com/a/users/answer/9260550?hl=en) hjälper med trådar och svar.
+- [ ] P1 Varna om ett svarsutkast innehåller ett nytt löfte eller om en uppgift bygger på en fråga. Visa källmeningen bredvid varje redigerbar rad.
+- [ ] P2 Välj lista, ansvarig och datum per uppgift. Erbjud ångra för hela gruppen och säkert återförsök efter delvis sparning.
+- [ ] P2 [Copilot i PowerPoint](https://support.microsoft.com/en-us/microsoft-365-copilot/prepare-your-presentation-with-microsoft-365-copilot) kan ta med bilder och talaranteckningar. Föreslå illustrationer från det öppna dokumentet och koppla varje bild till ett stycke som går att återbesöka.
+
+## Varv 22 · Från plan till uppföljning
+
+### Projekt
+
+- [x] P1 Bevara klardatum och använd lokal dag även när startdatum saknas.
+- [x] P2 Skriv ut lägesrapport, öppna brevutkast och visa överlapp och sju dagars ändringar.
+- [x] P1 Jämför på begäran med andra projekt. Avbryt vid läsfel och undvik att dubbelräkna samma länkade uppgift.
+- [ ] P2 Skilj på samtidiga datum och verklig överbelastning med timmar, deltid och ledighet. [Microsoft Project](https://support.microsoft.com/en-gb/project/pick-the-right-report-in-project) redovisar utfört och återstående arbete vid överbelastning. Låt användaren provflytta arbeten och se vilka nya krockar som uppstår innan något sparas.
+
+### Uppgifter
+
+- [x] P2 Visa vad som kan börja efter vald uppgift. Ge Egen ordning tangentbordsstöd.
+- [ ] P1 Gör omordning till en samlad sparning som kan ångras, även efter avbrott mellan två rader.
+- [ ] P2 [ONLYOFFICE](https://helpcenter.onlyoffice.com/workspace/userguides/projects-report-types.aspx) grupperar uppföljningen per användare och projekt. Visa vilka som väntar på mig tvärs över listor. Föreslå den kortaste kedjan av uppgifter som frigör mest arbete före fredag.
+
+### Kontakter
+
+- [x] P2 Visa chefsrelationer på företaget och föreslå hela avdelningen med separata namn som kan tas bort. Jämför [Nextclouds organisationsschema](https://docs.nextcloud.com/server/stable/Nextcloud_Server_Administration_Manual.pdf#page=432) och [Google Kontakters etiketter](https://support.google.com/contacts/answer/30970?hl=sv).
+- [ ] P1 Visa berörda medarbetare före sammanslagning eller borttagning av en chef och erbjud gemensamt byte. Kontrollera återställning.
+- [ ] P2 Visa vilka som tillkommit och lämnat avdelningen sedan ett tidigare möte när man bjuder in på nytt. Behåll de ursprungliga mottagarna tills ändringen bekräftats.
+
+### Skalet, startsidan och inloggningen
+
+- [x] P1 Ge Drives filmeny pilar, Home, End, fokus tillbaka från Byt namn och stängning vid Tab ut.
+- [x] P1 Prova hopplänkar, menyer, dialoger och synligt fokus med Chrome. Vänta in filvalets händelsehanterare.
+- [ ] P1 Komplettera med verklig skärmläsare, systemzoom och dynamiska lägen som felbesked och tillfälliga verktygsfält. Kontrollera fokus efter omritning.
+- [ ] P2 [LibreOffice](https://help.libreoffice.org/latest/sv/text/shared/guide/keyboard.html) låter användaren gå mellan arbetsytor med tangentbordet. Ge ting en motsvarande väg mellan navigering, verktyg, innehåll och sidopanel som inte krockar med webbläsarens genvägar.
+
 ## Varv 21 · Meet, Kalender och Uppgifter
 
 ### Meet
@@ -1039,10 +1098,7 @@ Ordningen är efter nytta. Det som byggdes i det här varvet är markerat
 9. **Mallar.** Ett projekt som återkommer byggs om från början varje gång.
    Asana har mallar; MS Project har projekt som kan kopieras med relativa
    datum. En kopiera-till-nytt-datum-funktion vore nog.
-10. **Rapporter att skriva ut.** Det finns export till CSV och XLSX, men ingen
-    lägesrapport att skicka vidare. En utskriftsvy med läge, avvikelser mot
-    baslinje och kommande milstolpar skulle göra Projekt användbart i en
-    styrgrupp.
+10. [x] **Rapporter att skriva ut.** Uppföljning kan sedan varv 22 skriva ut rapporten och öppna ett brev i Mail.
 
 ### Kontakter
 
@@ -1115,14 +1171,8 @@ Ordningen är efter nytta. Det som byggdes i det här varvet är markerat
    filer på ett ställe utan att något behöver flyttas. Det kräver ett beslut
    av ägaren om etiketter är personliga eller gemensamma, eftersom arbetsytan
    delas av alla inloggade.
-4. **Lägesrapporten som skriver sig själv.** Projekt har läge, avvikelser mot
-   baslinje, kritisk linje och marginal. Allt som behövs för en veckorapport
-   finns alltså redan; det som saknas är en utskriftsvy och ett sätt att
-   skicka den som brev. Det vore en liten funktion med stor verkan för den som
-   måste rapportera uppåt.
-5. **Katalogen som organisation.** Med företag, avdelning och en relation
-   mellan kontakter kan katalogen rita ett organisationsträd, och
-   personväljaren kan föreslå "hela avdelningen" i stället för namn för namn.
+4. [x] **Lägesrapporten som skriver sig själv.** Uppföljning visar läge, avvikelser, kritisk linje och marginal. Utskrift och brev klara i varv 22.
+5. [x] **Katalogen som organisation.** Träd från chefsrelationer och förslag på hela avdelningar klara i varv 22.
 
 ### Frågor som kräver ägarens beslut
 

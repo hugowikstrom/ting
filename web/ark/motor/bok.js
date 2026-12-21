@@ -75,8 +75,10 @@ export function skapaBok(blad, { datum1904 = false, klocka = new Date(), namngiv
 
   for (const ettBlad of blad) {
     const celler = Object.create(null)
-    for (const [ref, cell] of Object.entries(ettBlad.celler ?? {})) {
-      celler[ref.toUpperCase()] = { ...cell }
+    // Undvik en tillfällig array med ett par per cell i stora blad.
+    const källa = ettBlad.celler ?? {}
+    for (const ref of Object.keys(källa)) {
+      celler[ref.toUpperCase()] = { ...källa[ref] }
     }
     bladKarta.set(ettBlad.namn, {
       namn: ettBlad.namn,

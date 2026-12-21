@@ -157,6 +157,7 @@
   color: var(--damp);
 }
 
+.ai-granska textarea,
 .ai-text {
   width: 100%;
   min-height: 5.4rem;
@@ -172,6 +173,7 @@
   line-height: 1.45;
 }
 
+.ai-granska textarea:focus,
 .ai-text:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -297,6 +299,7 @@
   }
 }
 
+.ai-val,
 .ai-mall,
 .ai-mal,
 .ai-historik {
@@ -310,7 +313,7 @@
   border-radius: var(--kontrollradie, 6px);
 }
 
-.ai-historik[hidden] {
+.ai-panel [hidden] {
   display: none;
 }
 

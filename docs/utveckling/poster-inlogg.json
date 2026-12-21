@@ -1,0 +1,30 @@
+[
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Logga in med fingeravtryck eller ansikte",
+    "text": "ting tar nu emot passkeys. Under Säkerhet i kontomenyn lägger du till en passkey på telefonen eller datorn, och sedan räcker fingeravtryck, ansikte eller skärmlås för att komma in. Inget lösenord behövs och ingen kod skickas. Du kan ha flera passkeys, ge dem namn, se när de senast användes och ta bort en som du inte vill ha kvar."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Godkänn inloggningen i ting på telefonen",
+    "text": "Loggar du in på en annan dator kan du låta ting på telefonen släppa in dig. Frågan \"Logga in på ting nu?\" kommer som en avisering med var ifrån, vilken webbläsare och när, och med fyra siffror som ska vara samma som på skärmen där du loggar in. Du godkänner eller nekar på telefonen. Frågan gäller i två minuter, och ett nekande stoppar just det försöket. Slå på det under Säkerhet på den enhet som ska kunna svara."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Kod med sms som reservväg",
+    "text": "Du kan koppla ett telefonnummer till kontot och få en engångskod med sms när du loggar in. Koden gäller i fem minuter och fungerar en gång. Numret visas bara med de fyra sista siffrorna, och det följer med när du hämtar hem vad ting sparar om din inloggning. Vägen visas bara om servern har en sms-tjänst inställd. Den som kan välja bör välja passkey eller frågan till telefonen i stället: ett nummer kan tas över."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "ting",
+    "rubrik": "Se vad ting sparar om din inloggning",
+    "text": "Under Säkerhet finns allt om hur du loggar in samlat: dina passkeys, vilka enheter som kan godkänna en inloggning och vilket nummer som får koder. Där går det också att hämta hem det som en fil. Arbetsytans vanliga export tar aldrig med konton eller inloggningsuppgifter, så det här är stället att titta på."
+  }
+]
