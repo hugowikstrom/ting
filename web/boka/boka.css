@@ -1,0 +1,299 @@
+/* Den publika bokningssidan. Den ligger utanför inloggningen och laddar
+   därför bara stil.css, granssnitt.css och teman.css — allt annat under
+   web/kontor/ kräver en session. Fälten, beskedraden och faroknappen
+   upprepas här i samma form som i apparna, i stället för att importeras.
+   Alla färger kommer ur temavariablerna, så sidan följer ljust och mörkt
+   läge och alla tio teman. Layouten är byggd smalt först: en telefon får
+   en kolumn, en skärm två. */
+
+.boka-ram {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px 16px 64px;
+}
+
+.boka-status {
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-ui);
+}
+
+.boka-kort {
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  border: var(--linjebredd) solid var(--g-outline);
+  border-radius: var(--g-radius-md);
+  background: var(--g-surface);
+  box-shadow: var(--g-shadow-1);
+}
+
+.boka-brett {
+  max-width: 760px;
+}
+
+.boka-kort h1 {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+  font-weight: var(--rubrikvikt);
+}
+
+.boka-underrubrik {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: var(--rubrikvikt);
+}
+
+.boka-damp {
+  margin: 0;
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-ui);
+}
+
+.boka-fakta {
+  margin: 6px 0 0;
+  color: var(--g-text);
+  font-size: var(--g-font-size-ui);
+  font-weight: 500;
+}
+
+.boka-beskrivning {
+  margin: 10px 0 0;
+  color: var(--g-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.boka-topp {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: var(--linjebredd) solid var(--g-divider);
+}
+
+.boka-rubrikrad {
+  min-width: 0;
+}
+
+.boka-zonval {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.boka-zonval label {
+  color: var(--g-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.boka-zonval select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.boka-vaxla {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.boka-period {
+  flex: 1;
+  color: var(--g-text-secondary);
+  font-size: var(--g-font-size-ui);
+  text-align: center;
+}
+
+.boka-dagar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.boka-dag {
+  display: grid;
+  gap: 2px;
+  flex: 0 0 auto;
+  min-width: 92px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: var(--linjebredd) solid var(--g-outline);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+  color: var(--g-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.boka-dag:hover {
+  background: var(--g-surface-2);
+}
+
+.boka-dag.vald {
+  border-color: var(--g-primary);
+  background: var(--g-primary-container);
+}
+
+.boka-dag-namn {
+  font-size: var(--g-font-size-ui);
+  font-weight: 600;
+}
+
+.boka-dag-antal {
+  color: var(--g-text-secondary);
+  font-size: 12px;
+}
+
+.boka-dag.vald .boka-dag-antal {
+  color: var(--g-text);
+}
+
+.boka-tider-ram {
+  margin-top: 20px;
+}
+
+.boka-tider {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.boka-tid {
+  min-height: 44px;
+  padding: 10px 8px;
+  border: var(--linjebredd) solid var(--g-primary);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+  color: var(--g-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.boka-tid:hover {
+  background: var(--g-primary);
+  color: var(--g-on-primary);
+}
+
+.boka-vald {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--g-radius-sm);
+  background: var(--g-primary-container);
+  color: var(--g-text);
+  font-size: var(--g-font-size-ui);
+  font-weight: 500;
+}
+
+.boka-form .faltrad,
+.faltrad {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.faltrad label {
+  color: var(--g-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.faltrad input,
+.faltrad textarea {
+  width: 100%;
+  padding: 10px;
+  border: var(--linjebredd) solid var(--g-border);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+  color: var(--g-text);
+  font: inherit;
+  font-size: var(--g-font-size-ui);
+}
+
+.faltrad input:focus,
+.faltrad textarea:focus {
+  outline: none;
+  border-color: var(--g-primary);
+  box-shadow: 0 0 0 3px var(--g-primary-soft);
+}
+
+.boka-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.boka-knappar a.knapp-liten {
+  display: inline-flex;
+  align-items: center;
+}
+
+.knapp-fara {
+  color: var(--g-error);
+}
+
+#klart-lank {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.besked {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  width: max-content;
+  max-width: 92vw;
+  padding: 0.5rem 1rem;
+  background: var(--bleck);
+  color: var(--ark);
+  border-radius: var(--g-radius-sm);
+  box-shadow: var(--g-shadow-1);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 720px) {
+  .boka-topp {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: start;
+  }
+}
+
+@media (max-width: 480px) {
+  .boka-ram {
+    padding: 16px 12px 48px;
+  }
+
+  .boka-kort {
+    padding: 16px;
+  }
+
+  .boka-tider {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+
+  .boka-knappar .knapp,
+  .boka-knappar .knapp-liten {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boka-dag,
+  .boka-tid {
+    transition: none;
+  }
+}
