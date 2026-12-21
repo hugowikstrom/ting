@@ -31,3 +31,9 @@ var/design-lyft.bundle
 # Lokala sidmätningar och provfiler från varv 19
 /var/v19/
 /var/v20/
+
+# Lastdata, mätverktyg och lokala AI-prov i varv 23
+/var/last23/
+/var/v23/
+/var/ai23-*.log
+/var/ai23-check.mjs

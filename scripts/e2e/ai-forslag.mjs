@@ -30,6 +30,23 @@ export async function testaFörslag(page, bas, e2e) {
     e2e.kolla(val + ' förhandsvisas utan att sparas', sparat.length === antal &&
       anrop[antal]?.text === underlag && anrop[antal]?.val === val &&
       await page.inputValue('.ai-forslag') === 'Förslag')
+    const brister = []
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme })
+        for (const tema of ['ting', 'strikt', 'candy', 'cartoon', 'google', 'microsoft', 'libreoffice', 'flower-power', '8-bit', 'svartvit']) {
+          const ryms = await page.locator('.ai-panel').evaluate((panel, tema) => {
+            document.documentElement.dataset.tema = tema
+            const ruta = panel.getBoundingClientRect()
+            return ruta.width > 0 && ruta.left >= 0 && ruta.right <= innerWidth &&
+              ruta.top >= 0 && ruta.bottom <= innerHeight && panel.scrollWidth <= panel.clientWidth
+          }, tema)
+          if (!ryms) brister.push([width, colorScheme, tema])
+        }
+      }
+    }
+    e2e.kolla(val + ' ryms i alla teman på mobil och dator', !brister.length, JSON.stringify(brister))
     await page.fill('.ai-forslag', text)
     const godkänt = page.waitForResponse(s => s.url().endsWith('/api/ai/godkann'))
     await page.click('.ai-skapa')

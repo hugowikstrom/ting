@@ -345,3 +345,14 @@ test('modellens svar kan inte lägga HTML, skript eller stilar i en presentation
     await rm(dataDir, { recursive: true, force: true })
   }
 })
+
+test('textförslag går direkt till lokal modell utan omdirigering eller reservanrop', async t => {
+  const { föreslå } = await import('../../server/ai-forslag.mjs')
+  const besök = []
+  t.mock.method(globalThis, 'fetch', async (url, val) => {
+    besök.push([url, val.redirect, JSON.parse(val.body).model])
+    return new Response('Ej tillgänglig', { status: 503 })
+  })
+  await assert.rejects(föreslå({ val: 'sammanfatta', text: 'Prov' }), { status: 502 })
+  assert.deepEqual(besök, [['http://127.0.0.1:8080/v1/chat/completions', 'error', 'qwen3-8b']])
+})
