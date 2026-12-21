@@ -473,12 +473,28 @@ export function skapaDrive({
       skapade += 1
     }
 
+    // En ofullständig lista bevisar inte att målet är borta. Behåll även
+    // mapp, namn och papperskorgsstatus när filen inte gick att tolka.
+    const mappar = new Map([['ark', 'ark'], ['dokument', 'dokument'], ['presentation', 'presentationer']])
+    const kvar = new Map()
     for (const [nyckel, länkId] of [...nativeNycklar]) {
       if (sedda.has(nyckel)) continue
       const länk = objekt.get(länkId)
       if (!länk) {
         nativeNycklar.delete(nyckel)
         continue
+      }
+      const mapp = mappar.get(länk.mal.typ)
+      if (mapp) {
+        if (!kvar.has(mapp)) {
+          try {
+            kvar.set(mapp, new Set(await readdir(join(dataDir, mapp))))
+          } catch (fel) {
+            kvar.set(mapp, fel.code === 'ENOENT' ? new Set() : null)
+          }
+        }
+        const filer = kvar.get(mapp)
+        if (!filer || filer.has(länk.mal.id + '.json')) continue
       }
       await rm(objektVag(länk.id), { force: true })
       objekt.delete(länk.id)
@@ -500,20 +516,25 @@ export function skapaDrive({
       if (felLäs.code !== 'ENOENT') throw felLäs
     }
 
-    for (const fil of filer) {
-      if (!fil.endsWith('.json')) continue
-      try {
+    // Läs parallellt med begränsat antal öppna filer. Registrera i samma
+    // ordning som förut även när en senare läsning blir klar först.
+    const metadata = filer.filter(fil => fil.endsWith('.json'))
+    for (let i = 0; i < metadata.length; i += 16) {
+      const grupp = metadata.slice(i, i + 16)
+      const svar = await Promise.allSettled(grupp.map(async fil => {
         const data = JSON.parse(await readFile(join(objektMapp, fil), 'utf8'))
-        if (!giltigtObjekt(data) || fil !== data.id + '.json') {
+        if (!giltigtObjekt(data) || fil !== data.id + '.json') return null
+        return { data, bytes: versionsStorlek(data) }
+      }))
+      for (const { value } of svar) {
+        if (!value) {
           oläsbara++
           continue
         }
-        const bytes = versionsStorlek(data)
+        const { data, bytes } = value
         registrera(data)
         if (data.blob) använt += Number(data.storlek) || 0
         använt += bytes
-      } catch {
-        oläsbara++
       }
     }
 

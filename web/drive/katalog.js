@@ -156,6 +156,7 @@ export function skapaKatalog({
       if (markering.checked) valda.set(post.id, post)
       else valda.delete(post.id)
       rad.classList.toggle('vald', markering.checked)
+      visaSidval()
       påVal()
     })
     rad.classList.toggle('vald', markering.checked)
@@ -246,6 +247,7 @@ export function skapaKatalog({
 
   const perSida = 100
   const sidor = document.querySelector('#drivesidor')
+  const sidval = document.querySelector('#drive-sidval')
   const välj = document.querySelector('#drivesida')
   const förra = document.querySelector('#drive-forra')
   const nästa = document.querySelector('#drive-nasta')
@@ -258,6 +260,24 @@ export function skapaKatalog({
     välj.value = String(sida)
     if (lyckades && fokus) element[fokus]?.focus()
   }
+
+  function helaSidanVald() {
+    return [...postKarta.keys()].every(id => valda.has(id))
+  }
+
+  function visaSidval() {
+    sidval.textContent = helaSidanVald() ? 'Avmarkera sidan' : 'Markera sidan'
+  }
+
+  sidval.addEventListener('click', () => {
+    valSerie++
+    const rensa = helaSidanVald()
+    for (const [id, post] of postKarta) {
+      if (rensa) valda.delete(id)
+      else valda.set(id, post)
+    }
+    visaVal()
+  })
 
   välj.addEventListener('change', () => visaSida(Number(välj.value)))
   förra.addEventListener('click', () => visaSida(sida - 1))
@@ -280,6 +300,7 @@ export function skapaKatalog({
     välj.value = String(sida)
     förra.disabled = sida === 0
     nästa.disabled = (sida + 1) * perSida >= totalt
+    visaSidval()
     element.replaceChildren(...poster.map(skapaObjekt))
   }
 
@@ -289,9 +310,15 @@ export function skapaKatalog({
     if (!alla || min !== valSerie) return
     valda.clear()
     for (const post of alla) valda.set(post.id, post)
+    visaVal()
+  }
+
+  function visaVal() {
+    visaSidval()
     for (const rad of element.querySelectorAll('.objekt')) {
-      rad.classList.add('vald')
-      rad.querySelector('.objekt-val').checked = true
+      const vald = valda.has(rad.dataset.id)
+      rad.classList.toggle('vald', vald)
+      rad.querySelector('.objekt-val').checked = vald
     }
     påVal()
   }

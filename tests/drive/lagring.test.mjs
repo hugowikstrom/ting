@@ -112,3 +112,16 @@ test('sidvis sökning når förbi 200, sorterar numeriskt och begränsar svaret'
   assert.equal(sista.objekt.length, 5)
   assert.equal(sista.objekt[4].namn, 'Åäö 🐾 204')
 })
+
+test('ett oläsbart ark får inte ta bort länkar i Drive vid omstart', async t => {
+  const { skapaArk } = await import('../../server/ark.mjs')
+  const { writeFile } = await import('node:fs/promises')
+  const dataDir = await mkdtemp(join(tmpdir(), 'ting-drive-lankar-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  const ark = await skapaArk(dataDir, { titel: 'Årsplan' })
+  const före = await skapaDrive({ dataDir }).lista()
+  assert.equal(före.objekt.length, 1)
+  await writeFile(join(dataDir, 'ark', ark.id + '.json'), '{')
+  const efter = await skapaDrive({ dataDir }).lista()
+  assert.deepEqual(efter.objekt.map(p => p.id), före.objekt.map(p => p.id))
+})
