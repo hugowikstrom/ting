@@ -425,34 +425,33 @@ nästa hårda sidbrytning.
 
 ### Ordningen för nästa varv
 
-1. **Förteckningens sidor 2–4 saknar en rad var.** Alla tre är nu nära
-   (0,93–0,96) och felet är detsamma: förteckningen börjar 4,4 px för långt
-   ned på sidan 2, så den trettiofjärde raden inte ryms. Orsaken ligger i den
-   mindre rubriken Contents (block 49: stil Normal, egen grad 16 pt Calibri,
-   `w:line="259"`, alltså radavstånd 1,08). Skrivaren ger den
-   16 pt × 1,08 × 1,2207 = 28,1 px; i förlagan tar den omkring 25,3 px
-   (bläckkant 88,8 px, förteckningens första rad 112,7 px med 1,27 px
-   bläckmarginal). Antingen gäller Calibris radfaktor inte vid `lineRule`
-   under 1,15, eller också bär elementet fel grad. Mät med
-   `var/sid/plats.mjs 2` innan någon faktor ändras: 34 rader behöver 746 px
-   och sidan har 752,6 px om förteckningen börjar på 111,4 px.
-2. **Sidan 23 saknar en rad** och **sidan 27 två ord** ("clears an"). Det är
-   finjustering av bildens radruta (2,7 px över och 4,8 px under), inte en ny
-   orsak. Jämför blockens lägen med `var/sid/plats.mjs 23 27` mot förlagan
-   innan måtten ändras.
-3. **Sidan 5 bryter stycket Circularity efter fyra rader** fast alla fem
-   ryms: 658 px + 5 × 19,3 = 754,5 px och noterna börjar först på 768 px.
-   Pagineringens `reserv` för notlistan räknas med `notHöjd`, som troligen
-   ännu inte känner till notstilens radhöjd från del 5.
-4. Kvar därefter: sidorna 31–45 och 48–50, de två största blocken. De ligger
-   mellan hårda sidbrytningar och kan tas var för sig.
+Läget: **29 av 51**, sidorna 2–26 i en följd plus 46, 47, 48 och 51.
+Sidantalet 51. Kvar är 27–45 och 49–50.
 
-**Varning: försättsbladet ligger på en knivsegg.** Dess 42 tomma stycken
-fyller 855 av textytans 864 px, så varje tiondels bildpunkt i radfaktorn
-avgör om en eller två tomma rader rinner över till sidan 2 — och därmed var
-förteckningen börjar. Arials sanna radfaktor är 1,1499 ((1854 + 434 + 67) /
-2048), men `RADFAKTOR.Arial` står kvar på 1,145: med 1,1499 rinner en andra
-tom rad över, förteckningen börjar på 137 px i stället för 115,8 och sidorna
-2–4 blir sämre (mätt till samma 22 av 51, men med sämre lägen). Innan
-faktorn rättas måste de tomma radernas grad kontrolleras — se punkt 1 — så
-att försättsbladet inte hänger på avrundningen.
+1. **Ledningsgruppens sidor 31–34.** Där ligger den enda kvarvarande
+   layoutorsaken: presentationstexten löper bredvid ett porträtt som flyter
+   till höger, och Skrivarens spalt är ungefär 23 px bredare än förlagans
+   (raderna når 750 px mot förlagans 727 px, mätt på sidan 32). Kontrollera
+   bildens bredd och `distL` mot `wp:anchor` i filen. Det är den sista
+   mätbara skillnaden i det blocket.
+2. **Försättsbladet och Arials radfaktor.** Faktorn 1,1499 är rätt men kan
+   inte tas in förrän försättsbladets 42 tomma rader är belagda: marginalen
+   är under två bildpunkter. Vägen dit är att mäta ett eget provdokument med
+   samma struktur, inte att gissa på förlagan.
+3. **Förteckningsrubriken Contents** på sidan 2 är 2,6 px för hög. Den kostar
+   ingenting i dag och bör mätas i ett snitt som finns installerat.
+4. **Sidorna 27–45 och 49–50 går inte att rätta med layout.** De hänger på
+   att förlagan bryter rader tidigare än en rak radfyllare; se avsnittet
+   ovan. Lägg ingen tid där förrän någon vill bygga om radbrytaren.
+
+### Verktygen
+
+- `var/sid/mat.mjs <namn>` — måttet och bilderna per sida.
+- `var/sid/mat.py` — jämförelsen mot förlagan, skriver `rapport.json`.
+- `var/sid/plats.mjs <sidnr…>` — blockens lägen mot förlagans radlägen.
+- `var/sid/svep.mjs <variantfil>` — flera layoutvarianter i en session.
+- **Bildjämförelse** — `pdftoppm -r 96 -gray -png` ger förlagan i samma
+  816 × 1056 px som `var/sid/<namn>/<sida>.png`. Radernas bläckkanter går då
+  att jämföra rad för rad, oberoende av snittmetrik. Det är det enda som
+  duger när ett snitt saknas lokalt, och det som avgjorde både
+  förteckningsrubriken och radbrytningen.
