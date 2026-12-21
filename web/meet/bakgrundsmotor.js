@@ -11,6 +11,7 @@
 // den inte en rimlig bildfrekvens ändå stängs effekten av och kameran fortsätter
 // utan den. Bilden ska aldrig bli trasig.
 
+import { skapaKantfilter } from './kantfilter.js'
 import { maskTillRGBA, maskstorlek, skapaUrskiljning } from './urskiljning.js'
 
 export const BAKGRUNDER = [
@@ -27,18 +28,39 @@ export const BILDER = {
   skog: '/meet/bakgrunder/skog.svg',
 }
 
+// En egen uppladdad bakgrund har läget 'egen:<id>' och hämtas från ägarens
+// egen adress. Servern svarar bara den som äger bilden.
+export const EGEN_PREFIX = 'egen:'
+
+export function ärEgen(läge) {
+  return typeof läge === 'string' && läge.startsWith(EGEN_PREFIX)
+}
+
+export function egenAdress(läge) {
+  return '/api/meet/bakgrunder/' + encodeURIComponent(läge.slice(EGEN_PREFIX.length))
+}
+
+// Lägena som ritar en bild bakom personen, de egna inräknade.
+export function ärBildläge(läge) {
+  return Boolean(BILDER[läge]) || ärEgen(läge)
+}
+
 export const OSKÄRPOR = [
   { id: 'latt', namn: 'Lätt', radie: 8 },
   { id: 'mellan', namn: 'Mellan', radie: 16 },
   { id: 'kraftig', namn: 'Kraftig', radie: 28 },
 ]
 
-// Trappan motorn går nedför när maskinen inte hinner med.
+// Trappan motorn går nedför när maskinen inte hinner med. `kantbredd` är
+// bredden kantfiltret förfinar masken i; 0 stänger av förfiningen helt och
+// låter masken skalas upp rakt, som förut. Nedersta steget har den av, så att
+// en svag maskin alltid har något billigare att falla tillbaka på innan
+// effekten stängs av.
 const TRAPPA = [
-  { maskbredd: 160, utbredd: 1280 },
-  { maskbredd: 160, utbredd: 960 },
-  { maskbredd: 112, utbredd: 640 },
-  { maskbredd: 80, utbredd: 480 },
+  { maskbredd: 160, utbredd: 1280, kantbredd: 320 },
+  { maskbredd: 160, utbredd: 960, kantbredd: 320 },
+  { maskbredd: 112, utbredd: 640, kantbredd: 224 },
+  { maskbredd: 80, utbredd: 480, kantbredd: 0 },
 ]
 
 const MÅLRUTOR = 24
@@ -69,6 +91,13 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
   let maskBild = null
   let sudd = null
   let suddCtx = null
+  // Kantfiltret förfinar masken mot kamerabilden i en egen, mellanstor duk.
+  let kantfilter = null
+  let kant = null
+  let kantCtx = null
+  let kantDuk = null
+  let kantDukCtx = null
+  let kantBild = null
   let urskiljning = null
   let ström = null
   let källspår = null
@@ -80,8 +109,12 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
   let plattform = false
   let bilder = new Map()
   let sagtOm = ''
+  // Kantförfiningen går att stänga av. Trappan gör det själv på en svag
+  // maskin, och prestandamätningen gör det för att kunna jämföra med och utan
+  // på samma maskin.
+  let förfining = true
 
-  const mätning = { rutor: 0, tid: 0, mask: 0, start: 0, fps: 0, maskMs: 0, rutMs: 0 }
+  const mätning = { rutor: 0, tid: 0, mask: 0, kant: 0, start: 0, fps: 0, maskMs: 0, kantMs: 0, rutMs: 0 }
   let trögaRutor = 0
   let mätperioder = 0
   let letatLänge = 0
@@ -92,14 +125,31 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
   }
 
   function hämtaBild(id) {
-    if (!BILDER[id]) return null
+    const adress = BILDER[id] ?? (ärEgen(id) ? egenAdress(id) : null)
+    if (!adress) return null
     const fanns = bilder.get(id)
     if (fanns) return fanns
     const bild = new Image()
     bild.decoding = 'async'
-    bild.src = BILDER[id]
+    bild.addEventListener('error', () => {
+      // En borttagen eller nekad bild ska inte låsa rutan i enfärgat grått
+      // för alltid. Säg till, och låt läget falla tillbaka på oskärpa.
+      bilder.delete(id)
+      if (läge === id) {
+        läge = 'oskarp'
+        påBesked('Den egna bakgrunden gick inte att hämta. Bakgrunden suddas i stället.')
+        rapportera()
+      }
+    }, { once: true })
+    bild.src = adress
     bilder.set(id, bild)
     return bild
+  }
+
+  // En bild som tagits bort ska sluta visas direkt, inte först nästa gång
+  // sidan laddas om.
+  function glömBild(id) {
+    bilder.delete(id)
   }
 
   function sättStorlek() {
@@ -125,6 +175,43 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       maskDuk.width = m.bredd
       maskDuk.height = m.höjd
       maskBild = maskCtx.createImageData(m.bredd, m.höjd)
+    }
+    sättKantstorlek(m)
+  }
+
+  // Kantfiltret arbetar i en mellanstorlek: större än masken, så att kanten
+  // får plats, men mindre än duken, så att den inte kostar för mycket. Är
+  // duken redan mindre än kantbredden behövs ingen mellanstorlek alls - då
+  // förfinas masken direkt i dukens egen upplösning.
+  function sättKantstorlek(m) {
+    const mål = TRAPPA[Math.min(steg, TRAPPA.length - 1)]
+    if (!mål.kantbredd || !förfining) {
+      kantfilter = null
+      kantBild = null
+      return
+    }
+    const bredd = Math.max(m.bredd, Math.min(duk.width, mål.kantbredd))
+    const höjd = Math.max(2, Math.round(bredd * duk.height / Math.max(1, duk.width)))
+    if (kantfilter && kant.width === bredd && kant.height === höjd &&
+      kantfilter.bredd === bredd) {
+      kantfilter.sättStorlek(m.bredd, m.höjd, bredd, höjd)
+      return
+    }
+    // Går förfiningen inte att förbereda ritas masken rakt upp i stället.
+    // En effekt utan skarp kant är alltid bättre än ingen bild alls.
+    try {
+      kant.width = bredd
+      kant.height = höjd
+      kantDuk.width = bredd
+      kantDuk.height = höjd
+      kantBild = kantDukCtx.createImageData(bredd, höjd)
+      if (!kantfilter) kantfilter = skapaKantfilter()
+      kantfilter.fyllVitt(kantBild.data)
+      kantfilter.sättStorlek(m.bredd, m.höjd, bredd, höjd)
+      kantfilter.glöm()
+    } catch {
+      kantfilter = null
+      kantBild = null
     }
   }
 
@@ -195,6 +282,7 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     mätning.rutor = 0
     mätning.tid = 0
     mätning.mask = 0
+    mätning.kant = 0
     if (orsak) påBesked(orsak)
   }
 
@@ -207,7 +295,9 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       rumLäst: Boolean(urskiljning?.rumLäst),
       fps: mätning.fps,
       maskMs: mätning.maskMs,
+      kantMs: mätning.kantMs,
       rutMs: mätning.rutMs,
+      kantbredd: kantfilter ? kant.width : 0,
       steg,
     })
   }
@@ -218,7 +308,9 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     if (!video || video.readyState < 2 || !video.videoWidth) return
     const t0 = performance.now()
     let maskTid = 0
+    let kantTid = 0
     let säker = false
+    let förfinad = false
     try {
       litenCtx.drawImage(video, 0, 0, liten.width, liten.height)
       const ruta = litenCtx.getImageData(0, 0, liten.width, liten.height)
@@ -226,12 +318,27 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       const mask = urskiljning.mata(ruta.data)
       maskTid = performance.now() - t1
       säker = urskiljning.tillstånd === 'igång'
-      if (säker) {
+      if (säker && kantfilter) {
+        // Förfina masken mot kamerabilden i mellanstorlek. Går något fel
+        // faller vi tillbaka på den grova masken; bilden ska aldrig bli
+        // trasig bara för att förfiningen inte gick.
+        const t2 = performance.now()
+        kantCtx.drawImage(video, 0, 0, kant.width, kant.height)
+        kantfilter.läsLedning(kantCtx.getImageData(0, 0, kant.width, kant.height).data)
+        kantfilter.läsMask(ruta.data)
+        kantfilter.förfina(mask)
+        kantfilter.tillRGBA(kantBild.data)
+        kantDukCtx.putImageData(kantBild, 0, 0)
+        kantTid = performance.now() - t2
+        förfinad = true
+      }
+      if (säker && !förfinad) {
         maskTillRGBA(mask, maskBild.data)
         maskCtx.putImageData(maskBild, 0, 0)
       }
     } catch {
       säker = false
+      förfinad = false
     }
 
     if (!säker) {
@@ -253,7 +360,7 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       dukCtx.globalCompositeOperation = 'destination-in'
       dukCtx.imageSmoothingEnabled = true
       dukCtx.imageSmoothingQuality = 'high'
-      dukCtx.drawImage(maskDuk, 0, 0, duk.width, duk.height)
+      dukCtx.drawImage(förfinad ? kantDuk : maskDuk, 0, 0, duk.width, duk.height)
       dukCtx.globalCompositeOperation = 'destination-over'
       ritaBakgrund()
       dukCtx.globalCompositeOperation = 'source-over'
@@ -263,15 +370,18 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     mätning.rutor++
     mätning.tid += rutTid
     mätning.mask += maskTid
+    mätning.kant += kantTid
     if (mätning.rutor >= MÅLRUTOR) {
       const nu = performance.now()
       mätning.fps = mätning.start ? mätning.rutor * 1000 / (nu - mätning.start) : 0
       mätning.maskMs = mätning.mask / mätning.rutor
+      mätning.kantMs = mätning.kant / mätning.rutor
       mätning.rutMs = mätning.tid / mätning.rutor
       mätning.start = nu
       mätning.rutor = 0
       mätning.tid = 0
       mätning.mask = 0
+      mätning.kant = 0
       mätperioder++
       // Trappa bara ned när bildfrekvensen faktiskt är för låg och det är det
       // egna ritandet som tar tiden. Tar ritandet 15 ms men kameran ändå ger
@@ -352,6 +462,10 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       maskCtx = maskDuk.getContext('2d')
       sudd = document.createElement('canvas')
       suddCtx = sudd.getContext('2d')
+      kant = document.createElement('canvas')
+      kantCtx = kant.getContext('2d', { willReadFrequently: true })
+      kantDuk = document.createElement('canvas')
+      kantDukCtx = kantDuk.getContext('2d')
     }
     hämtaBild(läge)
     if (!ström) steg = 0
@@ -359,6 +473,9 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     if (nyKälla) {
       avbryt()
       urskiljning = null
+      // En ny kamera betyder en ny bild. Kantfiltrets minne av föregående
+      // ruta hör till den gamla och får inte blandas in i den nya.
+      kantfilter?.glöm()
       video.srcObject = new MediaStream([spår])
       video.play().catch(() => {})
     }
@@ -367,7 +484,7 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
       löpande = true
       mätperioder = 0
       trögaRutor = 0
-      Object.assign(mätning, { rutor: 0, tid: 0, mask: 0, start: performance.now(), fps: 0, maskMs: 0, rutMs: 0 })
+      Object.assign(mätning, { rutor: 0, tid: 0, mask: 0, kant: 0, start: performance.now(), fps: 0, maskMs: 0, kantMs: 0, rutMs: 0 })
       ström = duk.captureStream(MÅLRUTOR)
       bevaka()
     }
@@ -397,6 +514,7 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     }
     plattform = false
     letatLänge = 0
+    kantfilter?.glöm()
   }
 
   function sättLäge(nytt) {
@@ -434,6 +552,14 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     stoppa,
     sättLäge,
     sättOskärpa,
+    glömBild,
+    // Av och på för kantförfiningen. Används av prestandamätningen.
+    sättFörfining(på) {
+      if (förfining === Boolean(på)) return
+      förfining = Boolean(på)
+      if (urskiljning) sättKantstorlek({ bredd: urskiljning.bredd, höjd: urskiljning.höjd })
+    },
+    get förfining() { return Boolean(kantfilter) },
     lärRum,
     glömRum,
     get läge() { return läge },
@@ -441,6 +567,15 @@ export function skapaBakgrundsmotor({ påAvbrott = () => {}, påBesked = () => {
     get plattform() { return plattform },
     get igång() { return löpande },
     get spår() { return ström?.getVideoTracks()[0] ?? null },
-    get mätning() { return { ...mätning, steg, tillstånd: urskiljning?.tillstånd ?? 'startar' } },
+    get mätning() {
+      return {
+        ...mätning,
+        steg,
+        tillstånd: urskiljning?.tillstånd ?? 'startar',
+        utbredd: duk?.width ?? 0,
+        maskbredd: urskiljning?.bredd ?? 0,
+        kantbredd: kantfilter ? kant.width : 0,
+      }
+    },
   }
 }

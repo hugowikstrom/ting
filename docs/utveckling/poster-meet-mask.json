@@ -1,0 +1,44 @@
+[
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Ladda upp din egen bakgrund",
+    "text": "Under Bakgrund finns nu Ladda upp egen bild. Välj en PNG-, JPEG- eller WebP-bild, så läggs den till bland bakgrunderna och går att välja direkt, både i lobbyn och under mötet. Bilden skalas och beskärs så att den fyller rutan utan att bli ihoptryckt. Du kan ha tolv egna bakgrunder och ta bort dem med krysset bredvid namnet."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Din uppladdade bakgrund är din egen",
+    "text": "Bilden sparas i ditt eget utrymme och går bara att hämta av dig. Ingen annan i mötet kommer åt den, inte heller en kollega som känner till den. Den följer med när du exporterar ditt konto, under Meet och bakgrunder."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Mjukare kant runt hår och axlar",
+    "text": "Masken som skiljer dig från rummet räknas i låg upplösning för att vara snabb, och syntes förut som en trappa längs kanten. Nu låter ting kamerabilden själv bestämma var kanten går, så att den följer hår, axlar och armar i stället för att hoppa mellan rutor i masken. Mätt mot provsekvenser blir sju av tio felaktiga bildpunkter längs kanten rätt."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "funktion",
+    "app": "meet",
+    "rubrik": "Kanten slutar flimra mellan bildrutor",
+    "text": "Den skarpare kanten rörde sig mer mellan bildrutorna. Nu vägs föregående ruta in, hårdare ju mindre skillnaden är: små skälvningar dämpas medan en snabb rörelse följer med utan eftersläp. Flimret ligger därmed kvar på samma nivå som före den skarpare kanten."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "meet",
+    "rubrik": "Den skarpare kanten kostar knappt någon bildfrekvens",
+    "text": "Förbättringen tar drygt tre millisekunder per bildruta av de fyrtiotvå som finns vid tjugofyra bilder i sekunden. Mätt på samma maskin med och utan föll bildfrekvensen ungefär en halv bild i sekunden. På en maskin som inte hinner med stängs den skarpa kanten av innan hela effekten stängs av, så att du hellre får en grövre bakgrund än ingen alls."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "meet",
+    "rubrik": "Hår och glasögon kräver mer än vad som går att räkna fram",
+    "text": "Ting skiljer person från rum utan någon inlärd modell, och det har en gräns: tunt hår, glasögonbågar och fingrar blir aldrig riktigt rätt. En liten inlärd modell skulle klara det. Förberedelserna finns på plats, men modellen är ännu inte vald. Den som väljs ska gå att servera från ting:s egen server, utan externa skript."
+  }
+]

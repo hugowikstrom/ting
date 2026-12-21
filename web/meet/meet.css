@@ -655,6 +655,129 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
 }
 
+/* Egna bakgrunder: knapp med miniatyr, och ett kryss bredvid för att ta
+   bort. Panelen ligger ovanpå videon och är mörk oavsett läge. */
+.bakgrund-egna {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  padding-top: 4px;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.bakgrund-egen {
+  position: relative;
+  display: inline-flex;
+}
+
+.bakgrund-egna button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 150px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.bakgrund-egna .bakgrund-egen > button {
+  padding-right: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bakgrund-egna img,
+.lobby-bakgrund-egna img {
+  width: 28px;
+  height: 17px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.bakgrund-egen-bort {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  translate: 0 -50%;
+  min-width: 18px;
+  padding: 0 4px !important;
+  line-height: 1;
+  font-size: 14px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.bakgrund-egen-bort:hover {
+  background: rgb(255 255 255 / 0.18) !important;
+}
+
+/* Uppladdningen: ett filfält som ser ut som panelens övriga knappar. Själva
+   input-elementet göms, men bara visuellt - det ska gå att nå med tangent. */
+.bakgrund-ladda {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.bakgrund-ladda input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bakgrund-ladda span {
+  display: block;
+  padding: 7px 10px;
+  border-radius: var(--knappradie, 999px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  color: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+
+.bakgrund-ladda input:focus-visible + span {
+  outline: 2px solid #8ab4f8;
+  outline-offset: 2px;
+}
+
+.bakgrund-ladda:hover span {
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* Samma sak i lobbyn, men där gäller sidans egna färger och båda lägena. */
+.lobby-bakgrund-egna .bakgrund-egen > button {
+  padding-right: 26px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-bakgrund-egna .bakgrund-egen-bort {
+  min-height: 0;
+  border: 0;
+  color: var(--damp, #5f6368);
+  background: transparent !important;
+}
+
+.lobby-bakgrund-egna .bakgrund-egen-bort:hover {
+  color: var(--bleck, #202124);
+  background: var(--g-surface-2, #f1f3f4) !important;
+}
+
+.lobby-bakgrund-egna img {
+  background: var(--g-surface-2, #f1f3f4);
+}
+
 .bakgrund-status,
 .lobby-bakgrund-status {
   margin: 2px 0 0;

@@ -56,6 +56,7 @@
               <button type="button" data-lobbybakgrund="himmel" aria-pressed="false">Himmel</button>
               <button type="button" data-lobbybakgrund="skog" aria-pressed="false">Skog</button>
             </div>
+            <div id="lobby-bakgrund-egna" class="lobby-bakgrundval lobby-bakgrund-egna" role="group" aria-label="Egna bakgrunder" hidden></div>
             <p id="lobby-bakgrund-status" class="lobby-bakgrund-status" role="status"></p>
           </div>
           <div id="lobby-enheter" class="enhetsval" aria-label="Enheter"></div>
@@ -204,6 +205,11 @@
                   <button type="button" data-oskarpa="kraftig" aria-pressed="false">Kraftig</button>
                 </div>
               </div>
+              <div id="bakgrund-egna" class="bakgrund-egna" role="group" aria-label="Egna bakgrunder" hidden></div>
+              <label id="bakgrund-ladda" class="bakgrund-ladda">
+                <input id="bakgrund-fil" type="file" accept="image/png,image/jpeg,image/webp" />
+                <span>Ladda upp egen bild</span>
+              </label>
               <button id="bakgrund-las-rum" class="bakgrund-rum" type="button" hidden>Läs in rummet</button>
               <button id="bakgrund-glom-rum" class="bakgrund-rum" type="button" hidden>Glöm rumsbilden</button>
               <p id="bakgrund-status" class="bakgrund-status" role="status"></p>
