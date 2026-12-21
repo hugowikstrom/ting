@@ -50,6 +50,8 @@
     "e2e:kalender": "node scripts/e2e-kalender.mjs",
     "e2e:mail": "node scripts/e2e-mail.mjs",
     "e2e:meet": "node scripts/e2e-meet.mjs",
+    "e2e:natverk": "node scripts/e2e-natverk.mjs",
+    "prestanda:meet": "node scripts/prestanda-meet-bakgrund.mjs",
     "demo": "TING_DATA=data-demo TING_PORT=${TING_PORT:-8198} TING_SEEDA=demo node server/index.mjs",
     "demo:aterstall": "node scripts/demo-aterstall.mjs && npm run demo",
     "anvandare": "node scripts/anvandare.mjs",
