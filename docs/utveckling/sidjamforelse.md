@@ -284,6 +284,47 @@ Lägena kontrollerade efter steget: sidan 5 har nu stycket på fem rader med
 713,9. Sidan 2 är oförändrad — försättsbladet lämnar fortfarande ifrån sig
 precis en tom rad och förteckningen börjar på 115,8 px.
 
+## Varv: samma regel för förteckningens rader
+
+**24 av 51 före, 27 av 51 efter.** Sidantalet är oförändrat 51.
+`node --test` 733 gröna, `npm run e2e:dokument` 136 gröna.
+
+Träffar: **2–26 i en följd**, plus 46 och 51. Förteckningens tre sidor kom
+tillbaka.
+
+Rättningen i varvet innan gällde bara block på toppnivå. Förteckningar och
+tabeller delas rad för rad i `delbarBehållare`-grenen, och där räknades
+radens egen luft efter sig fortfarande mot sidans botten. Förteckningens
+trettiofjärde rad på sidan 2 slutar 955,1 px ned i en textyta på 864 + 96 px,
+alltså innanför kanten, men radens 6,67 px luft efter sig sköt den till
+sidan 3. Nu jämförs också raden utan sin egen understa marginal.
+
+### Förteckningsrubrikens höjd: mätt med bildjämförelse i stället
+
+Förra varvet gick inte att härleda ur `pdftotext -bbox`, eftersom Calibri
+inte finns installerat här: glyferna ritas i ett ersättningssnitt, så
+bläckkanterna går inte att jämföra mellan Skrivaren och förlagan för just den
+rubriken. I stället renderades båda sidorna till 816 × 1056 px (96 dpi,
+`pdftoppm -r 96`) och radernas bläckkanter jämfördes rad för rad:
+
+```
+avvikelse per rad (ting − förlagan), sidan 2:
+-2, 5, 6, 5, 6, 4, 4, 4, 5, 4, 3, 5, 5, 3, 5, 4, 4, 3, 3, 3,
+ 3, 2, 2, 2, 3, 3, 2, 3, 3, 2, 2, 2, 1, 2, 2, 2, 2
+```
+
+Alla 37 textrader på sidan ligger inom 1–6 px, och avvikelsen minskar neråt:
+förteckningen börjar 5 px för lågt och hämtar in ungefär 3 px över sidan.
+Felet är alltså litet och ligger överst, i rubrikerna Contents, inte i
+raderna. Det är för litet för att gissa en faktor på: `w:line="259"` tolkas
+redan som 259/240 = 1,0792 gånger snittets enkla radavstånd
+(1,0792 × 1,2207 × 16 pt = 28,1 px), vilket är det Word gör. Nästa gång bör
+det mätas med samma bildjämförelse på ett dokument där rubriken står i ett
+snitt som finns installerat, så att bläckkanterna går att jämföra.
+
+**Bildjämförelsen är det nya verktyget att använda** när `plats.mjs` inte
+räcker: den är oberoende av snittmetrik och visar drift över en hel sida.
+
 ### Ordningen för nästa varv
 
 1. **Förteckningens sidor 2–4 saknar en rad var.** Alla tre är nu nära

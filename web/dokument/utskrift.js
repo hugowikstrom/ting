@@ -342,7 +342,10 @@ export function paginera({ rot, sida, sidhuvud = null, sidfot = null, zoom = 1 }
       let påSidan = 0
       for (const rad of radlista) {
         const radHöjd = höjdMedMarginal(rad, z)
-        if (påSidan > 0 && kursor + radHöjd > tillgänglig) {
+        // Också här klipps radens egen luft efter sig av sidkanten: en rad
+        // som slutar precis vid nederkanten hör till sidan.
+        const radUtanBotten = radHöjd - styckeluft(rad, 'marginBottom')
+        if (påSidan > 0 && kursor + radUtanBotten > tillgänglig) {
           rader.insertBefore(spacerFör(rader, tillgänglig - kursor), rad)
           kursor = ram
           påSidan = 0
