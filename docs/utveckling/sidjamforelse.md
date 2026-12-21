@@ -102,3 +102,77 @@ lägger ihop dem. En rättning måste tas in tillsammans med bildstyckenas luft
 och radboxen runt en infogad bild, annars blir helheten sämre. Nästa varv bör
 bygga en modell för hela kedjan och mäta den i ett steg med
 `var/sid/svep.mjs`, inte en bit i taget.
+
+## Varv: hela luftmodellen mätt i ett steg
+
+**29 av 51 före, 29 av 51 efter.** Varvet gav ingen ändring i koden: hela
+luftmodellen byggdes, mättes och togs tillbaka. Resultatet är ändå underlaget
+för nästa varv, för nu är det mätt var gränsen går.
+
+Modellen består av fem delar, alla hämtade ur mätningar mot `forlaga.pdf`:
+
+1. Luften mellan två block är den största av det förras luft efter och det
+   nästas luft före, inte summan. Pagineringen i `web/dokument/utskrift.js`
+   drar nu av `Math.min(blockets luft före, föregående blocks luft efter)`.
+   CSS kollapsar redan så, så det är bara pagineringen som räknade fel.
+2. Bildstycket bär styckets luft (`server/docx/las.mjs`).
+3. En infogad bild står i en radruta och får 2,7 px över och 4,8 px under.
+4. Rubriker och tomma rader räknas om med snittets radfaktor, precis som
+   stycken. Förut gällde omräkningen bara `typ === 'stycke'` med text, så en
+   Rubrik 1 på 16 pt blev 25,6 px i stället för förlagans 28,1 px, och en tom
+   rad på 11 pt blev 16,9 px i stället för 19,3 px.
+5. Noternas rad mäts ur notstilens snitt. Stilen `footnote text` i filen är
+   Arial 7,5 pt med enkelt radavstånd, alltså 11,5 px per rad; `.dok-noter`
+   i CSS ger 1,25 och Skrivaren satte 14,4 px.
+
+### Vad mätningen visade
+
+| Steg | Exakta sidor |
+| --- | --- |
+| Nuläget (incheckat) | 29 av 51 |
+| 1 ensam | 20 av 51 |
+| 1 + 2 + 3 | 20 av 51 |
+| 1 + 2 + 3 + 4 | 18 av 51 |
+| 1 + 2 + 3 + 4 + 5 | **22 av 51** |
+| 4 + 5 utan 1 | 20 av **52** |
+
+Sidantalet höll sig på 51 i alla steg utom det sista.
+
+Måttet blev lägre, men sidorna ligger mycket närmare förlagan. Med hela
+modellen stämmer **sidorna 5–22 i en följd** samt 25, 26, 46 och 51, och
+blockens lägen följer förlagans rader på mindre än en bildpunkt. Jämför
+`var/sid/plats.mjs 5`: rubriken står på 0 mot förlagans 0,7, nästa stycke på
+32,1 mot 32,7, sedan 84 mot 84,7, 167,1 mot 168, 217,1 mot 217,7, 281,8 mot
+282 och 375,9 mot 375,3. Samma sak på sidan 20, där nuläget i stället ligger
+29,7 px för högt — exakt summan av en saknad tom rad (19,4 px) och fyra tomma
+rader som är 2,5 px för korta.
+
+Med dagens incheckade modell stämmer fler sidor, men av fel skäl: den
+summerade luften kompenserar för de saknade bildhöjderna och de för korta
+tomma raderna. Därför faller måttet när en del i taget rättas.
+
+### Varför modellen ändå inte kan tas in än
+
+Försättsbladet. Med rätt radhöjd på de tomma raderna blir sidan 1:s flöde 885
+px mot textytans 864, så en tom rad rinner över till sidan 2 — vilket är
+precis vad förlagan gör (dess sida 2 börjar med en tom rad före rubriken
+Contents). Men Skrivaren lägger dessutom tre textrader i flödet som i filen
+står inne i en ritform: formen är förankrad med `wrapNone`, och sådana former
+tar ingen höjd i Words flöde. `läsFormer` i `server/docx/las.mjs` lägger
+textrutans stycken i flödet och ger dem bara ett ankare när formen har
+`wrapSquare`, `wrapTight` eller `wrapThrough`. Att lägga till `wrapNone` i den
+listan mättes till 22 av 51, oförändrat: blocken blir en flytande textruta men
+pagineringen räknar ändå dess höjd, eftersom textrutan inte bär `data-flyt`.
+Därmed svämmar försättsbladet över med tre rader i stället för en, och
+förteckningens sidor 2, 3 och 4 faller.
+
+### Ordningen för nästa varv
+
+1. Låt en `wrapNone`-form bli en textruta som pagineringen hoppar över, som
+   en flytande bild. Kontrollera med `var/sid/mat.mjs` att försättsbladet
+   lämnar ifrån sig precis en tom rad till sidan 2.
+2. Ta in modellens fem delar i ett steg och mät. Faller måttet fortfarande
+   under 29 är någon del fel mätt; jämför då block för block med
+   `var/sid/plats.mjs` i stället för att gissa.
+3. Sidan 23 saknar en rad och sidan 27 två ord med hela modellen påslagen.
+   Det är finjustering av bildens radruta (punkt 3), inte en ny orsak.
