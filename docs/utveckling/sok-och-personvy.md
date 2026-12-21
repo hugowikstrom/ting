@@ -231,10 +231,10 @@ inledning, och ett prov vaktar det.
 
 ## Verifiering
 
-- `node --test 'tests/**/*.test.mjs'`: **772 av 772**, inga överhopp. Utgångs-
+- `node --test 'tests/**/*.test.mjs'`: **773 av 773**, inga överhopp. Utgångs-
   läget var 740 på grenen `sok` och 748 efter att `design-lyft` hämtats in.
-  De 24 nya proven i det här arbetet ligger i `tests/auth-api/sok-alla.test.mjs`
-  (11), `tests/personer-api/personvy.test.mjs` (7) och
+  De 25 nya proven i det här arbetet ligger i `tests/auth-api/sok-alla.test.mjs`
+  (12), `tests/personer-api/personvy.test.mjs` (7) och
   `tests/personer-api/personvy-behorighet.test.mjs` (6).
 - `npm run e2e:start` **35/35**. Provet *nekad sökning upprepas inte i varje
   app* var rött redan vid `design-lyft`:s spets (prövat i ett eget arbetsträd
@@ -247,7 +247,7 @@ inledning, och ett prov vaktar det.
   att modellen rörs först vid knapptryck, filtret, bläddringen, att HR-rummets
   chatt aldrig syns, och kontrasten på de nya delarna i tio teman, ljust och
   mörkt. Sökmotorn och modellen är låtsasservrar i samma process.
-- `npm run e2e:kontakter` **58/58**, `npm run e2e:drive` **101/101**,
+- `npm run e2e:kontakter` **58/58**, `npm run e2e:drive` **104/104**,
   `npm run e2e:mail` **104/104**. Mail gav 103/104 i en körning parallellt med
   Drive (`mail-schema 1.05` i temat *ting dark*); ensam körning gav 104/104,
   och ändringen rör inte Mail.
