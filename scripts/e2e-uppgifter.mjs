@@ -352,7 +352,9 @@ async function kantfall(page, server, browser) {
   await page.click('.uppgift-rad:has-text("Syns efter arkivering") .uppgift-kropp')
   await page.fill('#uppgift-anteckning', 'Gammal version')
   await page.waitForFunction(
-    () => document.querySelector('#besked').textContent.includes('annan flik'),
+    // Konfliktbeskedet visas innan den nya listan har hämtats.
+    () => document.querySelector('#besked').textContent.includes('annan flik') &&
+      [...document.querySelectorAll('.uppgift-titel')].some(nod => nod.textContent === 'Ändrad i flik två'),
     null,
     { timeout: 5000 },
   ).catch(() => {})
