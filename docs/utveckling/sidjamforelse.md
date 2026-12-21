@@ -166,13 +166,38 @@ pagineringen räknar ändå dess höjd, eftersom textrutan inte bär `data-flyt`
 Därmed svämmar försättsbladet över med tre rader i stället för en, och
 förteckningens sidor 2, 3 och 4 faller.
 
+### Försättsbladet: orsaken är hittad och mätt
+
+En form förankrad med `wrapNone` ligger bakom eller framför texten och tar
+ingen höjd i Words flöde. `läsFormer` i `server/docx/las.mjs` gav förut bara
+former med `wrapSquare`, `wrapTight` eller `wrapThrough` ett ankare, så
+försättsbladets adressform blev tre vanliga stycken i flödet. Rättningen är
+tre rader: läsaren märker formen med `utanSvep`, saneringen i
+`server/dokument.mjs` släpper igenom flaggan, `redigerare.js` sätter
+`data-flyt="form"` på textrutan och pagineringen hoppar över den helt — den
+får varken ta höjd eller bryta sidan, till skillnad från en flytande bild.
+
+Med den rättningen och hela luftmodellen börjar sidan 2 på rubriken Contents,
+precis som förlagan, och sidorna 2–4 ligger på 0,93–0,96 i närhet i stället
+för att vara helt förskjutna. Måttet stannade ändå på 22 av 51, eftersom
+antalet tomma rader som rinner över till sidan 2 inte är rätt: förlagan börjar
+sin sida 2 med omkring 88 px tomrum före rubriken, Skrivaren med 0.
+
+**Rättningen kan inte tas in ensam.** Mätt för sig, utan luftmodellen, ger
+den **26 av 51**: de tre adressraderna i flödet är i dag just det som knuffar
+rätt antal rader till sidan 2, så förteckningens tre sidor faller när de
+försvinner. Den hör alltså ihop med resten av modellen och togs tillbaka.
+
 ### Ordningen för nästa varv
 
-1. Låt en `wrapNone`-form bli en textruta som pagineringen hoppar över, som
-   en flytande bild. Kontrollera med `var/sid/mat.mjs` att försättsbladet
-   lämnar ifrån sig precis en tom rad till sidan 2.
-2. Ta in modellens fem delar i ett steg och mät. Faller måttet fortfarande
-   under 29 är någon del fel mätt; jämför då block för block med
-   `var/sid/plats.mjs` i stället för att gissa.
+1. Ta in alla sex delarna i ett steg — luftmodellens fem plus
+   `wrapNone`-formen — och mät. Delarna håller varandra uppe: var och en för
+   sig mäter sämre, vilket är belagt ovan.
+2. Räkna ut hur många tomma rader förlagan lämnar till sidan 2. Rubriken
+   Contents har sin bläckkant på 92,3 px där, vilket svarar mot omkring fyra
+   tomma rader. Stämmer det inte med Skrivarens 42 tomma stycken på
+   försättsbladet är de tomma radernas grad fel läst: kontrollera
+   `stycketeckenGrad` mot `w:rPr` i styckets `w:pPr` för blocken 0–16 mot
+   20–47.
 3. Sidan 23 saknar en rad och sidan 27 två ord med hela modellen påslagen.
-   Det är finjustering av bildens radruta (punkt 3), inte en ny orsak.
+   Det är finjustering av bildens radruta, inte en ny orsak.
