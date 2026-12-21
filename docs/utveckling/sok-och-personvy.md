@@ -236,6 +236,12 @@ inledning, och ett prov vaktar det.
   De 24 nya proven i det här arbetet ligger i `tests/auth-api/sok-alla.test.mjs`
   (11), `tests/personer-api/personvy.test.mjs` (7) och
   `tests/personer-api/personvy-behorighet.test.mjs` (6).
+- `npm run e2e:start` **35/35**. Provet *nekad sökning upprepas inte i varje
+  app* var rött redan vid `design-lyft`:s spets (prövat i ett eget arbetsträd
+  på `6dce495`): klienten frågade elva appar till efter ett 401 från den
+  samlade rutten, och Escape i sökfältet tömde fältet i stället för att stänga
+  rutan. Samma rättning låg ocheckad i `/home/hugo/ting-design` och är
+  inkopierad ordagrant hit, så att sammanslagningen blir en nolländring.
 - `npm run e2e:sok` **140/140** — nytt webbläsarprov för den samlade
   sökningen och personvyn: grupperna och webben sist, piltangenterna,
   att modellen rörs först vid knapptryck, filtret, bläddringen, att HR-rummets

@@ -440,9 +440,17 @@ export function skapaSökindex(data, drive, { ai = {} } = {}) {
       aiFel = förfinad.fel
     }
 
+    // Ett telefonnummer är inte en mening. Siffrorna blir sökordet, precis
+    // som i sökningen app för app, så att Kontakter hittar numret.
+    const bara = rå.trim()
+    const siffror = /^[\d\s()+-]+$/.test(bara) ? bara.replace(/\D/g, '') : ''
+    if (siffror.length >= 3) tolkning = { ...tolkning, ord: [siffror], krav: [] }
+
     // Grundformerna läggs till som egna sökord, så att "budgeten" också
     // hittar "budget" och "lokalhyran" hittar "Lokalhyra".
-    const ord = [...new Set(tolkning.ord.flatMap(o => [o, grundform(o)]).filter(o => o.length > 1))].slice(0, 10)
+    const ord = siffror.length >= 3
+      ? [siffror]
+      : [...new Set(tolkning.ord.flatMap(o => [o, grundform(o)]).filter(o => o.length > 1))].slice(0, 10)
     const namnord = tolkning.personer.flatMap(p => String(p.namn ?? '').toLocaleLowerCase('sv').split(/\s+/u))
       .filter(d => d.length > 2)
 

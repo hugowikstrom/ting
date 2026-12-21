@@ -25,7 +25,7 @@ const ROT = fileURLToPath(new URL('../..', import.meta.url))
 
 const FOLK = [
   { namn: 'Hugo Lind', epost: 'hugo@example.org', titel: 'Kontorsledare', avdelning: 'Kontoret', roll: 'admin', farg: '#1a73e8' },
-  { namn: 'Anna Berg', epost: 'anna@example.org', titel: 'Projektledare', avdelning: 'Produkt', roll: 'medlem', farg: '#188038' },
+  { namn: 'Anna Berg', epost: 'anna@example.org', titel: 'Projektledare', avdelning: 'Produkt', telefon: '070-000 00 02', roll: 'medlem', farg: '#188038' },
   { namn: 'Erik Sjöberg', epost: 'erik@example.org', titel: 'Ekonomi', avdelning: 'Ekonomi', roll: 'medlem', farg: '#d93025' },
   { namn: 'Maja Holm', epost: 'maja@example.org', titel: 'Juridik', avdelning: 'Juridik', roll: 'medlem', farg: '#9334e6' },
 ]

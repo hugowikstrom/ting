@@ -279,6 +279,19 @@ test('citattecken ger krav och app: avgränsar till en app', async () => {
   }
 })
 
+test('ett telefonnummer söks som siffror, precis som app för app', async () => {
+  const { s, alla } = await starta()
+  try {
+    const { skapaKontakt } = await import('../../server/personer.mjs')
+    await skapaKontakt(s.dataDir, { namn: 'Ägir Holm', epost: 'agir@example.com', telefon: '+46 75 13 92' })
+    const data = await alla('q=' + encodeURIComponent('+46 75 13 92') + '&webb=0')
+    assert.deepEqual(data.tolkning.ord, ['46751392'])
+    assert.ok(titlar(data).some((t) => t.startsWith('Ägir Holm')), JSON.stringify(titlar(data)))
+  } finally {
+    await s.stäng()
+  }
+})
+
 test('en tom fråga ger ett tomt svar utan att röra vare sig webben eller modellen', async () => {
   const anrop = []
   const motor = await låtsasmotor(svaraMedTräffar)
