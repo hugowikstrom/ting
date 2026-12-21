@@ -423,42 +423,93 @@ inne i styckena går. Felet syns först när ett stycke delas av en sidbrytning,
 som mellan sidorna 27 och 28. Därifrån förskjuts resten av blocket fram till
 nästa hårda sidbrytning.
 
+## Varv: den flytande bilden står där Word förankrar den
+
+**29 av 51 före, 29 av 51 efter.** Måttet står still, men lägena stämmer.
+Sidantalet 51. `node --test` 733 gröna, `npm run e2e:dokument` 136 gröna.
+
+En bild med textomflöde flöt ut mot högermarginalen i stället för att stå på
+sitt `wp:posOffset`, och `distL` mot texten nollades. Porträttet på sidan 32
+hamnade därför på 644–758 px i stället för förlagans 613–727, och
+textspalten bredvid blev 523 px i stället för 480.
+
+`läsBild` i `server/docx/las.mjs` räknar nu ut två mått ur `wp:anchor`:
+`kant`, avståndet ut till spaltens kant (spaltbredden minus `posOffset` minus
+bildens bredd för en högerflytande bild), och `lucka`, `distL`/`distR` mot
+texten. Saneringen släpper igenom dem och `redigerare.js` sätter dem som
+bildens yttre och inre marginal. Porträttet på sidan 32 ligger nu på
+433–724 px mot förlagans 725, och presentationstexten bryter på **sex rader,
+precis som förlagan** (blockhöjd 100,78 px mot 83,98 förut, alltså 6 rader
+mot 5).
+
+Måttet ändras inte och närheten står still på 43,38 — sidorna 31–34 hänger
+på radbrytningen, inte på spalten. Rättningen tas ändå in: den är mätt mot
+förlagan och gör ritningen rätt.
+
 ### Ordningen för nästa varv
 
 Läget: **29 av 51**, sidorna 2–26 i en följd plus 46, 47, 48 och 51.
 Sidantalet 51. Kvar är 27–45 och 49–50.
 
-1. **Den flytande bildens vågräta läge.** Porträtten i ledningsgruppens
-   avsnitt är förankrade med `wp:positionH` och `wp:posOffset`. Förlagan
-   sätter porträttet på sidan 32 på 613–727 px, alltså där förankringen
-   säger (4 695 825 EMU = 493 px från spaltens början). Skrivaren lägger det
-   i stället tätt mot högermarginalen, 644–758 px. Bredden stämmer — båda är
-   114 px, som `wp:extent` anger — men läget skiljer 31 px, och textspalten
-   bredvid blir 484 px i stället för förlagans 479 px. En flytande bild bör
-   sättas på sitt `posOffset`, inte flyta ut mot marginalen.
+1. **Sidorna 27–45 och 49–50 går inte att rätta med layout.** De hänger på
+   att förlagan bryter rader tidigare än en rak radfyllare och sträcker
+   mellanrummen i stället; beläggen står i avsnittet ovan. Lägg ingen tid
+   där förrän någon vill bygga om radbrytaren.
+2. **Försättsbladets radhöjder** låser Arials faktor 1,1499, som är det
+   sanna värdet ((1854 + 434 + 67) / 2048). Marginalen är under två
+   bildpunkter på 42 tomma rader, och förlagans försättsblad har ingen
+   utvinnbar text att mäta mot. Vägen dit är ett eget provdokument med samma
+   struktur i ett snitt som finns installerat — inte fler mätförsök på
+   förlagan.
+3. **Förteckningsrubriken Contents** på sidan 2 är 2,6 px för hög. Den
+   kostar ingenting i dag: sidorna 2–4 stämmer ändå. Mät den i ett snitt som
+   finns installerat om den någon gång börjar kosta något.
 
-   Observera: textspalternas **högerkant** stämmer (121–599 px mot
-   121–604 px), så det är inte spaltbredden som gör att förlagan får sex
-   rader där Skrivaren får fem. Det är samma radbrytning som i avsnittet
-   nedan.
-2. **Försättsbladet och Arials radfaktor.** Faktorn 1,1499 är rätt men kan
-   inte tas in förrän försättsbladets 42 tomma rader är belagda: marginalen
-   är under två bildpunkter. Vägen dit är att mäta ett eget provdokument med
-   samma struktur, inte att gissa på förlagan.
-3. **Förteckningsrubriken Contents** på sidan 2 är 2,6 px för hög. Den kostar
-   ingenting i dag och bör mätas i ett snitt som finns installerat.
-4. **Sidorna 27–45 och 49–50 går inte att rätta med layout.** De hänger på
-   att förlagan bryter rader tidigare än en rak radfyllare; se avsnittet
-   ovan. Lägg ingen tid där förrän någon vill bygga om radbrytaren.
+## Verktygen
 
-### Verktygen
-
-- `var/sid/mat.mjs <namn>` — måttet och bilderna per sida.
-- `var/sid/mat.py` — jämförelsen mot förlagan, skriver `rapport.json`.
-- `var/sid/plats.mjs <sidnr…>` — blockens lägen mot förlagans radlägen.
+- `var/sid/mat.mjs <namn>` — importerar DOCX:en, skriver ut den och sparar
+  `rapport.json`, en PNG per sida (816 × 1056 px), sidtexterna och en
+  DOM-dump per block i `var/sid/<namn>/`.
+- `var/sid/mat.py` — jämförelsen mot förlagan. Huvudmåttet är ordmängden per
+  sida; `narhet` är andelen gemensamma ordförekomster och är det som visar
+  små förbättringar när måttet står still.
+- `var/sid/plats.mjs <sidnr…>` — blockens lägen på en utskriftssida jämte
+  förlagans radlägen ur `pdftotext -bbox`.
 - `var/sid/svep.mjs <variantfil>` — flera layoutvarianter i en session.
-- **Bildjämförelse** — `pdftoppm -r 96 -gray -png` ger förlagan i samma
-  816 × 1056 px som `var/sid/<namn>/<sida>.png`. Radernas bläckkanter går då
-  att jämföra rad för rad, oberoende av snittmetrik. Det är det enda som
-  duger när ett snitt saknas lokalt, och det som avgjorde både
-  förteckningsrubriken och radbrytningen.
+
+### Bildjämförelse — börja här
+
+`pdftotext -bbox` räcker inte när ett snitt saknas lokalt: glyferna ritas då
+i ett ersättningssnitt och bläckkanterna går inte att jämföra. Tre
+mätförsök på förteckningsrubriken gick i stå på det innan jämförelsen
+gjordes på bild i stället. Gör så här direkt:
+
+```sh
+pdftoppm -f 32 -l 32 -r 96 -gray -png var/forlaga/forlaga.pdf var/sid/bild/s
+```
+
+`-r 96` ger exakt 816 × 1056 px, samma som `var/sid/<namn>/<sida>.png`, så
+bilderna går att jämföra bildpunkt för bildpunkt utan skalning. Textytan
+börjar på y = 96 och x = 120.
+
+Tre avläsningar räcker långt:
+
+1. **Radernas bläckkanter.** Gå igenom bildraderna, notera var varje
+   sammanhängande bläckband börjar och slutar, släng band tunnare än 4 px
+   (punktutfyllnad och liknande) och ställ listorna bredvid varandra. Det ger
+   avvikelsen per rad och visar om felet sitter överst, växer neråt eller är
+   jämnt fördelat. Sidan 2 gav 1–6 px, sidan 49 gav 0–3 px: så vet man att
+   sidhöjden är rätt och att felet ligger i radbrytningen.
+2. **Radens vänster- och högerkant.** Samma spalt i båda betyder samma
+   textbredd. Det avfärdade spaltbredden som orsak på sidorna 27 och 32.
+3. **Ord och mellanrum på en rad.** Slå ihop bläcksegment med glapp på högst
+   3 px till ord, summera ordens bredd och dela resten på antalet mellanrum.
+   Ett vanligt mellanslag är 4,08 px på Arial 11 pt. Det var den här
+   avläsningen som visade att förlagan sträcker mellanrummen 2,35 gånger och
+   bryter raden före ett ord som ryms — alltså att sidorna 27–45 inte är
+   vårt fel.
+
+Beskär och läs raden som bild när siffrorna inte räcker: `Image.crop` på
+båda sidorna och titta på dem. Det var så radbrytningen till slut gick att
+se, och så skillnaden mellan förlagans runda porträtt och Skrivarens
+fyrkantiga blev uppenbar.

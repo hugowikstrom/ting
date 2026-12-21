@@ -490,18 +490,28 @@ function läsBild(nod, ctx, rels) {
   // till höger objektet står i spalten.
   const ankare = forsta(nod, 'anchor')
   let flyt = null
+  // Avståndet ut till spaltens kant och in till texten. Word förankrar
+  // objektet på en bestämd plats i spalten (wp:posOffset) och håller
+  // distL/distR fritt mot texten; utan båda flyter bilden ut mot
+  // marginalen och texten löper ända fram till den.
+  let kant = null
+  let lucka = null
   if (ankare) {
     const omflöde = ['wrapSquare', 'wrapTight', 'wrapThrough']
       .some((namn) => forsta(ankare, namn))
     if (omflöde) {
       const positionH = forsta(ankare, 'positionH')
       const align = forsta(positionH, 'align')?.text?.trim()
+      const offset = tal(forsta(positionH, 'posOffset')?.text, 0) / EMU_PER_PX
+      const spalt = (ctx.textbredd || 480) / 0.75
       if (align === 'right' || align === 'left') flyt = align === 'right' ? 'hoger' : 'vanster'
       else {
-        const offset = tal(forsta(positionH, 'posOffset')?.text, 0) / EMU_PER_PX * 0.75
-        const mitt = (ctx.textbredd || 480) / 2
-        flyt = offset > mitt ? 'hoger' : 'vanster'
+        flyt = offset * 0.75 > (ctx.textbredd || 480) / 2 ? 'hoger' : 'vanster'
+        const ut = flyt === 'hoger' ? spalt - offset - bredd : offset
+        if (Number.isFinite(ut) && ut > 0) kant = Math.round(Math.min(spalt, ut))
       }
+      const in_ = tal(attribut(ankare, flyt === 'hoger' ? 'distL' : 'distR'), 114300) / EMU_PER_PX
+      if (Number.isFinite(in_) && in_ > 0) lucka = Math.round(Math.min(200, in_))
     }
   }
 
@@ -515,6 +525,8 @@ function läsBild(nod, ctx, rels) {
     hojd: hojd > 0 ? hojd : 180,
     alt: String(text).slice(0, 500),
     ...(flyt ? { flyt } : {}),
+    ...(kant ? { kant } : {}),
+    ...(lucka ? { lucka } : {}),
   }
 }
 

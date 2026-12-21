@@ -922,7 +922,15 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
           figur.style.paddingTop = '2.7px'
           figur.style.paddingBottom = '4.8px'
         }
-        if (block.flyt) figur.style.marginInline = '0'
+        // Den flytande bilden står där Word förankrar den i spalten, med
+        // distL/distR fritt mot texten. Utan måtten flyter den ut mot
+        // marginalen och textspalten bredvid blir för bred.
+        if (block.flyt) {
+          const ut = block.flyt === 'hoger' ? 'marginRight' : 'marginLeft'
+          const in_ = block.flyt === 'hoger' ? 'marginLeft' : 'marginRight'
+          figur.style[ut] = `${block.kant ?? 0}px`
+          figur.style[in_] = `${block.lucka ?? 0}px`
+        }
       }
       sättLuft(figur, block)
       const bild = document.createElement('img')

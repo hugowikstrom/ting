@@ -434,6 +434,8 @@ function saneraBlock(block, djup = 0) {
       text: saneraText(block.text, 500),
       ...(alt ? { alt } : {}),
       ...(block.flyt === 'vanster' || block.flyt === 'hoger' ? { flyt: block.flyt } : {}),
+      ...(Number.isFinite(block.kant) ? { kant: heltal(block.kant, 0, 2000, 0) } : {}),
+      ...(Number.isFinite(block.lucka) ? { lucka: heltal(block.lucka, 0, 200, 0) } : {}),
       ...(block.justering ? { justering: saneraJustering(block.justering) } : {}),
       ...luft,
     }
