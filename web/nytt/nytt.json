@@ -1,6 +1,34 @@
 [
   {
     "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Innehållsförteckningen bryter sidan som i originalet",
+    "text": "En förteckning som följer med ett Word-dokument fick förut samma radhöjd på alla rader och ingen luft mellan dem. Nu läses radavstånd och luft per nivå ur filen, och raderna sätts i dokumentets brödtext. I ett provdokument på 51 sidor stämmer förteckningens tre sidor nu rad för rad med originalet."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Tomma rubriker syns inte i förteckningen",
+    "text": "En rubrik utan text gav raden (tom rubrik) i innehållsförteckningen. Nu hoppas den över, som i Word. Rubriken finns kvar i dokumentet och i översikten."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "rattning",
+    "app": "dokument",
+    "rubrik": "Importerade dokument bryter sidorna som i Word",
+    "text": "Skrivaren lade förut ihop luften efter ett stycke och luften före nästa, där Word och Google Dokument tar det största av de två. Nu räknas den som i originalet. Samtidigt mäts rubriker, tomma rader och fotnoter ur teckensnittets egen radhöjd, en bild bär styckets avstånd och står i sin radruta, och en form som ligger bakom texten tar ingen plats i flödet. Ett provdokument på 51 sidor hamnar nu rad för rad som originalet på arton sidor i följd."
+  },
+  {
+    "datum": "2026-12-21",
+    "typ": "iakttagelse",
+    "app": "dokument",
+    "rubrik": "Enstaka sidor kan fortfarande skilja en rad",
+    "text": "Sidbrytningen i importerade dokument stämmer inte överallt. Innehållsförteckningens sidor och sidor med stora bilder kan skilja en rad mot originalet. Kontrollera utskriften innan du hänvisar till en viss sida."
+  },
+  {
+    "datum": "2026-12-21",
     "typ": "funktion",
     "app": "ting",
     "rubrik": "Sök med en hel fråga, inte bara med sökord",

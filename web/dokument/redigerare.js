@@ -7,6 +7,12 @@ import { teckensnittskedja } from './typsnitt.js'
 
 const BLOCK_TAGGAR = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
 
+// Word mäter raden ur typsnittets egna mått, CSS ur teckengraden. Faktorn är
+// typsnittets radhöjd delad med graden: ett radavstånd på 115 % blir alltså
+// 1,15 × faktorn i CSS. Utan den blir ett importerat dokument några rader
+// för långt per sida.
+const RADFAKTOR = { Arial: 1.145, Tahoma: 1.206, Calibri: 1.2207 }
+
 function kopia(varde) {
   return structuredClone(varde)
 }
@@ -710,13 +716,25 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
 
       // Word utgår från en enkel rad i typsnittet, CSS från graden.
       // Vid 11 pt och 115 % motsvarar Tahoma ungefär 15,25 pt per rad.
-      // Arial ligger nära 14,5 pt. Även direktformaterad text kan dela snitt och grad.
-      if (data.sida?.docxLayout && block.typ === 'stycke' && block.radavstand > 1) {
+      // Arial ligger nära 14,5 pt. Omräkningen gäller när hela stycket
+      // delar snitt och styckets egen grad inte står kvar i radboxen:
+      // antingen för att ingen rad bär egen grad, eller för att raderna
+      // bär både eget snitt och egen gemensam grad. Mätt mot förlagan:
+      // med omräkning också vid avvikande grad i samma snitt blev
+      // sidbrytningen sämre.
+      // Också enkelt radavstånd kommer ur snittets radhöjd: Words "single"
+      // är en rad hög i snittet, inte en teckengrad hög.
+      if (data.sida?.docxLayout && block.radavstand >= 1) {
         const text = block.runs?.filter(run => run.text?.trim() && !run.upphöjd && !run.nedsänkt)
         const snitt = text?.[0]?.teckensnitt || stil?.teckensnitt
-        const faktor = snitt === 'Tahoma' ? 1.206 : snitt === 'Arial' ? 1.145 : 0
-        if (faktor && text?.length && text.every(run =>
-          (run.teckensnitt || stil?.teckensnitt) === snitt && !run.storlek)) {
+        const grad = text?.[0]?.storlek
+        const egetSnitt = Boolean(text?.[0]?.teckensnitt) && snitt !== stil?.teckensnitt
+        const faktor = RADFAKTOR[snitt] ?? 0
+        // En rubrik och en tom rad mäts likadant som ett stycke: raden
+        // kommer ur snittets egen radhöjd, inte ur teckengraden.
+        if (faktor && (!text?.length || text.every(run =>
+          (run.teckensnitt || stil?.teckensnitt) === snitt &&
+          (egetSnitt ? run.storlek === grad : !run.storlek)))) {
           el.style.lineHeight = String(block.radavstand * faktor)
           // Den lokala ersättaren för Tahoma är något bredare.
           if (snitt === 'Tahoma') el.style.letterSpacing = '-0.01em'
@@ -898,7 +916,21 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       }
       if (data.sida?.docxLayout) {
         figur.style.marginBlock = '0'
-        if (block.flyt) figur.style.marginInline = '0'
+        // En infogad bild står i en radruta: Word lägger till radens halva
+        // radmellanrum över bilden och brödtextens nedhäng under den.
+        if (!block.flyt) {
+          figur.style.paddingTop = '2.7px'
+          figur.style.paddingBottom = '4.8px'
+        }
+        // Den flytande bilden står där Word förankrar den i spalten, med
+        // distL/distR fritt mot texten. Utan måtten flyter den ut mot
+        // marginalen och textspalten bredvid blir för bred.
+        if (block.flyt) {
+          const ut = block.flyt === 'hoger' ? 'marginRight' : 'marginLeft'
+          const in_ = block.flyt === 'hoger' ? 'marginLeft' : 'marginRight'
+          figur.style[ut] = `${block.kant ?? 0}px`
+          figur.style[in_] = `${block.lucka ?? 0}px`
+        }
       }
       sättLuft(figur, block)
       const bild = document.createElement('img')
@@ -973,7 +1005,19 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       }
       const lista = document.createElement('div')
       lista.className = 'dok-toc-lista'
-      fyllFörteckning(lista, data, block.tabbar)
+      // Ur Word bär varje rad sin egen luft; ytan runt listan hör till
+      // raderna, inte till blocket.
+      if (data.sida?.docxLayout && block.nivaer) {
+        box.style.margin = '0'
+        lista.style.gap = '0'
+        // Raderna sätts i dokumentets brödtext, inte i sidans grundsnitt:
+        // radavståndet räknas mot den graden.
+        if (data.stilar?.Normal?.teckensnitt) {
+          lista.style.fontFamily = teckensnittskedja(data.stilar.Normal.teckensnitt)
+        }
+        if (data.stilar?.Normal?.storlek) lista.style.fontSize = `${data.stilar.Normal.storlek}pt`
+      }
+      fyllFörteckning(lista, data, block)
       box.append(lista)
       return box
     }
@@ -985,10 +1029,14 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
   }
 
   // Raderna är knappar: de går att nå med Tab och leder till rubriken.
-  function fyllFörteckning(lista, data, tabbar = data.block[lista.parentElement?.dataset.block]?.tabbar) {
+  function fyllFörteckning(lista, data, block = data.block[lista.parentElement?.dataset.block]) {
+    const tabbar = block?.tabbar
+    const nivåer = data.sida?.docxLayout ? block?.nivaer : null
+    const radsnitt = data.stilar?.Normal?.teckensnitt
+    // En rubrik utan text ger ingen rad, som i Word.
     const rubriker = data.block
       .map((b, i) => ({ b, i }))
-      .filter(({ b }) => b.typ === 'rubrik')
+      .filter(({ b }) => b.typ === 'rubrik' && (b.runs ?? []).some((r) => r.text?.trim()))
     const nycklar = rubriker.map(({ b, i }) =>
       `${i}:${b.niva}:${(b.runs ?? []).map((r) => r.text).join('')}`).join('\n')
     if (lista.dataset.nycklar === nycklar) return false
@@ -1007,7 +1055,15 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
       rad.dataset.tocMal = String(i)
       const text = document.createElement('span')
       text.className = 'dok-toc-text'
-      text.textContent = (b.runs ?? []).map((r) => r.text).join('') || '(tom rubrik)'
+      text.textContent = (b.runs ?? []).map((r) => r.text).join('')
+      const nivå = nivåer?.[b.niva]
+      if (nivå) {
+        rad.style.paddingBlock = '0'
+        if (nivå.radavstand) {
+          rad.style.lineHeight = String(nivå.radavstand * (RADFAKTOR[radsnitt] ?? 1))
+        }
+        rad.style.marginBottom = `${((nivå.luftEfter ?? 0) * 96) / 72}px`
+      }
       const utfyllnad = document.createElement('span')
       utfyllnad.className = 'dok-toc-utfyllnad'
       utfyllnad.setAttribute('aria-hidden', 'true')
@@ -1069,6 +1125,11 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
     if (notstil?.kursiv) lista.style.fontStyle = 'italic'
     if (notstil?.farg) lista.style.color = notstil.farg
     if (notstil?.teckensnitt) lista.style.fontFamily = teckensnittskedja(notstil.teckensnitt)
+    // Noternas rad mäts ur notstilens snitt, som brödtextens. Stilen anger
+    // enkelt radavstånd, så raden blir snittets egen radhöjd.
+    if (modell.data().sida?.docxLayout && RADFAKTOR[notstil?.teckensnitt]) {
+      lista.style.lineHeight = String(RADFAKTOR[notstil.teckensnitt])
+    }
     for (const el of notankare) {
       const rad = document.createElement('li')
       // Numret ritas ur data-nummer i CSS, så notens text står ensam i
@@ -1099,6 +1160,7 @@ export function skapaRedigerare({ rot, sidhuvud, sidfot, modell, påÄndring = (
         ruta.dataset.flyt = a.sida
         ruta.className = 'dok-textruta'
         ruta.style.cssFloat = a.sida === 'hoger' ? 'right' : 'left'
+        if (a.utanSvep) ruta.dataset.flyt = 'form'
         ruta.style.width = `${a.bredd}px`
         ruta.style.minHeight = `${a.hojd}px`
         ruta.style[a.sida === 'hoger' ? 'marginLeft' : 'marginRight'] = `${a.avstand}px`

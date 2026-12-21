@@ -37,3 +37,6 @@ var/design-lyft.bundle
 /var/v23/
 /var/ai23-*.log
 /var/ai23-check.mjs
+
+# Sidjämförelsens mätverktyg och utdata
+/var/sid/

@@ -490,18 +490,28 @@ function läsBild(nod, ctx, rels) {
   // till höger objektet står i spalten.
   const ankare = forsta(nod, 'anchor')
   let flyt = null
+  // Avståndet ut till spaltens kant och in till texten. Word förankrar
+  // objektet på en bestämd plats i spalten (wp:posOffset) och håller
+  // distL/distR fritt mot texten; utan båda flyter bilden ut mot
+  // marginalen och texten löper ända fram till den.
+  let kant = null
+  let lucka = null
   if (ankare) {
     const omflöde = ['wrapSquare', 'wrapTight', 'wrapThrough']
       .some((namn) => forsta(ankare, namn))
     if (omflöde) {
       const positionH = forsta(ankare, 'positionH')
       const align = forsta(positionH, 'align')?.text?.trim()
+      const offset = tal(forsta(positionH, 'posOffset')?.text, 0) / EMU_PER_PX
+      const spalt = (ctx.textbredd || 480) / 0.75
       if (align === 'right' || align === 'left') flyt = align === 'right' ? 'hoger' : 'vanster'
       else {
-        const offset = tal(forsta(positionH, 'posOffset')?.text, 0) / EMU_PER_PX * 0.75
-        const mitt = (ctx.textbredd || 480) / 2
-        flyt = offset > mitt ? 'hoger' : 'vanster'
+        flyt = offset * 0.75 > (ctx.textbredd || 480) / 2 ? 'hoger' : 'vanster'
+        const ut = flyt === 'hoger' ? spalt - offset - bredd : offset
+        if (Number.isFinite(ut) && ut > 0) kant = Math.round(Math.min(spalt, ut))
       }
+      const in_ = tal(attribut(ankare, flyt === 'hoger' ? 'distL' : 'distR'), 114300) / EMU_PER_PX
+      if (Number.isFinite(in_) && in_ > 0) lucka = Math.round(Math.min(200, in_))
     }
   }
 
@@ -515,6 +525,8 @@ function läsBild(nod, ctx, rels) {
     hojd: hojd > 0 ? hojd : 180,
     alt: String(text).slice(0, 500),
     ...(flyt ? { flyt } : {}),
+    ...(kant ? { kant } : {}),
+    ...(lucka ? { lucka } : {}),
   }
 }
 
@@ -887,7 +899,8 @@ function läsFormer(nod, ctx, sidbredd, iText = false) {
       : 0
     let ruta = null
     if (iText && bredd > 0 && bredd < sidbredd &&
-        ['wrapSquare', 'wrapTight', 'wrapThrough'].some(namn => forsta(ankare, namn))) {
+        ['wrapSquare', 'wrapTight', 'wrapThrough', 'wrapNone']
+          .some(namn => forsta(ankare, namn))) {
       const placering = forsta(ankare, 'positionH')
       const justering = forsta(placering, 'align')?.text?.trim()
       const x = tal(forsta(placering, 'posOffset')?.text, 0) / EMU_PER_PX
@@ -898,6 +911,10 @@ function läsFormer(nod, ctx, sidbredd, iText = false) {
         hojd: Math.round(tal(attribut(extent, 'cy'), 0) / EMU_PER_PX),
         avstand: Math.round(tal(attribut(ankare, höger ? 'distL' : 'distR'), 114300) / EMU_PER_PX),
       }
+      // En form med wrapNone ligger bakom eller framför texten och tar
+      // ingen höjd i Words flöde. Räknas dess stycken som vanliga block blir
+      // sidan för full och innehållet knuffas till nästa sida.
+      if (forsta(ankare, 'wrapNone')) ruta.utanSvep = true
     }
     for (const p of barn(txbx, 'p')) {
       const info = läsParagraph(p, ctx)
@@ -972,15 +989,38 @@ function samlaChecklistor(blocks) {
   }
 }
 
-function läsTabbstopp(nod, toc, ctx) {
+// Förteckningens rader är ofta direktformaterade: Word skriver varken
+// pStyle eller stilnamn i fältet. Då syns nivån bara på indraget, 220 twips
+// per nivå. Raderna bär också sin egen luft och sitt radavstånd — luften
+// efter en rad skiljer mellan nivåerna och avgör hur många rader som ryms
+// på sidan.
+function läsFörteckningsrad(nod, toc, ctx) {
+  if (toc?.typ !== 'innehallsforteckning') return
   const pPr = forsta(nod, 'pPr')
   const id = attribut(forsta(pPr, 'pStyle'), 'val')
   const stil = ctx.stilar.karta.get(id)
-  const tabb = läsStyckemått(pPr).tabb ?? stil?.stycke.tabb
-  if (tabb && toc?.typ === 'innehallsforteckning') {
-    const nivå = /([1-6])$/.exec(id)?.[1] ?? /([1-6])$/.exec(stil?.namn)?.[1] ?? '1'
+  // Fältet avslutas med ett stycke utan egna mått. Det hör inte till någon
+  // nivå och får inte skriva över den första nivåns luft.
+  if (!id && !forsta(pPr, 'spacing') && !forsta(pPr, 'ind')) return
+  const mått = läsStyckemått(pPr)
+  const indrag = Number(attribut(forsta(pPr, 'ind'), 'left'))
+  const nivå = /([1-6])$/.exec(id ?? '')?.[1]
+    ?? /([1-6])$/.exec(stil?.namn ?? '')?.[1]
+    ?? (Number.isFinite(indrag) ? String(Math.min(6, Math.round(indrag / 220) + 1)) : '1')
+  const tabb = mått.tabb ?? stil?.stycke?.tabb
+  if (tabb) {
     toc.tabbar ??= {}
     toc.tabbar[nivå] = tabb
+  }
+  const luftEfter = mått.luftEfter ?? stil?.stycke?.luftEfter
+  const radavstand = mått.radavstand ?? stil?.stycke?.radavstand
+    ?? ctx.stilar.standard?.stycke?.radavstand
+  const rad = {}
+  if (Number.isFinite(luftEfter)) rad.luftEfter = luftEfter
+  if (Number.isFinite(radavstand)) rad.radavstand = radavstand
+  if (Object.keys(rad).length) {
+    toc.nivaer ??= {}
+    toc.nivaer[nivå] = rad
   }
 }
 
@@ -1029,7 +1069,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
     if (nod.förteckning) {
       lista = stängLista(blocks, lista)
       const toc = { typ: 'innehallsforteckning', utanRubrik: true }
-      for (const p of hittaAlla(nod.förteckning, 'p')) läsTabbstopp(p, toc, ctx)
+      for (const p of hittaAlla(nod.förteckning, 'p')) läsFörteckningsrad(p, toc, ctx)
       blocks.push(toc)
       continue
     }
@@ -1051,7 +1091,7 @@ export function lasDocx(buffer, { titel = '' } = {}) {
             blocks.push({ typ: 'innehallsforteckning', utanRubrik: true })
           }
         }
-        läsTabbstopp(nod, blocks.at(-1), ctx)
+        läsFörteckningsrad(nod, blocks.at(-1), ctx)
         förteckningsdjup = djup
         continue
       }
@@ -1104,6 +1144,12 @@ export function lasDocx(buffer, { titel = '' } = {}) {
       // efter — som i Word.
       if (info.sidbrytningFöre) blocks.push({ typ: 'sidbrytning' })
       if (info.runs.length || info.bilder.length === 0) blocks.push(info.block)
+      // Ett rent bildstycke saknar textblock som kan bära styckets avstånd,
+      // så bilden bär det i stället. Räkna det en gång även vid flera bilder.
+      if (!info.runs.length && info.bilder.length) {
+        if (info.block.luftFore) info.bilder[0].luftFore = info.block.luftFore
+        if (info.block.luftEfter) info.bilder.at(-1).luftEfter = info.block.luftEfter
+      }
       blocks.push(...info.bilder)
       if (info.sidbrytning && !info.sidbrytningFöre) blocks.push({ typ: 'sidbrytning' })
     } else if (namn === 'tbl') {
