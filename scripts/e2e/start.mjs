@@ -179,8 +179,8 @@ export async function testaInnehåll(sida, bas) {
     ]) {
       await sida.goto(bas)
       await sida.click('.skal-sok')
-      await sida.selectOption('.sokfilter select:first-child', app)
-      await sida.selectOption('.sokfilter select:last-child', '7')
+      await sida.selectOption('.sokfilter select[aria-label="App"]', app)
+      await sida.selectOption('.sokfilter select[aria-label="Tidsperiod"]', '7')
       await sida.fill('.kontorssok input', fråga)
       await sida.press('.kontorssok input', 'Enter')
       await sida.waitForSelector('.kontorssok mark', { timeout: 5000 })

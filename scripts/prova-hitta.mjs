@@ -36,7 +36,7 @@ try {
           await sida.press('.kontorssok input', 'Enter')
           await sida.waitForSelector('.kontorssok p:text("Inga träffar.")')
           await sida.fill('.kontorssok input', 'a')
-          await sida.selectOption('.sokfilter select:first-child', app || 'kontakter')
+          await sida.selectOption('.sokfilter select[aria-label="App"]', app || 'kontakter')
           await sida.waitForSelector('.kontorssok mark')
           assert.ok(await sida.locator('.kontorssok').evaluate(d => d.scrollWidth <= d.clientWidth))
           await sida.keyboard.press('Escape')
