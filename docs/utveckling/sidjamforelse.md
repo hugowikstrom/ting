@@ -428,12 +428,19 @@ nästa hårda sidbrytning.
 Läget: **29 av 51**, sidorna 2–26 i en följd plus 46, 47, 48 och 51.
 Sidantalet 51. Kvar är 27–45 och 49–50.
 
-1. **Ledningsgruppens sidor 31–34.** Där ligger den enda kvarvarande
-   layoutorsaken: presentationstexten löper bredvid ett porträtt som flyter
-   till höger, och Skrivarens spalt är ungefär 23 px bredare än förlagans
-   (raderna når 750 px mot förlagans 727 px, mätt på sidan 32). Kontrollera
-   bildens bredd och `distL` mot `wp:anchor` i filen. Det är den sista
-   mätbara skillnaden i det blocket.
+1. **Den flytande bildens vågräta läge.** Porträtten i ledningsgruppens
+   avsnitt är förankrade med `wp:positionH` och `wp:posOffset`. Förlagan
+   sätter porträttet på sidan 32 på 613–727 px, alltså där förankringen
+   säger (4 695 825 EMU = 493 px från spaltens början). Skrivaren lägger det
+   i stället tätt mot högermarginalen, 644–758 px. Bredden stämmer — båda är
+   114 px, som `wp:extent` anger — men läget skiljer 31 px, och textspalten
+   bredvid blir 484 px i stället för förlagans 479 px. En flytande bild bör
+   sättas på sitt `posOffset`, inte flyta ut mot marginalen.
+
+   Observera: textspalternas **högerkant** stämmer (121–599 px mot
+   121–604 px), så det är inte spaltbredden som gör att förlagan får sex
+   rader där Skrivaren får fem. Det är samma radbrytning som i avsnittet
+   nedan.
 2. **Försättsbladet och Arials radfaktor.** Faktorn 1,1499 är rätt men kan
    inte tas in förrän försättsbladets 42 tomma rader är belagda: marginalen
    är under två bildpunkter. Vägen dit är att mäta ett eget provdokument med
