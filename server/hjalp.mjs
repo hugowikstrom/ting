@@ -48,6 +48,7 @@ const ALIAS = {
   '/meet': 'meet.html',
   '/flytta': 'flytta.html',
   '/nytt': 'nytt.html',
+  '/sakerhet': 'sakerhet.html',
 }
 
 export function svara(res, status, kropp, typ = 'application/json; charset=utf-8') {

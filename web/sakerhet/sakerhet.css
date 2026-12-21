@@ -1,0 +1,251 @@
+/* Säkerhetssidan. Färger, form och typsnitt kommer från temats variabler,
+   så ljust och mörkt läge följer med av sig självt. */
+
+.sakerhet-app {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sakerhet-ram {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 28px 20px 64px;
+}
+
+.sakerhet-spalt {
+  max-width: 680px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.sakerhet-topp h1 {
+  margin: 0 0 6px;
+  font: var(--rubrikvikt) 26px var(--tecken);
+  color: var(--g-text, var(--bleck, #202124));
+}
+
+.sakerhet-topp p {
+  margin: 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 14px;
+}
+
+.sakerhet-del {
+  padding: 20px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--panelradie);
+  background: var(--ark);
+}
+
+.sakerhet-del h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--g-text, var(--bleck, #202124));
+}
+
+.sakerhet-under {
+  margin: 0 0 14px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sakerhet-notis {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--g-radius-sm);
+  background: rgb(251 188 4 / 0.16);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sakerhet-tom {
+  margin: 0 0 12px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+}
+
+.sakerhet-lista {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.sakerhet-post {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: var(--linjebredd) solid var(--g-border, var(--linje, #dadce0));
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface-2, var(--papper, #f8f9fa));
+}
+
+.sakerhet-post-text {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.sakerhet-post-namn {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--g-text, var(--bleck, #202124));
+  overflow-wrap: anywhere;
+}
+
+.sakerhet-post-detalj {
+  margin: 2px 0 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sakerhet-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sakerhet-knappar .knapp-liten {
+  min-height: 32px;
+}
+
+.knapp-primar {
+  border-color: var(--g-primary, var(--accent, #06605b));
+  background: var(--g-primary, var(--accent, #06605b));
+  color: var(--ark);
+}
+
+.knapp-neka {
+  color: var(--fel, #d93025);
+  border-color: var(--fel, #d93025);
+  background: transparent;
+}
+
+.sakerhet-rad {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--g-text, var(--bleck, #202124));
+}
+
+.sakerhet-etikett {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sakerhet-smsform {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sakerhet-smsform input {
+  width: 100%;
+  max-width: 260px;
+  height: 40px;
+  padding: 0 12px;
+  border: var(--linjebredd) solid var(--damp);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface, var(--ark, #fff));
+  color: var(--g-text, var(--bleck, #202124));
+  font: inherit;
+}
+
+.sakerhet-smsform input:focus {
+  outline: none;
+  border-color: var(--g-primary, var(--accent, #06605b));
+  box-shadow: 0 0 0 3px var(--accent-mjuk);
+}
+
+.sakerhet-smsform .knapp-liten {
+  justify-self: start;
+  min-height: 34px;
+}
+
+/* Frågan från en inloggning någon annanstans. Den har bråttom, så den
+   ligger överst och syns tydligt i båda lägena. */
+.sakerhet-fragor h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--fel, #d93025);
+}
+
+.sakerhet-fragelista {
+  display: grid;
+  gap: 12px;
+}
+
+.sakerhet-fraga {
+  padding: 18px 20px;
+  border: 2px solid var(--g-primary, var(--accent, #06605b));
+  border-radius: var(--panelradie);
+  background: var(--ark);
+  box-shadow: var(--g-shadow-2);
+}
+
+.sakerhet-fraga-rubrik {
+  margin: 0 0 12px;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--g-text, var(--bleck, #202124));
+}
+
+.sakerhet-fakta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+
+.sakerhet-fakta dt {
+  color: var(--g-text-muted, var(--damp, #5f6368));
+}
+
+.sakerhet-fakta dd {
+  margin: 0;
+  color: var(--g-text, var(--bleck, #202124));
+  overflow-wrap: anywhere;
+}
+
+.sakerhet-fraga-kodrubrik {
+  margin: 0;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+}
+
+.sakerhet-fraga-kod {
+  margin: 2px 0 10px;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-primary, var(--accent, #06605b));
+}
+
+.sakerhet-fraga-not {
+  margin: 0 0 14px;
+  color: var(--g-text-muted, var(--damp, #5f6368));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .sakerhet-ram { padding: 18px 14px 56px; }
+  .sakerhet-del { padding: 16px 14px; }
+  .sakerhet-post { align-items: flex-start; }
+  .sakerhet-knappar .knapp-liten { min-height: 40px; }
+  .sakerhet-smsform input { max-width: none; font-size: 16px; }
+}

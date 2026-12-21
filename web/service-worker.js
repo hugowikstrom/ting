@@ -1,6 +1,6 @@
 // ting som installerbar webbapp. Statisk cache och valbart lokalt arbete.
 // Bara uttryckligen valda appar och anrop får använda lokala kopior.
-const CACHE = 'ting-skal-v56'
+const CACHE = 'ting-skal-v57'
 const SKAL = [
   '/teman.js',
   '/teman.css',
@@ -448,4 +448,58 @@ self.addEventListener('message', event => {
     if (typ === 'lokalt-synka') await synka(id).catch(() => {})
     await meddela(id)
   }))
+})
+
+// ——— Webbpush: frågan "Logga in på ting nu?" ————————————————————
+//
+// ting på telefonen är andra faktor för en inloggning någon annanstans.
+// Nyttolasten är krypterad hela vägen hit — pushtjänsten kan inte läsa den.
+// Att neka går direkt från aviseringen, eftersom ett nekande alltid är
+// ofarligt. Att godkänna kräver att man öppnar sidan och ser var ifrån
+// frågan kom: ingen ska kunna råka släppa in någon annan med ett tryck.
+
+const GODKÄNN_SIDA = '/sakerhet'
+
+self.addEventListener('push', (event) => {
+  let data = null
+  try {
+    data = event.data?.json()
+  } catch {
+    data = null
+  }
+  if (data?.typ !== 'godkannande' || !data.fraga) return
+  const rader = [data.plats, data.webblasare].filter(Boolean).join(' · ')
+  event.waitUntil(self.registration.showNotification('Logga in på ting nu?', {
+    body: `${rader}\nSiffrorna ska vara ${data.kontrollkod}`,
+    tag: 'ting-godkannande-' + data.fraga,
+    renotify: true,
+    requireInteraction: true,
+    icon: '/ikon-192.png',
+    badge: '/ikon-192.png',
+    data: { fraga: data.fraga },
+    actions: [{ action: 'neka', title: 'Neka' }, { action: 'visa', title: 'Visa' }],
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  const fraga = event.notification.data?.fraga
+  event.notification.close()
+  if (!fraga) return
+  if (event.action === 'neka') {
+    event.waitUntil(fetch('/api/autentisering/godkannande/svara', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fraga, svar: 'neka' }),
+    }).catch(() => {}))
+    return
+  }
+  const mål = GODKÄNN_SIDA + '?godkann=' + encodeURIComponent(fraga)
+  event.waitUntil((async () => {
+    for (const flik of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
+      if (new URL(flik.url).pathname !== GODKÄNN_SIDA || !('focus' in flik)) continue
+      flik.postMessage({ typ: 'godkannande', fraga })
+      return flik.focus()
+    }
+    return self.clients.openWindow(mål)
+  })())
 })
