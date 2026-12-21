@@ -76,3 +76,20 @@ test('formler, cellkommentarer, bilder, brev och projektuppgifter ger träff på
   await skapaProjekt(dataDir, { beskrivning: 'Flygbilder', uppgifter: [{ titel: 'Start', beskrivning: 'Luftballong' }] })
   assert.equal((await sök('projekt', 'flygbild luftballong')).length, 1)
 })
+
+test('gemensam sökning kräver inloggning och visar bara synliga, aktuella textfiler', async t => {
+  const { dataDir, sök, json, headers } = await starta(t)
+  assert.equal((await json('/api/sok/alla?q=prov')).svar.status, 401)
+  const { data } = await json('/api/drive/filer?namn=protokoll.txt', { headers, method: 'POST', body: 'Vårstämma 🐝' })
+  const väg = '/api/drive/objekt/' + data.id
+  await skapaDokument(dataDir, { text: 'Vårstämma 🐝' })
+  const grupper = await sök('alla', 'vårstämma')
+  assert.equal(grupper.length, 11)
+  assert.equal(grupper.find(g => g.app === 'dokument').träffar[0].plats, 'Text')
+  assert.equal(grupper.find(g => g.app === 'drive').träffar[0].väg, väg + '/innehall')
+  assert.equal((await json(väg + '/versioner', { headers, method: 'POST', body: 'Höstmöte' })).svar.ok, true)
+  assert.deepEqual(await sök('drive', 'vårstämma'), [])
+  assert.equal((await sök('drive', 'höstmöte')).length, 1)
+  assert.equal((await json(väg, { headers, method: 'DELETE' })).svar.ok, true)
+  assert.deepEqual((await sök('alla', 'höstmöte')).find(g => g.app === 'drive').träffar, [])
+})

@@ -55,7 +55,7 @@ async function main() {
       data: { namn: 'Siri Sol', epost: 'siri@example.org', fodelsedag: födelsedag(3) },
     })
     // En fil att öppna, så att genvägslistan har något att visa.
-    await anrop.post(`${server.bas}/api/dokument`, { data: { titel: 'Veckoanteckningar' } })
+    await anrop.post(`${server.bas}/api/dokument`, { data: { titel: 'Veckoanteckningar', text: 'Skärgårdsprotokoll' } })
 
     let släppLista
     const vänta = new Promise(klar => { släppLista = klar })
@@ -148,6 +148,45 @@ async function main() {
           await svar === (avbryt ? nej : ja))
       }
     }
+
+    // Ett fel i en enda grupp ska varken dölja övriga träffar eller
+    // tvinga fram nya anrop till varje app.
+    let nekade = 0
+    await page.route('**/api/sok/**', rutt => {
+      nekade++
+      return rutt.fulfill({ status: 401 })
+    })
+    await page.click('.skal-sok')
+    await page.fill('.kontorssok input', 'skärgårdsprotokoll')
+    await page.press('.kontorssok input', 'Enter')
+    await page.waitForFunction(() => {
+      const status = document.querySelector('.kontorssok p').textContent
+      return status && status !== 'Söker…'
+    })
+    e2e.kolla('nekad sökning upprepas inte i varje app', nekade === 1, nekade)
+    await page.unroute('**/api/sok/**')
+    await page.keyboard.press('Escape')
+
+    const sökanrop = []
+    await page.route('**/api/sok/**', async rutt => {
+      sökanrop.push(new URL(rutt.request().url()).pathname)
+      const svar = await rutt.fetch()
+      const json = await svar.json()
+      json.träffar = json.träffar.map(grupp => grupp.app === 'mail' ? { app: 'mail', fel: true } : grupp)
+      await rutt.fulfill({ json })
+    })
+    await page.click('.skal-sok')
+    await page.fill('.kontorssok input', 'skärgårdsprotokoll')
+    await page.waitForSelector('.kontorssok p:text("Kunde inte söka i Mail")')
+    e2e.kolla('en gemensam fråga hittar dokumenttext även vid bortfall i Mail',
+      sökanrop.join() === '/api/sok/alla' &&
+      (await page.innerText('.kontorssok mark')) === 'Skärgårdsprotokoll')
+    await page.unroute('**/api/sok/**')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('#sok')?.value === 'Skärgårdsprotokoll')
+    e2e.kolla('Enter öppnar rätt text i Skrivaren', page.url().includes('/dokument?id='))
+    await page.goBack()
 
     // --- Genvägar ----------------------------------------------------
     await page.waitForSelector('#genvagar:not([hidden])')
